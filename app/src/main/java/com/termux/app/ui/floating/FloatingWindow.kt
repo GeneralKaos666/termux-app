@@ -16,11 +16,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,9 +37,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -70,6 +81,7 @@ fun FloatingWindow(
 ) {
     val hostView = LocalView.current
     val (enterScale, enterAlpha) = floatEnterScaleAndAlpha()
+    var confirmClose by remember { mutableStateOf(false) }
 
     TermuxShellTheme {
         Column(
@@ -89,7 +101,9 @@ fun FloatingWindow(
                 onDragEnd = onDragEnd,
                 onCollapse = onCollapse,
                 onToggleKeyboard = onToggleKeyboard,
-                onClose = onClose,
+                // Closing ends the floating session, so ask first: the close glyph sits next to
+                // the keyboard and collapse actions.
+                onClose = { confirmClose = true },
             )
 
             Box(
@@ -116,6 +130,30 @@ fun FloatingWindow(
         hostView.isFocusableInTouchMode = false
         (hostView as? ViewGroup)?.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
     }
+
+    if (confirmClose) {
+        // The dialog is a separate window, so it needs the shell theme of its own to stay dark.
+        TermuxShellTheme {
+            AlertDialog(
+                onDismissRequest = { confirmClose = false },
+                title = { Text(stringResource(R.string.float_close_title)) },
+                text = { Text(stringResource(R.string.float_close_message)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmClose = false
+                        onClose()
+                    }) {
+                        Text(stringResource(R.string.float_close))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClose = false }) {
+                        Text(stringResource(R.string.float_close_cancel))
+                    }
+                },
+            )
+        }
+    }
 }
 
 /** The window header: a drag handle and the collapse/keyboard/close actions. */
@@ -127,6 +165,12 @@ private fun FloatingWindowHeader(
     onToggleKeyboard: () -> Unit,
     onClose: () -> Unit,
 ) {
+    val step = with(LocalDensity.current) { MOVE_STEP.roundToPx() }
+    val moveUp = stringResource(R.string.float_move_up)
+    val moveDown = stringResource(R.string.float_move_down)
+    val moveLeft = stringResource(R.string.float_move_left)
+    val moveRight = stringResource(R.string.float_move_right)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -140,6 +184,16 @@ private fun FloatingWindowHeader(
                     onDrag(IntOffset(dragAmount.x.roundToInt(), dragAmount.y.roundToInt()))
                 }
             }
+            // Dragging is the fast path; these actions give switch-access and TalkBack users a
+            // way to move the window without a pointer gesture.
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(moveUp) { onDrag(IntOffset(0, -step)); onDragEnd(); true },
+                    CustomAccessibilityAction(moveDown) { onDrag(IntOffset(0, step)); onDragEnd(); true },
+                    CustomAccessibilityAction(moveLeft) { onDrag(IntOffset(-step, 0)); onDragEnd(); true },
+                    CustomAccessibilityAction(moveRight) { onDrag(IntOffset(step, 0)); onDragEnd(); true },
+                )
+            }
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -151,27 +205,33 @@ private fun FloatingWindowHeader(
         )
         Spacer(Modifier.weight(1f))
         HeaderButton(WindowIcons.Minimize, contentDescription = stringResource(R.string.float_collapse), onClick = onCollapse)
+        Spacer(Modifier.width(8.dp))
         HeaderButton(WindowIcons.Keyboard, contentDescription = stringResource(R.string.float_keyboard), onClick = onToggleKeyboard)
+        Spacer(Modifier.width(8.dp))
         HeaderButton(WindowIcons.Close, contentDescription = stringResource(R.string.float_close), onClick = onClose)
     }
 }
 
-/** A compact header action button: a plain clickable icon rather than a Material `IconButton`. */
+/** A header action button: a plain clickable icon in an explicit 48dp target. */
 @Composable
 private fun HeaderButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
     val view = LocalView.current
-    Icon(
-        imageVector = icon,
-        contentDescription = contentDescription,
-        tint = MaterialTheme.colorScheme.onSurface,
+    Box(
         modifier = Modifier
+            .size(48.dp)
             .clickable {
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 onClick()
-            }
-            .padding(6.dp)
-            .size(20.dp),
-    )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(24.dp),
+        )
+    }
 }
 
 /**
@@ -186,10 +246,23 @@ private fun ResizeHandle(
 ) {
     val gripColor = MaterialTheme.colorScheme.onSurfaceVariant
     val resizeDescription = stringResource(R.string.float_resize)
+    val growLabel = stringResource(R.string.float_resize_grow)
+    val shrinkLabel = stringResource(R.string.float_resize_shrink)
+    val step = with(LocalDensity.current) { MOVE_STEP.roundToPx() }
     Box(
         modifier = modifier
             .size(ResizeHandleSize)
-            .semantics { contentDescription = resizeDescription }
+            .semantics {
+                contentDescription = resizeDescription
+                customActions = listOf(
+                    CustomAccessibilityAction(growLabel) {
+                        onResize(IntSize(step, step)); onResizeEnd(); true
+                    },
+                    CustomAccessibilityAction(shrinkLabel) {
+                        onResize(IntSize(-step, -step)); onResizeEnd(); true
+                    },
+                )
+            }
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragEnd = { onResizeEnd() },
@@ -237,9 +310,12 @@ private object WindowIcons {
 }
 
 private val WindowShape = RoundedCornerShape(12.dp)
-private val HeaderHeight = 36.dp
-private val ResizeHandleSize = 28.dp
+private val HeaderHeight = 56.dp
+private val ResizeHandleSize = 48.dp
 private val ResizeStrokeWidth = 1.5.dp
-private val ResizeLineInset = 5.dp
-private val ResizeLineStep = 6.dp
+private val ResizeLineInset = 7.dp
+private val ResizeLineStep = 9.dp
 private const val ResizeLineCount = 3
+
+/** Step applied by the accessibility move/resize actions. */
+private val MOVE_STEP = 24.dp

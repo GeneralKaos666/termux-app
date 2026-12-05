@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -104,6 +105,8 @@ internal fun SessionTab(
     )
 
     val menuLabel = stringResource(R.string.action_session_menu)
+    val unseenLabel = stringResource(R.string.session_unseen_output)
+    val spokenState = if (unseen) "$stateLabel, $unseenLabel" else stateLabel
 
     val fromIndex = remember(allSessions, item.id) {
         allSessions.indexOfFirst { it.id == item.id }
@@ -161,17 +164,17 @@ internal fun SessionTab(
             .semantics {
                 contentDescription = item.title
                 selected = item.active
-                stateDescription = stateLabel
+                stateDescription = spokenState
             },
     ) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(16.dp))
                 .background(containerColor)
-                // Compact, but still a comfortable tap target: 32dp rather than Material's 48dp
-                // minimum. A plain clickable icon (see the menu button below) instead of an
-                // IconButton is what keeps the bar from being forced back up to 48dp.
-                .heightIn(min = 32.dp)
+                // The tab itself is one 48dp touch target. The menu glyph inside is a plain
+                // clickable box rather than an IconButton so the two targets do not fight over
+                // the capsule's padding.
+                .heightIn(min = 48.dp)
                 .onGloballyPositioned { coordinates ->
                     val bounds = coordinates.boundsInRoot()
                     // The index is fixed up by SessionsBar from the session order; only the extent
@@ -230,7 +233,9 @@ internal fun SessionTab(
         ) {
             SessionStateDot(state, unseen)
             Spacer(Modifier.width(6.dp))
-            Column {
+            // A fixed maximum keeps a command that changes the terminal title from reflowing the
+            // whole strip; the live title is ellipsized instead.
+            Column(modifier = Modifier.widthIn(max = 160.dp)) {
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall,
@@ -249,17 +254,21 @@ internal fun SessionTab(
                 }
             }
             Spacer(Modifier.width(4.dp))
-            // A plain clickable icon rather than an IconButton: Material3's IconButton enforces
-            // a 48dp minimum interactive size, which alone would keep the bar that tall.
-            Icon(
-                imageVector = SessionIcons.MoreVert,
-                contentDescription = menuLabel,
-                tint = contentColor,
+            // A 48dp clickable box around a 20dp glyph: the menu reaches the Android target size
+            // without an IconButton's own padding doubling the capsule height.
+            Box(
                 modifier = Modifier
-                    .clickable { menuExpanded = true }
-                    .padding(2.dp)
-                    .size(20.dp),
-            )
+                    .size(48.dp)
+                    .clickable { menuExpanded = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = SessionIcons.MoreVert,
+                    contentDescription = menuLabel,
+                    tint = contentColor,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
 
         SessionActionsMenu(

@@ -47,7 +47,7 @@ class BackupViewModel(
         val provision = provisioner.provision()
         mutableState.update { it.copy(provision = provision, loading = false) }
         if (provision is ProvisionResult.Failed) {
-            mutableState.update { it.copy(busy = true, message = provision.message) }
+            mutableState.update { it.copy(busy = true, message = provision.message, messageIsError = true) }
             return@async
         }
         runner.sweepStaleLock()
@@ -69,7 +69,8 @@ class BackupViewModel(
     /** Runs [command] and reloads the list when it finishes. */
     fun start(command: BackupCommand) {
         if (state.value.transfer?.running == true) {
-            mutableState.update { it.copy(message = strings.transferRunning()) }
+            // Informational, not a failure: the screen must not paint it as an error.
+            mutableState.update { it.copy(message = strings.transferRunning(), messageIsError = false) }
             return
         }
         runCommand(command)
@@ -136,6 +137,7 @@ class BackupViewModel(
             it.copy(
                 provision = provision,
                 message = (provision as? ProvisionResult.Failed)?.message,
+                messageIsError = true,
             )
         }
     }
@@ -236,11 +238,11 @@ class BackupViewModel(
                 Outcome(transcript, if (cancelled) null else exitCodeOf(runner.refresh()))
             }
             is StartResult.Refused -> {
-                mutableState.update { it.copy(message = result.reason) }
+                mutableState.update { it.copy(message = result.reason, messageIsError = true) }
                 Outcome(null, null)
             }
             is StartResult.Failed -> {
-                mutableState.update { it.copy(message = result.message) }
+                mutableState.update { it.copy(message = result.message, messageIsError = true) }
                 Outcome(null, null)
             }
         }

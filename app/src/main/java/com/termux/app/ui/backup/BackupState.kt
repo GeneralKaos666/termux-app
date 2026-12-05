@@ -17,6 +17,8 @@ data class BackupUiState(
     val entries: List<BackupEntry> = emptyList(),
     val busy: Boolean = false,
     val message: String? = null,
+    /** True when [message] is a failure; informational messages use the normal text colour. */
+    val messageIsError: Boolean = true,
     val run: BackupProgress? = null,
     /** Entry whose restore is being confirmed, or null. */
     val restoreDialog: BackupEntry? = null,

@@ -86,7 +86,7 @@
             app:summary="@string/termux_display_interface_transparency_summary"
             app:defaultValue="30"
             app:min="0"
-            android:max="100"
+            android:max="70"
             app:showSeekBarValue="true"
             app:adjustable="true" />
 

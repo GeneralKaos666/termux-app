@@ -31,15 +31,23 @@ class FirstRunState {
     /** Current install stage; null while the installer has not reported one yet. */
     var stage: BootstrapStage? by mutableStateOf(null)
 
-    /** Starts a fresh install: a stage left over from a previous attempt must not be shown. */
+    /**
+     * True after an install attempt failed without producing a usable prefix. The overlay shows
+     * the failure and offers a retry instead of silently returning to the Install button.
+     */
+    var failed: Boolean by mutableStateOf(false)
+
+    /** Starts a fresh install: a stage or error left over from a previous attempt must not show. */
     fun beginInstall() {
         installing = true
+        failed = false
         stage = null
     }
 
-    /** The install failed or was dismissed; the overlay returns to its install button. */
+    /** The install failed; the overlay returns to its install button and explains why. */
     fun installFailed() {
         installing = false
+        failed = true
         stage = null
     }
 }

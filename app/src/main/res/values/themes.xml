@@ -4,10 +4,26 @@
      https://material.io/develop/android/theming/dark
     -->
 
-    <!-- TermuxApp DayNight DarkActionBar theme. -->
-    <style name="Theme.TermuxApp.DayNight.DarkActionBar" parent="Theme.BaseActivity.DayNight.DarkActionBar"/>
-    <!-- TermuxApp DayNight NoActionBar theme. -->
-    <style name="Theme.TermuxApp.DayNight.NoActionBar" parent="Theme.BaseActivity.DayNight.NoActionBar"/>
+    <!--
+      TermuxApp DayNight DarkActionBar theme.
+
+      The shell is always dark (the terminal and the Compose chrome follow it, not the system
+      day/night setting), so the status bar is black with light icons on every activity. Without
+      this override the base theme followed the system and showed a red day-mode bar above the
+      dark Compose screens.
+    -->
+    <style name="Theme.TermuxApp.DayNight.DarkActionBar" parent="Theme.BaseActivity.DayNight.DarkActionBar">
+        <item name="android:statusBarColor">@color/black</item>
+        <item name="colorPrimaryDark">@color/black</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <!-- TermuxApp DayNight NoActionBar theme: same always-dark status bar as the DarkActionBar
+         variant, because every secondary Compose screen is dark too. -->
+    <style name="Theme.TermuxApp.DayNight.NoActionBar" parent="Theme.BaseActivity.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@color/black</item>
+        <item name="colorPrimaryDark">@color/black</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 
 
     <!-- Floating text-selection toolbar: the shell's surfaceVariant background and light content,
@@ -40,6 +56,9 @@
 
         <item name="android:windowTranslucentStatus">true</item>
         <item name="android:windowTranslucentNavigation">true</item>
+        <!-- The transparent status bar sits over the black terminal, so its icons must be light
+             even when the system is in day mode. -->
+        <item name="android:windowLightStatusBar">false</item>
 
         <!-- https://developer.android.com/training/tv/start/start.html#transition-color -->
         <item name="android:windowAllowReturnTransitionOverlap">true</item>

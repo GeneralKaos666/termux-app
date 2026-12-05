@@ -1,23 +1,24 @@
 package com.termux.app.ui.firstrun
 
+import com.termux.R
+
 /**
- * Copy shown by the first-run terminal panel.
+ * Boot-log lines shown by the first-run terminal panel, as string resources.
  *
  * The lines are fixed per stage: there is no percentage to fake, and a stable line per stage reads
- * as a boot log instead of a progress guess. The strings live here rather than in `strings.xml`
- * because they are the boot script's output, not UI chrome; a later localization pass can move them.
+ * as a boot log instead of a progress guess.
  */
-fun logLines(stage: BootstrapStage?): List<String> = when (stage) {
+fun logLineResources(stage: BootstrapStage?): List<Int> = when (stage) {
     null -> emptyList()
-    BootstrapStage.DOWNLOADING -> listOf("fetching bootstrap packages...")
+    BootstrapStage.DOWNLOADING -> listOf(R.string.first_run_log_fetching)
     BootstrapStage.EXTRACTING -> listOf(
-        "fetching bootstrap packages...",
-        "unpacking bootstrap packages...",
+        R.string.first_run_log_fetching,
+        R.string.first_run_log_unpacking,
     )
     BootstrapStage.FINISHING -> listOf(
-        "fetching bootstrap packages...",
-        "unpacking bootstrap packages...",
-        "shell ready",
+        R.string.first_run_log_fetching,
+        R.string.first_run_log_unpacking,
+        R.string.first_run_log_ready,
     )
 }
 

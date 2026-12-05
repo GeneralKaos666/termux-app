@@ -14,6 +14,7 @@ class FirstRunStateTest {
         val state = FirstRunState()
         assertFalse(state.visible)
         assertFalse(state.installing)
+        assertFalse(state.failed)
         assertNull(state.stage)
     }
 
@@ -55,12 +56,22 @@ class FirstRunStateTest {
     }
 
     @Test
-    fun `failure clears stage and installing`() {
+    fun `failure clears stage and installing and records the error`() {
         val state = FirstRunState()
         state.beginInstall()
         state.stage = BootstrapStage.DOWNLOADING
         state.installFailed()
         assertFalse(state.installing)
         assertNull(state.stage)
+        assertTrue(state.failed)
+    }
+
+    @Test
+    fun `retrying clears a previous failure`() {
+        val state = FirstRunState()
+        state.installFailed()
+        state.beginInstall()
+        assertFalse(state.failed)
+        assertTrue(state.installing)
     }
 }

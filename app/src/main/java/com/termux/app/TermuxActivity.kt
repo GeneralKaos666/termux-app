@@ -421,6 +421,15 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         override fun onFirstRunInstall() {
             startFirstRunBootstrapInstall()
         }
+
+        override fun onFirstRunSkip() {
+            // The explicit escape from the forced install: a failsafe session is the same recovery
+            // path the launcher shortcut uses. Clear the overlay flag as well, so closing that
+            // session later does not bring onboarding back.
+            mFirstRunState?.visible = false
+            mLaunchFailsafe = true
+            addSessionAfterBootstrap()
+        }
     }
 
     /**

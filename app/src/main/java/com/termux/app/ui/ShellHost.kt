@@ -132,6 +132,9 @@ interface ShellHostCallbacks {
     /** The user pressed Install on the first-run overlay; starts the bootstrap install. */
     fun onFirstRunInstall()
 
+    /** The user skipped the first-run install; open the failsafe session instead. */
+    fun onFirstRunSkip()
+
     /** The user chose [action] for [url] in the link action sheet. */
     fun onLinkAction(action: com.termux.app.domain.terminal.LinkAction, url: String)
 }
@@ -345,6 +348,15 @@ private fun TerminalShellHost(
                                 .padding(4.dp),
                         )
                     }
+
+                    // Inside the terminal area, not over the whole shell: a snackbar must not
+                    // cover the extra-keys bar (or the writing field) while the user is typing.
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
                 }
 
                 AnimatedVisibility(
@@ -394,17 +406,14 @@ private fun TerminalShellHost(
                 )
             }
 
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-
             // First-run onboarding covers the whole shell until the first session exists.
             if (firstRunOverlayVisible) {
                 FirstRunOverlay(
                     installing = firstRunState.installing,
                     stage = firstRunState.stage,
+                    failed = firstRunState.failed,
                     onInstall = callbacks::onFirstRunInstall,
+                    onSkip = callbacks::onFirstRunSkip,
                 )
             }
 

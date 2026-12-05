@@ -1049,3 +1049,54 @@ result kept the filtered rows while the search view came back collapsed. Evidenc
 - [x] **No match.** Type `zzz`: the single "No settings match" row shows and is not selectable.
 - [x] **Clearing the query.** Deleting the query restores all three rows in Display / Keyboard /
       Advanced order.
+
+## 29. UI/UX audit fixes (2026-12-04)
+
+The static audit in `outstanding-work.md` §1.5 was fixed in code; these are the device checks that
+remain. None are run yet. Record the device, build and results in
+`~/.tmp/opencode/device-checks-<date>.md`.
+
+- [ ] **48dp chrome targets.** With TalkBack's "show touch targets" (or a target-size overlay),
+      every control in the sessions bar, empty bar, extra-keys bar and floating-window header is at
+      least 48dp and adjacent targets are separated. Tapping near the edge of the chevron, `+`,
+      tab menu and floating close/keyboard/collapse still hits the intended control.
+- [ ] **Sessions bar height.** The bar stays usable with one and with several tabs; the tab title
+      ellipsizes at its cap instead of reflowing the strip when a command changes the terminal
+      title.
+- [ ] **Unseen output is announced.** Run `sleep 2; echo done` in a background tab and leave it;
+      TalkBack's tab state description says "New output" when the tab is focused.
+- [ ] **Command palette is modal.** Open the palette; TalkBack focus cannot leave the dialog and
+      the highlighted row is announced as selected. Up/Down/Enter/Escape work with a hardware
+      keyboard, and the list stays above the IME.
+- [ ] **Transparency limit.** Set the display preference to its maximum and reopen the shell over a
+      light wallpaper: bar labels and icons stay readable. A previously stored 100 is displayed and
+      applied as the clamped maximum, not as fully transparent.
+- [ ] **First-run failure and skip.** On a fresh install with networking blocked, the install
+      fails: the overlay shows the error and a Retry button. Retry with networking restored
+      completes. Skip opens the failsafe session, and closing that session does not bring the
+      onboarding back.
+- [ ] **First-run layout.** At 200 % font and in landscape, the overlay scrolls and the Install,
+      Skip and next-step commands stay reachable.
+- [ ] **Snackbar placement.** Trigger an undo snackbar (for example close a tab) while the
+      extra-keys bar is open: the snackbar sits above the bar and does not hide keys or the writing
+      field.
+- [ ] **256-colour palette.** Expand the extended palette: swatches are 48dp, wrap to the screen
+      width, scroll with the screen, and open the picker without gesture conflicts.
+- [ ] **Colour picker accessibility.** With TalkBack, Saturation, Brightness and Hue are adjustable
+      sliders and changing them updates the preview and the hex field.
+- [ ] **Theme gallery.** Each preset card is announced as selected/unselected; Solarized Light
+      carries a visible "Low contrast" warning and says so in its content description.
+- [ ] **Backup overflow.** On a narrow screen and at a large font, the header and entry rows keep
+      Refresh and Restore visible and put the other actions in the overflow menu. A running
+      transfer message is not painted as an error and is announced; phase changes are announced.
+- [ ] **Snippets discard.** Edit a snippet, press Back: a discard dialog appears. Cancel keeps the
+      edits; Discard leaves without saving. Apply is enabled only when there are unsaved edits and
+      sits next to Add.
+- [ ] **Floating window.** Close asks for confirmation and Keep open leaves the session running.
+      TalkBack custom actions move the window in four directions and grow/shrink it. The bubble is
+      one labelled node, not two.
+- [ ] **Status bar.** Open the shell, appearance, backup and snippets screens in system day mode:
+      the status bar is black with light icons and no red AppCompat bar appears. Repeat in night
+      mode.
+- [ ] **Reduced motion.** With system animations off, launching the app does not flash the intro
+      splash.

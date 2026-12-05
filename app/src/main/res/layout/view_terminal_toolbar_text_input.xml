@@ -9,6 +9,7 @@
     android:inputType="text"
     android:importantForAutofill="no"
     android:textColor="@android:color/white"
+    android:textColorHint="@color/termux_toolbar_text_hint"
     android:textColorHighlight="@android:color/darker_gray"
     android:paddingTop="0dp"
     android:textCursorDrawable="@null"

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -356,9 +357,8 @@ internal fun ExtraKeysHandle(
 }
 
 /**
- * A small clickable circled bar icon with a spoken label. A plain clickable [Icon] rather than an
- * IconButton, both to stay small enough for the chrome and because Material3's IconButton enforces
- * a 48dp minimum interactive size.
+ * A clickable circled bar icon with a spoken label. A plain clickable [Icon] rather than an
+ * IconButton: the 48dp touch target is explicit, while the glyph keeps its compact size.
  */
 @Composable
 private fun KeysBarIcon(
@@ -368,19 +368,24 @@ private fun KeysBarIcon(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurface,
+    Box(
         modifier = modifier
+            .size(48.dp)
             .clip(CircleShape)
             .clickable {
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 onClick()
             }
-            .padding(4.dp)
             .semantics { contentDescription = label },
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(24.dp),
+        )
+    }
 }
 
 /** Simple observable holder for a value crossing a composition boundary. */

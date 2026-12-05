@@ -22,27 +22,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -67,8 +67,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.ui.keys.QuickActionIcons
 import java.io.File
 
 /**
@@ -345,7 +347,7 @@ private fun PreviewPane(
             // fixed sample, which also exercises the ANSI accents.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "user@termux ~ $ ls",
+                    text = stringResource(R.string.appearance_preview_command),
                     color = Color(colors.foreground),
                     fontFamily = fontFamily,
                     fontSize = textSize,
@@ -353,13 +355,13 @@ private fun PreviewPane(
                 Cursor(style = cursorStyle, color = Color(colors.cursor), fontSize = appearance.fontSize)
             }
             Text(
-                text = "Documents  Downloads  notes.txt",
+                text = stringResource(R.string.appearance_preview_output),
                 color = Color(colors.ansi[4]),
                 fontFamily = fontFamily,
                 fontSize = textSize,
             )
             Text(
-                text = "error: command not found",
+                text = stringResource(R.string.appearance_preview_error),
                 color = Color(colors.ansi[1]),
                 fontFamily = fontFamily,
                 fontSize = textSize,
@@ -372,6 +374,9 @@ private fun PreviewPane(
                     fontFamily = fontFamily,
                     fontSize = textSize,
                     maxLines = 1,
+                    // A single line is all the pane has room for, so mark the truncation instead
+                    // of silently hiding the rest of the session output.
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -462,10 +467,16 @@ private fun AnsiSwatches(colors: TerminalColorSet, onSelect: (Int) -> Unit) {
 }
 
 /**
- * The collapsible 256-colour palette: a 16×16 grid of swatches (0..255). Each cell is just the
- * swatch; the full verbose description of the last-tapped swatch is shown on the line under the
- * header, and the picker dialog repeats it. Tapping a swatch opens the colour picker.
+ * The collapsible 256-colour palette: 48dp swatches (0..255) that wrap to the screen width. Each
+ * cell is just the swatch; the full verbose description of the last-tapped swatch is shown on the
+ * line under the header, and the picker dialog repeats it. Tapping a swatch opens the colour
+ * picker.
+ *
+ * A wrapping [FlowRow] replaces the old fixed 16-column lazy grid: at 16 columns a phone gave
+ * ~18dp cells, below the minimum touch target, and a lazy grid nested in the screen's scroll
+ * competed with it for the vertical gesture.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExtendedPalette(
     colors: TerminalColorSet,
@@ -478,6 +489,7 @@ private fun ExtendedPalette(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clickable(onClick = onToggle)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -488,9 +500,10 @@ private fun ExtendedPalette(
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
         )
-        Text(
-            text = if (expanded) "▾" else "▸",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Icon(
+            imageVector = if (expanded) QuickActionIcons.ChevronDown else QuickActionIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     if (expanded) {
@@ -503,20 +516,17 @@ private fun ExtendedPalette(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(16),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(320.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            items(INDEXED_COLOR_COUNT) { index ->
+            repeat(INDEXED_COLOR_COUNT) { index ->
                 val swatchColor = colors.ansi[index]
                 val description = "${colorLabel(index)} · ${colorToHex(swatchColor)}"
                 Box(
                     modifier = Modifier
-                        .aspectRatio(1f)
+                        .size(48.dp)
                         .clip(RectangleShape)
                         .background(Color(swatchColor))
                         .clickable { onSelect(index) }

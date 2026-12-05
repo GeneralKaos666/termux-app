@@ -23,6 +23,10 @@ class SnippetsState(private val store: SnippetStore) {
     var items: List<Snippet> by mutableStateOf(store.load())
         private set
 
+    /** True when the editor holds edits that [save] has not written yet. */
+    var dirty: Boolean by mutableStateOf(false)
+        private set
+
     /** True when no more rows can be added; the store keeps at most [MAX_SNIPPETS]. */
     val atLimit: Boolean
         get() = items.size >= MAX_SNIPPETS
@@ -37,6 +41,7 @@ class SnippetsState(private val store: SnippetStore) {
         val trimmedCommand = command.trim()
         if (trimmedLabel.isEmpty() || trimmedCommand.isEmpty()) return false
         items = items + Snippet(id = newDraftId(), label = trimmedLabel, command = trimmedCommand)
+        dirty = true
         return true
     }
 
@@ -47,19 +52,24 @@ class SnippetsState(private val store: SnippetStore) {
     fun addBlank(): Boolean {
         if (atLimit) return false
         items = items + Snippet(id = newDraftId(), label = "", command = "")
+        dirty = true
         return true
     }
 
     private fun newDraftId(): String = DRAFT_ID_PREFIX + nextDraftId++
 
     fun update(id: String, label: String, command: String) {
+        if (items.none { it.id == id }) return
         items = items.map { snippet ->
             if (snippet.id == id) snippet.copy(label = label, command = command) else snippet
         }
+        dirty = true
     }
 
     fun remove(id: String) {
+        if (items.none { it.id == id }) return
         items = items.filterNot { it.id == id }
+        dirty = true
     }
 
     /** Moves the row at [from] to [to]; an out-of-range index leaves the list untouched. */
@@ -69,6 +79,7 @@ class SnippetsState(private val store: SnippetStore) {
         val moved = reordered.removeAt(from)
         reordered.add(to, moved)
         items = reordered
+        dirty = true
     }
 
     /** Normalizes and persists the list, returning what was written. */
@@ -78,6 +89,7 @@ class SnippetsState(private val store: SnippetStore) {
             if (snippet.id.startsWith(DRAFT_ID_PREFIX)) snippet.copy(id = "") else snippet
         })
         items = saved
+        dirty = false
         return saved
     }
 }

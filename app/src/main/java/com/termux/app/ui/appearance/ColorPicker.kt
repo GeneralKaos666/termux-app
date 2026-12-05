@@ -6,6 +6,8 @@ import com.termux.app.domain.appearance.parseColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -113,14 +115,41 @@ fun ColorPickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
+            // The square plus three sliders and the hex field outgrow a short landscape dialog;
+            // scrolling keeps Confirm and Cancel reachable.
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 SaturationValueBox(
                     hue = hsv.hue,
                     saturation = hsv.saturation,
                     value = hsv.value,
                     onChange = { saturation, value -> stage(hsv.copy(saturation = saturation, value = value)) },
                 )
-                Spacer(Modifier.height(16.dp))
+                // The square stays the fast path; the two sliders give switch-access and TalkBack
+                // users an adjustable control for the same values.
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.appearance_color_picker_saturation),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Slider(
+                    value = hsv.saturation,
+                    onValueChange = { saturation -> stage(hsv.copy(saturation = saturation)) },
+                    valueRange = 0f..1f,
+                )
+                Text(
+                    text = stringResource(R.string.appearance_color_picker_brightness),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Slider(
+                    value = hsv.value,
+                    onValueChange = { value -> stage(hsv.copy(value = value)) },
+                    valueRange = 0f..1f,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.appearance_color_picker_hue),
+                    style = MaterialTheme.typography.labelMedium,
+                )
                 Slider(
                     value = hsv.hue,
                     onValueChange = { hue -> stage(hsv.copy(hue = hue)) },

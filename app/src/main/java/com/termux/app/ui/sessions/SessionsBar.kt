@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -199,25 +200,30 @@ fun SessionsBar(
                     MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha)
                 },
             )
-            // The extra 2dp of vertical padding grows the bar itself, not the chips, which keep
-            // their own 32dp minimum and stay vertically centred in the taller strip.
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            // The bar is exactly one 48dp touch target tall: the controls carry the minimum size
+            // themselves, so no extra vertical padding is needed.
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The collapse chevron leads the row, before the tabs, the "+" and any empty-bar prompt, so
-        // it never sits at the trailing edge where the scrolled tabs used to run under it.
-        Icon(
-            imageVector = SessionIcons.ChevronUp,
-            contentDescription = collapseLabel,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        // it never sits at the trailing edge where the scrolled tabs used to run under it. The
+        // 24dp glyph sits in a 48dp clickable box so the target meets the Android minimum.
+        Box(
             modifier = Modifier
+                .size(48.dp)
                 .clickable {
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     onCollapse()
-                }
-                .padding(2.dp)
-                .size(24.dp),
-        )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = SessionIcons.ChevronUp,
+                contentDescription = collapseLabel,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+        }
 
         if (sessions.isEmpty()) {
             SessionsBarEmptyState(
@@ -225,6 +231,7 @@ fun SessionsBar(
                 onNewSession = onNewSession,
                 onStarterCommand = onStarterCommand,
                 startSessionLabel = startSessionLabel,
+                modifier = Modifier.weight(1f),
             )
         } else {
             val fadeColor = MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha)
@@ -274,7 +281,7 @@ fun SessionsBar(
                             }
                         },
                     state = listState,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     items(sessions, key = { it.id }) { item ->
@@ -369,25 +376,31 @@ fun SessionsBar(
                 }
             }
 
-            // Plain clickable icons rather than IconButtons: Material3's IconButton enforces a
-            // 48dp minimum interactive size, which alone would keep the bar that tall. Tapping the
-            // "+" opens a menu offering a new tab session or a new floating session.
+            Spacer(Modifier.width(8.dp))
+
+            // A plain clickable icon rather than an IconButton: the 48dp box is explicit here so
+            // the bar height stays exactly one target. Tapping the "+" opens a menu offering a new
+            // tab session or a new floating session; long-press opens the command palette.
             Box {
-                Icon(
-                    imageVector = SessionIcons.Plus,
-                    contentDescription = newSessionLabel,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                Box(
                     modifier = Modifier
+                        .size(48.dp)
                         .combinedClickable(
                             onClick = { newSessionMenuExpanded = true },
                             onLongClick = {
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                 onOpenPalette()
                             },
-                        )
-                        .padding(2.dp)
-                        .size(24.dp),
-                )
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = SessionIcons.Plus,
+                        contentDescription = newSessionLabel,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
 
                 DropdownMenu(
                     expanded = newSessionMenuExpanded,

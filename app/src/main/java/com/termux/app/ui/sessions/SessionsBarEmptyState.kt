@@ -2,9 +2,13 @@ package com.termux.app.ui.sessions
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,10 +33,14 @@ internal fun SessionsBarEmptyState(
     onNewSession: () -> Unit,
     onStarterCommand: (String) -> Unit,
     startSessionLabel: String,
+    modifier: Modifier = Modifier,
 ) {
     Row(
+        // The three starter chips can exceed a narrow screen; scrolling them keeps the trailing
+        // "+" reachable instead of letting the row push it off the edge.
+        modifier = modifier.horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = "$",
@@ -40,28 +48,38 @@ internal fun SessionsBarEmptyState(
             style = MaterialTheme.typography.titleSmall,
         )
         if (starterCommands.isEmpty()) {
-            // A clickable Text rather than a TextButton: the button's 48dp minimum
-            // interactive size would keep the empty bar taller than the populated one.
-            Text(
-                text = stringResource(R.string.action_start_session),
-                color = MaterialTheme.colorScheme.primary,
+            // A clickable Text rather than a TextButton, but still inside a 48dp box so the empty
+            // bar matches the populated bar's touch targets.
+            Box(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clickable(onClick = onNewSession)
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .padding(horizontal = 8.dp)
                     .semantics { contentDescription = startSessionLabel },
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.action_start_session),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         } else {
             starterCommands.forEach { starter ->
-                Text(
-                    text = starterLabel(starter.command),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    style = MaterialTheme.typography.labelMedium,
+                Box(
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.secondaryContainer)
                         .clickable { onStarterCommand(starter.command) }
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = starterLabel(starter.command),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
             }
         }
     }
@@ -75,4 +93,3 @@ internal fun starterLabel(command: String): String = when (command) {
     "ls" -> stringResource(R.string.starter_command_ls)
     else -> command
 }
-

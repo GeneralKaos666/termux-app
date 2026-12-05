@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +44,7 @@ fun FloatingBubble(
     onDrag: (IntOffset) -> Unit,
 ) {
     val (enterScale, enterAlpha) = floatEnterScaleAndAlpha()
+    val openLabel = stringResource(R.string.float_open_terminal)
     TermuxShellTheme {
         Box(
             modifier = Modifier
@@ -54,7 +56,10 @@ fun FloatingBubble(
                 }
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primaryContainer)
-                .semantics {
+                // One merged node: the parent owns the click and the child's icon must not add a
+                // second unlabelled focus stop.
+                .semantics(mergeDescendants = true) {
+                    contentDescription = openLabel
                     role = Role.Button
                     onClick { onTap(); true }
                 }
@@ -71,7 +76,7 @@ fun FloatingBubble(
         ) {
             Icon(
                 imageVector = BubbleIcons.Terminal,
-                contentDescription = stringResource(R.string.float_open_terminal),
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(24.dp),
             )

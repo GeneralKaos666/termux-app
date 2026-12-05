@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,17 +31,21 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.termux.R
 import com.termux.app.domain.palette.PaletteEntry
 
 /**
  * The command palette: a query field and a ranked list of actions, sessions and snippets.
  *
- * Rendered above the shell chrome while [state] is visible. Keyboard-first: Up/Down move the
- * selection, Enter runs it and Escape dismisses, so it is usable with a hardware keyboard and
- * without leaving the terminal.
+ * Rendered as a real dialog while [state] is visible, so accessibility services focus the palette
+ * and cannot reach the terminal or chrome underneath. Keyboard-first: Up/Down move the selection,
+ * Enter runs it and Escape dismisses, so it is usable with a hardware keyboard and without leaving
+ * the terminal.
  */
 @Composable
 fun CommandPalette(
@@ -53,94 +59,109 @@ fun CommandPalette(
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(state.visible) { focusRequester.requestFocus() }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.55f))
-            .clickable(onClick = onDismiss),
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Surface(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(horizontal = 16.dp, vertical = 64.dp)
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            tonalElevation = 6.dp,
-            color = MaterialTheme.colorScheme.surface,
-            // Clicks inside the card must not fall through to the scrim behind it.
-            onClick = {},
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                // A tap outside the card dismisses; the card itself consumes its own clicks.
+                .clickable(onClick = onDismiss),
         ) {
-            Column {
-                TextField(
-                    value = state.query,
-                    onValueChange = state::updateQuery,
-                    placeholder = { Text(stringResource(R.string.palette_hint)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            when (event.key) {
-                                Key.DirectionDown -> {
-                                    state.moveSelection(1)
-                                    true
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .imePadding()
+                    .padding(horizontal = 16.dp, vertical = 64.dp)
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                tonalElevation = 6.dp,
+                color = MaterialTheme.colorScheme.surface,
+                // Clicks inside the card must not fall through to the scrim behind it.
+                onClick = {},
+            ) {
+                Column {
+                    TextField(
+                        value = state.query,
+                        onValueChange = state::updateQuery,
+                        placeholder = { Text(stringResource(R.string.palette_hint)) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when (event.key) {
+                                    Key.DirectionDown -> {
+                                        state.moveSelection(1)
+                                        true
+                                    }
+                                    Key.DirectionUp -> {
+                                        state.moveSelection(-1)
+                                        true
+                                    }
+                                    Key.Enter, Key.NumPadEnter -> {
+                                        state.selected()?.let(onChoose)
+                                        true
+                                    }
+                                    Key.Escape -> {
+                                        onDismiss()
+                                        true
+                                    }
+                                    else -> false
                                 }
-                                Key.DirectionUp -> {
-                                    state.moveSelection(-1)
-                                    true
-                                }
-                                Key.Enter, Key.NumPadEnter -> {
-                                    state.selected()?.let(onChoose)
-                                    true
-                                }
-                                Key.Escape -> {
-                                    onDismiss()
-                                    true
-                                }
-                                else -> false
-                            }
-                        },
-                )
-
-                if (state.filtered.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.palette_no_match),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
+                            },
                     )
-                } else {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
-                        itemsIndexed(state.filtered) { index, entry ->
-                            val selected = index == state.selectedIndex
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(
-                                        if (selected) {
-                                            MaterialTheme.colorScheme.secondaryContainer
-                                        } else {
-                                            Color.Transparent
-                                        }
-                                    )
-                                    .clickable { onChoose(entry) }
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                            ) {
-                                Text(
-                                    text = entry.label,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (entry.hint != null) {
+
+                    if (state.filtered.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.palette_no_match),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    } else {
+                        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                            itemsIndexed(state.filtered) { index, entry ->
+                                val selected = index == state.selectedIndex
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .background(
+                                            if (selected) {
+                                                MaterialTheme.colorScheme.secondaryContainer
+                                            } else {
+                                                Color.Transparent
+                                            }
+                                        )
+                                        .selectable(
+                                            selected = selected,
+                                            role = Role.Button,
+                                            onClick = { onChoose(entry) },
+                                        )
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                ) {
                                     Text(
-                                        text = entry.hint,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        text = entry.label,
+                                        style = MaterialTheme.typography.bodyLarge,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    if (entry.hint != null) {
+                                        Text(
+                                            text = entry.hint,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }

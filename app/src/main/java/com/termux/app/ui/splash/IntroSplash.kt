@@ -1,6 +1,7 @@
 package com.termux.app.ui.splash
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -50,7 +51,8 @@ fun IntroSplash(visible: Boolean, onDone: () -> Unit) {
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(120, easing = ShellEaseOut)),
+        // Reduced motion must not flash the intro in either direction.
+        enter = if (animationsEnabled) fadeIn(tween(120, easing = ShellEaseOut)) else EnterTransition.None,
         exit = fadeOut(tween(if (animationsEnabled) 180 else 0, easing = ShellEaseOut)),
     ) {
         var typedCount by remember { mutableIntStateOf(if (duration == 0) WORD.length else 0) }

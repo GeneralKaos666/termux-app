@@ -311,6 +311,7 @@ class BackupViewModelTest {
         viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
 
         assertEquals("MARKER transfer running", viewModel.state.value.message)
+        assertFalse(viewModel.state.value.messageIsError)
         assertEquals(startsBefore, runner.startCount)
     }
 

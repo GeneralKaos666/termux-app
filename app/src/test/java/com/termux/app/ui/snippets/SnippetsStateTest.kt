@@ -162,4 +162,24 @@ class SnippetsStateTest {
         assertEquals(MAX_SNIPPETS, state.items.size)
         assertEquals(MAX_SNIPPETS, state.save().size)
     }
+
+    @Test
+    fun `an edit marks the editor dirty until save`() {
+        val state = SnippetsState(store)
+        assertFalse(state.dirty)
+
+        state.add("build", "npm run build")
+        assertTrue(state.dirty)
+
+        state.save()
+        assertFalse(state.dirty)
+    }
+
+    @Test
+    fun `editing an unknown row does not mark the editor dirty`() {
+        val state = SnippetsState(store)
+        state.update("missing", "label", "command")
+        state.remove("missing")
+        assertFalse(state.dirty)
+    }
 }

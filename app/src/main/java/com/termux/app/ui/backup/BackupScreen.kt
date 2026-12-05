@@ -1,6 +1,7 @@
 package com.termux.app.ui.backup
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,8 +12,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -22,12 +27,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -39,6 +48,7 @@ import com.termux.app.data.backup.TransferResult
 import com.termux.app.data.backup.TransferState
 import com.termux.app.domain.backup.BackupStatus
 import com.termux.app.domain.backup.formatBytes
+import com.termux.app.ui.sessions.SessionIcons
 
 /** Actions the screen offers; the activity wires them to the view model and the transfer pickers. */
 data class BackupActions(
@@ -89,7 +99,13 @@ fun BackupScreen(
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
+                    color = if (state.messageIsError) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    // Announce a new message as it appears; the screen is otherwise silent.
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
@@ -127,6 +143,7 @@ fun BackupScreen(
         }
 
         item {
+            var overflowExpanded by remember { mutableStateOf(false) }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -135,19 +152,40 @@ fun BackupScreen(
                 Text(
                     text = stringResource(R.string.backup_list_header),
                     style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
                 )
-                Row {
-                    TextButton(
-                        onClick = { actions.onPrune(state.status?.keep ?: 5) },
-                        enabled = enabled && state.entries.isNotEmpty(),
+                TextButton(onClick = actions.onRetry, enabled = enabled) {
+                    Text(stringResource(R.string.backup_refresh_action))
+                }
+                // Prune and import are secondary; an overflow menu keeps the header on one line
+                // at large font sizes and in long translations.
+                Box {
+                    IconButton(onClick = { overflowExpanded = true }) {
+                        Icon(
+                            imageVector = SessionIcons.MoreVert,
+                            contentDescription = stringResource(R.string.backup_more_actions),
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = overflowExpanded,
+                        onDismissRequest = { overflowExpanded = false },
                     ) {
-                        Text(stringResource(R.string.backup_prune_action))
-                    }
-                    TextButton(onClick = actions.onImport, enabled = enabled) {
-                        Text(stringResource(R.string.backup_import_action))
-                    }
-                    TextButton(onClick = actions.onRetry, enabled = enabled) {
-                        Text(stringResource(R.string.backup_refresh_action))
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.backup_prune_action)) },
+                            enabled = enabled && state.entries.isNotEmpty(),
+                            onClick = {
+                                overflowExpanded = false
+                                actions.onPrune(state.status?.keep ?: 5)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.backup_import_action)) },
+                            enabled = enabled,
+                            onClick = {
+                                overflowExpanded = false
+                                actions.onImport()
+                            },
+                        )
                     }
                 }
             }
@@ -238,14 +276,10 @@ private fun RestoreDialog(
         title = { Text(stringResource(R.string.backup_restore_dialog_title, entry.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(buildString {
-                    append(entry.createdAt)
-                    append(" · ")
-                    append(formatBytes(entry.sizeBytes))
-                    append(" · ")
-                    append(entry.packages)
-                    append(" packages")
-                })
+                Text(
+                    text = entry.createdAt + " · " + formatBytes(entry.sizeBytes) + " · " +
+                        pluralStringResource(R.plurals.backup_packages_value, entry.packages, entry.packages),
+                )
                 Text(stringResource(R.string.backup_restore_targets))
                 SwitchRow(
                     text = stringResource(R.string.backup_restore_safety),
@@ -402,6 +436,8 @@ private fun RunningCard(state: BackupUiState, onCancel: () -> Unit) {
             Text(
                 text = stringResource(R.string.backup_phase_running, phase),
                 style = MaterialTheme.typography.bodyMedium,
+                // Each phase change is progress worth announcing, not just a visual update.
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -556,18 +592,53 @@ private fun EntryCard(entry: BackupEntry, enabled: Boolean, actions: BackupActio
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             HorizontalDivider()
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            var overflowExpanded by remember { mutableStateOf(false) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 TextButton(onClick = { actions.onRestore(entry) }, enabled = enabled) {
                     Text(stringResource(R.string.backup_restore_action))
                 }
-                TextButton(onClick = { actions.onVerify(entry) }, enabled = enabled) {
-                    Text(stringResource(R.string.backup_verify_action))
-                }
-                TextButton(onClick = { actions.onExport(entry) }, enabled = enabled) {
-                    Text(stringResource(R.string.backup_export_action))
-                }
-                TextButton(onClick = { actions.onDelete(entry) }, enabled = enabled) {
-                    Text(stringResource(R.string.backup_delete_action))
+                // Verify, export and delete do not fit beside Restore on a narrow screen; they
+                // move into an overflow menu so the row cannot squeeze or clip.
+                Box {
+                    IconButton(onClick = { overflowExpanded = true }, enabled = enabled) {
+                        Icon(
+                            imageVector = SessionIcons.MoreVert,
+                            contentDescription = stringResource(R.string.backup_entry_actions, entry.name),
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = overflowExpanded,
+                        onDismissRequest = { overflowExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.backup_verify_action)) },
+                            enabled = enabled,
+                            onClick = {
+                                overflowExpanded = false
+                                actions.onVerify(entry)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.backup_export_action)) },
+                            enabled = enabled,
+                            onClick = {
+                                overflowExpanded = false
+                                actions.onExport(entry)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.backup_delete_action)) },
+                            enabled = enabled,
+                            onClick = {
+                                overflowExpanded = false
+                                actions.onDelete(entry)
+                            },
+                        )
+                    }
                 }
             }
         }

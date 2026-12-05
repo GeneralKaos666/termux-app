@@ -26,6 +26,7 @@ class SnippetsActivity : ComponentActivity() {
                         state.save()
                         finish()
                     },
+                    onDiscard = { finish() },
                 )
             }
         }

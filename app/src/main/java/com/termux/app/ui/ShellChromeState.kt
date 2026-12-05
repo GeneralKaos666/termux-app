@@ -11,14 +11,16 @@ import androidx.compose.runtime.setValue
 class ShellChromeState {
 
     /**
-     * Transparency percentage of the chrome bars, 0-100: 0 is fully opaque (the historical look),
-     * 100 fully transparent. The bars fade over the full-screen terminal background.
+     * Transparency percentage of the chrome bars, 0-[MAX_TRANSPARENCY_PERCENT]: 0 is fully opaque
+     * (the historical look), [MAX_TRANSPARENCY_PERCENT] the most transparent the bars may get. The
+     * bars fade over the full-screen terminal background; past [MAX_TRANSPARENCY_PERCENT] the bar
+     * labels lose their contrast against a light or busy background picture.
      */
     var barTransparencyPercent by mutableStateOf(DEFAULT_TRANSPARENCY_PERCENT)
         private set
 
     fun update(barTransparencyPercent: Int) {
-        this.barTransparencyPercent = barTransparencyPercent.coerceIn(0, 100)
+        this.barTransparencyPercent = barTransparencyPercent.coerceIn(0, MAX_TRANSPARENCY_PERCENT)
     }
 
     /**
@@ -80,14 +82,21 @@ class ShellChromeState {
     companion object {
         const val DEFAULT_TRANSPARENCY_PERCENT = 30
 
+        /**
+         * Highest transparency the chrome accepts. Above this the bar background becomes too thin
+         * to keep the labels readable over a light or busy wallpaper, so the stored preference is
+         * clamped rather than allowed to make the chrome illegible.
+         */
+        const val MAX_TRANSPARENCY_PERCENT = 70
+
         /** How long the visual bell tints the chrome, in milliseconds. */
         const val BELL_FLASH_MILLIS = 250L
     }
 }
 
 /**
- * Maps a chrome transparency percentage (0-100) to the background alpha used by the bars:
- * 0% keeps the background fully opaque, 100% makes it fully transparent.
+ * Maps a chrome transparency percentage to the background alpha used by the bars: 0% keeps the
+ * background fully opaque, [ShellChromeState.MAX_TRANSPARENCY_PERCENT] leaves it at 30% opacity.
  */
 fun chromeBackgroundAlpha(transparencyPercent: Int): Float =
-    1f - transparencyPercent.coerceIn(0, 100) / 100f
+    1f - transparencyPercent.coerceIn(0, ShellChromeState.MAX_TRANSPARENCY_PERCENT) / 100f

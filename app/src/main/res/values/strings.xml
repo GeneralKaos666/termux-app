@@ -36,7 +36,13 @@
     <string name="first_run_welcome_title">Welcome to &TERMUX_APP_NAME;</string>
     <string name="first_run_install_body">&TERMUX_APP_NAME; needs to download and install its base packages before you can start a session. This is a one-time download of about 180 MB and requires an internet connection.</string>
     <string name="first_run_install_action">Install packages</string>
+    <string name="first_run_install_retry">Try again</string>
+    <string name="first_run_install_skip">Skip for now</string>
+    <string name="first_run_install_failed">The packages could not be installed. Check your connection and try again, or skip to open a failsafe session.</string>
     <string name="first_run_installing">Installing packages…</string>
+    <string name="first_run_log_fetching">fetching bootstrap packages…</string>
+    <string name="first_run_log_unpacking">unpacking bootstrap packages…</string>
+    <string name="first_run_log_ready">shell ready</string>
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; can only be run as the primary user.
         \nBootstrap binaries compiled for &TERMUX_APP_NAME; have hardcoded $PREFIX path and cannot be installed
         under any path other than:\n%1$s.</string>
@@ -60,6 +66,7 @@
     <string name="session_state_running">Running</string>
     <string name="session_state_exited">Exited</string>
     <string name="session_state_exited_error">Exited with error</string>
+    <string name="session_unseen_output">New output</string>
 
     <string name="title_rename_session">Set session name</string>
     <string name="action_rename_session_confirm">Set</string>
@@ -122,6 +129,13 @@
     <string name="appearance_section_font">Font</string>
     <string name="appearance_section_extended">256-colour palette</string>
     <string name="appearance_extended_hint">Tap a swatch to edit it</string>
+    <string name="appearance_group_dark">Dark</string>
+    <string name="appearance_group_light">Light</string>
+    <string name="appearance_low_contrast">Low contrast</string>
+    <string name="appearance_low_contrast_description">%1$s, low contrast against its background</string>
+    <string name="appearance_preview_command">user@termux ~ $ ls</string>
+    <string name="appearance_preview_output">Documents  Downloads  notes.txt</string>
+    <string name="appearance_preview_error">error: command not found</string>
 
     <string name="appearance_color_background">Background</string>
     <string name="appearance_color_foreground">Foreground</string>
@@ -129,6 +143,9 @@
     <string name="appearance_color_ansi">ANSI colour %1$d, %2$s</string>
 
     <string name="appearance_color_picker_hex">Hex</string>
+    <string name="appearance_color_picker_hue">Hue</string>
+    <string name="appearance_color_picker_saturation">Saturation</string>
+    <string name="appearance_color_picker_brightness">Brightness</string>
 
     <string name="appearance_cursor_blink">Blinking</string>
     <string name="appearance_cursor_style_default">Default</string>
@@ -175,7 +192,16 @@
     <string name="float_collapse">Collapse</string>
     <string name="float_keyboard">Keyboard</string>
     <string name="float_close">Close</string>
+    <string name="float_close_title">Close the floating terminal?</string>
+    <string name="float_close_message">The floating session and its running command will end.</string>
+    <string name="float_close_cancel">Keep open</string>
     <string name="float_resize">Resize</string>
+    <string name="float_resize_grow">Make larger</string>
+    <string name="float_resize_shrink">Make smaller</string>
+    <string name="float_move_up">Move up</string>
+    <string name="float_move_down">Move down</string>
+    <string name="float_move_left">Move left</string>
+    <string name="float_move_right">Move right</string>
     <string name="float_overlay_permission_explainer">Grant \"Display over other apps\" permission to show the floating terminal.</string>
 
 
@@ -275,7 +301,7 @@
             <!-- Bars Category -->
             <string name="termux_display_bars_header">Bars</string>
             <string name="termux_display_interface_transparency_title">Interface transparency</string>
-            <string name="termux_display_interface_transparency_summary">Fade the session tabs and extra-keys bar over the terminal background. 0% is fully opaque.</string>
+            <string name="termux_display_interface_transparency_summary">Fade the session tabs and extra-keys bar over the terminal background. 0% is fully opaque; the maximum keeps the bar labels readable.</string>
 
 
         <!-- Keyboard Preferences -->
@@ -411,6 +437,8 @@
     <string name="snippets_command">Command</string>
     <string name="snippets_delete">Delete snippet</string>
     <string name="snippets_empty">No snippets yet. Add one to get a quick chip above the keys.</string>
+    <string name="snippets_discard_title">Discard snippet changes?</string>
+    <string name="snippets_discard_message">You have unsaved snippet changes.</string>
     <string name="first_run_next_steps">After the install, try:</string>
     <string name="termux_display_snippets_title">Snippets</string>
     <string name="termux_display_snippets_summary">Save commands and insert them from the key bar</string>
@@ -460,6 +488,8 @@
     <string name="backup_reinstall_action">Reinstall script</string>
     <string name="backup_grant_storage_action">Grant storage access</string>
     <string name="backup_refresh_action">Refresh</string>
+    <string name="backup_more_actions">More backup actions</string>
+    <string name="backup_entry_actions">More actions for %1$s</string>
     <string name="backup_kind_safety">Safety</string>
     <string name="backup_kind_backup">Backup</string>
     <string name="backup_unknown_value">unknown</string>

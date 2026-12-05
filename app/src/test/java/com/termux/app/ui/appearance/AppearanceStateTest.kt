@@ -260,7 +260,7 @@ class AppearanceStateTest {
     @Test
     fun `groups split dark and light`() {
         val groups = groupPresets(listOf(ColorSchemes.SOLARIZED_DARK, ColorSchemes.SOLARIZED_LIGHT))
-        assertEquals(listOf("Dark", "Light"), groups.map { it.name })
+        assertEquals(listOf(false, true), groups.map { it.light })
         assertEquals(listOf(ColorSchemes.SOLARIZED_DARK), groups[0].presets)
         assertEquals(listOf(ColorSchemes.SOLARIZED_LIGHT), groups[1].presets)
     }

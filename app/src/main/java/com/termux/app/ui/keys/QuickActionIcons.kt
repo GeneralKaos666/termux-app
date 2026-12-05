@@ -23,6 +23,12 @@ object QuickActionIcons {
         "M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6 1.41 1.41z",
     )
 
+    /** The Material "chevron_right" glyph used by a collapsed disclosure row. */
+    val ChevronRight: ImageVector = materialIcon(
+        "ChevronRight",
+        "M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z",
+    )
+
     /** The Material "arrow_back" glyph used to leave the writing page for the first key grid. */
     val ArrowBack: ImageVector = materialIcon(
         "ArrowBack",
