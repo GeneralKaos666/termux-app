@@ -17,7 +17,7 @@ buildscript {
             // current, non-vulnerable versions.
             force "com.google.guava:guava:33.8.0-jre"
             force "commons-io:commons-io:2.22.0"
-            force "org.bitbucket.b_c:jose4j:0.9.6"
+            force "org.bitbucket.b_c:jose4j:0.9.7"
             force "org.jdom:jdom2:2.0.6.1"
             force "org.apache.commons:commons-compress:1.28.0"
             force "io.opentelemetry:opentelemetry-api:1.67.0"
@@ -49,7 +49,7 @@ allprojects {
                 if (details.requested.group == "io.netty") details.useVersion("4.1.137.Final")
                 if (details.requested.group == "org.bouncycastle") details.useVersion("1.86")
             }
-            force "org.bitbucket.b_c:jose4j:0.9.6"
+            force "org.bitbucket.b_c:jose4j:0.9.7"
             force "org.jdom:jdom2:2.0.6.1"
             force "org.apache.commons:commons-compress:1.28.0"
             force "io.opentelemetry:opentelemetry-api:1.67.0"
