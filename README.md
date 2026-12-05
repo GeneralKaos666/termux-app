@@ -63,8 +63,7 @@ where the tip of `master` is always built:
    and download an APK from it. Artifact downloads require you to be logged into a GitHub account.
 2. Pick the variant that matches your device: `apt-android-7` for Android 7 and above,
    `apt-android-5` for devices that need the older package bootstrap. Both APKs require Android
-   6.0 (minSdk 23). Inside a variant, grab the `universal` APK, or the smaller one for your
-   architecture (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`).
+   7.0 (minSdk 24) and are built for `arm64-v8a` only; grab the `universal` APK from the variant.
 3. Uninstall every Termux app and plugin already on the device before installing. The app
    keeps the `com.termux` shared user ID, so its APKs must carry the same signature as
    everything else that runs under that ID. F-Droid, Play and upstream GitHub builds use

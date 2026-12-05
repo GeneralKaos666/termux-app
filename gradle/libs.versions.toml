@@ -7,7 +7,7 @@ hiddenapibypass = "6.2"
 junit = "4.13.2"
 markwon = "4.6.2"
 material = "1.14.0"
-robolectric = "4.17"
+robolectric = "4.18.1"
 termuxAmLibrary = "v2.0.0"
 window = "1.5.1"
 
