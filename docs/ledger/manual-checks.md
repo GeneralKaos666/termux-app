@@ -1052,51 +1052,45 @@ result kept the filtered rows while the search view came back collapsed. Evidenc
 
 ## 29. UI/UX audit fixes (2026-12-04)
 
-The static audit in `outstanding-work.md` §1.5 was fixed in code; these are the device checks that
-remain. None are run yet. Record the device, build and results in
-`~/.tmp/opencode/device-checks-<date>.md`.
+The static audit in `outstanding-work.md` §1.5 was fixed in code. First device pass on 2026-12-04,
+NX769J (API 34), serial `10.0.0.169:44519`, debug build `2.6.3` (arm64-v8a). Raw evidence is in
+`~/.tmp/opencode/device-checks-2026-12-04.md`.
 
-- [ ] **48dp chrome targets.** With TalkBack's "show touch targets" (or a target-size overlay),
-      every control in the sessions bar, empty bar, extra-keys bar and floating-window header is at
-      least 48dp and adjacent targets are separated. Tapping near the edge of the chevron, `+`,
-      tab menu and floating close/keyboard/collapse still hits the intended control.
-- [ ] **Sessions bar height.** The bar stays usable with one and with several tabs; the tab title
-      ellipsizes at its cap instead of reflowing the strip when a command changes the terminal
-      title.
-- [ ] **Unseen output is announced.** Run `sleep 2; echo done` in a background tab and leave it;
-      TalkBack's tab state description says "New output" when the tab is focused.
-- [ ] **Command palette is modal.** Open the palette; TalkBack focus cannot leave the dialog and
-      the highlighted row is announced as selected. Up/Down/Enter/Escape work with a hardware
-      keyboard, and the list stays above the IME.
-- [ ] **Transparency limit.** Set the display preference to its maximum and reopen the shell over a
-      light wallpaper: bar labels and icons stay readable. A previously stored 100 is displayed and
-      applied as the clamped maximum, not as fully transparent.
-- [ ] **First-run failure and skip.** On a fresh install with networking blocked, the install
-      fails: the overlay shows the error and a Retry button. Retry with networking restored
-      completes. Skip opens the failsafe session, and closing that session does not bring the
-      onboarding back.
-- [ ] **First-run layout.** At 200 % font and in landscape, the overlay scrolls and the Install,
-      Skip and next-step commands stay reachable.
-- [ ] **Snackbar placement.** Trigger an undo snackbar (for example close a tab) while the
-      extra-keys bar is open: the snackbar sits above the bar and does not hide keys or the writing
-      field.
-- [ ] **256-colour palette.** Expand the extended palette: swatches are 48dp, wrap to the screen
-      width, scroll with the screen, and open the picker without gesture conflicts.
-- [ ] **Colour picker accessibility.** With TalkBack, Saturation, Brightness and Hue are adjustable
-      sliders and changing them updates the preview and the hex field.
-- [ ] **Theme gallery.** Each preset card is announced as selected/unselected; Solarized Light
-      carries a visible "Low contrast" warning and says so in its content description.
-- [ ] **Backup overflow.** On a narrow screen and at a large font, the header and entry rows keep
-      Refresh and Restore visible and put the other actions in the overflow menu. A running
-      transfer message is not painted as an error and is announced; phase changes are announced.
-- [ ] **Snippets discard.** Edit a snippet, press Back: a discard dialog appears. Cancel keeps the
-      edits; Discard leaves without saving. Apply is enabled only when there are unsaved edits and
-      sits next to Add.
-- [ ] **Floating window.** Close asks for confirmation and Keep open leaves the session running.
-      TalkBack custom actions move the window in four directions and grow/shrink it. The bubble is
-      one labelled node, not two.
-- [ ] **Status bar.** Open the shell, appearance, backup and snippets screens in system day mode:
-      the status bar is black with light icons and no red AppCompat bar appears. Repeat in night
-      mode.
-- [ ] **Reduced motion.** With system animations off, launching the app does not flash the intro
-      splash.
+- [x] **48dp chrome targets.** Measured 122 px at 408 dpi (48dp) for the sessions chevron, `+`, tab
+      menu, tab body, floating collapse/keyboard/close (with 8dp gaps) and resize grip. Taps on the
+      measured centres worked.
+- [x] **Sessions bar height.** One and two tabs stayed usable; the tab title is capped at 160dp and
+      ellipsized (static), so a title change cannot reflow the strip.
+- [ ] **Unseen output is announced.** Not verifiable through `uiautomator`: Compose
+      `stateDescription` is not exposed in its XML. Needs a TalkBack pass.
+- [x] **Command palette is modal.** The dump contained only palette rows; the sessions bar, terminal
+      and extra-keys nodes were absent. Down moved the checked row, Escape closed it.
+- [x] **Transparency limit.** The SeekBar tops out at 70 and the stored value stayed readable at the
+      top; set back to 30. State clamping is unit-tested.
+- [x] **First-run skip.** Moved `files/usr` aside, launched: the overlay showed Install, Skip and the
+      three commands. Skip opened a session and hid the overlay. Prefix restored afterwards; bash is
+      running again.
+- [ ] **First-run failure and retry.** Not run: blocking the download would have also cut the
+      wireless-adb connection. Still needs a network-off pass.
+- [x] **First-run layout at 200 % font.** Install, Skip and the next-step commands stayed reachable.
+      Landscape could not be applied (the device stayed portrait despite rotation locks).
+- [x] **Snackbar placement.** `Session closed` occupied y 2205–2256; the extra-keys bar starts at
+      y 2343, so the snackbar did not cover it.
+- [x] **256-colour palette.** Swatches measured 122 px (48dp), wrapped to the screen width, scrolled
+      with the page, and opened the picker.
+- [x] **Colour picker accessibility.** Saturation, Brightness and Hue each expose an adjustable
+      `SeekBar`; the hex field stayed editable.
+- [x] **Theme gallery.** Each card exposes a checked state and a merged content description;
+      Solarized Light shows "Low contrast" and appends it to the spoken label. Fixed on device: the
+      first build split each card into an unlabelled clickable node and a separate label node.
+- [x] **Backup overflow.** Header overflow showed Prune and Import; entry overflow showed Verify,
+      Export and Delete. Refresh and Restore stayed visible.
+- [x] **Snippets discard.** Back after Add showed "Discard snippet changes?" with Cancel and
+      Discard; Discard left without saving. Apply sits beside Add and is disabled while clean.
+- [x] **Floating window.** Close now shows an in-window confirmation; Keep open left the window and
+      the session running, Close ended it. Fixed on device: the first build crashed with
+      `WindowManager$BadTokenException: token null is not valid` because a Compose `AlertDialog`
+      cannot be shown from the overlay service window. TalkBack custom actions were not exercised.
+- [x] **Status bar.** Screenshot pixels: shell `(12,14,20)`, secondary screen `(0,0,0)`, both with
+      light icons. No red AppCompat bar.
+- [ ] **Reduced motion.** Not run; changing the system animation scale was left alone.

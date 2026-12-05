@@ -214,7 +214,8 @@ grew to 48dp targets, the command palette became a real dialog, transparency is 
 guard unsaved edits, theme cards expose selection and a low-contrast warning, the colour
 picker has labelled saturation/brightness/hue sliders, the floating window confirms close
 and exposes move/resize accessibility actions, the snackbar sits above the extra-keys bar,
-and display strings moved to `strings.xml`. Device checks are in
+and display strings moved to `strings.xml`. The app and terminal-emulator now build for
+`arm64-v8a` only, so the other bootstrap downloads are gone. Device checks are in
 `docs/ledger/manual-checks.md` §29. RTL and translations remain out of scope while
 `android:supportsRtl="false"` and no `values-*` locales exist; the terminal key grids are
 physical LTR layouts, so enabling RTL without a translation and a device pass would be a

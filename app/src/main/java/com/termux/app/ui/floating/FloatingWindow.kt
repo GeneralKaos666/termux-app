@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,9 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -84,7 +86,7 @@ fun FloatingWindow(
     var confirmClose by remember { mutableStateOf(false) }
 
     TermuxShellTheme {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -96,28 +98,72 @@ fun FloatingWindow(
                 .background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, MaterialTheme.colorScheme.outline, WindowShape),
         ) {
-            FloatingWindowHeader(
-                onDrag = onDrag,
-                onDragEnd = onDragEnd,
-                onCollapse = onCollapse,
-                onToggleKeyboard = onToggleKeyboard,
-                // Closing ends the floating session, so ask first: the close glyph sits next to
-                // the keyboard and collapse actions.
-                onClose = { confirmClose = true },
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-            ) {
-                AndroidView(factory = { terminalView }, modifier = Modifier.fillMaxSize())
-
-                ResizeHandle(
-                    onResize = onResize,
-                    onResizeEnd = onResizeEnd,
-                    modifier = Modifier.align(Alignment.BottomEnd),
+            Column(modifier = Modifier.fillMaxSize()) {
+                FloatingWindowHeader(
+                    onDrag = onDrag,
+                    onDragEnd = onDragEnd,
+                    onCollapse = onCollapse,
+                    onToggleKeyboard = onToggleKeyboard,
+                    // Closing ends the floating session, so ask first: the close glyph sits next to
+                    // the keyboard and collapse actions.
+                    onClose = { confirmClose = true },
                 )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) {
+                    AndroidView(factory = { terminalView }, modifier = Modifier.fillMaxSize())
+
+                    ResizeHandle(
+                        onResize = onResize,
+                        onResizeEnd = onResizeEnd,
+                        modifier = Modifier.align(Alignment.BottomEnd),
+                    )
+                }
+            }
+
+            if (confirmClose) {
+                // An in-window panel, not an AlertDialog: the floating terminal lives in an overlay
+                // service window, and a Dialog built from that context fails with BadTokenException
+                // ("token null is not valid"). This overlay stays inside the existing window.
+                Surface(
+                    modifier = Modifier.matchParentSize(),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.float_close_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.float_close_message),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { confirmClose = false }) {
+                                Text(stringResource(R.string.float_close_cancel))
+                            }
+                            TextButton(onClick = {
+                                confirmClose = false
+                                onClose()
+                            }) {
+                                Text(stringResource(R.string.float_close))
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -131,29 +177,6 @@ fun FloatingWindow(
         (hostView as? ViewGroup)?.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
     }
 
-    if (confirmClose) {
-        // The dialog is a separate window, so it needs the shell theme of its own to stay dark.
-        TermuxShellTheme {
-            AlertDialog(
-                onDismissRequest = { confirmClose = false },
-                title = { Text(stringResource(R.string.float_close_title)) },
-                text = { Text(stringResource(R.string.float_close_message)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        confirmClose = false
-                        onClose()
-                    }) {
-                        Text(stringResource(R.string.float_close))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirmClose = false }) {
-                        Text(stringResource(R.string.float_close_cancel))
-                    }
-                },
-            )
-        }
-    }
 }
 
 /** The window header: a drag handle and the collapse/keyboard/close actions. */

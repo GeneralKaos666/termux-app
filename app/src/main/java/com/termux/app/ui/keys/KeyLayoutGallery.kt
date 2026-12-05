@@ -2,6 +2,7 @@ package com.termux.app.ui.keys
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,12 +80,18 @@ private fun KeyLayoutCard(
     selected: Boolean,
     onUse: () -> Unit,
 ) {
+    val inUse = stringResource(R.string.key_gallery_in_use)
     Card(
         modifier = Modifier
             .sizeIn(minWidth = 136.dp, maxWidth = 160.dp)
             // One action per card: the whole card applies the preset and exposes the selection,
             // instead of a second "Use" button duplicating the same click.
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onUse),
+            .clickable(onClick = onUse)
+            .semantics {
+                contentDescription = if (selected) "$title, $inUse" else title
+                this.selected = selected
+                role = Role.RadioButton
+            },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
