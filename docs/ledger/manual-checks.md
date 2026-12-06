@@ -57,6 +57,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-44 | Color parity: 16/256/truecolor, OSC set/reset, theme reload | **passed 2026-12-05** on NX769J (pixel-sampled; theme reload cleared active OSC 4/10 overrides) | §30 below |
 | D-45 | Static sixel and kitty images render, z-order, scroll/resize alignment | **passed 2026-12-05** on NX769J (sixel, kitty, z-order, transcript, IME resize; pixel-sampled) | §31 below |
 | D-46 | Find-in-terminal: query, highlights, next/prev, regex error, close | **passed 2026-12-05** on NX769J for the UI rows; the wrapped/scrollback row is unit-tested only (dialog covered the match on device) | §32 below |
+| D-47 | Selection copy: wrapped join, no trailing padding, transcript block, last column | **open** | §33 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1152,3 +1153,11 @@ Evidence: `~/.tmp/opencode/device-checks-2026-12-05.md`, screenshots `d46-01` to
 - [x] **Wrapped and scrollback match.** Covered by `SearchTest.findsTextInScrollbackAtItsAbsoluteRow`,
       `wrappedMatchSpansTwoRows`, and `SearchScrollTest` (target math and clamping). A device pass
       was attempted; the dialog covered the scrolled match, so this row is unit-tested only.
+
+## 33. D-47 — selection copy (2026-12-05)
+
+- [ ] **Wrapped token.** Type a token longer than the row, select it across the soft wrap, copy, and
+      paste elsewhere: no newline inside the token.
+- [ ] **No padding.** Select a short line and paste: no trailing spaces.
+- [ ] **Transcript block.** Scroll into history, select several rows, copy: hard newlines remain,
+      the first and last selected columns are included, no blank-line padding at the end.

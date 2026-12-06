@@ -578,6 +578,11 @@ accepted these gaps:
   once per changed output chunk, and a reload always notifies once; `reloadColorScheme()` clears engine overrides through the public parser when
   the theme reloads. Covered by `ColorParityTest` and `TerminalRendererColorTest`; device check D-44
   passed 2026-12-05 on NX769J.
+- **Selection copy — done 2026-12-05.** `getSelectedText` is inclusive again, trims trailing
+  spaces, joins soft-wrapped rows, keeps hard newlines, handles wide glyphs, clamps to the
+  transcript, and the `joinBackLines`/`joinFullLines` overloads plus the transcript helpers are
+  restored. Covered by `SelectionCopyTest`; device D-47 is open because touch selection cannot be
+  scripted from adb.
 - **Search — done 2026-12-05.** Facade `search`/`validateSearchRegex`, view highlight layer with
   absolute-row mapping, and a dialog-based find bar (query, counter, Aa/.*/W, next/previous wrap,
   regex error, palette entry). Covered by `SearchTest`, `SearchHighlightsTest`,
