@@ -1,0 +1,164 @@
+package com.termux.terminal
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.nio.charset.StandardCharsets
+
+/**
+ * Behavior tests for the facade over JohNan's engine. They pin the contract `:terminal-view` and
+ * `:app` rely on: cursor style from the client and DECSCUSR, scroll counters that count rows (not
+ * write chunks), row-level dirty tracking, SGR mouse releases, link registry bound, and the
+ * bottom-anchored row resize.
+ */
+class JohNanFacadeBehaviorTest {
+
+    private class StubClient(var cursorStyle: Int? = null) : TerminalSessionClient {
+        override fun onTextChanged(changedSession: TerminalSession) {}
+        override fun onTitleChanged(changedSession: TerminalSession) {}
+        override fun onSessionFinished(finishedSession: TerminalSession) {}
+        override fun onCopyTextToClipboard(session: TerminalSession, text: String) {}
+        override fun onBell(session: TerminalSession) {}
+        override fun onColorsChanged(session: TerminalSession) {}
+        override fun getTerminalCursorStyle(): Int? = cursorStyle
+        override fun logError(tag: String, message: String) {}
+        override fun logWarn(tag: String, message: String) {}
+        override fun logInfo(tag: String, message: String) {}
+        override fun logDebug(tag: String, message: String) {}
+        override fun logVerbose(tag: String, message: String) {}
+        override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) {}
+        override fun logStackTrace(tag: String, e: Exception) {}
+    }
+
+    private fun newEmulator(
+        columns: Int = 20,
+        rows: Int = 6,
+        transcriptRows: Int = 100,
+        client: TerminalSessionClient? = null,
+        output: TerminalOutput = FakeTerminalOutput(),
+    ) = TerminalEmulator(output, columns, rows, 10, 20, transcriptRows, client)
+
+    private fun TerminalEmulator.feed(text: String) {
+        val bytes = text.toByteArray(StandardCharsets.UTF_8)
+        append(bytes, bytes.size)
+    }
+
+    @Test
+    fun clientCursorPreferenceIsAppliedAndCanBeReloaded() {
+        val client = StubClient(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE)
+        val emu = newEmulator(client = client)
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE, emu.cursorStyle)
+
+        client.cursorStyle = TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR
+        emu.setCursorStyle()
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, emu.cursorStyle)
+    }
+
+    @Test
+    fun decscusrShapeOverridesTheClientPreferenceOnce() {
+        val client = StubClient(TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK)
+        val emu = newEmulator(client = client)
+
+        emu.feed("\u001B[6 q")
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, emu.cursorStyle)
+
+        // A styling reload re-applies the preference; a later DECSCUSR wins again.
+        emu.setCursorStyle()
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK, emu.cursorStyle)
+        emu.feed("\u001B[4 q")
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE, emu.cursorStyle)
+    }
+
+    @Test
+    fun outputChunksDoNotCountAsScrolls() {
+        val emu = newEmulator(columns = 10, rows = 4)
+
+        emu.feed("abc")
+        assertEquals(0, emu.scrollCounter)
+        assertEquals(0L, emu.changeCounter)
+
+        emu.feed("\r\ndef")
+        assertEquals(0, emu.scrollCounter)
+
+        emu.feed("\r\n\r\n\r\n")
+        assertTrue("rows that leave the screen must count as a scroll", emu.scrollCounter > 0)
+        assertTrue("a scroll must force a full repaint", emu.changeCounter > 0)
+    }
+
+    @Test
+    fun dirtyRowsFollowContentNotWriteChunks() {
+        val emu = newEmulator(columns = 10, rows = 3)
+        emu.feed("abc")
+
+        assertTrue("an untracked row is reported dirty", emu.screen.isRowDirty(0))
+        assertTrue("an untracked row is reported dirty", emu.screen.isRowDirty(1))
+        emu.screen.clearDirtyState()
+        assertFalse(emu.screen.isRowDirty(0))
+        assertFalse(emu.screen.isRowDirty(1))
+
+        emu.feed("d")
+        assertTrue("the written row is dirty", emu.screen.isRowDirty(0))
+        assertFalse("the untouched row stays clean", emu.screen.isRowDirty(1))
+    }
+
+    @Test
+    fun sgrMouseReleaseKeepsTheButtonIdentity() {
+        val output = FakeTerminalOutput()
+        val emu = newEmulator(output = output)
+        emu.feed("\u001B[?1000h\u001B[?1006h")
+        output.written.setLength(0)
+
+        val rightButton = 2
+        emu.sendMouseEvent(rightButton, 3, 4, true)
+        emu.sendMouseEvent(rightButton, 3, 4, false)
+
+        assertEquals("\u001B[<2;3;4M\u001B[<2;3;4m", output.written.toString())
+    }
+
+    @Test
+    fun linkRegistryStaysBounded() {
+        val emu = newEmulator(columns = 4, rows = 2)
+        emu.screen.maxLinkIds = 2
+        emu.feed(link("https://a.example", "a") + link("https://b.example", "b"))
+
+        assertTrue(emu.screen.getLinkIdAt(0, 0) != 0)
+        val secondId = emu.screen.getLinkIdAt(0, 1)
+        assertTrue(secondId != 0)
+
+        emu.feed("\u001B[1;1H" + link("https://c.example", "c"))
+        val thirdId = emu.screen.getLinkIdAt(0, 0)
+        assertNull("the overflowing registry is dropped", emu.screen.getLink(secondId))
+        assertEquals("https://c.example", emu.screen.getLink(thirdId))
+    }
+
+    @Test
+    fun shrinkAndGrowKeepTheBottomRowsVisible() {
+        val emu = newEmulator(columns = 10, rows = 4)
+        emu.feed("one\r\ntwo\r\nthree\r\nfour")
+
+        emu.resize(10, 2, 10, 20)
+        assertEquals("the rows that left the screen stay in the transcript", 2, emu.screen.activeTranscriptRows)
+        assertEquals("three", rowText(emu, 0))
+        assertEquals("four", rowText(emu, 1))
+
+        emu.resize(10, 4, 10, 20)
+        assertEquals("growing pulls the transcript back onto the screen", 0, emu.screen.activeTranscriptRows)
+        assertEquals("one", rowText(emu, 0))
+        assertEquals("four", rowText(emu, 3))
+    }
+
+    @Test
+    fun selectionReturnsVisibleText() {
+        val emu = newEmulator(columns = 10, rows = 2)
+        emu.feed("abc")
+        assertEquals("abc", emu.screen.getSelectedText(0, 0, 3, 0))
+    }
+
+    private fun rowText(emu: TerminalEmulator, row: Int): String =
+        String(emu.screen.snapshotRow(row).text).trim()
+
+    private fun link(url: String, text: String): String =
+        "\u001B]8;;$url\u001B\\$text\u001B]8;;\u001B\\"
+}

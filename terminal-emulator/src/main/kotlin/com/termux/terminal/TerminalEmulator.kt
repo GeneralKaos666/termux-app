@@ -1,7 +1,9 @@
 package com.termux.terminal
 
+import com.johnan.terminal.core.CursorShape
 import com.johnan.terminal.core.MouseTrackingMode
 import com.johnan.terminal.core.TerminalConfig
+import com.johnan.terminal.core.TerminalScreenState
 import com.johnan.terminal.core.TerminalEmulator as JohNanEmulator
 
 /**
@@ -37,7 +39,7 @@ class TerminalEmulator(
         )
     }
 
-    val johNan: JohNanEmulator = JohNanEmulator(
+    internal val johNan: JohNanEmulator = JohNanEmulator(
         config = TerminalConfig(
             initialRows = rows,
             initialCols = columns,
@@ -55,7 +57,32 @@ class TerminalEmulator(
         },
     )
 
+    private val maxScrollbackRows: Int = transcriptRows ?: DEFAULT_TERMINAL_TRANSCRIPT_ROWS
+    private val pasteEscapeRegex = Regex("(\u001B|[\\u0080-\\u009F])")
+    private val pasteNewlineRegex = Regex("\r?\n")
+
+    /**
+     * [reanchorRows] reflects into `ScreenBuffer` fields that terminal-core 1.2.x does not expose.
+     * A different engine version may have moved them, so only 1.2.x uses the re-anchor; anything
+     * else keeps JohNan's top-anchored resize instead of mutating a layout it does not understand.
+     */
+    private val reflectionReanchorSupported: Boolean by lazy {
+        val supported = JohNanEmulator.TERMINAL_VERSION.startsWith("1.2.")
+        if (!supported) {
+            client?.logWarn(
+                "TerminalEmulator",
+                "terminal-core ${JohNanEmulator.TERMINAL_VERSION} is not 1.2.x; " +
+                    "bottom-anchored row resize disabled until reanchorRows is re-verified",
+            )
+        }
+        supported
+    }
+
     private var mCursorStyle: Int = DEFAULT_TERMINAL_CURSOR_STYLE
+    // Stored as the facade int, not CursorShape: an external-enum property on this class crashes
+    // lint's Kotlin analysis (KaBasePropertyGetterSymbolPointer pointer already disposed).
+    private var lastEngineCursorShape: Int? = null
+    private var lastScrollbackVersion: Long = 0
     private var autoScrollDisabled: Boolean = false
     private var cursorBlinkStateValue: Boolean = true
     private var topRowValue: Int = 0
@@ -65,6 +92,8 @@ class TerminalEmulator(
 
     init {
         johNan.setCellDimensionsPx(cellWidthPixels, cellHeightPixels)
+        lastScrollbackVersion = johNan.getScreenBuffer().scrollbackVersion
+        setCursorStyle()
     }
 
     @JvmField
@@ -80,6 +109,11 @@ class TerminalEmulator(
 
     val cursorStyle: Int get() = mCursorStyle
 
+    /** Re-applies the cursor style configured by the session client. */
+    fun setCursorStyle() {
+        setCursorStyle(client?.getTerminalCursorStyle())
+    }
+
     fun setCursorStyle(style: Int?) {
         if (style == null || !TERMINAL_CURSOR_STYLES_LIST.contains(style)) {
             mCursorStyle = DEFAULT_TERMINAL_CURSOR_STYLE
@@ -88,24 +122,54 @@ class TerminalEmulator(
         }
     }
 
+    /** Mirrors a DECSCUSR shape into the style the renderer draws. */
+    private fun syncEngineCursorStyle(shape: CursorShape, overridden: Boolean) {
+        val style = when (shape) {
+            CursorShape.BLOCK -> TERMINAL_CURSOR_STYLE_BLOCK
+            CursorShape.UNDERLINE -> TERMINAL_CURSOR_STYLE_UNDERLINE
+            CursorShape.BEAM -> TERMINAL_CURSOR_STYLE_BAR
+        }
+        if (!overridden || style == lastEngineCursorShape) return
+        lastEngineCursorShape = style
+        mCursorStyle = style
+    }
+
     // screen property already provides getScreen() JVM accessor.
 
     fun append(buffer: ByteArray, length: Int) {
         johNan.processOutputSync(buffer, length)
-        syncColors()
-        changeCounter++
-        scrollCounterValue++
+        val state = johNan.screenState.value
+        syncEngineCursorStyle(state.cursorShape, state.cursorShapeOverridden)
+        syncColors(state)
+        syncScrollCounters()
+    }
+
+    /**
+     * A chunk written to the PTY is not a scroll. JohNan bumps `scrollbackVersion` once per line that
+     * leaves the screen, so only that delta moves [scrollCounter]; a counter jump forces a full repaint.
+     */
+    private fun syncScrollCounters() {
+        val version = johNan.getScreenBuffer().scrollbackVersion
+        val scrolled = version - lastScrollbackVersion
+        lastScrollbackVersion = version
+        if (scrolled > 0) {
+            scrollCounterValue += scrolled.toInt()
+            changeCounter++
+        }
     }
 
     fun reset() {
         johNan.resetSync()
         mColors.reset()
+        mCursorStyle = DEFAULT_TERMINAL_CURSOR_STYLE
+        lastEngineCursorShape = null
+        setCursorStyle()
+        lastScrollbackVersion = johNan.getScreenBuffer().scrollbackVersion
         changeCounter++
     }
 
-    private fun syncColors() {
+    private fun syncColors(state: TerminalScreenState) {
         // Mirror JohNan dynamic palette/fg/bg/cursor overrides into TerminalColors.
-        val state = johNan.screenState.value
         var changed = false
         val fg = state.dynamicForegroundRgb
         if (fg != null) {
@@ -164,6 +228,9 @@ class TerminalEmulator(
         }
         // Closing the soft keyboard should leave the live screen visible at the bottom.
         if (rows > oldRows) topRowValue = 0
+        // Resize may reshuffle the transcript; never count that as output scrolling.
+        lastScrollbackVersion = screen.scrollbackVersion
+        changeCounter++
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -189,6 +256,7 @@ class TerminalEmulator(
         newRows: Int,
         oldCursorRow: Int,
     ) {
+        if (!reflectionReanchorSupported) return
         try {
             val bufferField = screen.javaClass.getDeclaredField("buffer").apply { isAccessible = true }
             @Suppress("UNCHECKED_CAST")
@@ -200,17 +268,18 @@ class TerminalEmulator(
                 val maxField = screen.javaClass.getDeclaredField("maxScrollback").apply { isAccessible = true }
                 maxField.getInt(screen)
             } catch (_: Throwable) {
-                1000
+                maxScrollbackRows
             }
 
             if (newRows < oldRows) {
                 val delta = oldRows - newRows
                 // Push the rows that leave the top of the screen into the transcript.
-                for (i in 0 until delta) {
-                    val row = oldBuffer.getOrNull(i) ?: continue
-                    if (maxScrollback <= 0) continue
-                    if (scrollback.size >= maxScrollback) scrollback.removeFirst()
-                    scrollback.addLast(row)
+                if (maxScrollback > 0) {
+                    for (i in 0 until delta) {
+                        val row = oldBuffer.getOrNull(i) ?: continue
+                        if (scrollback.size >= maxScrollback) scrollback.removeFirst()
+                        scrollback.addLast(row)
+                    }
                 }
                 // Keep the bottom of the old screen, which is where the cursor lives.
                 for (i in 0 until newRows) {
@@ -254,6 +323,7 @@ class TerminalEmulator(
 
     fun updateTerminalSessionClient(client: TerminalSessionClient?) {
         this.client = client
+        setCursorStyle()
     }
 
     val isMouseTrackingActive: Boolean
@@ -293,8 +363,8 @@ class TerminalEmulator(
     }
 
     fun paste(text: String) {
-        var t = text.replace(Regex("(\u001B|[\\u0080-\\u009F])"), "")
-        t = t.replace(Regex("\r?\n"), "\r")
+        var t = text.replace(pasteEscapeRegex, "")
+        t = t.replace(pasteNewlineRegex, "\r")
         val bracketed = johNan.screenState.value.bracketedPasteModeEnabled
         if (bracketed) {
             val b0 = "\u001B[200~".toByteArray()
@@ -318,9 +388,10 @@ class TerminalEmulator(
             return
         }
         if (state.sgrMouseModeEnabled) {
-            val code = if (!pressed && mouseButton != MOUSE_LEFT_BUTTON_MOVED) 0 else mouseButton
-            val suffix = if (pressed || mouseButton == MOUSE_LEFT_BUTTON_MOVED) 'M' else 'm'
-            val msg = "\u001B[<${code};${col};${r}${suffix}"
+            // The button identity must survive the release: a terminal that opens a context menu on
+            // right-button release reads the button number, not the fact that it was released.
+            val suffix = if (pressed) 'M' else 'm'
+            val msg = "\u001B[<${mouseButton};${col};${r}${suffix}"
             val b = msg.toByteArray()
             session.write(b, 0, b.size)
         } else {
@@ -329,10 +400,6 @@ class TerminalEmulator(
             val data = byteArrayOf(27, 91, 77, (32 + btn).toByte(), (32 + col).toByte(), (32 + r).toByte())
             session.write(data, 0, data.size)
         }
-    }
-
-    fun setCursorStyle() {
-        // no-op; style stored in mCursorStyle
     }
 
     fun getCellWidthPixels(): Int = cellWidthPixels

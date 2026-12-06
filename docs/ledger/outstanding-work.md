@@ -547,6 +547,31 @@ no-op. No code change was needed. Two follow-ups, neither a defect in this repo:
 
 ---
 
+### 2.6 JohNan engine integration — Phase 1 remainder
+
+The in-house VT engine was replaced by `io.github.johnan:terminal-core-android:1.2.0` behind the
+compatibility facade (`docs/specs/2026-12-05-johnan-terminal-engine-integration-design.md`). Phase 1
+accepted these gaps:
+
+- **Graphics are read-only stubs.** `TerminalBuffer.getSixelBitmap` / `getSixelRect` return `null`
+  and the facade exposes no image placements, so sixel and kitty images render as nothing while
+  `TerminalRenderer` still asks for them. Sixel parity is Phase 2, Compose renderer Phase 3. No
+  crash, but a visible capability regression for graphics users.
+- **Test surface.** The engine conformance suites were deleted with the old internals (58 → 29 test
+  files). The facade now has behavior tests for cursor style, scroll counters, row dirtiness, SGR
+  mouse encoding, link-registry bound and bottom-anchored resize
+  (`JohNanFacadeBehaviorTest`); sequence-level conformance (scroll regions, DECSET matrix, kitty and
+  sixel payloads) is delegated to the upstream engine and has no local gate. Port a suite before
+  touching facade behavior that those tests used to pin.
+- **Resize depends on engine internals.** Row-only (soft-keyboard) resize re-anchors the screen by
+  reflecting into `ScreenBuffer.buffer`, `scrollback`, `maxScrollback` and `scrollbackVersion`.
+  Reflection failure is swallowed and falls back to JohNan's top-anchored layout. Any
+  `terminal-core` upgrade needs `JohNanFacadeBehaviorTest.shrinkAndGrowKeepTheBottomRowsVisible` to
+  pass; a silent fallback looks like a prompt jumping to the top of the screen.
+- **Device verification is open.** Plan Task 7 (`docs/plans/2026-12-05-johnan-terminal-engine-
+  integration.md`) still has to be run on the test device: launch, colors, cursor style, keyboard
+  resize, scrollback and selection.
+
 ## 3. Code and test gaps
 
 ### 3.1 Code gaps

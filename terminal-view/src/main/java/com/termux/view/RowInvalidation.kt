@@ -131,14 +131,12 @@ object RowInvalidation {
      * changing.
      *
      * @param screen The buffer to read, or `null` (meaning "nothing dirty").
-     * @param topRow The external row shown at the top of the viewport; negative reads the transcript. It
-     *               must not be older than the oldest transcript row (the caller clamps `mTopRow` to
-     *               `-getActiveTranscriptRows()` before building the flags), because
-     *               [com.termux.terminal.TerminalBuffer.isRowDirty] throws past that bound.
+     * @param topRow The external row shown at the top of the viewport; negative reads the transcript.
+     *               The caller clamps `mTopRow` to `-getActiveTranscriptRows()` before building the
+     *               flags; rows outside the transcript and screen read as blank.
      * @param rows   The number of visible rows. Anything `<= 0` means an empty viewport.
      * @return An array of `rows` viewport-relative flags, or an empty array when `screen` is
      *         `null` or `rows <= 0` ([decide] tolerates a short, even empty, array).
-     * @throws IllegalArgumentException if `topRow` is older than the oldest transcript row.
      */
     @JvmStatic
     fun dirtyByIndex(screen: TerminalBuffer?, topRow: Int, rows: Int): BooleanArray {

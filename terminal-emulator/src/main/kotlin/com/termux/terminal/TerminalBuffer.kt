@@ -14,6 +14,11 @@ import com.johnan.terminal.core.UnderlineStyle as JohNanUnderlineStyle
  */
 class TerminalBuffer(val emulator: TerminalEmulator) {
 
+    companion object {
+        /** Same cap the old in-house buffer applied before dropping its link registry. */
+        const val LINK_IDS_MAX = 4096
+    }
+
     class RowSnapshot(
         @JvmField val text: CharArray,
         @JvmField val styles: LongArray,
@@ -27,9 +32,26 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
 
     val changeCounter: Long get() = emulator.changeCounter.toLong()
 
-    fun clearDirtyState() {}
+    /**
+     * Fingerprint of each visible row at the last draw. [isRowDirty] compares the live row against it,
+     * which is what lets `RowInvalidation` repaint only the text band that changed. The view calls
+     * [clearDirtyState] once a frame has been drawn, so a cursor-only frame keeps the fingerprints.
+     */
+    private val rowFingerprints = HashMap<Int, Long>()
 
-    fun isRowDirty(row: Int): Boolean = false
+    fun clearDirtyState() {
+        // Re-prime the rows this frame covered instead of dropping them: an empty map would make the
+        // next update report every row clean and skip the repaint of a row that changes afterwards.
+        for (row in rowFingerprints.keys.toList()) {
+            rowFingerprints[row] = rowFingerprint(row)
+        }
+    }
+
+    fun isRowDirty(row: Int): Boolean {
+        val fingerprint = rowFingerprint(row)
+        val previous = rowFingerprints.put(row, fingerprint)
+        return previous == null || previous != fingerprint
+    }
 
     fun getTranscriptTextWithoutJoinedLines(): String = transcriptText.trim()
 
@@ -65,10 +87,18 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     private val urlToId = mutableMapOf<String, Int>()
     private var nextLinkId = 1
 
+    /** Bounds the registry like the old engine did; links are re-registered lazily on the next snapshot. */
+    internal var maxLinkIds: Int = LINK_IDS_MAX
+
     @Synchronized
     private fun idForUrl(url: String?): Int {
         if (url == null) return 0
         urlToId[url]?.let { return it }
+        if (urlToId.size >= maxLinkIds) {
+            linkUrls.clear()
+            urlToId.clear()
+            nextLinkId = 1
+        }
         val id = nextLinkId++
         urlToId[url] = id
         linkUrls[id] = url
@@ -154,6 +184,31 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
             }
         }
         return RowSnapshot(text, styles, linkIds, underlineColors, spaceUsed)
+    }
+
+    /**
+     * Hashes the same cell data [snapshotRow] exposes to the renderer, so a change in glyph, style,
+     * link or underline colour invalidates the row and nothing else does.
+     */
+    private fun rowFingerprint(externalRow: Int): Long {
+        val state = emulator.johNan.screenState.value
+        val row = rowAt(state, externalRow)
+        val cols = state.cols.coerceAtLeast(1)
+        var hash = 1125899906842597L
+        var spaceUsed = 0
+        if (row != null) {
+            val limit = minOf(cols, row.size)
+            for (c in 0 until limit) {
+                val cell = row[c]
+                if (cell.isWideSpacer) continue
+                hash = hash * 31 + cell.char.code
+                hash = hash * 31 + encodeStyle(cell)
+                hash = hash * 31 + colorToInt(cell.underlineColor, false)
+                hash = hash * 31 + (cell.hyperlinkUrl?.hashCode() ?: 0)
+                spaceUsed = c + 1
+            }
+        }
+        return hash * 31 + spaceUsed
     }
 
     private fun colorToInt(tc: TerminalColor, isBg: Boolean): Int {

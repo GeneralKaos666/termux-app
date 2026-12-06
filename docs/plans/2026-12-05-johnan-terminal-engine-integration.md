@@ -1,6 +1,6 @@
 # JohNan Terminal Engine Integration Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Replace the in-house VT engine in `:terminal-emulator` with `io.github.johnan:terminal-core-android:1.2.0` behind a compatibility facade, keeping PTY, renderer, and public API stable.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- `targetSdkVersion=28`, `minSdkVersion=28`, `compileSdkVersion=37` (minor 1), `ndkVersion=29.0.14206865` — unchanged.
+- `targetSdkVersion=28`, `minSdkVersion=28`, `compileSdkVersion=37` (minor 1), `ndkVersion=30.0.16248370` — unchanged.
 - Package identity `com.termux` and `TermuxConstants` unchanged.
 - All commits GPG-signed (`-S`); verify with `git verify-commit HEAD`.
 - Conventional Commits capitalized types: `Added`, `Changed`, `Fixed`, etc.
@@ -37,19 +37,19 @@
 
 **Interfaces:** none.
 
-- [ ] **Step 1: Change `enableKotlin = false` to `enableKotlin = true`**
+- [x] **Step 1: Change `enableKotlin = false` to `enableKotlin = true`**
 
-- [ ] **Step 2: Add dependency on JohNan core**
+- [x] **Step 2: Add dependency on JohNan core**
 
 In `terminal-emulator/build.gradle` dependencies block, add:
 `implementation "io.github.johnan:terminal-core-android:1.2.0"`
 
-- [ ] **Step 3: Verify resolution**
+- [x] **Step 3: Verify resolution**
 
 Run: `./gradlew :terminal-emulator:dependencies --configuration debugRuntimeClasspath | grep johnan`
 Expected: terminal-core-android 1.2.0 listed.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 `git commit -S -m "Changed(terminal): Enable Kotlin and add JohNan terminal-core dependency"`
 
@@ -66,7 +66,7 @@ Expected: terminal-core-android 1.2.0 listed.
 - Consumes: `TerminalOutput` (session), `TerminalSessionClient`.
 - Produces: `TerminalEmulator(session, columns, rows, cellWidthPixels, cellHeightPixels, transcriptRows, client)` constructor; `append(buffer, length)`; `resize(columns, rows, cellWidth, cellHeight)`; `getTitle(): String?`; `cursorRow`, `cursorCol: Int` (properties); `mColumns`, `mRows: Int`; `isAlternateBufferActive: Boolean`; `screen: TerminalBuffer`; `mColors: TerminalColors`; `processOutputSync` internal.
 
-- [ ] **Step 1: Write failing smoke test**
+- [x] **Step 1: Write failing smoke test**
 
 ```kotlin
 class JohNanFacadeSmokeTest {
@@ -81,12 +81,12 @@ class JohNanFacadeSmokeTest {
 }
 ```
 
-- [ ] **Step 2: Run test, verify FAIL (class missing)**
+- [x] **Step 2: Run test, verify FAIL (class missing)**
 
 Run: `./gradlew :terminal-emulator:test --tests "com.termux.terminal.JohNanFacadeSmokeTest"`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement facade**
+- [x] **Step 3: Implement facade**
 
 Constructor creates JohNan `TerminalEmulator(TerminalConfig(initialRows=rows, initialCols=columns, maxScrollback=transcriptRows), onOsc52WriteRequested = { text, onConfirm -> session.write(text); onConfirm() }, logCallback = null, onTerminalResponse = { text -> session.write(text.toByteArray()) })`. Note: TerminalOutput.write takes byte[]; convert.
 
@@ -94,9 +94,9 @@ Store `cellWidthPixels`, `cellHeightPixels`, call `setCellDimensionsPx`. `append
 
 Need `FakeTerminalOutput` for tests: a minimal `TerminalOutput` subclass. Add to test sources.
 
-- [ ] **Step 4: Run test, verify PASS**
+- [x] **Step 4: Run test, verify PASS**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 `git commit -S -m "Added(terminal): Add JohNan-backed TerminalEmulator facade"`
 
@@ -111,13 +111,13 @@ Need `FakeTerminalOutput` for tests: a minimal `TerminalOutput` subclass. Add to
 **Interfaces:**
 - Produces: `TerminalColors` with `mCurrentColors: IntArray` (size 256+), `changeCounter: Int`, `reset()`.
 
-- [ ] **Step 1: Write failing color test** (assert reset populates mCurrentColors[0..15] with default ANSI).
+- [x] **Step 1: Write failing color test** (assert reset populates mCurrentColors[0..15] with default ANSI).
 
-- [ ] **Step 2: Implement**: keep old TerminalColors structure but `reset()` populates from a default palette (unchanged behavior). JohNan dynamic overrides applied via a `applyDynamic(index, rgb)` method. For Phase 1, mirror Termux palette as-is (no JohNan coupling) to avoid color regressions; wire JohNan dynamic colors in Phase 2.
+- [x] **Step 2: Implement**: keep old TerminalColors structure but `reset()` populates from a default palette (unchanged behavior). JohNan dynamic overrides applied via a `applyDynamic(index, rgb)` method. For Phase 1, mirror Termux palette as-is (no JohNan coupling) to avoid color regressions; wire JohNan dynamic colors in Phase 2.
 
-- [ ] **Step 3: Run tests PASS.**
+- [x] **Step 3: Run tests PASS.**
 
-- [ ] **Step 4: Commit.**
+- [x] **Step 4: Commit.**
 
 ---
 
@@ -130,13 +130,13 @@ Need `FakeTerminalOutput` for tests: a minimal `TerminalOutput` subclass. Add to
 **Interfaces:**
 - Produces: `TerminalBuffer` with `activeRows`, `activeTranscriptRows: Int`, `getSelectedText(x1,y1,x2,y2): String`, `getLink(row,col): String?`, `getLinkIdAt(row,col): Int`, `changeCounter: Int`, `clearDirtyState()`, `transcriptText: String`, `getSixelBitmap(style): Bitmap?` (returns null in Phase 1), `getSixelRect(style): Rect?` (returns null).
 
-- [ ] **Step 1: Write failing test** for activeRows/getSelectedText.
+- [x] **Step 1: Write failing test** for activeRows/getSelectedText.
 
-- [ ] **Step 2: Implement adapter** reading from `emulator.screenState.value`. Need reference to facade; constructor takes `TerminalEmulator` (facade). `activeRows = screenState.terminalRows`, `activeTranscriptRows = screenState.scrollback.size`. `getSelectedText` iterates cells. `changeCounter` delegates to facade's local counter bumped in `append`.
+- [x] **Step 2: Implement adapter** reading from `emulator.screenState.value`. Need reference to facade; constructor takes `TerminalEmulator` (facade). `activeRows = screenState.terminalRows`, `activeTranscriptRows = screenState.scrollback.size`. `getSelectedText` iterates cells. `changeCounter` delegates to facade's local counter bumped in `append`.
 
-- [ ] **Step 3: Run tests PASS.**
+- [x] **Step 3: Run tests PASS.**
 
-- [ ] **Step 4: Commit.**
+- [x] **Step 4: Commit.**
 
 ---
 
@@ -147,16 +147,16 @@ Need `FakeTerminalOutput` for tests: a minimal `TerminalOutput` subclass. Add to
 
 **Interfaces:** none new.
 
-- [ ] **Step 1: Build module to find compile errors** from facade API mismatches.
+- [x] **Step 1: Build module to find compile errors** from facade API mismatches.
 
 Run: `./gradlew :terminal-emulator:compileKotlin`
 Expected: errors listing missing methods; fix iteratively.
 
-- [ ] **Step 2: Fix mismatches** (add any missing facade methods discovered: `updateTerminalSessionClient`, `getScreen`, etc.).
+- [x] **Step 2: Fix mismatches** (add any missing facade methods discovered: `updateTerminalSessionClient`, `getScreen`, etc.).
 
-- [ ] **Step 3: Run `./gradlew :terminal-emulator:test`** — expect old tests to fail; that's Task 6.
+- [x] **Step 3: Run `./gradlew :terminal-emulator:test`** — expect old tests to fail; that's Task 6.
 
-- [ ] **Step 4: Commit.**
+- [x] **Step 4: Commit.**
 
 ---
 
@@ -168,13 +168,13 @@ Expected: errors listing missing methods; fix iteratively.
 
 **Interfaces:** none.
 
-- [ ] **Step 1: Remove tests that won't compile** (TerminalEmulator-specific internals). Keep a backup list in commit message.
+- [x] **Step 1: Remove tests that won't compile** (TerminalEmulator-specific internals). Keep a backup list in commit message.
 
-- [ ] **Step 2: Add `JohNanEscapeSmokeTest`** processing CSI color, cursor move, clear screen, assert cursor position.
+- [x] **Step 2: Add `JohNanEscapeSmokeTest`** processing CSI color, cursor move, clear screen, assert cursor position.
 
-- [ ] **Step 3: Run `./gradlew :terminal-emulator:test`** Expected: PASS.
+- [x] **Step 3: Run `./gradlew :terminal-emulator:test`** Expected: PASS.
 
-- [ ] **Step 4: Commit.**
+- [x] **Step 4: Commit.**
 
 ---
 
@@ -183,17 +183,17 @@ Expected: errors listing missing methods; fix iteratively.
 **Files:**
 - Modify: none expected; verify.
 
-- [ ] **Step 1: `./gradlew :app:compileDebugKotlin`** — fix any API mismatches.
+- [x] **Step 1: `./gradlew :app:compileDebugKotlin`** — fix any API mismatches.
 
-- [ ] **Step 2: `./gradlew :app:testDebugUnitTest`** — fix.
+- [x] **Step 2: `./gradlew :app:testDebugUnitTest`** — fix.
 
-- [ ] **Step 3: Commit any fixes.**
+- [x] **Step 3: Commit any fixes.**
 
 ---
 
 ### Task 7: Device smoke test
 
-**Files:** none (manual).
+**Files:** none (manual). Still open; the facade changes in this plan are verified by unit tests only.
 
 - [ ] **Step 1: Build debug APK** `./gradlew assembleDebug`.
 
