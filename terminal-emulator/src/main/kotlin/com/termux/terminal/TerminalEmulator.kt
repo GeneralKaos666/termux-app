@@ -145,16 +145,108 @@ class TerminalEmulator(
 
     fun resize(columns: Int, rows: Int, cellWidthPixels: Int, cellHeightPixels: Int) {
         val oldRows = mRows
+        val oldColumns = mColumns
+        val oldCursorRow = cursorRow
+        val screen = johNan.getScreenBuffer()
+        // Only the row-only path (soft keyboard) is re-anchored. A column change is a reflow and
+        // belongs to JohNan's own resize logic.
+        val oldBuffer = if (!screen.isUsingAlternateScreen() && rows != oldRows && columns == oldColumns) {
+            captureBuffer(screen)
+        } else {
+            null
+        }
         this.cellWidthPixels = cellWidthPixels
         this.cellHeightPixels = cellHeightPixels
         johNan.resizeSync(rows, columns)
         johNan.setCellDimensionsPx(cellWidthPixels, cellHeightPixels)
-        // Closing the soft keyboard reveals rows that were previously scrolled off. Snap back to
-        // the live screen instead of keeping the old transcript offset, which would otherwise stay
-        // valid because the scrollback list does not shrink the way the old engine's active
-        // transcript count did.
-        if (rows > oldRows) {
-            topRowValue = 0
+        if (oldBuffer != null && rows != oldRows) {
+            reanchorRows(screen, oldBuffer, oldRows, rows, oldCursorRow)
+        }
+        // Closing the soft keyboard should leave the live screen visible at the bottom.
+        if (rows > oldRows) topRowValue = 0
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun captureBuffer(screen: com.johnan.terminal.core.ScreenBuffer): Array<Any?>? =
+        try {
+            val field = screen.javaClass.getDeclaredField("buffer").apply { isAccessible = true }
+            field.get(screen) as Array<Any?>
+        } catch (_: Throwable) {
+            null
+        }
+
+    /**
+     * JohNan's `ScreenBuffer.resize` is top-anchored: it keeps the top rows and discards or blanks
+     * the rest. The old Termux buffer was bottom-anchored, moving rows between the screen and the
+     * transcript so the prompt stayed at the bottom. Mirror that by moving rows across the
+     * scrollback boundary after the resize. Reflection is contained here because terminal-core
+     * 1.2.x has no public API for this, and the dependency version is pinned.
+     */
+    private fun reanchorRows(
+        screen: com.johnan.terminal.core.ScreenBuffer,
+        oldBuffer: Array<Any?>,
+        oldRows: Int,
+        newRows: Int,
+        oldCursorRow: Int,
+    ) {
+        try {
+            val bufferField = screen.javaClass.getDeclaredField("buffer").apply { isAccessible = true }
+            @Suppress("UNCHECKED_CAST")
+            val buffer = bufferField.get(screen) as Array<Any?>
+            val scrollbackField = screen.javaClass.getDeclaredField("scrollback").apply { isAccessible = true }
+            @Suppress("UNCHECKED_CAST")
+            val scrollback = scrollbackField.get(screen) as ArrayDeque<Any?>
+            val maxScrollback = try {
+                val maxField = screen.javaClass.getDeclaredField("maxScrollback").apply { isAccessible = true }
+                maxField.getInt(screen)
+            } catch (_: Throwable) {
+                1000
+            }
+
+            if (newRows < oldRows) {
+                val delta = oldRows - newRows
+                // Push the rows that leave the top of the screen into the transcript.
+                for (i in 0 until delta) {
+                    val row = oldBuffer.getOrNull(i) ?: continue
+                    if (maxScrollback <= 0) continue
+                    if (scrollback.size >= maxScrollback) scrollback.removeFirst()
+                    scrollback.addLast(row)
+                }
+                // Keep the bottom of the old screen, which is where the cursor lives.
+                for (i in 0 until newRows) {
+                    buffer[i] = oldBuffer.getOrNull(delta + i)
+                }
+                screen.setCursorPosition((oldCursorRow - delta).coerceIn(0, newRows - 1), screen.cursorCol)
+            } else {
+                val delta = newRows - oldRows
+                // The rows appended by resize are blank and can be reused for the revealed top rows.
+                val blanks = ArrayList<Any?>()
+                for (i in oldRows until newRows) blanks.add(buffer[i])
+
+                for (i in newRows - 1 downTo delta) {
+                    buffer[i] = buffer[i - delta]
+                }
+                // Pull the newest transcript rows out in reverse, then place them top-down.
+                val revealed = ArrayList<Any?>()
+                repeat(delta) {
+                    if (scrollback.isNotEmpty()) revealed.add(scrollback.removeLast())
+                }
+                revealed.reverse()
+                for (i in 0 until delta) {
+                    buffer[i] = revealed.getOrNull(i) ?: blanks.getOrNull(i)
+                }
+                screen.setCursorPosition((oldCursorRow + delta).coerceIn(0, newRows - 1), screen.cursorCol)
+            }
+
+            try {
+                val versionField = screen.javaClass.getDeclaredField("scrollbackVersion").apply { isAccessible = true }
+                versionField.setLong(screen, versionField.getLong(screen) + 1)
+            } catch (_: Throwable) {
+            }
+            johNan.snapshotScreenState()
+        } catch (_: Throwable) {
+            // Never let a package-private layout change break resizing; fall back to JohNan's
+            // top-anchored result.
         }
     }
 
