@@ -578,6 +578,10 @@ accepted these gaps:
   once per changed output chunk, and a reload always notifies once; `reloadColorScheme()` clears engine overrides through the public parser when
   the theme reloads. Covered by `ColorParityTest` and `TerminalRendererColorTest`; device check D-44
   passed 2026-12-05 on NX769J.
+- **Kitty animation — done 2026-12-06.** Facade `ImageAnimationInfo` / frame-keyed bitmaps, pure
+  `KittyAnimationClock`, and a per-image due-time ticker in `TerminalView` that invalidates only
+  placement rects and pauses off-screen. Virtual/unicode placeholders and the under-background pass
+  remain. Device D-48 is open (wireless device offline during the run).
 - **Selection copy — done 2026-12-05.** `getSelectedText` is inclusive again, trims trailing
   spaces, joins soft-wrapped rows, keeps hard newlines, handles wide glyphs (including selections that start on a continuation cell), clamps to the
   transcript, and the `joinBackLines`/`joinFullLines` overloads plus the transcript helpers are

@@ -58,6 +58,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-45 | Static sixel and kitty images render, z-order, scroll/resize alignment | **passed 2026-12-05** on NX769J (sixel, kitty, z-order, transcript, IME resize; pixel-sampled) | §31 below |
 | D-46 | Find-in-terminal: query, highlights, next/prev, regex error, close | **passed 2026-12-05** on NX769J for the UI rows; the wrapped/scrollback row is unit-tested only (dialog covered the match on device) | §32 below |
 | D-47 | Selection copy: wrapped join, no trailing padding, transcript block, last column | **open** | §33 below |
+| D-48 | Kitty animation: cycling, finite loop stop, pause/resume, two gaps | **open** (wireless test device offline at run time) | §34 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1168,3 +1169,18 @@ verified headlessly. The copy result needs a manual pass.
       the first and last selected columns are included, no blank-line padding at the end.
 - [ ] **Wide characters.** Long-press selects the whole adjacent CJK/emoji run, and selecting either
       half of a wide glyph copies the glyph once.
+
+## 34. D-48 — kitty animation (2026-12-06)
+
+Automation note: the NX769J wireless connection dropped before this check (only emulator-5554 was
+left, which must not be touched), so the ticker wiring is unverified on hardware.
+
+- [ ] **Three-frame cycle.** Send a red/green/blue 3-frame kitty animation (`a=f,r=2/r=3`,
+      `a=a,s=3,v=1`); the image cycles colors at ~10 fps.
+- [ ] **Finite loop stops.** `v=3` plays two loops and stops on the last frame; it does not wrap
+      again and does not jump to frame 0.
+- [ ] **Pause/resume.** Home then return: animation pauses while hidden and resumes from the shown
+      frame, not from frame 0.
+- [ ] **Two gaps.** Two animations with different `z=` gaps stay independent and smooth.
+- [ ] **Off-screen.** Scroll the animation out and back; it resumes without a full-screen repaint
+      (watch for jank).
