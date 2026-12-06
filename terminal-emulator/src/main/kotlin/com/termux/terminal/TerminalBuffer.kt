@@ -72,20 +72,77 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         }
     }
 
-    fun getSelectedText(x1: Int, y1: Int, x2: Int, y2: Int): String {
+    fun getSelectedText(x1: Int, y1: Int, x2: Int, y2: Int): String =
+        getSelectedText(x1, y1, x2, y2, joinBackLines = true)
+
+    fun getSelectedText(x1: Int, y1: Int, x2: Int, y2: Int, joinBackLines: Boolean): String =
+        getSelectedText(x1, y1, x2, y2, joinBackLines, joinFullLines = false)
+
+    /**
+     * Old-engine copy contract: [x2] is inclusive, trailing spaces are trimmed unless a soft-wrapped
+     * or full-width row must keep its padding, soft wraps join when [joinBackLines], and a full row
+     * joins with the next when [joinFullLines].
+     */
+    fun getSelectedText(
+        x1: Int,
+        y1: Int,
+        x2: Int,
+        y2: Int,
+        joinBackLines: Boolean,
+        joinFullLines: Boolean,
+    ): String {
         val state = emulator.johNan.screenState.value
-        val sb = StringBuilder()
-        for (y in y1..y2) {
-            val row = rowAt(state, y) ?: continue
-            val from = x1.coerceAtLeast(0)
-            val to = minOf(x2, row.size)
-            for (x in from until to) {
-                if (!row[x].isWideSpacer) sb.append(row[x].glyphString())
+        val columns = state.cols.coerceAtLeast(1)
+        val firstRow = maxOf(y1, -state.scrollback.size)
+        val lastRow = minOf(y2, state.rows.size - 1)
+        if (firstRow > lastRow) return ""
+
+        val builder = StringBuilder()
+        for (row in firstRow..lastRow) {
+            val cells = rowAt(state, row) ?: continue
+            val firstCol = if (row == firstRow) x1.coerceIn(0, columns - 1) else 0
+            val lastCol = if (row == lastRow) x2.coerceIn(0, columns - 1) else columns - 1
+
+            var lastNonSpace = -1
+            for (col in firstCol..lastCol) {
+                if (col !in cells.indices) continue
+                val cell = cells[col]
+                if (cell.isWideSpacer) continue
+                if (cell.char != ' ') lastNonSpace = col
             }
-            sb.append('\n')
+
+            val wrapped = isRowWrapped(row)
+            // A wrapped row that the selection takes to the edge keeps its trailing space: that
+            // space is content the terminal wrapped, not padding.
+            val keepToEdge = wrapped && lastCol == columns - 1
+            val endCol = if (keepToEdge) lastCol else lastNonSpace
+            if (endCol >= firstCol) {
+                for (col in firstCol..endCol) {
+                    if (col !in cells.indices) continue
+                    val cell = cells[col]
+                    if (!cell.isWideSpacer) builder.append(cell.glyphString())
+                }
+            }
+
+            val lineFillsWidth = lastNonSpace == lastCol && lastCol == columns - 1
+            val joinsWithNext = row < lastRow &&
+                ((joinBackLines && wrapped) || (joinFullLines && lineFillsWidth))
+            if (row < lastRow && !joinsWithNext) builder.append('\n')
         }
-        while (sb.endsWith("\n")) sb.setLength(sb.length - 1)
-        return sb.toString()
+        // Empty rows at the end of a selection are padding, not content.
+        while (builder.endsWith("\n")) builder.setLength(builder.length - 1)
+        return builder.toString()
+    }
+
+    private fun isRowWrapped(externalRow: Int): Boolean {
+        val state = emulator.johNan.screenState.value
+        val absoluteRow = state.scrollback.size + externalRow
+        val screen = emulator.johNan.getScreenBuffer()
+        return if (absoluteRow < state.scrollback.size) {
+            screen.isScrollbackRowWrapped(absoluteRow)
+        } else {
+            screen.isRowWrapped(absoluteRow - state.scrollback.size)
+        }
     }
 
     private val linkUrls = mutableMapOf<Int, String>()
