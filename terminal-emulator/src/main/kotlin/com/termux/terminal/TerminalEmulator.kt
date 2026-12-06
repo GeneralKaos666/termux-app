@@ -168,43 +168,44 @@ class TerminalEmulator(
         changeCounter++
     }
 
+    /**
+     * Projects engine color state onto [TerminalColors]: an override wins, otherwise the scheme
+     * default applies. Unlike the old incremental mirror, this restores defaults when the engine
+     * drops an override (`OSC 104/110/111/112`), and it is what lets a scheme change reach every
+     * session on its next output chunk.
+     */
     private fun syncColors(state: TerminalScreenState) {
-        // Mirror JohNan dynamic palette/fg/bg/cursor overrides into TerminalColors.
         var changed = false
-        val fg = state.dynamicForegroundRgb
-        if (fg != null) {
-            val c = 0xff000000.toInt() or fg
-            if (mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] != c) {
-                mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] = c
+        for (i in 0 until 256) {
+            val rgb = state.dynamicPaletteOverrides[i]
+            val desired = if (rgb != null) {
+                0xff000000.toInt() or rgb
+            } else {
+                TerminalColors.COLOR_SCHEME.mDefaultColors[i]
+            }
+            if (mColors.mCurrentColors[i] != desired) {
+                mColors.mCurrentColors[i] = desired
                 changed = true
             }
         }
-        val bg = state.dynamicBackgroundRgb
-        if (bg != null) {
-            val c = 0xff000000.toInt() or bg
-            if (mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND] != c) {
-                mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND] = c
-                changed = true
-            }
+        changed = applySpecialColor(state.dynamicForegroundRgb, TextStyle.COLOR_INDEX_FOREGROUND) or changed
+        changed = applySpecialColor(state.dynamicBackgroundRgb, TextStyle.COLOR_INDEX_BACKGROUND) or changed
+        changed = applySpecialColor(state.dynamicCursorRgb, TextStyle.COLOR_INDEX_CURSOR) or changed
+        if (changed) {
+            mColors.bumpChangeCounter()
+            session.onColorsChanged()
         }
-        val cur = state.dynamicCursorRgb
-        if (cur != null) {
-            val c = 0xff000000.toInt() or cur
-            if (mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] != c) {
-                mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] = c
-                changed = true
-            }
+    }
+
+    private fun applySpecialColor(rgb: Int?, index: Int): Boolean {
+        val desired = if (rgb != null) {
+            0xff000000.toInt() or rgb
+        } else {
+            TerminalColors.COLOR_SCHEME.mDefaultColors[index]
         }
-        for ((idx, rgb) in state.dynamicPaletteOverrides) {
-            if (idx in mColors.mCurrentColors.indices) {
-                val c = 0xff000000.toInt() or rgb
-                if (mColors.mCurrentColors[idx] != c) {
-                    mColors.mCurrentColors[idx] = c
-                    changed = true
-                }
-            }
-        }
-        if (changed) mColors.bumpChangeCounter()
+        if (mColors.mCurrentColors[index] == desired) return false
+        mColors.mCurrentColors[index] = desired
+        return true
     }
 
     fun resize(columns: Int, rows: Int, cellWidthPixels: Int, cellHeightPixels: Int) {

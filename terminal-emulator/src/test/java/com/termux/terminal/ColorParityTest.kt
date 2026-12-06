@@ -1,0 +1,186 @@
+package com.termux.terminal
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Before
+import org.junit.Test
+import java.nio.charset.StandardCharsets
+import java.util.Properties
+
+/**
+ * Pins the color contract the old in-house engine had: SGR colors land in `TextStyle` with the
+ * same encoding, OSC overrides reach `TerminalColors`, OSC resets restore the scheme defaults, and
+ * a real palette change reaches `TerminalOutput.onColorsChanged` exactly once per output chunk.
+ */
+class ColorParityTest {
+
+    private class CountingOutput : TerminalOutput() {
+        var colorsChanged = 0
+        override fun write(data: ByteArray, offset: Int, count: Int) {}
+        override fun titleChanged(oldTitle: String?, newTitle: String?) {}
+        override fun onCopyTextToClipboard(text: String?) {}
+        override fun onPasteTextFromClipboard() {}
+        override fun onBell() {}
+        override fun onColorsChanged() {
+            colorsChanged++
+        }
+    }
+
+    private lateinit var output: CountingOutput
+    private lateinit var emulator: TerminalEmulator
+
+    @Before
+    fun setUp() {
+        TerminalColors.COLOR_SCHEME.updateWith(Properties())
+        output = CountingOutput()
+        emulator = TerminalEmulator(output, 20, 6, 10, 20, 100, null)
+    }
+
+    @After
+    fun restoreScheme() {
+        TerminalColors.COLOR_SCHEME.updateWith(Properties())
+    }
+
+    private fun feed(text: String) {
+        val bytes = text.toByteArray(StandardCharsets.UTF_8)
+        emulator.append(bytes, bytes.size)
+    }
+
+    private fun style(): Long = emulator.screen.snapshotRow(0).styles[0]
+
+    @Test
+    fun sgrIndexedForeground() {
+        feed("\u001B[2J\u001B[H\u001B[31mX")
+        assertEquals(1, TextStyle.decodeForeColor(style()))
+        feed("\u001B[2J\u001B[H\u001B[91mX")
+        assertEquals(9, TextStyle.decodeForeColor(style()))
+        feed("\u001B[2J\u001B[H\u001B[39mX")
+        assertEquals(TextStyle.COLOR_INDEX_FOREGROUND, TextStyle.decodeForeColor(style()))
+    }
+
+    @Test
+    fun sgrIndexedBackground() {
+        feed("\u001B[2J\u001B[H\u001B[41mX")
+        assertEquals(1, TextStyle.decodeBackColor(style()))
+        feed("\u001B[2J\u001B[H\u001B[101mX")
+        assertEquals(9, TextStyle.decodeBackColor(style()))
+        feed("\u001B[2J\u001B[H\u001B[49mX")
+        assertEquals(TextStyle.COLOR_INDEX_BACKGROUND, TextStyle.decodeBackColor(style()))
+    }
+
+    @Test
+    fun sgr256Colors() {
+        feed("\u001B[38;5;196mX")
+        assertEquals(196, TextStyle.decodeForeColor(style()))
+        feed("\u001B[2J\u001B[H\u001B[48;5;21mX")
+        assertEquals(21, TextStyle.decodeBackColor(style()))
+    }
+
+    @Test
+    fun sgr24BitColor() {
+        feed("\u001B[38;2;10;20;30mX")
+        assertEquals(0xff0a141e.toInt(), TextStyle.decodeForeColor(style()))
+    }
+
+    @Test
+    fun boldKeepsIndex() {
+        feed("\u001B[1;31mX")
+        val style = style()
+        assertEquals(1, TextStyle.decodeForeColor(style))
+        assertNotEquals(0, TextStyle.decodeEffect(style) and TextStyle.CHARACTER_ATTRIBUTE_BOLD)
+    }
+
+    @Test
+    fun osc4UpdatesPalette() {
+        val before = emulator.mColors.changeCounter
+        feed("\u001B]4;1;#ff0000\u001B\\")
+        assertEquals(0xffff0000.toInt(), emulator.mColors.mCurrentColors[1])
+        assertEquals(1, output.colorsChanged)
+        assertEquals(before + 1, emulator.mColors.changeCounter)
+    }
+
+    @Test
+    fun osc104SingleRestoresOne() {
+        feed("\u001B]4;1;#ff0000\u001B\\")
+        feed("\u001B]104;1\u001B\\")
+        assertEquals(
+            TerminalColors.COLOR_SCHEME.mDefaultColors[1],
+            emulator.mColors.mCurrentColors[1],
+        )
+        assertEquals(2, output.colorsChanged)
+    }
+
+    @Test
+    fun osc104BareRestoresAll() {
+        feed("\u001B]4;1;#ff0000\u001B\\")
+        feed("\u001B]4;2;#00ff00\u001B\\")
+        feed("\u001B]104\u001B\\")
+        for (i in 0 until 256) {
+            assertEquals(
+                "palette index $i must be back to the scheme",
+                TerminalColors.COLOR_SCHEME.mDefaultColors[i],
+                emulator.mColors.mCurrentColors[i],
+            )
+        }
+    }
+
+    @Test
+    fun oscSpecialColorsAndResets() {
+        feed("\u001B]10;rgb:ffff/0000/0000\u001B\\")
+        feed("\u001B]11;rgb:0000/ffff/0000\u001B\\")
+        feed("\u001B]12;rgb:0000/0000/ffff\u001B\\")
+        assertEquals(
+            0xffff0000.toInt(),
+            emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND],
+        )
+        assertEquals(
+            0xff00ff00.toInt(),
+            emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND],
+        )
+        assertEquals(
+            0xff0000ff.toInt(),
+            emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR],
+        )
+
+        feed("\u001B]110\u001B\\")
+        feed("\u001B]111\u001B\\")
+        feed("\u001B]112\u001B\\")
+        assertEquals(
+            TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND],
+            emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND],
+        )
+        assertEquals(
+            TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND],
+            emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND],
+        )
+        assertEquals(
+            TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_CURSOR],
+            emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR],
+        )
+    }
+
+    @Test
+    fun repeatedOverrideNotifiesOnce() {
+        val before = emulator.mColors.changeCounter
+        feed("\u001B]4;1;#ff0000\u001B\\")
+        feed("\u001B]4;1;#ff0000\u001B\\")
+        assertEquals(1, output.colorsChanged)
+        assertEquals(before + 1, emulator.mColors.changeCounter)
+    }
+
+    @Test
+    fun plainOutputDoesNotNotify() {
+        feed("plain")
+        assertEquals(0, output.colorsChanged)
+    }
+
+    @Test
+    fun schemeChangeAppearsOnNextOutput() {
+        TerminalColors.COLOR_SCHEME.updateWith(
+            Properties().apply { setProperty("color1", "#123456") },
+        )
+        feed("x")
+        assertEquals(0xff123456.toInt(), emulator.mColors.mCurrentColors[1])
+    }
+}
