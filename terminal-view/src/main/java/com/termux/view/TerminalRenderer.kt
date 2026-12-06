@@ -13,7 +13,6 @@ import android.os.Build
 import com.termux.terminal.GraphemeClusters
 import com.termux.terminal.TerminalBuffer
 import com.termux.terminal.TerminalEmulator
-import com.termux.terminal.TerminalRow
 import com.termux.terminal.TextStyle
 
 /**
