@@ -48,8 +48,10 @@ class TerminalRenderer(
     /** Scaled image draws; filterBitmap keeps sixel and kitty images smooth when cells are resized. */
     private val mImagePaint = Paint().apply { isFilterBitmap = true }
 
-    /** Highlight set for this frame; drawn over text but under over-text images. */
+    /** Active animation frame per image; empty for static images. */
     private var mAnimationFrames: Map<Int, Int> = emptyMap()
+
+    /** Highlight set for this frame; drawn over text but under over-text images. */
     private var mSearchMatches: List<SearchMatch> = emptyList()
     private var mSearchActiveIndex = -1
     private val mSearchPaint = Paint().apply { color = 0x80FFFF00.toInt() }
@@ -368,7 +370,7 @@ class TerminalRenderer(
                 mFontLineSpacingAndAscent.toFloat(), mFontWidth, mFontLineSpacing.toFloat(),
                 firstRow, lastRowExclusive,
             ) ?: continue
-            val frame = RenderFrames.frameFor(placement.imageId, mAnimationFrames, 0)
+            val frame = RenderFrames.frameFor(placement.imageId, mAnimationFrames, screen.getImageCurrentFrame(placement.imageId))
             val bitmap = screen.getImageBitmap(placement.imageId, frame) ?: continue
             val source = ImageViewport.source(placement, bitmap.width, bitmap.height) ?: continue
             canvas.drawBitmap(

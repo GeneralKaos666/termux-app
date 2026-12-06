@@ -1176,7 +1176,7 @@ Automation note: the NX769J wireless connection dropped before this check (only 
 left, which must not be touched), so the ticker wiring is unverified on hardware.
 
 - [ ] **Three-frame cycle.** Send a red/green/blue 3-frame kitty animation (`a=f,r=2/r=3`,
-      `a=a,s=3,v=1`); the image cycles colors at ~10 fps.
+      `a=a,s=3,v=1`); the image cycles colors at the frame gaps (default 40 ms ≈ 25 fps).
 - [ ] **Finite loop stops.** `v=3` plays two loops and stops on the last frame; it does not wrap
       again and does not jump to frame 0.
 - [ ] **Pause/resume.** Home then return: animation pauses while hidden and resumes from the shown

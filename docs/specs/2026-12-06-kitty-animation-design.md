@@ -51,8 +51,8 @@ fun getImageBitmap(imageId: Int): Bitmap? = getImageBitmap(imageId, image.curren
 `TerminalImage.getFrameRgbaBytes(frameIndex)` (RGBA → ARGB). PNG fast path applies to frame 0 only;
 other frames are raw RGBA.
 
-Cache keys change from `(imageId, version)` to `(imageId, version, frameIndex)`. The existing
-access-ordered 8-entry/64 MB cache still drops all older-version entries for an image on insert.
+Cache keys change from `(imageId, version)` to `(imageId, version, frameIndex)`. The existing access-ordered cache grows to 32 entries (64 MB byte budget) so multi-frame images
+fit; a new version still drops that image's older entries on insert.
 
 ## 4. Animation clock (pure)
 

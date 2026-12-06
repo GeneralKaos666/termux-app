@@ -40,6 +40,8 @@ import android.view.inputmethod.InputConnection
 import android.widget.Scroller
 import androidx.annotation.RequiresApi
 import com.termux.terminal.ImageAnimationInfo
+import kotlin.math.ceil
+import kotlin.math.floor
 import com.termux.terminal.KeyHandler
 import com.termux.terminal.SearchMatch
 import com.termux.terminal.TerminalBuffer
@@ -126,6 +128,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     private val mAnimationFrames = HashMap<Int, Int>()
     private val mAnimationLoops = HashMap<Int, Int>()
     private val mAnimationDue = HashMap<Int, Long>()
+    private val mAnimationVersions = HashMap<Int, Long>()
     private val mAnimationHandler = Handler(Looper.getMainLooper())
     private val mAnimationRunnable = Runnable { onAnimationTick() }
     private var mAnimatedImages: List<ImageAnimationInfo> = emptyList()
@@ -394,6 +397,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         mAnimationFrames.clear()
         mAnimationLoops.clear()
         mAnimationDue.clear()
+        mAnimationVersions.clear()
         mAnimatedImages = emptyList()
         resetDirtyRepaintState()
 
@@ -1109,6 +1113,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
             scrollTo(0, 0)
             invalidate()
+            reconcileAnimations()
         }
     }
 
@@ -1315,7 +1320,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         }
     }
 
-    /** Replaces the highlight set and repaints; [activeIndex] selects the orange match. */
     /**
      * Re-reads animation metadata: drop images that no longer exist, clamp frames, and give every
      * running image a due time. Only the images whose state is RUNNING are scheduled.
@@ -1333,17 +1337,25 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         mAnimationFrames.keys.retainAll(ids)
         mAnimationLoops.keys.retainAll(ids)
         mAnimationDue.keys.retainAll(ids)
+        mAnimationVersions.keys.retainAll(ids)
         val now = SystemClock.uptimeMillis()
         for (info in infos) {
+            if (AnimationReconcile.resetOnVersionChange(mAnimationVersions[info.imageId], info)) {
+                mAnimationVersions[info.imageId] = info.version
+                mAnimationFrames[info.imageId] = info.currentFrameIndex.coerceIn(0, info.frameCount - 1)
+                mAnimationLoops[info.imageId] = 0
+                mAnimationDue.remove(info.imageId)
+            }
             val frame = (mAnimationFrames[info.imageId] ?: info.currentFrameIndex)
                 .coerceIn(0, info.frameCount - 1)
             mAnimationFrames[info.imageId] = frame
-            if (info.running) {
-                if (!mAnimationDue.containsKey(info.imageId)) {
-                    mAnimationDue[info.imageId] = now + KittyAnimationClock.start(info).delayMs
-                }
-            } else {
+            if (!info.running) {
                 mAnimationDue.remove(info.imageId)
+                continue
+            }
+            val loops = mAnimationLoops[info.imageId] ?: 0
+            if (AnimationReconcile.canArm(info, loops, mAnimationDue.containsKey(info.imageId))) {
+                mAnimationDue[info.imageId] = now + KittyAnimationClock.start(info).delayMs
             }
         }
         mAnimatedImages = infos
@@ -1361,6 +1373,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     private fun onAnimationTick() {
         val emulator = mEmulator ?: return
         val now = SystemClock.uptimeMillis()
+        val placementsByImage = emulator.screen.getImagePlacements().groupBy { it.imageId }
         for (info in mAnimatedImages) {
             if (!info.running) continue
             val due = mAnimationDue[info.imageId] ?: continue
@@ -1375,14 +1388,19 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             } else {
                 mAnimationDue[info.imageId] = now + step.delayMs
             }
-            invalidateAnimatedImage(info.imageId, emulator)
+            if (step.frameIndex != frame) {
+                invalidateAnimatedImage(info.imageId, placementsByImage[info.imageId].orEmpty())
+            }
         }
         scheduleAnimationTick()
     }
 
     /** Invalidate only the placement rects of one image; never the whole view. */
-    private fun invalidateAnimatedImage(imageId: Int, emulator: TerminalEmulator) {
-        val placements = emulator.screen.getImagePlacements().filter { it.imageId == imageId }
+    private fun invalidateAnimatedImage(
+        imageId: Int,
+        placements: List<com.termux.terminal.ImagePlacementInfo>,
+    ) {
+        val emulator = mEmulator ?: return
         if (placements.isEmpty()) return
         val transcriptRows = emulator.screen.activeTranscriptRows
         for (placement in placements) {
@@ -1391,14 +1409,15 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
                 mRenderer!!.mFontLineSpacingAndAscent.toFloat(), mRenderer!!.mFontWidth,
                 mRenderer!!.mFontLineSpacing.toFloat(), mTopRow, mTopRow + emulator.mRows,
             ) ?: continue
-            val left = rect.left.toInt().coerceIn(0, width)
-            val top = rect.top.toInt().coerceIn(0, height)
-            val right = rect.right.toInt().coerceIn(0, width)
-            val bottom = rect.bottom.toInt().coerceIn(0, height)
+            val left = floor(rect.left).toInt().coerceIn(0, width)
+            val top = floor(rect.top).toInt().coerceIn(0, height)
+            val right = ceil(rect.right).toInt().coerceIn(0, width)
+            val bottom = ceil(rect.bottom).toInt().coerceIn(0, height)
             if (right > left && bottom > top) invalidate(left, top, right, bottom)
         }
     }
 
+    /** Replaces the highlight set and repaints; [activeIndex] selects the orange match. */
     fun setSearchHighlights(matches: List<SearchMatch>, activeIndex: Int) {
         mSearchMatches = matches.toList()
         mSearchActiveIndex = activeIndex

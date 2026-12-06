@@ -8,13 +8,17 @@ import com.termux.terminal.ImageAnimationInfo;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 /** Pure frame/loop policy for kitty animation. */
 public class KittyAnimationClockTest {
 
     private static ImageAnimationInfo info(int frames, int current, int loops, boolean running) {
-        int[] gaps = new int[frames];
-        for (int i = 0; i < frames; i++) gaps[i] = 40;
-        return new ImageAnimationInfo(7, frames, current, loops, running, gaps);
+        List<Integer> gaps = new ArrayList<>();
+        for (int i = 0; i < frames; i++) gaps.add(40);
+        return new ImageAnimationInfo(7, 1L, frames, current, loops, running, gaps);
     }
 
     @Test
@@ -68,8 +72,16 @@ public class KittyAnimationClockTest {
     }
 
     @Test
+    public void nextFrameUsesItsOwnGap() {
+        ImageAnimationInfo varying = new ImageAnimationInfo(7, 1L, 3, 0, 0, true,
+                Arrays.asList(10, 100, 250));
+        assertEquals(100L, KittyAnimationClock.advance(varying, 0, 0).delayMs);
+        assertEquals(250L, KittyAnimationClock.advance(varying, 1, 0).delayMs);
+    }
+
+    @Test
     public void tinyGapsAreClamped() {
-        ImageAnimationInfo fast = new ImageAnimationInfo(7, 2, 0, 0, true, new int[]{1, 1});
+        ImageAnimationInfo fast = new ImageAnimationInfo(7, 1L, 2, 0, 0, true, Arrays.asList(1, 1));
         assertEquals(16L, KittyAnimationClock.start(fast).delayMs);
     }
 }

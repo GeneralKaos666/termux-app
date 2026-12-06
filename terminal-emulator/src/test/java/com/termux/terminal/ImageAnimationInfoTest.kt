@@ -38,7 +38,23 @@ class ImageAnimationInfoTest {
         assertEquals(2, info.frameCount)
         assertEquals(1, info.loopCount)
         assertTrue(info.running)
-        assertEquals(listOf(40, 30), info.frameGapsMs.toList())
+        assertEquals(listOf(40, 30), info.frameGapsMs)
+    }
+
+    @Test
+    fun stoppedMultiFrameImageIsReturnedForLastFrameRetention() {
+        val emu = TerminalEmulator(FakeTerminalOutput(), 20, 6, 10, 20, 100, null)
+        val img = animatedImage(9, loops = 1).copyWithAnimation(
+            animationState = KittyAnimationState.STOPPED,
+            version = 2,
+        )
+        emu.johNan.getScreenBuffer().storeImage(img)
+        emu.johNan.snapshotScreenState()
+
+        val info = emu.screen.getAnimatedImages().single()
+        assertEquals(9, info.imageId)
+        assertEquals(false, info.running)
+        assertEquals(2L, info.version)
     }
 
     @Test

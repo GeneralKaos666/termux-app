@@ -580,7 +580,7 @@ accepted these gaps:
   passed 2026-12-05 on NX769J.
 - **Kitty animation — done 2026-12-06.** Facade `ImageAnimationInfo` / frame-keyed bitmaps, pure
   `KittyAnimationClock`, and a per-image due-time ticker in `TerminalView` that invalidates only
-  placement rects and pauses off-screen. Virtual/unicode placeholders and the under-background pass
+  placement rects and pauses when the window is hidden or the view detached (scrolled-away animations keep ticking but skip invalidation). Virtual/unicode placeholders and the under-background pass
   remain. Device D-48 is open (wireless device offline during the run).
 - **Selection copy — done 2026-12-05.** `getSelectedText` is inclusive again, trims trailing
   spaces, joins soft-wrapped rows, keeps hard newlines, handles wide glyphs (including selections that start on a continuation cell), clamps to the

@@ -21,7 +21,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         const val LINK_IDS_MAX = 4096
 
         /** Decoded images kept for redraws; the engine caps source data at 32 MB. */
-        const val IMAGE_CACHE_MAX = 8
+        const val IMAGE_CACHE_MAX = 32
     }
 
     class RowSnapshot(
@@ -269,12 +269,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     /** Bitmaps decoded for redraws, keyed by image id, version and frame. Bounded. */
     private val imageBitmaps = ImageBitmapCache<ImageFrameKey, Bitmap>(maxEntries = IMAGE_CACHE_MAX)
 
-    /**
-     * Decodes an engine image to an ARGB bitmap, or null when the payload is malformed or too large.
-     * Cached by `(imageId, version)` so a redraw does not reconvert every pixel. Usually called from
-     * the UI thread; synchronized because the cache is mutable. A PNG payload uses the native
-     * decoder to avoid the per-pixel IntArray.
-     */
+    /** Running and multi-frame images, for the view's animation ticker. */
     fun getAnimatedImages(): List<ImageAnimationInfo> {
         val state = emulator.johNan.screenState.value
         return state.images.values
@@ -285,14 +280,25 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
             .map { image ->
                 ImageAnimationInfo(
                     imageId = image.id,
+                    version = image.version,
                     frameCount = image.totalFrameCount,
                     currentFrameIndex = image.currentFrameIndex.coerceIn(0, image.totalFrameCount - 1),
                     loopCount = image.loopCount,
                     running = image.animationState == com.johnan.terminal.core.KittyAnimationState.RUNNING,
-                    frameGapsMs = IntArray(image.totalFrameCount) { image.getFrameGapMs(it) },
+                    frameGapsMs = List(image.totalFrameCount) { image.getFrameGapMs(it) },
                 )
             }
     }
+
+    fun getImageCurrentFrame(imageId: Int): Int =
+        emulator.johNan.screenState.value.images[imageId]?.currentFrameIndex ?: 0
+
+    /**
+     * Decodes one image frame to an ARGB bitmap, or null when the payload is malformed or too large.
+     * Cached by `(imageId, version, frame)` so redraws and animation ticks do not reconvert pixels.
+     * Usually called from the UI thread; synchronized because the cache is mutable. Frame 0 can use
+     * the native PNG decoder; later frames are raw RGBA.
+     */
 
     @Synchronized
     fun getImageBitmap(imageId: Int): Bitmap? {
