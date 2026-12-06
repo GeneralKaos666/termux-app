@@ -27,6 +27,7 @@ import android.widget.RelativeLayout
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.lifecycleScope
 import androidx.core.content.ContextCompat
 import com.termux.R
 import com.termux.app.activities.HelpActivity
@@ -926,7 +927,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
         val savedTextInput = savedInstanceState?.getString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT)
 
-        mSearchSession = SearchSession(mSearchController)
+        mSearchSession = SearchSession(mSearchController, lifecycleScope, debounceMs = 150)
         val terminalShellHost: ComposeView = findViewById(R.id.terminal_shell_host)
         installTerminalShellHost(
             terminalShellHost, mTerminalView, sessionsState,

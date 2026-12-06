@@ -8,7 +8,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.database.ContentObserver
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
@@ -121,8 +120,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     /** Search hits in absolute rows, plus the index of the active one. */
     private var mSearchMatches: List<SearchMatch> = emptyList()
     private var mSearchActiveIndex = -1
-    private val mSearchPaint = Paint().apply { color = 0x80FFFF00.toInt() }
-    private val mSearchActivePaint = Paint().apply { color = 0x80FF8000.toInt() }
 
     @JvmField
     var mDefaultSelectors = intArrayOf(-1, -1, -1, -1)
@@ -1118,6 +1115,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             )
 
             updateCursorAnimationBeforeRender()
+            mRenderer!!.setSearchHighlights(mSearchMatches, mSearchActiveIndex)
 
             // The eased position is only supplied while the cursor is actually gliding: at rest the inline path
             // draws the bar/underline behind the glyphs and across the whole cluster's cells.
@@ -1143,8 +1141,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             mLastCursorStyle = emulator.cursorStyle
             mLastPaletteChangeCounter = emulator.mColors.changeCounter
             mCursorOnlyFrame = false
-
-            drawSearchHighlights(canvas, emulator, band.firstRow, band.lastRowExclusive)
 
             // render the text selection handles
             renderTextSelection()
@@ -1320,23 +1316,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         invalidate()
     }
 
-    private fun drawSearchHighlights(canvas: Canvas, emulator: TerminalEmulator, firstRow: Int, lastRowExclusive: Int) {
-        if (mSearchMatches.isEmpty() || mRenderer == null) return
-        val transcriptRows = emulator.screen.activeTranscriptRows
-        val origin = mRenderer!!.mFontLineSpacingAndAscent.toFloat()
-        val cellWidth = mRenderer!!.mFontWidth
-        val rowSpacing = mRenderer!!.mFontLineSpacing.toFloat()
-        for (index in mSearchMatches.indices) {
-            val paint = if (index == mSearchActiveIndex) mSearchActivePaint else mSearchPaint
-            val rects = SearchHighlights.rectsFor(
-                mSearchMatches[index], mTopRow, transcriptRows, firstRow, lastRowExclusive,
-                cellWidth, rowSpacing, origin, emulator.mColumns,
-            )
-            for (rect in rects) {
-                canvas.drawRect(rect[0], rect[1], rect[2], rect[3], paint)
-            }
-        }
-    }
+
 
     /**
      * Define functions required for AutoFill API

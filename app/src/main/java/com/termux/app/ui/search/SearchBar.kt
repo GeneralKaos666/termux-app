@@ -2,8 +2,10 @@ package com.termux.app.ui.search
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +29,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -35,7 +38,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
-import kotlinx.coroutines.delay
 
 /**
  * Floating find bar. Behavior lives in [SearchSession]; this composable only renders state and
@@ -58,12 +60,13 @@ fun SearchBar(
     val closeDescription = stringResource(R.string.search_close)
     val previousDescription = stringResource(R.string.search_previous)
     val nextDescription = stringResource(R.string.search_next)
-    LaunchedEffect(Unit) {
-        // The host ComposeView takes platform focus when the bar opens; request the field focus
-        // after that settles, or the request is dropped and the IME never attaches.
-        delay(150)
-        focusRequester.requestFocus()
-        keyboard?.show()
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(windowFocused) {
+        // Focus only once the dialog window owns platform focus; requesting earlier is dropped.
+        if (windowFocused) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
     }
 
     Surface(
@@ -106,7 +109,10 @@ fun SearchBar(
                     modifier = Modifier.semantics { contentDescription = closeDescription },
                 ) { Text("✕") }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (state.query.isNotEmpty()) {
                     Text(
                         text = "${if (state.activeIndex >= 0) state.activeIndex + 1 else 0}/${state.matches.size}",

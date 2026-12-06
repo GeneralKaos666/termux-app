@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import android.os.Build
 import com.termux.terminal.GraphemeClusters
 import com.termux.terminal.ImagePlacementInfo
+import com.termux.terminal.SearchMatch
 import com.termux.terminal.TerminalBuffer
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TextStyle
@@ -46,6 +47,17 @@ class TerminalRenderer(
 
     /** Scaled image draws; filterBitmap keeps sixel and kitty images smooth when cells are resized. */
     private val mImagePaint = Paint().apply { isFilterBitmap = true }
+
+    /** Highlight set for this frame; drawn over text but under over-text images. */
+    private var mSearchMatches: List<SearchMatch> = emptyList()
+    private var mSearchActiveIndex = -1
+    private val mSearchPaint = Paint().apply { color = 0x80FFFF00.toInt() }
+    private val mSearchActivePaint = Paint().apply { color = 0x80FF8000.toInt() }
+
+    fun setSearchHighlights(matches: List<SearchMatch>, activeIndex: Int) {
+        mSearchMatches = matches
+        mSearchActiveIndex = activeIndex
+    }
 
     /** Whether the cursor is drawn at its eased position instead of snapping to its cell. */
     private var mEaseActive = false
@@ -288,7 +300,7 @@ class TerminalRenderer(
             )
         }
 
-        drawImagePlacements(canvas, screen, imagePlacements, transcriptRows, topRow, firstScreenRow, lastScreenRowExclusive, negative = false)
+        drawSearchHighlights(canvas, transcriptRows, topRow, firstScreenRow, lastScreenRowExclusive, mEmulator.mColumns)
 
         // An eased bar/underline cursor is drawn over the finished rows so it can sit between two cells.
         if (mEaseActive && cursorVisible && mCursorAlpha > 0f && mEasedCursorRow >= 0f) {
@@ -299,12 +311,39 @@ class TerminalRenderer(
                 palette[TextStyle.COLOR_INDEX_CURSOR],
             )
         }
+
+        // Over-text images cover both cursor styles, matching the snapped cursor baked into the run.
+        drawImagePlacements(canvas, screen, imagePlacements, transcriptRows, topRow, firstScreenRow, lastScreenRowExclusive, negative = false)
     }
 
     /**
      * Draws the placements for one z pass: [negative] before the text, the rest after it. Absolute
      * anchor rows are translated through the transcript size inside [ImageViewport].
      */
+    private fun drawSearchHighlights(
+        canvas: Canvas,
+        transcriptRows: Int,
+        topRow: Int,
+        firstRow: Int,
+        lastRowExclusive: Int,
+        columns: Int,
+    ) {
+        if (mSearchMatches.isEmpty()) return
+        val firstAbsolute = transcriptRows + firstRow
+        val lastAbsolute = transcriptRows + lastRowExclusive - 1
+        for (index in mSearchMatches.indices) {
+            val match = mSearchMatches[index]
+            if (match.endRow < firstAbsolute || match.startRow > lastAbsolute) continue
+            val paint = if (index == mSearchActiveIndex) mSearchActivePaint else mSearchPaint
+            val rects = SearchHighlights.rectsFor(
+                match, topRow, transcriptRows, firstRow, lastRowExclusive,
+                mFontWidth, mFontLineSpacing.toFloat(), mFontLineSpacingAndAscent.toFloat(),
+                columns,
+            )
+            for (rect in rects) canvas.drawRect(rect[0], rect[1], rect[2], rect[3], paint)
+        }
+    }
+
     private fun drawImagePlacements(
         canvas: Canvas,
         screen: TerminalBuffer,

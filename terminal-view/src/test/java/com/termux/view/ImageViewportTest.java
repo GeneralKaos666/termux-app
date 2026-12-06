@@ -68,21 +68,21 @@ public class ImageViewportTest {
 
     @Test
     public void sourceRectDefaultsToTheImageRemainder() {
-        ImageViewport.Rect src = ImageViewport.source(
+        ImageViewport.IntRect src = ImageViewport.source(
                 placement(0, 0, 1, 1, 0, 0, 0, 0, 0), 100, 40);
-        assertEquals(0f, src.getLeft(), 0.01f);
-        assertEquals(0f, src.getTop(), 0.01f);
-        assertEquals(100f, src.getRight(), 0.01f);
-        assertEquals(40f, src.getBottom(), 0.01f);
+        assertEquals(0, src.getLeft());
+        assertEquals(0, src.getTop());
+        assertEquals(100, src.getRight());
+        assertEquals(40, src.getBottom());
     }
 
     @Test
     public void sourceRectClampsToTheImage() {
-        ImageViewport.Rect src = ImageViewport.source(
+        ImageViewport.IntRect src = ImageViewport.source(
                 placement(0, 0, 1, 1, 90, 0, 50, 0, 0), 100, 40);
-        assertEquals(90f, src.getLeft(), 0.01f);
-        assertEquals(100f, src.getRight(), 0.01f);
-        assertEquals(40f, src.getBottom(), 0.01f);
+        assertEquals(90, src.getLeft());
+        assertEquals(100, src.getRight());
+        assertEquals(40, src.getBottom());
     }
 
     @Test

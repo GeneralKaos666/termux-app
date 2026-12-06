@@ -27,6 +27,13 @@ class SelectionCopyTest {
     }
 
     @Test
+    fun columnCountAsStartCopiesNothing() {
+        val emu = emulator()
+        emu.feed("abc")
+        assertEquals("", emu.screen.getSelectedText(10, 0, 10, 0))
+    }
+
+    @Test
     fun trailingSpacesAreTrimmed() {
         val emu = emulator()
         emu.feed("ab")

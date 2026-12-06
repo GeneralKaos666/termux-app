@@ -15,6 +15,13 @@ object ImageViewport {
         val bottom: Float,
     )
 
+    class IntRect(
+        val left: Int,
+        val top: Int,
+        val right: Int,
+        val bottom: Int,
+    )
+
     @JvmStatic
     fun isNegativeZ(placement: ImagePlacementInfo): Boolean = placement.zIndex < 0
 
@@ -45,7 +52,7 @@ object ImageViewport {
 
     /** Source rect clamped to the bitmap, with zero width/height meaning "to the edge". */
     @JvmStatic
-    fun source(placement: ImagePlacementInfo, bitmapWidth: Int, bitmapHeight: Int): Rect? {
+    fun source(placement: ImagePlacementInfo, bitmapWidth: Int, bitmapHeight: Int): IntRect? {
         if (bitmapWidth <= 0 || bitmapHeight <= 0) return null
         val x = placement.srcX.coerceIn(0, bitmapWidth)
         val y = placement.srcY.coerceIn(0, bitmapHeight)
@@ -54,6 +61,6 @@ object ImageViewport {
         val height = (if (placement.srcHeight > 0) placement.srcHeight else bitmapHeight - y)
             .coerceIn(0, bitmapHeight - y)
         if (width <= 0 || height <= 0) return null
-        return Rect(x.toFloat(), y.toFloat(), (x + width).toFloat(), (y + height).toFloat())
+        return IntRect(x, y, x + width, y + height)
     }
 }

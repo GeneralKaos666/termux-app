@@ -1156,6 +1156,9 @@ Evidence: `~/.tmp/opencode/device-checks-2026-12-05.md`, screenshots `d46-01` to
 
 ## 33. D-47 — selection copy (2026-12-05)
 
+Automation note: adb cannot read the clipboard on this build (`cmd clipboard` has no shell
+implementation, `termux-clipboard-get` is not installed), so the copy result needs a manual pass.
+
 - [ ] **Wrapped token.** Type a token longer than the row, select it across the soft wrap, copy, and
       paste elsewhere: no newline inside the token.
 - [ ] **No padding.** Select a short line and paste: no trailing spaces.

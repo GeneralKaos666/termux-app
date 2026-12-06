@@ -109,10 +109,11 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         val lastRow = minOf(y2, state.rows.size - 1)
         if (firstRow > lastRow) return ""
 
-        val builder = StringBuilder()
+        val builder = StringBuilder((lastRow - firstRow + 1) * columns + 16)
         for (row in firstRow..lastRow) {
             val cells = rowAt(state, row) ?: continue
-            val firstCol = if (row == firstRow) x1.coerceIn(0, columns - 1) else 0
+            // x1 at the column count is past the end: the row contributes nothing (old engine).
+            val firstCol = if (row == firstRow) x1.coerceIn(0, columns) else 0
             val lastCol = if (row == lastRow) x2.coerceIn(0, columns - 1) else columns - 1
             // Selecting a wide glyph's continuation cell selects the owning glyph.
             var startCol = firstCol
@@ -135,7 +136,17 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
                 for (col in startCol..endCol) {
                     if (col !in cells.indices) continue
                     val cell = cells[col]
-                    if (!cell.isWideSpacer) builder.append(cell.glyphString())
+                    if (cell.isWideSpacer) continue
+                    val cluster = cell.extraCluster
+                    when {
+                        cluster != null -> builder.append(cell.glyphString())
+                        cell.codepoint <= 0xFFFF -> builder.append(cell.codepoint.toChar())
+                        else -> {
+                            val codepoint = cell.codepoint - 0x10000
+                            builder.append((((codepoint shr 10) + 0xD800).toChar()))
+                            builder.append((((codepoint and 0x3FF) + 0xDC00).toChar()))
+                        }
+                    }
                 }
             }
 
@@ -258,9 +269,11 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
 
     /**
      * Decodes an engine image to an ARGB bitmap, or null when the payload is malformed or too large.
-     * Cached by `(imageId, version)` so a redraw does not reconvert every pixel. Runs on the UI
-     * thread; a PNG payload uses the native decoder to avoid the per-pixel IntArray.
+     * Cached by `(imageId, version)` so a redraw does not reconvert every pixel. Usually called from
+     * the UI thread; synchronized because the cache is mutable. A PNG payload uses the native
+     * decoder to avoid the per-pixel IntArray.
      */
+    @Synchronized
     fun getImageBitmap(imageId: Int): Bitmap? {
         val image = emulator.johNan.screenState.value.images[imageId] ?: return null
         val key = (imageId.toLong() shl 32) or (image.version and 0xffffffffL)
