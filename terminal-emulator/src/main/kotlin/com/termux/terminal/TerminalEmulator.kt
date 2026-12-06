@@ -458,4 +458,7 @@ class TerminalEmulator(
 
     fun getSelectedText(x1: Int, y1: Int, x2: Int, y2: Int): String = screen.getSelectedText(x1, y1, x2, y2)
 
+    fun search(query: String, ignoreCase: Boolean, useRegex: Boolean, wholeWord: Boolean): List<SearchMatch> =
+        screen.search(query, ignoreCase, useRegex, wholeWord)
+
 }

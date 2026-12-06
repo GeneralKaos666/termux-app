@@ -157,6 +157,21 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         sb.append('\n')
     }
 
+    /**
+     * Searches the screen and scrollback. The engine joins soft-wrapped rows into logical lines;
+     * returned rows stay absolute and end columns stay exclusive.
+     */
+    fun search(query: String, ignoreCase: Boolean, useRegex: Boolean, wholeWord: Boolean): List<SearchMatch> {
+        val options = com.johnan.terminal.core.SearchOptions(ignoreCase, useRegex, wholeWord)
+        return emulator.johNan.getScreenBuffer().search(query, options).map {
+            SearchMatch(it.startRow, it.startCol, it.endRow, it.endCol)
+        }
+    }
+
+    /** Null when the pattern compiles, otherwise the engine's message for the find bar. */
+    fun validateSearchRegex(query: String): String? =
+        com.johnan.terminal.core.validateSearchRegex(query)
+
     /** Snapshot of every non-virtual image placement, in engine paint order. */
     fun getImagePlacements(): List<ImagePlacementInfo> {
         val state = emulator.johNan.screenState.value
