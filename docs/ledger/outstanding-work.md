@@ -553,10 +553,10 @@ The in-house VT engine was replaced by `io.github.johnan:terminal-core-android:1
 compatibility facade (`docs/specs/2026-12-05-johnan-terminal-engine-integration-design.md`). Phase 1
 accepted these gaps:
 
-- **Graphics are read-only stubs.** `TerminalBuffer.getSixelBitmap` / `getSixelRect` return `null`
-  and the facade exposes no image placements, so sixel and kitty images render as nothing while
-  `TerminalRenderer` still asks for them. Sixel parity is Phase 2, Compose renderer Phase 3. No
-  crash, but a visible capability regression for graphics users.
+- **Graphics — static placements done 2026-12-05.** `TerminalBuffer.getImagePlacements()` /
+  `getImageBitmap()` feed `TerminalRenderer`, which draws negative-z placements before text and
+  z>=0 after it (bitmap LRU 8). Animation frames, virtual/unicode placeholders and a distinct
+  under-background pass remain deferred; device check D-45 is open.
 - **Test surface.** The engine conformance suites were deleted with the old internals (58 → 29 test
   files). The facade now has behavior tests for cursor style, scroll counters, row dirtiness, SGR
   mouse encoding, link-registry bound and bottom-anchored resize
