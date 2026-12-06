@@ -555,8 +555,13 @@ accepted these gaps:
 
 - **Graphics — static placements done 2026-12-05.** `TerminalBuffer.getImagePlacements()` /
   `getImageBitmap()` feed `TerminalRenderer`, which draws negative-z placements before text and
-  z>=0 after it (bitmap LRU 8). Animation frames, virtual/unicode placeholders and a distinct
-  under-background pass remain deferred; device check D-45 passed 2026-12-05 on NX769J.
+  z>=0 after it. The cache is access-ordered with an 8-entry/64 MB budget, drops older versions of
+  the same image, uses the native PNG decoder, and rejects oversized extents before allocating.
+  `graphicsVersion` forces a repaint for placements, deletions and alt-screen changes; alt-screen
+  anchors are normalized to absolute rows. Animation frames, virtual/unicode placeholders and a
+  distinct under-background pass remain deferred. Large raw sixel payloads still decode on the
+  draw thread; measure before moving that to a worker. Device check D-45 passed 2026-12-05 on
+  NX769J.
 - **Test surface.** The engine conformance suites were deleted with the old internals (58 → 29 test
   files). The facade now has behavior tests for cursor style, scroll counters, row dirtiness, SGR
   mouse encoding, link-registry bound and bottom-anchored resize

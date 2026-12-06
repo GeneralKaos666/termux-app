@@ -48,6 +48,25 @@ public class ImageViewportTest {
     }
 
     @Test
+    public void cellOffsetsShiftTheDestination() {
+        ImagePlacementInfo p = new ImagePlacementInfo(
+                1, 5, 1, 2, 1, 0, 0, 0, 0, 2, 3, 0);
+        ImageViewport.Rect rect = ImageViewport.destination(p, 0, 5, 4f, 10f, 20f, 0, 4);
+        assertEquals(12f, rect.getLeft(), 0.01f);
+        assertEquals(7f, rect.getTop(), 0.01f);
+    }
+
+    @Test
+    public void partialBandIntersectionStillDraws() {
+        // External row 0, two rows tall, band starts at row 1: the second image row is visible.
+        ImageViewport.Rect rect = ImageViewport.destination(
+                placement(5, 0, 2, 2, 0, 0, 0, 0, 0),
+                1, 5, 4f, 10f, 20f, 1, 4);
+        assertEquals(-16f, rect.getTop(), 0.01f);
+        assertTrue(rect.getBottom() > 0f);
+    }
+
+    @Test
     public void sourceRectDefaultsToTheImageRemainder() {
         ImageViewport.Rect src = ImageViewport.source(
                 placement(0, 0, 1, 1, 0, 0, 0, 0, 0), 100, 40);

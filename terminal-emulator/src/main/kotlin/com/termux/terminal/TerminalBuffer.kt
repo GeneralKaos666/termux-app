@@ -1,6 +1,7 @@
 package com.termux.terminal
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import com.johnan.terminal.core.TerminalCell
 import com.johnan.terminal.core.TerminalColor
 import com.johnan.terminal.core.TerminalScreenState
@@ -159,12 +160,15 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     /** Snapshot of every non-virtual image placement, in engine paint order. */
     fun getImagePlacements(): List<ImagePlacementInfo> {
         val state = emulator.johNan.screenState.value
+        // The engine anchors alternate-screen placements at the screen row; the renderer works in
+        // absolute rows (scrollback retained across ?1049h + screen row), so normalize here.
+        val transcriptOffset = if (emulator.isAlternateBufferActive) state.scrollback.size else 0
         return state.imagePlacements
             .filterNot { it.isVirtual }
             .map { p ->
                 ImagePlacementInfo(
                     imageId = p.imageId,
-                    anchorLine = p.anchorLine,
+                    anchorLine = p.anchorLine + transcriptOffset,
                     column = p.col,
                     columns = p.cols,
                     rows = p.rows,
@@ -179,37 +183,43 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
             }
     }
 
-    /** Bitmaps decoded for redraws, keyed by image id and version. Bounded, LRU. */
-    private val imageBitmaps = LinkedHashMap<Long, Bitmap>()
+    /** Bitmaps decoded for redraws, keyed by image id and version. Access-ordered and bounded. */
+    private val imageBitmaps = ImageBitmapCache<Bitmap>(maxEntries = IMAGE_CACHE_MAX)
 
     /**
-     * Decodes an engine image to an ARGB bitmap, or null when the payload is malformed. Cached by
-     * `(imageId, version)` so a redraw does not reconvert every pixel.
+     * Decodes an engine image to an ARGB bitmap, or null when the payload is malformed or too large.
+     * Cached by `(imageId, version)` so a redraw does not reconvert every pixel. Runs on the UI
+     * thread; a PNG payload uses the native decoder to avoid the per-pixel IntArray.
      */
     fun getImageBitmap(imageId: Int): Bitmap? {
         val image = emulator.johNan.screenState.value.images[imageId] ?: return null
         val key = (imageId.toLong() shl 32) or (image.version and 0xffffffffL)
-        imageBitmaps[key]?.let { return it }
+        imageBitmaps.get(key)?.let { return it }
+        if (!canDecodeImage(image.widthPx, image.heightPx, image.rgbaBytes.size.toLong())) return null
 
-        if (image.widthPx <= 0 || image.heightPx <= 0) return null
-        val pixelCount = image.widthPx.toLong() * image.heightPx
-        if (pixelCount * 4 > image.rgbaBytes.size) return null
+        val decodedBytes = image.widthPx.toLong() * image.heightPx * 4
+        val bitmap = try {
+            val png = image.encodedPngBytes
+            if (png != null) {
+                BitmapFactory.decodeByteArray(png, 0, png.size)
+            } else {
+                val colors = IntArray(image.widthPx * image.heightPx)
+                var byteIndex = 0
+                for (i in colors.indices) {
+                    val r = image.rgbaBytes[byteIndex++].toInt() and 0xFF
+                    val g = image.rgbaBytes[byteIndex++].toInt() and 0xFF
+                    val b = image.rgbaBytes[byteIndex++].toInt() and 0xFF
+                    val a = image.rgbaBytes[byteIndex++].toInt() and 0xFF
+                    colors[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+                }
+                Bitmap.createBitmap(colors, image.widthPx, image.heightPx, Bitmap.Config.ARGB_8888)
+            }
+        } catch (_: Throwable) {
+            // A malformed payload or an allocation failure must not escape onDraw.
+            null
+        } ?: return null
 
-        val colors = IntArray(pixelCount.toInt())
-        var byteIndex = 0
-        for (i in colors.indices) {
-            val r = image.rgbaBytes[byteIndex++].toInt() and 0xFF
-            val g = image.rgbaBytes[byteIndex++].toInt() and 0xFF
-            val b = image.rgbaBytes[byteIndex++].toInt() and 0xFF
-            val a = image.rgbaBytes[byteIndex++].toInt() and 0xFF
-            colors[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
-        }
-        val bitmap = Bitmap.createBitmap(colors, image.widthPx, image.heightPx, Bitmap.Config.ARGB_8888)
-        imageBitmaps[key] = bitmap
-        while (imageBitmaps.size > IMAGE_CACHE_MAX) {
-            val eldest = imageBitmaps.keys.first()
-            imageBitmaps.remove(eldest)
-        }
+        imageBitmaps.put(imageId, key, decodedBytes, bitmap)
         return bitmap
     }
 

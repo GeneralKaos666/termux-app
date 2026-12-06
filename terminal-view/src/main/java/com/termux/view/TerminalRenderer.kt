@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
 import com.termux.terminal.GraphemeClusters
+import com.termux.terminal.ImagePlacementInfo
 import com.termux.terminal.TerminalBuffer
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TextStyle
@@ -149,6 +150,8 @@ class TerminalRenderer(
         val cursorRow = mEmulator.cursorRow
         val cursorVisible = mEmulator.shouldCursorBeVisible()
         val screen = mEmulator.screen
+        val imagePlacements = screen.getImagePlacements()
+        val transcriptRows = screen.activeTranscriptRows
         val palette = mEmulator.mColors.mCurrentColors
         val cursorShape = mEmulator.cursorStyle
 
@@ -177,7 +180,7 @@ class TerminalRenderer(
             )
         }
 
-        drawImagePlacements(canvas, mEmulator, topRow, firstScreenRow, lastScreenRowExclusive, negative = true)
+        drawImagePlacements(canvas, screen, imagePlacements, transcriptRows, topRow, firstScreenRow, lastScreenRowExclusive, negative = true)
 
         // The offset is advanced by one line spacing per row, so rows skipped at the start of the range must be
         // accounted for here to keep every row at its true pixel offset.
@@ -285,7 +288,7 @@ class TerminalRenderer(
             )
         }
 
-        drawImagePlacements(canvas, mEmulator, topRow, firstScreenRow, lastScreenRowExclusive, negative = false)
+        drawImagePlacements(canvas, screen, imagePlacements, transcriptRows, topRow, firstScreenRow, lastScreenRowExclusive, negative = false)
 
         // An eased bar/underline cursor is drawn over the finished rows so it can sit between two cells.
         if (mEaseActive && cursorVisible && mCursorAlpha > 0f && mEasedCursorRow >= 0f) {
@@ -304,15 +307,15 @@ class TerminalRenderer(
      */
     private fun drawImagePlacements(
         canvas: Canvas,
-        emulator: TerminalEmulator,
+        screen: TerminalBuffer,
+        placementsInPaintOrder: List<ImagePlacementInfo>,
+        transcriptRows: Int,
         topRow: Int,
         firstRow: Int,
         lastRowExclusive: Int,
         negative: Boolean,
     ) {
-        val screen = emulator.screen
-        val transcriptRows = screen.activeTranscriptRows
-        val placements = screen.getImagePlacements()
+        val placements = placementsInPaintOrder
             .filter { ImageViewport.isNegativeZ(it) == negative }
             .sortedBy { it.zIndex }
         for (placement in placements) {

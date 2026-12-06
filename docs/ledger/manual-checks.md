@@ -1127,8 +1127,13 @@ Evidence: `~/.tmp/opencode/device-checks-2026-12-05.md`, screenshots `d45-01` to
       payload). The image appears where the cursor was and the prompt lands below it.
 - [x] **Text alignment.** Text printed before and after the sixel is neither shifted nor doubled
       (the old D-28/D-29 intent).
-- [x] **Kitty PNG and sizing.** A static kitty PNG renders; `c=`/`r=` sizing covers the requested
-      cells and does not stretch beyond them.
+- [x] **Kitty PNG and sizing.** A static kitty PNG renders. JohNan installs the intrinsic
+      pixel-size span (112×56 at ~56 px cells → 2×1) and ignores `c=`/`r=`; the renderer honors the
+      span the engine reports.
 - [x] **Z-order.** A `z=-1` image sits under text and a `z=1` image covers it.
 - [x] **Scroll and resize.** Scroll the transcript so the image moves off-screen and back; it stays
       anchored to its row. Close/open the soft keyboard; placements stay aligned to their rows.
+- [x] **Alt screen.** On `?1049h` with retained primary scrollback, a kitty image anchored to the
+      alternate cursor row renders (evidence `d45-09-alt.png`).
+- [x] **`C=1` and deletion repaint.** A placement with `C=1` (no cursor move) appears, and `a=d`
+      removes it (evidence `d45-10-c1.png`, `d45-11-deleted.png`).

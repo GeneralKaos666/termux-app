@@ -87,6 +87,7 @@ class TerminalEmulator(
     // lint's Kotlin analysis (KaBasePropertyGetterSymbolPointer pointer already disposed).
     private var lastEngineCursorShape: Int? = null
     private var lastScrollbackVersion: Long = 0
+    private var lastGraphicsVersion: Long = 0
     private var autoScrollDisabled: Boolean = false
     private var cursorBlinkStateValue: Boolean = true
     private var topRowValue: Int = 0
@@ -97,6 +98,7 @@ class TerminalEmulator(
     init {
         johNan.setCellDimensionsPx(cellWidthPixels, cellHeightPixels)
         lastScrollbackVersion = johNan.getScreenBuffer().scrollbackVersion
+        lastGraphicsVersion = johNan.getScreenBuffer().graphicsVersion
         setCursorStyle()
     }
 
@@ -149,6 +151,7 @@ class TerminalEmulator(
             session.onColorsChanged()
         }
         syncScrollCounters()
+        syncGraphicsVersion()
     }
 
     /**
@@ -165,6 +168,14 @@ class TerminalEmulator(
         }
     }
 
+    /** A placement, image or deletion changes no cell, so its version must force a full repaint. */
+    private fun syncGraphicsVersion() {
+        val version = johNan.getScreenBuffer().graphicsVersion
+        if (version == lastGraphicsVersion) return
+        lastGraphicsVersion = version
+        changeCounter++
+    }
+
     fun reset() {
         johNan.resetSync()
         mColors.reset()
@@ -172,6 +183,7 @@ class TerminalEmulator(
         lastEngineCursorShape = null
         setCursorStyle()
         lastScrollbackVersion = johNan.getScreenBuffer().scrollbackVersion
+        lastGraphicsVersion = johNan.getScreenBuffer().graphicsVersion
         changeCounter++
     }
 
@@ -263,6 +275,7 @@ class TerminalEmulator(
         if (rows > oldRows) topRowValue = 0
         // Resize may reshuffle the transcript; never count that as output scrolling.
         lastScrollbackVersion = screen.scrollbackVersion
+        lastGraphicsVersion = screen.graphicsVersion
         changeCounter++
     }
 
