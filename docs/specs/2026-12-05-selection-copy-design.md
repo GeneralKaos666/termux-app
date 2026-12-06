@@ -73,10 +73,12 @@ fun getSelectedText(x1: Int, y1: Int, x2: Int, y2: Int, joinBackLines: Boolean, 
 
 Transcript helpers:
 
-- `getTranscriptTextWithoutJoinedLines()` → `getSelectedText(0, -activeTranscriptRows, columns - 1, rows - 1, false)`
-  then trim.
+- `getTranscriptTextWithoutJoinedLines()` → `getSelectedText(0, -activeTranscriptRows, columns, rows - 1, false)`
+  then trim; `columns` relies on the inclusive clamp.
 - `getTranscriptTextWithFullLinesJoined()` → same range with `(true, true)` then trim.
-- A new `getTranscriptText()` (if callers need the default) uses the four-argument form.
+- All overloads trim trailing newlines and trailing spaces, so a selection never copies blank
+  padding at its end.
+- The `transcriptText` property (Java `getTranscriptText()`) uses the four-argument default.
 
 ## 5. Testing
 

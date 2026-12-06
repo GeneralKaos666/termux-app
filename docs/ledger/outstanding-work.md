@@ -579,7 +579,7 @@ accepted these gaps:
   the theme reloads. Covered by `ColorParityTest` and `TerminalRendererColorTest`; device check D-44
   passed 2026-12-05 on NX769J.
 - **Selection copy — done 2026-12-05.** `getSelectedText` is inclusive again, trims trailing
-  spaces, joins soft-wrapped rows, keeps hard newlines, handles wide glyphs, clamps to the
+  spaces, joins soft-wrapped rows, keeps hard newlines, handles wide glyphs (including selections that start on a continuation cell), clamps to the
   transcript, and the `joinBackLines`/`joinFullLines` overloads plus the transcript helpers are
   restored. Covered by `SelectionCopyTest`; device D-47 is open because touch selection cannot be
   scripted from adb.

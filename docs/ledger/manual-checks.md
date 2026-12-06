@@ -1161,3 +1161,5 @@ Evidence: `~/.tmp/opencode/device-checks-2026-12-05.md`, screenshots `d46-01` to
 - [ ] **No padding.** Select a short line and paste: no trailing spaces.
 - [ ] **Transcript block.** Scroll into history, select several rows, copy: hard newlines remain,
       the first and last selected columns are included, no blank-line padding at the end.
+- [ ] **Wide characters.** Long-press selects the whole adjacent CJK/emoji run, and selecting either
+      half of a wide glyph copies the glyph once.

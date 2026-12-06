@@ -70,6 +70,57 @@ class SelectionCopyTest {
     }
 
     @Test
+    fun selectionStartingOnWideContinuationReturnsTheGlyph() {
+        val emu = emulator()
+        emu.feed("\u4e2Da")
+        assertEquals("\u4e2D", emu.screen.getSelectedText(1, 0, 1, 0))
+        assertEquals("\u4e2D", emu.screen.getSelectedText(0, 0, 0, 0))
+        assertEquals("\u4e2Da", emu.screen.getSelectedText(1, 0, 2, 0))
+    }
+
+    @Test
+    fun multiRowSelectionBoundsEachRow() {
+        val emu = emulator()
+        emu.feed("ABCDE\r\nFGHIJ")
+        assertEquals("ABCDE\nFGHIJ", emu.screen.getSelectedText(0, 0, 9, 1))
+        assertEquals("CDEFGHIJ\nKLMNO", emulator(columns = 10).apply { feed("ABCDEFGHIJ\r\nKLMNOP") }.screen.getSelectedText(2, 0, 4, 1))
+    }
+
+    @Test
+    fun scrollbackWrappedRowsCopyAsOneToken() {
+        val emu = emulator(columns = 10, rows = 4)
+        emu.feed("abcdefghijklmno\r\n")
+        emu.feed((1..20).joinToString("\r\n") { "line $it" } + "\r\n")
+        val match = emu.screen.search("abcdefghijklmno", false, false, false).single()
+        val transcript = emu.screen.activeTranscriptRows
+        val start = match.startRow - transcript
+        assertEquals("abcdefghijklmno", emu.screen.getSelectedText(0, start, 9, start + 1))
+    }
+
+    @Test
+    fun fullWidthRowEndingInAWideGlyphJoins() {
+        val emu = emulator(columns = 10, rows = 4)
+        emu.feed("12345678\u4e2D\r\nnext")
+        assertEquals("12345678\u4e2Dnext", emu.screen.getSelectedText(0, 0, 9, 1, true, true))
+    }
+
+    @Test
+    fun emojiClusterIsCopiedOnce() {
+        val emu = emulator()
+        emu.feed("\uD83D\uDE00a")
+        assertEquals("\uD83D\uDE00", emu.screen.getSelectedText(0, 0, 0, 0))
+    }
+
+    @Test
+    fun transcriptHelpersHandleScrollbackWraps() {
+        val emu = emulator(columns = 10, rows = 4)
+        emu.feed("abcdefghijklmno\r\n")
+        emu.feed((1..20).joinToString("\r\n") { "line $it" } + "\r\n")
+        assertTrue(emu.screen.getTranscriptTextWithoutJoinedLines().contains("abcdefghij\nklmno"))
+        assertTrue(emu.screen.getTranscriptTextWithFullLinesJoined().contains("abcdefghijklmno"))
+    }
+
+    @Test
     fun transcriptBoundsClamp() {
         val emu = emulator(columns = 10, rows = 4)
         emu.feed((1..20).joinToString("\r\n") { "line $it" })

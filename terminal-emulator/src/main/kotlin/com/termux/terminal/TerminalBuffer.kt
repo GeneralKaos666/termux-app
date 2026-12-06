@@ -114,29 +114,37 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
             val cells = rowAt(state, row) ?: continue
             val firstCol = if (row == firstRow) x1.coerceIn(0, columns - 1) else 0
             val lastCol = if (row == lastRow) x2.coerceIn(0, columns - 1) else columns - 1
+            // Selecting a wide glyph's continuation cell selects the owning glyph.
+            var startCol = firstCol
+            while (startCol > 0 && startCol < cells.size && cells[startCol].isWideSpacer) startCol--
 
             var lastNonSpace = -1
-            for (col in firstCol..lastCol) {
+            for (col in startCol..lastCol) {
                 if (col !in cells.indices) continue
                 val cell = cells[col]
                 if (cell.isWideSpacer) continue
-                if (cell.char != ' ') lastNonSpace = col
+                if (cell.char != ' ' || cell.codepoint != ' '.code) lastNonSpace = col
             }
 
-            val wrapped = isRowWrapped(row)
+            val wrapped = isRowWrapped(state, row)
             // A wrapped row that the selection takes to the edge keeps its trailing space: that
             // space is content the terminal wrapped, not padding.
             val keepToEdge = wrapped && lastCol == columns - 1
             val endCol = if (keepToEdge) lastCol else lastNonSpace
-            if (endCol >= firstCol) {
-                for (col in firstCol..endCol) {
+            if (endCol >= startCol) {
+                for (col in startCol..endCol) {
                     if (col !in cells.indices) continue
                     val cell = cells[col]
                     if (!cell.isWideSpacer) builder.append(cell.glyphString())
                 }
             }
 
-            val lineFillsWidth = lastNonSpace == lastCol && lastCol == columns - 1
+            val lastDisplayCol = if (lastNonSpace < 0 || lastNonSpace >= cells.size) {
+                -1
+            } else {
+                lastNonSpace + cells[lastNonSpace].width.coerceAtLeast(1) - 1
+            }
+            val lineFillsWidth = lastCol == columns - 1 && lastDisplayCol >= columns - 1
             val joinsWithNext = row < lastRow &&
                 ((joinBackLines && wrapped) || (joinFullLines && lineFillsWidth))
             if (row < lastRow && !joinsWithNext) builder.append('\n')
@@ -146,16 +154,8 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         return builder.toString()
     }
 
-    private fun isRowWrapped(externalRow: Int): Boolean {
-        val state = emulator.johNan.screenState.value
-        val absoluteRow = state.scrollback.size + externalRow
-        val screen = emulator.johNan.getScreenBuffer()
-        return if (absoluteRow < state.scrollback.size) {
-            screen.isScrollbackRowWrapped(absoluteRow)
-        } else {
-            screen.isRowWrapped(absoluteRow - state.scrollback.size)
-        }
-    }
+    private fun isRowWrapped(state: TerminalScreenState, externalRow: Int): Boolean =
+        emulator.johNan.getScreenBuffer().isLineWrapped(state.scrollback.size + externalRow)
 
     private val linkUrls = mutableMapOf<Int, String>()
     private val urlToId = mutableMapOf<String, Int>()
