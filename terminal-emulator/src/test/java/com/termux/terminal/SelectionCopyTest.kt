@@ -79,6 +79,25 @@ class SelectionCopyTest {
     }
 
     @Test
+    fun transcriptHelpersRespectJoinModes() {
+        val emu = emulator(columns = 10, rows = 4)
+        emu.feed("abcdefghijklmno")
+
+        assertEquals("abcdefghij\nklmno", emu.screen.getTranscriptTextWithoutJoinedLines())
+        assertEquals("abcdefghijklmno", emu.screen.getTranscriptTextWithFullLinesJoined())
+        assertEquals("abcdefghijklmno", emu.screen.transcriptText)
+    }
+
+    @Test
+    fun fullLinesJoinedAlsoJoinsAFullRow() {
+        val emu = emulator(columns = 10, rows = 4)
+        emu.feed("0123456789\r\nnext")
+
+        assertEquals("0123456789\nnext", emu.screen.transcriptText)
+        assertEquals("0123456789next", emu.screen.getTranscriptTextWithFullLinesJoined())
+    }
+
+    @Test
     fun selectAllMatchesTheOldIntent() {
         val emu = emulator(columns = 10, rows = 4)
         emu.feed("abcdefghijklmno")

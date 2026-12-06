@@ -58,9 +58,21 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         return previous == null || previous != fingerprint
     }
 
-    fun getTranscriptTextWithoutJoinedLines(): String = transcriptText.trim()
+    fun getTranscriptTextWithoutJoinedLines(): String =
+        transcriptSelection(joinBackLines = false, joinFullLines = false)
 
-    fun getTranscriptTextWithFullLinesJoined(): String = transcriptText.trim()
+    fun getTranscriptTextWithFullLinesJoined(): String =
+        transcriptSelection(joinBackLines = true, joinFullLines = true)
+
+    private fun transcriptSelection(joinBackLines: Boolean, joinFullLines: Boolean): String =
+        getSelectedText(
+            0,
+            -activeTranscriptRows,
+            emulator.mColumns,
+            emulator.mRows - 1,
+            joinBackLines,
+            joinFullLines,
+        ).trim()
 
     private fun rowAt(state: TerminalScreenState, externalRow: Int): Array<TerminalCell>? {
         val scrollback = state.scrollback
@@ -198,21 +210,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     @Synchronized
     fun getLink(id: Int): String? = linkUrls[id]
 
-    val transcriptText: String
-        get() {
-            val state = emulator.johNan.screenState.value
-            val sb = StringBuilder()
-            for (row in state.scrollback) appendRow(sb, row)
-            for (row in state.rows) appendRow(sb, row)
-            return sb.toString()
-        }
-
-    private fun appendRow(sb: StringBuilder, row: Array<TerminalCell>) {
-        for (cell in row) {
-            if (!cell.isWideSpacer) sb.append(cell.glyphString())
-        }
-        sb.append('\n')
-    }
+    val transcriptText: String get() = transcriptSelection(joinBackLines = true, joinFullLines = false)
 
     /**
      * Searches the screen and scrollback. The engine joins soft-wrapped rows into logical lines;
