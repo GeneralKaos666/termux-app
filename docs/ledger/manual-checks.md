@@ -54,7 +54,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-33 | Extra keys show their popup text (up to 3 characters) instead of a bare chevron | **passed 2026-11-19** | §25 below |
 | D-34 | Release assets are signed by the release key and install as a normal release build | **passed 2026-11-19** (maintainer verdict) | §26 below |
 | D-43 | Settings search on the Termux hub finds Display / Keyboard / Advanced by title or summary | **passed 2026-11-18** (three defects fixed during the check) | §28 below |
-| D-44 | Color parity: 16/256/truecolor, OSC set/reset, theme reload | **open** | §30 below |
+| D-44 | Color parity: 16/256/truecolor, OSC set/reset, theme reload | **passed 2026-12-05** on NX769J (pixel-sampled; theme reload cleared active OSC 4/10 overrides) | §30 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1101,17 +1101,19 @@ NX769J (API 34), serial `10.0.0.169:44519`, debug build `2.6.3` (arm64-v8a). Raw
 Run on the test device after the JohNan color work. Machine evidence goes to
 `~/.tmp/opencode/device-checks-2026-12-05.md`.
 
-- [ ] **16/256/truecolor strips.**
+Evidence: `~/.tmp/opencode/device-checks-2026-12-05.md`, screenshots `d44-03` to `d44-11`.
+
+- [x] **16/256/truecolor strips.**
       `for i in $(seq 0 15); do printf "\033[48;5;%dm " "$i"; done; printf '\033[0m\n'`;
       `for i in $(seq 16 255); do printf "\033[48;5;%dm " "$i"; done; printf '\033[0m\n'`;
       `printf '\033[38;2;255;128;0mtruecolor\033[0m\n'`. All 16 ANSI swatches and the 240-entry
       gradient are distinct, and the truecolor line is orange, not a palette approximation.
-- [ ] **OSC foreground set and reset.** `printf '\033]10;#ff0000\033\\'` turns the
+- [x] **OSC foreground set and reset.** `printf '\033]10;#ff0000\033\\'` turns the
       foreground red; `printf '\033]110\033\\'` restores the theme foreground.
-- [ ] **OSC background and window repaint.** `printf '\033]11;#101010\033\\'` changes the
+- [x] **OSC background and window repaint.** `printf '\033]11;#101010\033\\'` changes the
       terminal background and the activity window behind it; `printf '\033]111\033\\'`
       restores both. With a wallpaper or custom image background active, the terminal view still
       repaints on the change.
-- [ ] **Theme reload clears overrides.** Set `OSC 4;1;#ff0000` and `OSC 10;#ff0000`, edit
+- [x] **Theme reload clears overrides.** Set `OSC 4;1;#ff0000` and `OSC 10;#ff0000`, edit
       `~/.termux/colors.properties`, and trigger the existing styling reload. The overrides are
       gone and the new theme is visible. The activity background matches the new scheme.

@@ -13,6 +13,12 @@ public final class TerminalColors {
     /**
      * The current terminal colors, which are normally set from the color theme, but may be set dynamically with the OSC
      * 4 control sequence.
+     * <p>
+     * Since the JohNan engine migration this array is a projection of the engine's color state:
+     * {@code TerminalEmulator.syncColors()} rewrites it on every output chunk (engine override, else
+     * {@link #COLOR_SCHEME} default). Direct writes through {@link #tryParseColor} or
+     * {@link #reset(int)} are therefore transient and are reverted by the next chunk; change colors
+     * through the engine's OSC paths instead.
      */
     public final int[] mCurrentColors = new int[TextStyle.NUM_INDEXED_COLORS];
 

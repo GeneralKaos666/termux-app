@@ -571,8 +571,8 @@ accepted these gaps:
 - **Color parity — done 2026-12-05.** `syncColors` now projects engine state onto `TerminalColors`
   (override or scheme default), so `OSC 104/110/111/112` restore defaults; `onColorsChanged` fires
   once per changed output chunk, and a reload always notifies once; `reloadColorScheme()` clears engine overrides through the public parser when
-  the theme reloads. Covered by `ColorParityTest` and `TerminalRendererColorTest`. Device check
-  D-44 is still open.
+  the theme reloads. Covered by `ColorParityTest` and `TerminalRendererColorTest`; device check D-44
+  passed 2026-12-05 on NX769J.
 - **Device verification is open.** Plan Task 7 (`docs/plans/2026-12-05-johnan-terminal-engine-
   integration.md`) still has to be run on the test device: launch, colors, cursor style, keyboard
   resize, scrollback and selection.

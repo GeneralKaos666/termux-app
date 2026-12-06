@@ -233,8 +233,16 @@ class ColorParityTest {
 
     @Test
     fun plainOutputDoesNotNotify() {
+        val before = emulator.mColors.changeCounter
         feed("plain")
         assertEquals(0, output.colorsChanged)
+        assertEquals(before, emulator.mColors.changeCounter)
+    }
+
+    @Test
+    fun twoColorChangesInOneChunkNotifyOnce() {
+        feed("\u001B]4;1;#ff0000\u001B\\\u001B]4;2;#00ff00\u001B\\")
+        assertEquals(1, output.colorsChanged)
     }
 
     @Test
