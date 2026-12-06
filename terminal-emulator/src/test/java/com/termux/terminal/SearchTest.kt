@@ -62,13 +62,15 @@ class SearchTest {
     }
 
     @Test
-    fun findsTextInScrollback() {
+    fun findsTextInScrollbackAtItsAbsoluteRow() {
         val emu = emulator(columns = 20, rows = 4)
+        emu.feed((1..10).joinToString("\r\n") { "line $it" } + "\r\n")
         emu.feed("needle\r\n")
         emu.feed((1..40).joinToString("\r\n") { "line $it" } + "\r\n")
 
         val match = emu.screen.search("needle", ignoreCase = false, useRegex = false, wholeWord = false).single()
-        assertTrue("needle must be in the transcript", match.startRow < emu.screen.activeTranscriptRows)
+        assertEquals("needle is the 11th absolute line", 10, match.startRow)
+        assertTrue(match.startRow < emu.screen.activeTranscriptRows)
     }
 
     @Test

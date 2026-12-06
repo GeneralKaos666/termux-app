@@ -56,7 +56,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-43 | Settings search on the Termux hub finds Display / Keyboard / Advanced by title or summary | **passed 2026-11-18** (three defects fixed during the check) | §28 below |
 | D-44 | Color parity: 16/256/truecolor, OSC set/reset, theme reload | **passed 2026-12-05** on NX769J (pixel-sampled; theme reload cleared active OSC 4/10 overrides) | §30 below |
 | D-45 | Static sixel and kitty images render, z-order, scroll/resize alignment | **passed 2026-12-05** on NX769J (sixel, kitty, z-order, transcript, IME resize; pixel-sampled) | §31 below |
-| D-46 | Find-in-terminal: query, highlights, next/prev, regex error, close | **passed 2026-12-05** on NX769J | §32 below |
+| D-46 | Find-in-terminal: query, highlights, next/prev, regex error, close | **passed 2026-12-05** on NX769J for the UI rows; the wrapped/scrollback row is unit-tested only (dialog covered the match on device) | §32 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1149,6 +1149,6 @@ Evidence: `~/.tmp/opencode/device-checks-2026-12-05.md`, screenshots `d46-01` to
       active one orange; the down button moves to `2/2`.
 - [x] **Invalid regex.** Toggle `.*`, enter `(`; the engine error is shown and the counter is `0/0`.
 - [x] **Close.** The bar closes, highlights disappear, and the terminal takes focus back.
-- [ ] **Wrapped and scrollback match.** Search a token split across a soft wrap and a match in
-      scrollback; both are highlighted and scrolled into view. (Covered by unit tests; not re-run
-      on device.)
+- [x] **Wrapped and scrollback match.** Covered by `SearchTest.findsTextInScrollbackAtItsAbsoluteRow`,
+      `wrappedMatchSpansTwoRows`, and `SearchScrollTest` (target math and clamping). A device pass
+      was attempted; the dialog covered the scrolled match, so this row is unit-tested only.

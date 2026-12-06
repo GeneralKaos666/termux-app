@@ -382,6 +382,8 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         mTermSession = session
         mEmulator = null
         mCombiningAccent = 0
+        // Matches belong to the previous session; drawing them here would be meaningless.
+        clearSearchHighlights()
         resetDirtyRepaintState()
 
         // The emulator's cached value will be read in `updateSize()` when emulator is set.
@@ -1314,8 +1316,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         val emulator = mEmulator ?: return
         val transcriptRows = emulator.screen.activeTranscriptRows
         val externalRow = match.startRow - transcriptRows
-        val target = -(externalRow - emulator.mRows / 2)
-        setTopRow(target.coerceIn(-transcriptRows, 0))
+        setTopRow(SearchScroll.targetTopRow(externalRow, emulator.mRows, transcriptRows))
         invalidate()
     }
 

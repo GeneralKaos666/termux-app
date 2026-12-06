@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -27,7 +29,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -51,6 +55,9 @@ fun SearchBar(
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val closeDescription = stringResource(R.string.search_close)
+    val previousDescription = stringResource(R.string.search_previous)
+    val nextDescription = stringResource(R.string.search_next)
     LaunchedEffect(Unit) {
         // The host ComposeView takes platform focus when the bar opens; request the field focus
         // after that settles, or the request is dropped and the IME never attaches.
@@ -91,22 +98,35 @@ fun SearchBar(
                     singleLine = true,
                     placeholder = { Text(stringResource(R.string.search_hint)) },
                     textStyle = MaterialTheme.typography.bodyMedium,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onNext() }),
                 )
-                TextButton(onClick = onClose) { Text("✕") }
+                TextButton(
+                    onClick = onClose,
+                    modifier = Modifier.semantics { contentDescription = closeDescription },
+                ) { Text("✕") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "${if (state.activeIndex >= 0) state.activeIndex + 1 else 0}/${state.matches.size}",
+                if (state.query.isNotEmpty()) {
+                    Text(
+                        text = "${if (state.activeIndex >= 0) state.activeIndex + 1 else 0}/${state.matches.size}",
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 12.dp, end = 6.dp),
-                )
+                        modifier = Modifier.padding(start = 12.dp, end = 6.dp),
+                    )
+                }
                 ToggleButton("Aa", state.ignoreCase, onToggleCase, stringResource(R.string.search_case))
                 ToggleButton(".*", state.useRegex, onToggleRegex, stringResource(R.string.search_regex))
                 ToggleButton("W", state.wholeWord, onToggleWord, stringResource(R.string.search_whole_word))
-                TextButton(onClick = onPrevious) { Text("↑") }
-                TextButton(onClick = onNext) { Text("↓") }
+                TextButton(
+                    onClick = onPrevious,
+                    modifier = Modifier.semantics { contentDescription = previousDescription },
+                ) { Text("↑") }
+                TextButton(
+                    onClick = onNext,
+                    modifier = Modifier.semantics { contentDescription = nextDescription },
+                ) { Text("↓") }
             }
             state.regexError?.let { error ->
                 Text(
@@ -124,7 +144,10 @@ fun SearchBar(
 private fun ToggleButton(label: String, active: Boolean, onClick: () -> Unit, description: String) {
     TextButton(
         onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = description },
+        modifier = Modifier.semantics {
+            contentDescription = description
+            selected = active
+        },
         colors = ButtonDefaults.textButtonColors(
             contentColor = if (active) {
                 MaterialTheme.colorScheme.primary

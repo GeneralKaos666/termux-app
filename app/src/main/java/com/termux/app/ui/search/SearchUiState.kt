@@ -43,7 +43,5 @@ fun withQuery(
     regexError = regexError,
 )
 
-fun withMatches(state: SearchUiState, matches: List<SearchMatch>): SearchUiState =
-    state.copy(matches = matches, activeIndex = if (matches.isEmpty()) -1 else 0)
 
 fun close(state: SearchUiState): SearchUiState = SearchUiState(visible = false)

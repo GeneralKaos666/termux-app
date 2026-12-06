@@ -310,13 +310,20 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         }
     }
 
+    /** Closes the find bar on a session change and returns focus to the terminal. */
+    fun closeSearchIfOpen() {
+        if (!this::mSearchSession.isInitialized || !mSearchSession.state.visible) return
+        mSearchSession.close()
+        if (this::mTerminalView.isInitialized) {
+            mTerminalView.isFocusable = true
+            mTerminalView.isFocusableInTouchMode = true
+            mTerminalView.requestFocus()
+        }
+    }
+
     private val mShellHostCallbacks: ShellHostCallbacks = object : ShellHostCallbacks {
         override fun onSessionSelected(id: Int) {
-            if (this@TermuxActivity::mSearchSession.isInitialized) mSearchSession.close()
-            if (this@TermuxActivity::mTerminalView.isInitialized) {
-                mTerminalView.isFocusable = true
-                mTerminalView.isFocusableInTouchMode = true
-            }
+            closeSearchIfOpen()
             selectSessionById(id)
         }
 

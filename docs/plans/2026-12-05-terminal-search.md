@@ -117,7 +117,7 @@ Expected: FAIL — class missing.
 `TerminalRenderer` draws rects after the row loop: `0x80FFFF00` for matches, `0x80FF8000` for the
 active one, using `canvas.drawRect(RectF, paint)` with a dedicated paint (alpha in the color).
 `scrollToSearchMatch` sets `topRow` to
-`min(0, max(-activeTranscriptRows, -(match.startRow - transcriptRows) + rows / 2))`, calls
+`(match.startRow - transcriptRows - rows / 2).coerceIn(-activeTranscriptRows, 0)`, calls
 `setTopRow`, and invalidates.
 
 - [ ] **Step 4: Run tests**

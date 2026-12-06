@@ -298,6 +298,8 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
         if (session == null) return
 
         if (mActivity.getTerminalView().attachSession(session)) {
+            // A find bar belongs to one session; close it on any switch, including service-driven ones.
+            mActivity.closeSearchIfOpen()
             // notify about switched session if not already displaying the session
             notifyOfSessionChange()
         }

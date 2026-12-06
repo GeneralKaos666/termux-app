@@ -32,6 +32,7 @@ class SearchSessionTest {
 
         override fun clearHighlights() {
             cleared++
+            highlights = null
         }
 
         override fun scrollTo(match: SearchMatch) {
@@ -82,17 +83,34 @@ class SearchSessionTest {
     }
 
     @Test
-    fun invalidRegexShowsTheErrorAndSkipsSearch() {
-        val controller = FakeController().apply { regexError = "bad pattern" }
+    fun invalidRegexClearsExistingHighlightsAndShowsTheError() {
+        val controller = FakeController().apply { results = matches }
         val session = SearchSession(controller).apply { open() }
-        session.setUseRegex(true)
+        session.updateQuery("abc")
+        assertEquals(matches to 0, controller.highlights)
 
+        controller.regexError = "bad pattern"
+        controller.searches.clear()
+        session.setUseRegex(true)
         session.updateQuery("(")
 
         assertEquals("bad pattern", session.state.regexError)
         assertTrue(controller.searches.isEmpty())
         assertTrue(session.state.matches.isEmpty())
-        assertNull("no highlights are applied for an invalid pattern", controller.highlights)
+        assertNull("existing highlights are cleared for an invalid pattern", controller.highlights)
+        assertTrue("the view was told to clear", controller.cleared > 0)
+    }
+
+    @Test
+    fun emptyQueryClearsExistingHighlights() {
+        val controller = FakeController().apply { results = matches }
+        val session = SearchSession(controller).apply { open() }
+        session.updateQuery("abc")
+
+        session.updateQuery("")
+
+        assertTrue(session.state.matches.isEmpty())
+        assertNull(controller.highlights)
     }
 
     @Test

@@ -68,9 +68,10 @@ New package `app/src/main/java/com/termux/app/ui/search/`:
   `withMatches`, `close`) with no Android imports.
 - `SearchController` interface implemented by the activity bridge; the Compose UI only calls the
   interface, keeping `ui` free of service/activity imports (LayeringTest).
-- `SearchBar` composable: outlined text field with autofocus, `n/m` counter, Aa / `.*` / W toggle
-  buttons, up/down buttons, close button, error text under the field. Uses the app theme; Insets
-  handled like the sessions bar.
+- `SearchBar` composable: outlined text field with autofocus, `n/m` counter (hidden for an empty
+  query), Aa / `.*` / W toggle buttons, up/down buttons, close button, error text under the field.
+  It is hosted in a focusable `Dialog` window: an in-place Compose overlay over the interop
+  `AndroidView` received taps but never held text-field/IME focus.
 - `ShellHost` hosts the bar inside its existing Compose overlay, above the terminal and below the
   sessions bar. Opening search pauses terminal IME? No: the text field owns the IME while visible;
   closing returns focus to the terminal.
@@ -85,8 +86,9 @@ New package `app/src/main/java/com/termux/app/ui/search/`:
   error.
 - Query/option change re-runs search and selects match 0.
 - Next/previous wrap (`(i + 1) % n`, `(i - 1 + n) % n`); with no matches the index is `-1`.
-- Session output while the bar is open does not re-run search automatically; the next query change
-  or next/previous press does. (Cheap and avoids re-searching on every PTY chunk.)
+- Session output while the bar is open does not re-run search automatically; the next query or
+  option change does. Next/previous walk the matches found by the last query. (Cheap and avoids
+  re-searching on every PTY chunk.)
 
 ## 6. Testing
 
