@@ -508,7 +508,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
             TerminalColors.COLOR_SCHEME.updateWith(props)
             val session = mActivity.getCurrentSession()
             if (session != null && session.emulator != null) {
-                session.emulator.mColors.reset()
+                session.emulator.reloadColorScheme()
             }
             updateBackgroundColor()
 

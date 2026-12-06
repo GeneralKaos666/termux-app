@@ -37,6 +37,10 @@ class TerminalEmulator(
             TERMINAL_CURSOR_STYLE_UNDERLINE,
             TERMINAL_CURSOR_STYLE_BAR,
         )
+
+        /** OSC resets for the palette, foreground, background and cursor. */
+        private const val COLOR_RESET_SEQUENCE =
+            "\u001B]104\u001B\\\u001B]110\u001B\\\u001B]111\u001B\\\u001B]112\u001B\\"
     }
 
     internal val johNan: JohNanEmulator = JohNanEmulator(
@@ -174,6 +178,19 @@ class TerminalEmulator(
      * drops an override (`OSC 104/110/111/112`), and it is what lets a scheme change reach every
      * session on its next output chunk.
      */
+    /**
+     * Re-applies a reloaded color scheme. The engine keeps its own OSC overrides, so they are
+     * cleared through its parser first; otherwise the next output chunk would resurrect colors the
+     * user just replaced.
+     */
+    fun reloadColorScheme() {
+        val bytes = COLOR_RESET_SEQUENCE.toByteArray()
+        johNan.processOutputSync(bytes, bytes.size)
+        mColors.reset()
+        syncColors(johNan.screenState.value)
+        session.onColorsChanged()
+    }
+
     private fun syncColors(state: TerminalScreenState) {
         var changed = false
         for (i in 0 until 256) {

@@ -43,8 +43,34 @@ class ColorParityTest {
     }
 
     private fun feed(text: String) {
+        emulator.feedOsc(text)
+    }
+
+    private fun TerminalEmulator.feedOsc(text: String) {
         val bytes = text.toByteArray(StandardCharsets.UTF_8)
-        emulator.append(bytes, bytes.size)
+        append(bytes, bytes.size)
+    }
+
+    @Test
+    fun reloadColorSchemeDropsEngineOverrides() {
+        val reloadOutput = CountingOutput()
+        val emu = TerminalEmulator(reloadOutput, 20, 6, 10, 20, 100, null)
+        emu.feedOsc("\u001B]4;1;#ff0000\u001B\\")
+        emu.feedOsc("\u001B]10;rgb:ffff/0000/0000\u001B\\")
+        assertEquals(0xffff0000.toInt(), emu.mColors.mCurrentColors[1])
+
+        TerminalColors.COLOR_SCHEME.updateWith(
+            Properties().apply { setProperty("color1", "#123456") },
+        )
+        val notificationsBeforeReload = reloadOutput.colorsChanged
+        emu.reloadColorScheme()
+
+        assertEquals(notificationsBeforeReload + 1, reloadOutput.colorsChanged)
+        assertEquals(0xff123456.toInt(), emu.mColors.mCurrentColors[1])
+        assertEquals(
+            TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND],
+            emu.mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND],
+        )
     }
 
     private fun style(): Long = emulator.screen.snapshotRow(0).styles[0]
