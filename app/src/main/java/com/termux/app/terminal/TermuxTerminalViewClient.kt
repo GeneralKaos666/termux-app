@@ -184,7 +184,7 @@ class TermuxTerminalViewClient(
 
         if (mActivity.getProperties().shouldOpenTerminalTranscriptURLOnClick()) {
             val columnAndRow = mActivity.getTerminalView().getColumnAndRow(e, true)
-            val wordAtTap = term.getScreen().getWordAtLocation(columnAndRow[0], columnAndRow[1])
+            val wordAtTap = term.screen.getWordAtLocation(columnAndRow[0], columnAndRow[1])
             val urlSet: LinkedHashSet<CharSequence> = TermuxUrlUtils.extractUrls(wordAtTap)
 
             if (urlSet.isNotEmpty()) {
@@ -194,7 +194,7 @@ class TermuxTerminalViewClient(
             }
         }
 
-        if (!term.isMouseTrackingActive() && !e.isFromSource(InputDevice.SOURCE_MOUSE)) {
+        if (!term.isMouseTrackingActive && !e.isFromSource(InputDevice.SOURCE_MOUSE)) {
             if (!KeyboardUtils.areDisableSoftKeyboardFlagsSet(mActivity))
                 KeyboardUtils.showSoftKeyboard(mActivity, mActivity.getTerminalView())
             else
@@ -403,7 +403,7 @@ class TermuxTerminalViewClient(
 
             if (resultingKeyCode != -1) {
                 val term = session.getEmulator()
-                session.write(KeyHandler.getCode(resultingKeyCode, 0, term.isCursorKeysApplicationMode(), term.isKeypadApplicationMode()))
+                session.write(KeyHandler.getCode(resultingKeyCode, 0, term.isCursorKeysApplicationMode, term.isKeypadApplicationMode))
             } else if (resultingCodePoint != -1) {
                 session.writeCodePoint(altDown, resultingCodePoint)
             }

@@ -1,28 +1,35 @@
 package com.termux.terminal
 
-import android.graphics.Bitmap
-import android.graphics.Rect
 import com.johnan.terminal.core.TerminalCell
+import com.johnan.terminal.core.TerminalColor
+import com.johnan.terminal.core.UnderlineStyle as JohNanUnderlineStyle
 
 /**
  * Read adapter over JohNan's screen state. Only the methods consumed by
- * `:terminal-view` and `:app` are implemented; the rest of the old
- * `TerminalBuffer` API is gone (moved into JohNan).
+ * `:terminal-view` and `:app` are implemented.
  */
 class TerminalBuffer(val emulator: TerminalEmulator) {
 
+    class RowSnapshot(
+        @JvmField val text: CharArray,
+        @JvmField val styles: LongArray,
+        @JvmField val linkIds: IntArray,
+        @JvmField val underlineColors: IntArray,
+        @JvmField val spaceUsed: Int,
+    )
+
     val activeRows: Int get() = emulator.mRows
-
-    fun getClient(): TerminalSessionClient? = emulator.client
-
-    fun getColumns(): Int = emulator.mColumns
     val activeTranscriptRows: Int get() = emulator.johNan.screenState.value.scrollback.size
 
-    val changeCounter: Int get() = emulator.changeCounter
+    val changeCounter: Long get() = emulator.changeCounter.toLong()
 
-    fun clearDirtyState() {
-        // JohNan manages dirty state internally.
-    }
+    fun clearDirtyState() {}
+
+    fun isRowDirty(row: Int): Boolean = true
+
+    fun getTranscriptTextWithoutJoinedLines(): String = transcriptText.trim()
+
+    fun getTranscriptTextWithFullLinesJoined(): String = transcriptText.trim()
 
     fun getSelectedText(x1: Int, y1: Int, x2: Int, y2: Int): String {
         val state = emulator.johNan.screenState.value
@@ -41,12 +48,32 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
             }
             sb.append('\n')
         }
-        // Trim trailing blank lines.
         while (sb.endsWith("\n")) sb.setLength(sb.length - 1)
         return sb.toString()
     }
 
     fun getLinkIdAt(externalRow: Int, column: Int): Int = 0
+
+    fun getWordAtLocation(column: Int, row: Int): String {
+        val snap = snapshotRow(row)
+        if (column < 0 || column >= snap.text.size) return ""
+        val sb = StringBuilder()
+        // expand left
+        var c = column
+        while (c >= 0 && isWordChar(snap.text[c])) {
+            sb.insert(0, snap.text[c])
+            c--
+        }
+        c = column + 1
+        while (c < snap.text.size && isWordChar(snap.text[c])) {
+            sb.append(snap.text[c])
+            c++
+        }
+        return sb.toString()
+    }
+
+    private fun isWordChar(ch: Char): Boolean =
+        ch.isLetterOrDigit() || ch == '_' || ch == '-' || ch == '.' || ch == '/' || ch == ':' || ch == '~'
 
     fun getLink(id: Int): String? = null
 
@@ -63,7 +90,67 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
             return sb.toString()
         }
 
-    fun getSixelBitmap(style: Int): Bitmap? = null
+    fun getSixelBitmap(style: Long): android.graphics.Bitmap? = null
 
-    fun getSixelRect(style: Int): Rect? = null
+    fun getSixelRect(style: Long): android.graphics.Rect? = null
+
+    fun getClient(): TerminalSessionClient? = emulator.client
+
+    fun getColumns(): Int = emulator.mColumns
+
+    fun snapshotRow(externalRow: Int): RowSnapshot {
+        val state = emulator.johNan.screenState.value
+        val allRows = state.scrollback + state.rows
+        val idx = state.scrollback.size + externalRow
+        val row: Array<TerminalCell> = if (idx in allRows.indices) allRows[idx] else emptyArray()
+        val cols = state.cols.coerceAtLeast(1)
+        val text = CharArray(cols) { ' ' }
+        val styles = LongArray(cols) { TextStyle.NORMAL }
+        val linkIds = IntArray(cols)
+        val underlineColors = IntArray(cols) { TextStyle.COLOR_INDEX_FOREGROUND }
+        var spaceUsed = 0
+        for (c in 0 until minOf(cols, row.size)) {
+            val cell = row[c]
+            text[c] = if (cell.isWideSpacer) ' ' else cell.glyphString().firstOrNull() ?: ' '
+            styles[c] = encodeStyle(cell)
+            linkIds[c] = 0
+            underlineColors[c] = colorToInt(cell.underlineColor, false)
+            if (cell.glyphString().isNotEmpty() && !cell.isWideSpacer) spaceUsed = c + 1
+        }
+        return RowSnapshot(text, styles, linkIds, underlineColors, spaceUsed)
+    }
+
+    private fun colorToInt(tc: TerminalColor, isBg: Boolean): Int {
+        return when (tc) {
+            is TerminalColor.Default -> if (isBg) TextStyle.COLOR_INDEX_BACKGROUND else TextStyle.COLOR_INDEX_FOREGROUND
+            is TerminalColor.Standard -> tc.code
+            is TerminalColor.Palette256 -> tc.code
+            is TerminalColor.Rgb -> 0xff000000.toInt() or (tc.r shl 16) or (tc.g shl 8) or tc.b
+        }
+    }
+
+    private fun encodeStyle(cell: TerminalCell): Long {
+        val fg = colorToInt(cell.foregroundColor, false)
+        val bg = colorToInt(cell.backgroundColor, true)
+        var effect = 0
+        if (cell.bold) effect = effect or TextStyle.CHARACTER_ATTRIBUTE_BOLD
+        if (cell.italic) effect = effect or TextStyle.CHARACTER_ATTRIBUTE_ITALIC
+        if (cell.underline) effect = effect or TextStyle.CHARACTER_ATTRIBUTE_UNDERLINE
+        if (cell.blink) effect = effect or TextStyle.CHARACTER_ATTRIBUTE_BLINK
+        if (cell.reverse) effect = effect or TextStyle.CHARACTER_ATTRIBUTE_INVERSE
+        if (cell.conceal) effect = effect or TextStyle.CHARACTER_ATTRIBUTE_INVISIBLE
+        if (cell.strikethrough) effect = effect or TextStyle.CHARACTER_ATTRIBUTE_STRIKETHROUGH
+        if (cell.dim) effect = effect or TextStyle.CHARACTER_ATTRIBUTE_DIM
+        var style = TextStyle.encode(fg, bg, effect)
+        val us = when (cell.underlineStyle) {
+            JohNanUnderlineStyle.NONE -> TextStyle.UNDERLINE_STYLE_NONE
+            JohNanUnderlineStyle.SINGLE -> TextStyle.UNDERLINE_STYLE_SINGLE
+            JohNanUnderlineStyle.DOUBLE -> TextStyle.UNDERLINE_STYLE_DOUBLE
+            JohNanUnderlineStyle.CURLY -> TextStyle.UNDERLINE_STYLE_CURLY
+            JohNanUnderlineStyle.DOTTED -> TextStyle.UNDERLINE_STYLE_DOTTED
+            JohNanUnderlineStyle.DASHED -> TextStyle.UNDERLINE_STYLE_DASHED
+        }
+        style = TextStyle.encodeUnderline(style, us)
+        return style
+    }
 }

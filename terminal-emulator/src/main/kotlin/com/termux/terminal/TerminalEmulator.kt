@@ -60,13 +60,14 @@ class TerminalEmulator(
     private var cursorBlinkStateValue: Boolean = true
     private var topRowValue: Int = 0
     private var scrollCounterValue: Int = 0
-    var changeCounter: Int = 0
+    var changeCounter: Long = 0
         private set
 
     init {
         johNan.setCellDimensionsPx(cellWidthPixels, cellHeightPixels)
     }
 
+    @JvmField
     val mColors: TerminalColors = TerminalColors()
 
     val screen: TerminalBuffer = TerminalBuffer(this)
@@ -110,6 +111,13 @@ class TerminalEmulator(
 
     val isMouseTrackingActive: Boolean
         get() = johNan.screenState.value.mouseTrackingMode != com.johnan.terminal.core.MouseTrackingMode.None
+
+    val isCursorKeysApplicationMode: Boolean get() = johNan.applicationCursorKeysEnabled
+    val isKeypadApplicationMode: Boolean get() = johNan.applicationKeypadModeEnabled
+
+    fun sendFocusEvent(focusGained: Boolean) {
+        // JohNan handles focus reporting internally; no-op here.
+    }
 
     val isReverseVideo: Boolean get() = johNan.invertScreenColors
     val isCursorEnabled: Boolean get() = true
@@ -155,6 +163,8 @@ class TerminalEmulator(
     fun getColumns(): Int = mColumns
 
     fun getRows(): Int = mRows
+
+    fun getSelectedText(x1: Int, y1: Int, x2: Int, y2: Int): String = screen.getSelectedText(x1, y1, x2, y2)
 
     fun reset() {
         johNan.resetSync()

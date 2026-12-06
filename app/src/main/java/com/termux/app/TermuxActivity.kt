@@ -1356,7 +1356,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val emulator = session?.getEmulator()
         if (emulator != null) {
             val lines: List<String> = buildPreviewLines(
-                emulator.getScreen().getTranscriptText(),
+                emulator.screen.transcriptText,
             )
             intent.putStringArrayListExtra(AppearanceActivity.EXTRA_PREVIEW_LINES, ArrayList(lines))
         }
