@@ -570,7 +570,7 @@ accepted these gaps:
   pass; a silent fallback looks like a prompt jumping to the top of the screen.
 - **Color parity — done 2026-12-05.** `syncColors` now projects engine state onto `TerminalColors`
   (override or scheme default), so `OSC 104/110/111/112` restore defaults; `onColorsChanged` fires
-  once per real change; `reloadColorScheme()` clears engine overrides through the public parser when
+  once per changed output chunk, and a reload always notifies once; `reloadColorScheme()` clears engine overrides through the public parser when
   the theme reloads. Covered by `ColorParityTest` and `TerminalRendererColorTest`. Device check
   D-44 is still open.
 - **Device verification is open.** Plan Task 7 (`docs/plans/2026-12-05-johnan-terminal-engine-

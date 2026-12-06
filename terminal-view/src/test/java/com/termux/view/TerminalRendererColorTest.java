@@ -7,16 +7,19 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 
+import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalOutput;
 import com.termux.terminal.TextStyle;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 
 /**
  * Pins how the renderer turns a {@link TextStyle} into drawn colours: bold-bright, dim, inverse,
@@ -84,9 +87,15 @@ public class TerminalRendererColorTest {
 
     @Before
     public void setUp() {
+        TerminalColors.COLOR_SCHEME.updateWith(new Properties());
         mTerminal = new TerminalEmulator(new StubOutput(), 10, 3, 10, 20, 3, null);
         mPaint = new RecordingPaint();
         mCanvas = new RecordingCanvas();
+    }
+
+    @After
+    public void restoreScheme() {
+        TerminalColors.COLOR_SCHEME.updateWith(new Properties());
     }
 
     private void enter(String string) {
@@ -117,6 +126,8 @@ public class TerminalRendererColorTest {
     public void boldForegroundUsesBrightPaletteEntry() {
         enter("\033[1;31mX");
         render();
+        assertTrue("fixture must distinguish dim and bright red",
+            mTerminal.mColors.mCurrentColors[1] != mTerminal.mColors.mCurrentColors[9]);
         assertEquals("bold red resolves to the bright palette entry",
             mTerminal.mColors.mCurrentColors[9], glyphColorAtX(0f));
     }

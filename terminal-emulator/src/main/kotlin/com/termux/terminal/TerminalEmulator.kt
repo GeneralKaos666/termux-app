@@ -144,7 +144,10 @@ class TerminalEmulator(
         johNan.processOutputSync(buffer, length)
         val state = johNan.screenState.value
         syncEngineCursorStyle(state.cursorShape, state.cursorShapeOverridden)
-        syncColors(state)
+        if (syncColors(state)) {
+            mColors.bumpChangeCounter()
+            session.onColorsChanged()
+        }
         syncScrollCounters()
     }
 
@@ -173,27 +176,42 @@ class TerminalEmulator(
     }
 
     /**
-     * Projects engine color state onto [TerminalColors]: an override wins, otherwise the scheme
-     * default applies. Unlike the old incremental mirror, this restores defaults when the engine
-     * drops an override (`OSC 104/110/111/112`), and it is what lets a scheme change reach every
-     * session on its next output chunk.
-     */
-    /**
      * Re-applies a reloaded color scheme. The engine keeps its own OSC overrides, so they are
      * cleared through its parser first; otherwise the next output chunk would resurrect colors the
-     * user just replaced.
+     * user just replaced. Notifies exactly once, even if the projection changed nothing.
      */
     fun reloadColorScheme() {
         val bytes = COLOR_RESET_SEQUENCE.toByteArray()
         johNan.processOutputSync(bytes, bytes.size)
         mColors.reset()
-        syncColors(johNan.screenState.value)
+        val state = johNan.screenState.value
+        val overridesRemain = state.dynamicPaletteOverrides.isNotEmpty() ||
+            state.dynamicForegroundRgb != null ||
+            state.dynamicBackgroundRgb != null ||
+            state.dynamicCursorRgb != null
+        if (overridesRemain) {
+            // A future engine that stops honoring these OSC codes must not silently re-apply the
+            // colors the user just replaced. Keep the scheme and leave the mismatch visible in logs.
+            client?.logWarn(
+                "TerminalEmulator",
+                "Color resets left engine overrides in place; keeping the reloaded scheme",
+            )
+        } else if (syncColors(state)) {
+            mColors.bumpChangeCounter()
+        }
         session.onColorsChanged()
     }
 
-    private fun syncColors(state: TerminalScreenState) {
+    /**
+     * Projects engine color state onto [TerminalColors]: an override wins, otherwise the scheme
+     * default applies. Unlike the old incremental mirror, this restores defaults when the engine
+     * drops an override (`OSC 104/110/111/112`), and it is what lets a scheme change reach every
+     * session on its next output chunk. Returns whether any entry changed; callers own the counter
+     * and the callback so one output chunk notifies at most once.
+     */
+    private fun syncColors(state: TerminalScreenState): Boolean {
         var changed = false
-        for (i in 0 until 256) {
+        for (i in 0 until TextStyle.COLOR_INDEX_FOREGROUND) {
             val rgb = state.dynamicPaletteOverrides[i]
             val desired = if (rgb != null) {
                 0xff000000.toInt() or rgb
@@ -208,10 +226,7 @@ class TerminalEmulator(
         changed = applySpecialColor(state.dynamicForegroundRgb, TextStyle.COLOR_INDEX_FOREGROUND) or changed
         changed = applySpecialColor(state.dynamicBackgroundRgb, TextStyle.COLOR_INDEX_BACKGROUND) or changed
         changed = applySpecialColor(state.dynamicCursorRgb, TextStyle.COLOR_INDEX_CURSOR) or changed
-        if (changed) {
-            mColors.bumpChangeCounter()
-            session.onColorsChanged()
-        }
+        return changed
     }
 
     private fun applySpecialColor(rgb: Int?, index: Int): Boolean {

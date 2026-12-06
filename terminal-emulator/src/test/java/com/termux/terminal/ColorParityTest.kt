@@ -3,6 +3,8 @@ package com.termux.terminal
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.nio.charset.StandardCharsets
@@ -71,6 +73,38 @@ class ColorParityTest {
             TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND],
             emu.mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND],
         )
+
+        val state = emu.johNan.screenState.value
+        assertTrue("the engine must drop palette overrides", state.dynamicPaletteOverrides.isEmpty())
+        assertNull("the engine must drop the foreground override", state.dynamicForegroundRgb)
+
+        val notificationsAfterReload = reloadOutput.colorsChanged
+        emu.feedOsc("x")
+        assertEquals("a later output chunk must not resurrect the override", 0xff123456.toInt(), emu.mColors.mCurrentColors[1])
+        assertEquals(notificationsAfterReload, reloadOutput.colorsChanged)
+    }
+
+    @Test
+    fun reloadWithoutOverridesNotifiesOnce() {
+        val before = output.colorsChanged
+        emulator.reloadColorScheme()
+        assertEquals(before + 1, output.colorsChanged)
+        feed("x")
+        assertEquals(before + 1, output.colorsChanged)
+    }
+
+    @Test
+    fun schemeChangeReachesAnotherSessionOnItsNextOutput() {
+        val otherOutput = CountingOutput()
+        val other = TerminalEmulator(otherOutput, 20, 6, 10, 20, 100, null)
+
+        TerminalColors.COLOR_SCHEME.updateWith(
+            Properties().apply { setProperty("color1", "#654321") },
+        )
+        val bytes = "x".toByteArray(StandardCharsets.UTF_8)
+        other.append(bytes, bytes.size)
+
+        assertEquals(0xff654321.toInt(), other.mColors.mCurrentColors[1])
     }
 
     private fun style(): Long = emulator.screen.snapshotRow(0).styles[0]
@@ -107,6 +141,8 @@ class ColorParityTest {
     fun sgr24BitColor() {
         feed("\u001B[38;2;10;20;30mX")
         assertEquals(0xff0a141e.toInt(), TextStyle.decodeForeColor(style()))
+        feed("\u001B[2J\u001B[H\u001B[48;2;10;20;30mX")
+        assertEquals(0xff0a141e.toInt(), TextStyle.decodeBackColor(style()))
     }
 
     @Test

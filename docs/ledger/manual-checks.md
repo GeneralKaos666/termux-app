@@ -1101,10 +1101,11 @@ NX769J (API 34), serial `10.0.0.169:44519`, debug build `2.6.3` (arm64-v8a). Raw
 Run on the test device after the JohNan color work. Machine evidence goes to
 `~/.tmp/opencode/device-checks-2026-12-05.md`.
 
-- [ ] **16/256/truecolor strips.** `printf '\033[31mred \033[32mgreen \033[34mblue\033[0m\n'`;
-      `for i in $(seq 16 255); do printf "\033[48;5;0m " "$i"; done; printf '\033[0m\n'`;
-      `printf '\033[38;2;255;128;0mtruecolor\033[0m\n'`. Every swatch renders, and the
-      truecolor line is orange, not a palette approximation.
+- [ ] **16/256/truecolor strips.**
+      `for i in $(seq 0 15); do printf "\033[48;5;%dm " "$i"; done; printf '\033[0m\n'`;
+      `for i in $(seq 16 255); do printf "\033[48;5;%dm " "$i"; done; printf '\033[0m\n'`;
+      `printf '\033[38;2;255;128;0mtruecolor\033[0m\n'`. All 16 ANSI swatches and the 240-entry
+      gradient are distinct, and the truecolor line is orange, not a palette approximation.
 - [ ] **OSC foreground set and reset.** `printf '\033]10;#ff0000\033\\'` turns the
       foreground red; `printf '\033]110\033\\'` restores the theme foreground.
 - [ ] **OSC background and window repaint.** `printf '\033]11;#101010\033\\'` changes the

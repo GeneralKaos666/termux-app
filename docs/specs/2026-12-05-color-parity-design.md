@@ -93,11 +93,11 @@ in `TerminalEmulator`.
 
 ## 5. Threading
 
-`syncColors` already runs on the reader thread inside `append()`. `onColorsChanged` therefore
-fires on the reader thread, exactly as the old engine did. The callback consumer,
+`syncColors` runs inside `append()`, which `TerminalSession.MainThreadHandler` invokes on the main
+thread (`TerminalSession.java`, `MainThreadHandler.handleMessage`). `onColorsChanged` therefore
+fires on the main thread, like the old engine's OSC path. The callback consumer,
 `TermuxTerminalSessionActivityClient.onColorsChanged()`, guards `isVisible()` and calls
-`updateBackgroundColor()`, which already touches views from that path today. No new thread
-handoff is introduced.
+`updateBackgroundColor()`. No new thread handoff is introduced.
 
 ## 6. Testing
 
