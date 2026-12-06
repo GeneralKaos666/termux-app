@@ -556,7 +556,7 @@ accepted these gaps:
 - **Graphics — static placements done 2026-12-05.** `TerminalBuffer.getImagePlacements()` /
   `getImageBitmap()` feed `TerminalRenderer`, which draws negative-z placements before text and
   z>=0 after it (bitmap LRU 8). Animation frames, virtual/unicode placeholders and a distinct
-  under-background pass remain deferred; device check D-45 is open.
+  under-background pass remain deferred; device check D-45 passed 2026-12-05 on NX769J.
 - **Test surface.** The engine conformance suites were deleted with the old internals (58 → 29 test
   files). The facade now has behavior tests for cursor style, scroll counters, row dirtiness, SGR
   mouse encoding, link-registry bound and bottom-anchored resize

@@ -55,7 +55,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-34 | Release assets are signed by the release key and install as a normal release build | **passed 2026-11-19** (maintainer verdict) | §26 below |
 | D-43 | Settings search on the Termux hub finds Display / Keyboard / Advanced by title or summary | **passed 2026-11-18** (three defects fixed during the check) | §28 below |
 | D-44 | Color parity: 16/256/truecolor, OSC set/reset, theme reload | **passed 2026-12-05** on NX769J (pixel-sampled; theme reload cleared active OSC 4/10 overrides) | §30 below |
-| D-45 | Static sixel and kitty images render, z-order, scroll/resize alignment | **open** | §31 below |
+| D-45 | Static sixel and kitty images render, z-order, scroll/resize alignment | **passed 2026-12-05** on NX769J (sixel, kitty, z-order, transcript, IME resize; pixel-sampled) | §31 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1121,15 +1121,14 @@ Evidence: `~/.tmp/opencode/device-checks-2026-12-05.md`, screenshots `d44-03` to
 
 ## 31. D-45 — sixel and kitty images (2026-12-05)
 
-Run on the test device after the static graphics work. Evidence goes to
-`~/.tmp/opencode/device-checks-2026-12-05.md`.
+Evidence: `~/.tmp/opencode/device-checks-2026-12-05.md`, screenshots `d45-01` to `d45-08`.
 
-- [ ] **Sixel at the prompt.** Send a sixel image (`img2sixel` of a small PNG, or a prepared DCS
+- [x] **Sixel at the prompt.** Send a sixel image (`img2sixel` of a small PNG, or a prepared DCS
       payload). The image appears where the cursor was and the prompt lands below it.
-- [ ] **Text alignment.** Text printed before and after the sixel is neither shifted nor doubled
+- [x] **Text alignment.** Text printed before and after the sixel is neither shifted nor doubled
       (the old D-28/D-29 intent).
-- [ ] **Kitty PNG and sizing.** A static kitty PNG renders; `c=`/`r=` sizing covers the requested
+- [x] **Kitty PNG and sizing.** A static kitty PNG renders; `c=`/`r=` sizing covers the requested
       cells and does not stretch beyond them.
-- [ ] **Z-order.** A `z=-1` image sits under text and a `z=1` image covers it.
-- [ ] **Scroll and resize.** Scroll the transcript so the image moves off-screen and back; it stays
+- [x] **Z-order.** A `z=-1` image sits under text and a `z=1` image covers it.
+- [x] **Scroll and resize.** Scroll the transcript so the image moves off-screen and back; it stays
       anchored to its row. Close/open the soft keyboard; placements stay aligned to their rows.
