@@ -56,6 +56,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-43 | Settings search on the Termux hub finds Display / Keyboard / Advanced by title or summary | **passed 2026-11-18** (three defects fixed during the check) | §28 below |
 | D-44 | Color parity: 16/256/truecolor, OSC set/reset, theme reload | **passed 2026-12-05** on NX769J (pixel-sampled; theme reload cleared active OSC 4/10 overrides) | §30 below |
 | D-45 | Static sixel and kitty images render, z-order, scroll/resize alignment | **passed 2026-12-05** on NX769J (sixel, kitty, z-order, transcript, IME resize; pixel-sampled) | §31 below |
+| D-46 | Find-in-terminal: query, highlights, next/prev, regex error, close | **passed 2026-12-05** on NX769J | §32 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1137,3 +1138,17 @@ Evidence: `~/.tmp/opencode/device-checks-2026-12-05.md`, screenshots `d45-01` to
       alternate cursor row renders (evidence `d45-09-alt.png`).
 - [x] **`C=1` and deletion repaint.** A placement with `C=1` (no cursor move) appears, and `a=d`
       removes it (evidence `d45-10-c1.png`, `d45-11-deleted.png`).
+
+## 32. D-46 — terminal search (2026-12-05)
+
+Evidence: `~/.tmp/opencode/device-checks-2026-12-05.md`, screenshots `d46-01` to `d46-07`.
+
+- [x] **Open from the palette.** Long-press **+**, choose "Find in terminal"; the find bar opens
+      with the IME on the query field.
+- [x] **Query and navigation.** Type `needle`; counter shows `1/2`, matches are highlighted, the
+      active one orange; the down button moves to `2/2`.
+- [x] **Invalid regex.** Toggle `.*`, enter `(`; the engine error is shown and the counter is `0/0`.
+- [x] **Close.** The bar closes, highlights disappear, and the terminal takes focus back.
+- [ ] **Wrapped and scrollback match.** Search a token split across a soft wrap and a match in
+      scrollback; both are highlighted and scrolled into view. (Covered by unit tests; not re-run
+      on device.)

@@ -578,6 +578,10 @@ accepted these gaps:
   once per changed output chunk, and a reload always notifies once; `reloadColorScheme()` clears engine overrides through the public parser when
   the theme reloads. Covered by `ColorParityTest` and `TerminalRendererColorTest`; device check D-44
   passed 2026-12-05 on NX769J.
+- **Search — done 2026-12-05.** Facade `search`/`validateSearchRegex`, view highlight layer with
+  absolute-row mapping, and a dialog-based find bar (query, counter, Aa/.*/W, next/previous wrap,
+  regex error, palette entry). Covered by `SearchTest`, `SearchHighlightsTest`,
+  `SearchUiStateTest`, `SearchSessionTest`; device D-46 passed 2026-12-05 on NX769J.
 - **Device verification is open.** Plan Task 7 (`docs/plans/2026-12-05-johnan-terminal-engine-
   integration.md`) still has to be run on the test device: launch, colors, cursor style, keyboard
   resize, scrollback and selection.
