@@ -56,6 +56,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     private val urlToId = mutableMapOf<String, Int>()
     private var nextLinkId = 1
 
+    @Synchronized
     private fun idForUrl(url: String?): Int {
         if (url == null) return 0
         urlToId[url]?.let { return it }
@@ -65,6 +66,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         return id
     }
 
+    @Synchronized
     fun getLinkIdAt(externalRow: Int, column: Int): Int {
         val state = emulator.johNan.screenState.value
         val allRows = state.scrollback + state.rows
@@ -96,6 +98,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     private fun isWordChar(ch: Char): Boolean =
         ch.isLetterOrDigit() || ch == '_' || ch == '-' || ch == '.' || ch == '/' || ch == ':' || ch == '~'
 
+    @Synchronized
     fun getLink(id: Int): String? = linkUrls[id]
 
     val transcriptText: String
