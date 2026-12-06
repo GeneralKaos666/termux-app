@@ -39,6 +39,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.Scroller
 import androidx.annotation.RequiresApi
+import com.termux.terminal.ImageAnimationInfo
 import com.termux.terminal.KeyHandler
 import com.termux.terminal.SearchMatch
 import com.termux.terminal.TerminalBuffer
@@ -120,6 +121,14 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     /** Search hits in absolute rows, plus the index of the active one. */
     private var mSearchMatches: List<SearchMatch> = emptyList()
     private var mSearchActiveIndex = -1
+
+    /** Kitty animation: active frame per image, completed loops, and next-frame due times. */
+    private val mAnimationFrames = HashMap<Int, Int>()
+    private val mAnimationLoops = HashMap<Int, Int>()
+    private val mAnimationDue = HashMap<Int, Long>()
+    private val mAnimationHandler = Handler(Looper.getMainLooper())
+    private val mAnimationRunnable = Runnable { onAnimationTick() }
+    private var mAnimatedImages: List<ImageAnimationInfo> = emptyList()
 
     @JvmField
     var mDefaultSelectors = intArrayOf(-1, -1, -1, -1)
@@ -381,6 +390,11 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         mCombiningAccent = 0
         // Matches belong to the previous session; drawing them here would be meaningless.
         clearSearchHighlights()
+        mAnimationHandler.removeCallbacks(mAnimationRunnable)
+        mAnimationFrames.clear()
+        mAnimationLoops.clear()
+        mAnimationDue.clear()
+        mAnimatedImages = emptyList()
         resetDirtyRepaintState()
 
         // The emulator's cached value will be read in `updateSize()` when emulator is set.
@@ -390,8 +404,14 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
         // Wait with enabling the scrollbar until we have a terminal to get scroll position from.
         isVerticalScrollBarEnabled = true
+        reconcileAnimations()
 
         return true
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == View.VISIBLE) reconcileAnimations() else mAnimationHandler.removeCallbacks(mAnimationRunnable)
     }
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
@@ -559,6 +579,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         // Result.NONE: nothing visible changed, so deliberately do not invalidate.
 
         if (mAccessibilityEnabled) contentDescription = getText()
+        reconcileAnimations()
     }
 
     /**
@@ -1115,6 +1136,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             )
 
             updateCursorAnimationBeforeRender()
+            mRenderer!!.setAnimationFrames(mAnimationFrames)
             mRenderer!!.setSearchHighlights(mSearchMatches, mSearchActiveIndex)
 
             // The eased position is only supplied while the cursor is actually gliding: at rest the inline path
@@ -1294,6 +1316,89 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     }
 
     /** Replaces the highlight set and repaints; [activeIndex] selects the orange match. */
+    /**
+     * Re-reads animation metadata: drop images that no longer exist, clamp frames, and give every
+     * running image a due time. Only the images whose state is RUNNING are scheduled.
+     */
+    private fun reconcileAnimations() {
+        val emulator = mEmulator
+        if (emulator == null) {
+            mAnimationHandler.removeCallbacks(mAnimationRunnable)
+            mAnimatedImages = emptyList()
+            mAnimationDue.clear()
+            return
+        }
+        val infos = emulator.screen.getAnimatedImages()
+        val ids = infos.mapTo(HashSet()) { it.imageId }
+        mAnimationFrames.keys.retainAll(ids)
+        mAnimationLoops.keys.retainAll(ids)
+        mAnimationDue.keys.retainAll(ids)
+        val now = SystemClock.uptimeMillis()
+        for (info in infos) {
+            val frame = (mAnimationFrames[info.imageId] ?: info.currentFrameIndex)
+                .coerceIn(0, info.frameCount - 1)
+            mAnimationFrames[info.imageId] = frame
+            if (info.running) {
+                if (!mAnimationDue.containsKey(info.imageId)) {
+                    mAnimationDue[info.imageId] = now + KittyAnimationClock.start(info).delayMs
+                }
+            } else {
+                mAnimationDue.remove(info.imageId)
+            }
+        }
+        mAnimatedImages = infos
+        scheduleAnimationTick()
+    }
+
+    private fun scheduleAnimationTick() {
+        mAnimationHandler.removeCallbacks(mAnimationRunnable)
+        if (!isAttachedToWindow || windowVisibility != View.VISIBLE || mAnimationDue.isEmpty()) return
+        val now = SystemClock.uptimeMillis()
+        val next = mAnimationDue.values.min()
+        mAnimationHandler.postDelayed(mAnimationRunnable, (next - now).coerceAtLeast(0))
+    }
+
+    private fun onAnimationTick() {
+        val emulator = mEmulator ?: return
+        val now = SystemClock.uptimeMillis()
+        for (info in mAnimatedImages) {
+            if (!info.running) continue
+            val due = mAnimationDue[info.imageId] ?: continue
+            if (due > now) continue
+            val frame = mAnimationFrames[info.imageId] ?: info.currentFrameIndex
+            val loops = mAnimationLoops[info.imageId] ?: 0
+            val step = KittyAnimationClock.advance(info, frame, loops)
+            mAnimationFrames[info.imageId] = step.frameIndex
+            mAnimationLoops[info.imageId] = step.loopsCompleted
+            if (step.stop) {
+                mAnimationDue.remove(info.imageId)
+            } else {
+                mAnimationDue[info.imageId] = now + step.delayMs
+            }
+            invalidateAnimatedImage(info.imageId, emulator)
+        }
+        scheduleAnimationTick()
+    }
+
+    /** Invalidate only the placement rects of one image; never the whole view. */
+    private fun invalidateAnimatedImage(imageId: Int, emulator: TerminalEmulator) {
+        val placements = emulator.screen.getImagePlacements().filter { it.imageId == imageId }
+        if (placements.isEmpty()) return
+        val transcriptRows = emulator.screen.activeTranscriptRows
+        for (placement in placements) {
+            val rect = ImageViewport.destination(
+                placement, mTopRow, transcriptRows,
+                mRenderer!!.mFontLineSpacingAndAscent.toFloat(), mRenderer!!.mFontWidth,
+                mRenderer!!.mFontLineSpacing.toFloat(), mTopRow, mTopRow + emulator.mRows,
+            ) ?: continue
+            val left = rect.left.toInt().coerceIn(0, width)
+            val top = rect.top.toInt().coerceIn(0, height)
+            val right = rect.right.toInt().coerceIn(0, width)
+            val bottom = rect.bottom.toInt().coerceIn(0, height)
+            if (right > left && bottom > top) invalidate(left, top, right, bottom)
+        }
+    }
+
     fun setSearchHighlights(matches: List<SearchMatch>, activeIndex: Int) {
         mSearchMatches = matches.toList()
         mSearchActiveIndex = activeIndex
@@ -1787,6 +1892,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        reconcileAnimations()
 
         if (mTextSelectionCursorController != null) {
             viewTreeObserver.addOnTouchModeChangeListener(mTextSelectionCursorController)
@@ -1812,6 +1918,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        mAnimationHandler.removeCallbacks(mAnimationRunnable)
 
         // A detached view still gets its frame callbacks, so stop the loop rather than fade a cursor
         // that nobody draws.

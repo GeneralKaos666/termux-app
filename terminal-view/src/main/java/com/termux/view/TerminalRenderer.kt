@@ -49,10 +49,15 @@ class TerminalRenderer(
     private val mImagePaint = Paint().apply { isFilterBitmap = true }
 
     /** Highlight set for this frame; drawn over text but under over-text images. */
+    private var mAnimationFrames: Map<Int, Int> = emptyMap()
     private var mSearchMatches: List<SearchMatch> = emptyList()
     private var mSearchActiveIndex = -1
     private val mSearchPaint = Paint().apply { color = 0x80FFFF00.toInt() }
     private val mSearchActivePaint = Paint().apply { color = 0x80FF8000.toInt() }
+
+    fun setAnimationFrames(frames: Map<Int, Int>) {
+        mAnimationFrames = frames
+    }
 
     fun setSearchHighlights(matches: List<SearchMatch>, activeIndex: Int) {
         mSearchMatches = matches
@@ -363,7 +368,8 @@ class TerminalRenderer(
                 mFontLineSpacingAndAscent.toFloat(), mFontWidth, mFontLineSpacing.toFloat(),
                 firstRow, lastRowExclusive,
             ) ?: continue
-            val bitmap = screen.getImageBitmap(placement.imageId) ?: continue
+            val frame = RenderFrames.frameFor(placement.imageId, mAnimationFrames, 0)
+            val bitmap = screen.getImageBitmap(placement.imageId, frame) ?: continue
             val source = ImageViewport.source(placement, bitmap.width, bitmap.height) ?: continue
             canvas.drawBitmap(
                 bitmap,
