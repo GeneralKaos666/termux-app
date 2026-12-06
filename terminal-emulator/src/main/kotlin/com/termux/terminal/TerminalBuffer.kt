@@ -52,7 +52,28 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         return sb.toString()
     }
 
-    fun getLinkIdAt(externalRow: Int, column: Int): Int = 0
+    private val linkUrls = mutableMapOf<Int, String>()
+    private val urlToId = mutableMapOf<String, Int>()
+    private var nextLinkId = 1
+
+    private fun idForUrl(url: String?): Int {
+        if (url == null) return 0
+        urlToId[url]?.let { return it }
+        val id = nextLinkId++
+        urlToId[url] = id
+        linkUrls[id] = url
+        return id
+    }
+
+    fun getLinkIdAt(externalRow: Int, column: Int): Int {
+        val state = emulator.johNan.screenState.value
+        val allRows = state.scrollback + state.rows
+        val idx = state.scrollback.size + externalRow
+        if (idx !in allRows.indices) return 0
+        val row = allRows[idx]
+        if (column !in row.indices) return 0
+        return idForUrl(row[column].hyperlinkUrl)
+    }
 
     fun getWordAtLocation(column: Int, row: Int): String {
         val snap = snapshotRow(row)
@@ -75,7 +96,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     private fun isWordChar(ch: Char): Boolean =
         ch.isLetterOrDigit() || ch == '_' || ch == '-' || ch == '.' || ch == '/' || ch == ':' || ch == '~'
 
-    fun getLink(id: Int): String? = null
+    fun getLink(id: Int): String? = linkUrls[id]
 
     val transcriptText: String
         get() {
@@ -113,7 +134,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
             val cell = row[c]
             text[c] = if (cell.isWideSpacer) ' ' else cell.glyphString().firstOrNull() ?: ' '
             styles[c] = encodeStyle(cell)
-            linkIds[c] = 0
+            linkIds[c] = idForUrl(cell.hyperlinkUrl)
             underlineColors[c] = colorToInt(cell.underlineColor, false)
             if (cell.glyphString().isNotEmpty() && !cell.isWideSpacer) spaceUsed = c + 1
         }

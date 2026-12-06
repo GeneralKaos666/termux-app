@@ -33,6 +33,11 @@ public final class TerminalColors {
         return mChangeCounter;
     }
 
+    /** Bump the change counter (used when a color actually changed). */
+    public void bumpChangeCounter() {
+        mChangeCounter++;
+    }
+
     /** Reset a particular indexed color with the default color from the color theme. */
     public void reset(int index) {
         int defaultColor = COLOR_SCHEME.mDefaultColors[index];
