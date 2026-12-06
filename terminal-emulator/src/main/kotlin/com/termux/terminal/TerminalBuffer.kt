@@ -2,11 +2,15 @@ package com.termux.terminal
 
 import com.johnan.terminal.core.TerminalCell
 import com.johnan.terminal.core.TerminalColor
+import com.johnan.terminal.core.TerminalScreenState
 import com.johnan.terminal.core.UnderlineStyle as JohNanUnderlineStyle
 
 /**
  * Read adapter over JohNan's screen state. Only the methods consumed by
  * `:terminal-view` and `:app` are implemented.
+ *
+ * `snapshotRow` is called once per visible row on every redraw, so it indexes
+ * the scrollback directly and never concatenates the full transcript list.
  */
 class TerminalBuffer(val emulator: TerminalEmulator) {
 
@@ -25,26 +29,31 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
 
     fun clearDirtyState() {}
 
-    fun isRowDirty(row: Int): Boolean = true
+    fun isRowDirty(row: Int): Boolean = false
 
     fun getTranscriptTextWithoutJoinedLines(): String = transcriptText.trim()
 
     fun getTranscriptTextWithFullLinesJoined(): String = transcriptText.trim()
 
+    private fun rowAt(state: TerminalScreenState, externalRow: Int): Array<TerminalCell>? {
+        val scrollback = state.scrollback
+        val idx = scrollback.size + externalRow
+        return when {
+            idx < 0 -> null
+            idx < scrollback.size -> scrollback[idx]
+            else -> state.rows.getOrNull(idx - scrollback.size)
+        }
+    }
+
     fun getSelectedText(x1: Int, y1: Int, x2: Int, y2: Int): String {
         val state = emulator.johNan.screenState.value
-        val allRows = state.scrollback + state.rows
         val sb = StringBuilder()
         for (y in y1..y2) {
-            val idx = state.scrollback.size + y
-            if (idx < 0 || idx >= allRows.size) continue
-            val row = allRows[idx]
+            val row = rowAt(state, y) ?: continue
             val from = x1.coerceAtLeast(0)
-            val to = x2.coerceAtMost(row.size)
+            val to = minOf(x2, row.size)
             for (x in from until to) {
-                if (x < row.size && !row[x].isWideSpacer) {
-                    sb.append(row[x].glyphString())
-                }
+                if (!row[x].isWideSpacer) sb.append(row[x].glyphString())
             }
             sb.append('\n')
         }
@@ -69,10 +78,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     @Synchronized
     fun getLinkIdAt(externalRow: Int, column: Int): Int {
         val state = emulator.johNan.screenState.value
-        val allRows = state.scrollback + state.rows
-        val idx = state.scrollback.size + externalRow
-        if (idx !in allRows.indices) return 0
-        val row = allRows[idx]
+        val row = rowAt(state, externalRow) ?: return 0
         if (column !in row.indices) return 0
         return idForUrl(row[column].hyperlinkUrl)
     }
@@ -81,7 +87,6 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         val snap = snapshotRow(row)
         if (column < 0 || column >= snap.text.size) return ""
         val sb = StringBuilder()
-        // expand left
         var c = column
         while (c >= 0 && isWordChar(snap.text[c])) {
             sb.insert(0, snap.text[c])
@@ -105,14 +110,17 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         get() {
             val state = emulator.johNan.screenState.value
             val sb = StringBuilder()
-            for (row in state.scrollback + state.rows) {
-                for (cell in row) {
-                    if (!cell.isWideSpacer) sb.append(cell.glyphString())
-                }
-                sb.append('\n')
-            }
+            for (row in state.scrollback) appendRow(sb, row)
+            for (row in state.rows) appendRow(sb, row)
             return sb.toString()
         }
+
+    private fun appendRow(sb: StringBuilder, row: Array<TerminalCell>) {
+        for (cell in row) {
+            if (!cell.isWideSpacer) sb.append(cell.glyphString())
+        }
+        sb.append('\n')
+    }
 
     fun getSixelBitmap(style: Long): android.graphics.Bitmap? = null
 
@@ -124,22 +132,26 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
 
     fun snapshotRow(externalRow: Int): RowSnapshot {
         val state = emulator.johNan.screenState.value
-        val allRows = state.scrollback + state.rows
-        val idx = state.scrollback.size + externalRow
-        val row: Array<TerminalCell> = if (idx in allRows.indices) allRows[idx] else emptyArray()
+        val row = rowAt(state, externalRow)
         val cols = state.cols.coerceAtLeast(1)
         val text = CharArray(cols) { ' ' }
         val styles = LongArray(cols) { TextStyle.NORMAL }
         val linkIds = IntArray(cols)
         val underlineColors = IntArray(cols) { TextStyle.COLOR_INDEX_FOREGROUND }
         var spaceUsed = 0
-        for (c in 0 until minOf(cols, row.size)) {
-            val cell = row[c]
-            text[c] = if (cell.isWideSpacer) ' ' else cell.glyphString().firstOrNull() ?: ' '
-            styles[c] = encodeStyle(cell)
-            linkIds[c] = idForUrl(cell.hyperlinkUrl)
-            underlineColors[c] = colorToInt(cell.underlineColor, false)
-            if (cell.glyphString().isNotEmpty() && !cell.isWideSpacer) spaceUsed = c + 1
+        if (row != null) {
+            val limit = minOf(cols, row.size)
+            for (c in 0 until limit) {
+                val cell = row[c]
+                if (!cell.isWideSpacer) {
+                    text[c] = cell.char
+                    styles[c] = encodeStyle(cell)
+                    val url = cell.hyperlinkUrl
+                    if (url != null) linkIds[c] = idForUrl(url)
+                    underlineColors[c] = colorToInt(cell.underlineColor, false)
+                    spaceUsed = c + 1
+                }
+            }
         }
         return RowSnapshot(text, styles, linkIds, underlineColors, spaceUsed)
     }
