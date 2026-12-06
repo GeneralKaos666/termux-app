@@ -144,10 +144,18 @@ class TerminalEmulator(
     }
 
     fun resize(columns: Int, rows: Int, cellWidthPixels: Int, cellHeightPixels: Int) {
+        val oldRows = mRows
         this.cellWidthPixels = cellWidthPixels
         this.cellHeightPixels = cellHeightPixels
         johNan.resizeSync(rows, columns)
         johNan.setCellDimensionsPx(cellWidthPixels, cellHeightPixels)
+        // Closing the soft keyboard reveals rows that were previously scrolled off. Snap back to
+        // the live screen instead of keeping the old transcript offset, which would otherwise stay
+        // valid because the scrollback list does not shrink the way the old engine's active
+        // transcript count did.
+        if (rows > oldRows) {
+            topRowValue = 0
+        }
     }
 
     fun getTitle(): String? = johNan.windowTitle.value
