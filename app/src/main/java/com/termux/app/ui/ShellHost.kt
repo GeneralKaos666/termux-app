@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.termux.R
 import com.termux.app.domain.background.BackgroundFx
 import com.termux.app.domain.palette.PaletteEntry
@@ -341,22 +343,6 @@ private fun TerminalShellHost(
                 ) {
                     AndroidView(factory = { terminalView })
 
-                    if (searchSession != null && searchSession.state.visible) {
-                        SearchBar(
-                            state = searchSession.state,
-                            onQueryChange = searchSession::updateQuery,
-                            onToggleCase = { searchSession.setIgnoreCase(!searchSession.state.ignoreCase) },
-                            onToggleRegex = { searchSession.setUseRegex(!searchSession.state.useRegex) },
-                            onToggleWord = { searchSession.setWholeWord(!searchSession.state.wholeWord) },
-                            onPrevious = searchSession::previous,
-                            onNext = searchSession::next,
-                            onClose = searchSession::close,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(8.dp),
-                        )
-                    }
-
                     // The extra-keys collapse handle floats over the terminal at the bottom-end
                     // corner instead of inside the bar, so it never covers the last key of the
                     // grid; collapsed, it sits at the bottom edge like SessionsRestoreHandle.
@@ -443,6 +429,39 @@ private fun TerminalShellHost(
                 visible = shellChromeState.splashVisible,
                 onDone = shellChromeState::dismissSplash,
             )
+
+            if (searchSession != null && searchSession.state.visible) {
+                Dialog(
+                    onDismissRequest = {
+                        searchSession.close()
+                        terminalView.isFocusable = true
+                        terminalView.isFocusableInTouchMode = true
+                        terminalView.requestFocus()
+                    },
+                    properties = DialogProperties(usePlatformDefaultWidth = false),
+                ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        SearchBar(
+                            state = searchSession.state,
+                            onQueryChange = searchSession::updateQuery,
+                            onToggleCase = { searchSession.setIgnoreCase(!searchSession.state.ignoreCase) },
+                            onToggleRegex = { searchSession.setUseRegex(!searchSession.state.useRegex) },
+                            onToggleWord = { searchSession.setWholeWord(!searchSession.state.wholeWord) },
+                            onPrevious = searchSession::previous,
+                            onNext = searchSession::next,
+                            onClose = {
+                                searchSession.close()
+                                terminalView.isFocusable = true
+                                terminalView.isFocusableInTouchMode = true
+                                terminalView.requestFocus()
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(8.dp),
+                        )
+                    }
+                }
+            }
 
             CommandPalette(
                 state = paletteState,

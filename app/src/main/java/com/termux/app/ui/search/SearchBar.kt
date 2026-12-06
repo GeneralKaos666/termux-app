@@ -24,10 +24,14 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import kotlinx.coroutines.delay
 
 /**
  * Floating find bar. Behavior lives in [SearchSession]; this composable only renders state and
@@ -46,7 +50,14 @@ fun SearchBar(
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        // The host ComposeView takes platform focus when the bar opens; request the field focus
+        // after that settles, or the request is dropped and the IME never attaches.
+        delay(150)
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -81,19 +92,21 @@ fun SearchBar(
                     placeholder = { Text(stringResource(R.string.search_hint)) },
                     textStyle = MaterialTheme.typography.bodyMedium,
                 )
+                TextButton(onClick = onClose) { Text("✕") }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "${if (state.activeIndex >= 0) state.activeIndex + 1 else 0}/${state.matches.size}",
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 6.dp),
+                    modifier = Modifier.padding(start = 12.dp, end = 6.dp),
                 )
-                ToggleButton(stringResource(R.string.search_case), state.ignoreCase, onToggleCase)
-                ToggleButton(stringResource(R.string.search_regex), state.useRegex, onToggleRegex)
-                ToggleButton(stringResource(R.string.search_whole_word), state.wholeWord, onToggleWord)
+                ToggleButton("Aa", state.ignoreCase, onToggleCase, stringResource(R.string.search_case))
+                ToggleButton(".*", state.useRegex, onToggleRegex, stringResource(R.string.search_regex))
+                ToggleButton("W", state.wholeWord, onToggleWord, stringResource(R.string.search_whole_word))
                 TextButton(onClick = onPrevious) { Text("↑") }
                 TextButton(onClick = onNext) { Text("↓") }
-                TextButton(onClick = onClose) { Text("✕") }
             }
             state.regexError?.let { error ->
                 Text(
@@ -108,9 +121,10 @@ fun SearchBar(
 }
 
 @Composable
-private fun ToggleButton(label: String, active: Boolean, onClick: () -> Unit) {
+private fun ToggleButton(label: String, active: Boolean, onClick: () -> Unit, description: String) {
     TextButton(
         onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = description },
         colors = ButtonDefaults.textButtonColors(
             contentColor = if (active) {
                 MaterialTheme.colorScheme.primary

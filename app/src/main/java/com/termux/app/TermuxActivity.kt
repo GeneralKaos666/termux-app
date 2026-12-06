@@ -313,6 +313,10 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     private val mShellHostCallbacks: ShellHostCallbacks = object : ShellHostCallbacks {
         override fun onSessionSelected(id: Int) {
             if (this@TermuxActivity::mSearchSession.isInitialized) mSearchSession.close()
+            if (this@TermuxActivity::mTerminalView.isInitialized) {
+                mTerminalView.isFocusable = true
+                mTerminalView.isFocusableInTouchMode = true
+            }
             selectSessionById(id)
         }
 
@@ -385,7 +389,18 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                         val session = getCurrentSession()
                         if (session != null) session.write(payload)
                     }
-                PaletteAction.FIND_IN_TERMINAL -> mSearchSession.open()
+                PaletteAction.FIND_IN_TERMINAL -> {
+                    // Hand the IME to the find field: the platform terminal view must stop being
+                    // focusable, not merely call clearFocus(), or key events keep landing there.
+                    mTerminalView.clearFocus()
+                    mTerminalView.isFocusable = false
+                    mTerminalView.isFocusableInTouchMode = false
+                    val shellHost = findViewById<ComposeView>(R.id.terminal_shell_host)
+                    shellHost.isFocusable = true
+                    shellHost.isFocusableInTouchMode = true
+                    shellHost.requestFocus()
+                    mSearchSession.open()
+                }
             }
         }
 
