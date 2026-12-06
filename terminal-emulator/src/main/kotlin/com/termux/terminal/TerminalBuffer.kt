@@ -156,10 +156,6 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         sb.append('\n')
     }
 
-    fun getSixelBitmap(style: Long): android.graphics.Bitmap? = null
-
-    fun getSixelRect(style: Long): android.graphics.Rect? = null
-
     /** Snapshot of every non-virtual image placement, in engine paint order. */
     fun getImagePlacements(): List<ImagePlacementInfo> {
         val state = emulator.johNan.screenState.value

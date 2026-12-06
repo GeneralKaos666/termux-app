@@ -1,6 +1,5 @@
 package com.termux.view
 
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
@@ -43,6 +42,9 @@ class TerminalRenderer(
     /** Eased cursor position, in cells, for the current frame; negative disables the eased drawing. */
     private var mEasedCursorRow = -1f
     private var mEasedCursorCol = -1f
+
+    /** Scaled image draws; filterBitmap keeps sixel and kitty images smooth when cells are resized. */
+    private val mImagePaint = Paint().apply { isFilterBitmap = true }
 
     /** Whether the cursor is drawn at its eased position instead of snapping to its cell. */
     private var mEaseActive = false
@@ -175,6 +177,8 @@ class TerminalRenderer(
             )
         }
 
+        drawImagePlacements(canvas, mEmulator, topRow, firstScreenRow, lastScreenRowExclusive, negative = true)
+
         // The offset is advanced by one line spacing per row, so rows skipped at the start of the range must be
         // accounted for here to keep every row at its true pixel offset.
         var heightOffset = (mFontLineSpacingAndAscent + (firstScreenRow - topRow) * mFontLineSpacing).toFloat()
@@ -215,43 +219,6 @@ class TerminalRenderer(
                 val style = rowSnapshot.styles[column]
                 val linkId = rowSnapshot.linkIds[column]
                 val underlineColor = rowSnapshot.underlineColors[column]
-                if (TextStyle.isTerminalBitmap(style)) {
-                    // A bitmap cell is not text: close the pending run at this column, so the cells
-                    // before it are drawn and the run after it starts at the next column.
-                    if (lastRunStartColumn >= 0 && column != lastRunStartColumn) {
-                        val columnWidthSinceLastRun = column - lastRunStartColumn
-                        val charsSinceLastRun = currentCharIndex - lastRunStartIndex
-                        val cursorColor = if (lastRunInsideCursor) mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] else 0
-                        var invertCursorTextColor = false
-                        if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
-                            invertCursorTextColor = true
-                        }
-                        drawTextRun(
-                            canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun,
-                            lastRunStartIndex, charsSinceLastRun,
-                            cursorColor, cursorShape, lastRunStyle, reverseVideo || lastRunInsideSelection,
-                            invertCursorTextColor, lastRunLinkId, lastRunUnderlineColor,
-                        )
-                    }
-                    val bitmap = mEmulator.screen.getSixelBitmap(style)
-                    if (bitmap != null) {
-                        val left = column * mFontWidth
-                        val top = heightOffset - mFontLineSpacing
-                        val bitmapSrcRect = mEmulator.screen.getSixelRect(style)
-                        val bitmapDestRect = RectF(left, top, left + mFontWidth, top + mFontLineSpacing)
-                        canvas.drawBitmap(bitmap, bitmapSrcRect, bitmapDestRect, null)
-                    }
-                    column += 1
-                    currentCharIndex += charsForCodePoint
-                    lastRunStyle = 0
-                    lastRunLinkId = 0
-                    lastRunUnderlineColor = TextStyle.COLOR_INDEX_FOREGROUND
-                    lastRunInsideCursor = false
-                    lastRunFontWidthMismatch = false
-                    lastRunStartColumn = column
-                    lastRunStartIndex = currentCharIndex
-                    continue
-                }
                 // The emulator stores a whole grapheme cluster in the cell of its base code point, so advance by
                 // the cluster: a ZWJ sequence, a flag or a skin toned emoji occupies its base code point's width in
                 // total, and its continuation code points take none.
@@ -318,6 +285,8 @@ class TerminalRenderer(
             )
         }
 
+        drawImagePlacements(canvas, mEmulator, topRow, firstScreenRow, lastScreenRowExclusive, negative = false)
+
         // An eased bar/underline cursor is drawn over the finished rows so it can sit between two cells.
         if (mEaseActive && cursorVisible && mCursorAlpha > 0f && mEasedCursorRow >= 0f) {
             val easedLeft = mEasedCursorCol * mFontWidth
@@ -325,6 +294,40 @@ class TerminalRenderer(
             drawCursorRect(
                 canvas, easedLeft, easedLeft + mFontWidth, easedY, cursorShape,
                 palette[TextStyle.COLOR_INDEX_CURSOR],
+            )
+        }
+    }
+
+    /**
+     * Draws the placements for one z pass: [negative] before the text, the rest after it. Absolute
+     * anchor rows are translated through the transcript size inside [ImageViewport].
+     */
+    private fun drawImagePlacements(
+        canvas: Canvas,
+        emulator: TerminalEmulator,
+        topRow: Int,
+        firstRow: Int,
+        lastRowExclusive: Int,
+        negative: Boolean,
+    ) {
+        val screen = emulator.screen
+        val transcriptRows = screen.activeTranscriptRows
+        val placements = screen.getImagePlacements()
+            .filter { ImageViewport.isNegativeZ(it) == negative }
+            .sortedBy { it.zIndex }
+        for (placement in placements) {
+            val destination = ImageViewport.destination(
+                placement, topRow, transcriptRows,
+                mFontLineSpacingAndAscent.toFloat(), mFontWidth, mFontLineSpacing.toFloat(),
+                firstRow, lastRowExclusive,
+            ) ?: continue
+            val bitmap = screen.getImageBitmap(placement.imageId) ?: continue
+            val source = ImageViewport.source(placement, bitmap.width, bitmap.height) ?: continue
+            canvas.drawBitmap(
+                bitmap,
+                Rect(source.left.toInt(), source.top.toInt(), source.right.toInt(), source.bottom.toInt()),
+                RectF(destination.left, destination.top, destination.right, destination.bottom),
+                mImagePaint,
             )
         }
     }
