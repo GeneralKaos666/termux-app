@@ -8,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.database.ContentObserver
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
@@ -40,6 +41,7 @@ import android.view.inputmethod.InputConnection
 import android.widget.Scroller
 import androidx.annotation.RequiresApi
 import com.termux.terminal.KeyHandler
+import com.termux.terminal.SearchMatch
 import com.termux.terminal.TerminalBuffer
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
@@ -115,6 +117,12 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     /** The top row of text to display. Ranges from -activeTranscriptRows to 0. */
     private var mTopRow = 0
+
+    /** Search hits in absolute rows, plus the index of the active one. */
+    private var mSearchMatches: List<SearchMatch> = emptyList()
+    private var mSearchActiveIndex = -1
+    private val mSearchPaint = Paint().apply { color = 0x80FFFF00.toInt() }
+    private val mSearchActivePaint = Paint().apply { color = 0x80FF8000.toInt() }
 
     @JvmField
     var mDefaultSelectors = intArrayOf(-1, -1, -1, -1)
@@ -1134,6 +1142,8 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             mLastPaletteChangeCounter = emulator.mColors.changeCounter
             mCursorOnlyFrame = false
 
+            drawSearchHighlights(canvas, emulator, band.firstRow, band.lastRowExclusive)
+
             // render the text selection handles
             renderTextSelection()
         }
@@ -1282,6 +1292,48 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         mTopRow = topRow
         if (updateEmulator && mEmulator != null) {
             mEmulator!!.setTopRow(mTopRow)
+        }
+    }
+
+    /** Replaces the highlight set and repaints; [activeIndex] selects the orange match. */
+    fun setSearchHighlights(matches: List<SearchMatch>, activeIndex: Int) {
+        mSearchMatches = matches.toList()
+        mSearchActiveIndex = activeIndex
+        invalidate()
+    }
+
+    fun clearSearchHighlights() {
+        if (mSearchMatches.isEmpty() && mSearchActiveIndex == -1) return
+        mSearchMatches = emptyList()
+        mSearchActiveIndex = -1
+        invalidate()
+    }
+
+    /** Scrolls the viewport so [match] is visible, centered when the transcript allows it. */
+    fun scrollToSearchMatch(match: SearchMatch) {
+        val emulator = mEmulator ?: return
+        val transcriptRows = emulator.screen.activeTranscriptRows
+        val externalRow = match.startRow - transcriptRows
+        val target = -(externalRow - emulator.mRows / 2)
+        setTopRow(target.coerceIn(-transcriptRows, 0))
+        invalidate()
+    }
+
+    private fun drawSearchHighlights(canvas: Canvas, emulator: TerminalEmulator, firstRow: Int, lastRowExclusive: Int) {
+        if (mSearchMatches.isEmpty() || mRenderer == null) return
+        val transcriptRows = emulator.screen.activeTranscriptRows
+        val origin = mRenderer!!.mFontLineSpacingAndAscent.toFloat()
+        val cellWidth = mRenderer!!.mFontWidth
+        val rowSpacing = mRenderer!!.mFontLineSpacing.toFloat()
+        for (index in mSearchMatches.indices) {
+            val paint = if (index == mSearchActiveIndex) mSearchActivePaint else mSearchPaint
+            val rects = SearchHighlights.rectsFor(
+                mSearchMatches[index], mTopRow, transcriptRows, firstRow, lastRowExclusive,
+                cellWidth, rowSpacing, origin, emulator.mColumns,
+            )
+            for (rect in rects) {
+                canvas.drawRect(rect[0], rect[1], rect[2], rect[3], paint)
+            }
         }
     }
 
