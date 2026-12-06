@@ -59,6 +59,8 @@ import com.termux.app.ui.splash.IntroSplash
 import com.termux.app.ui.terminal.LinkActionSheet
 import com.termux.app.ui.terminal.LinkActionState
 import com.termux.app.ui.palette.PaletteState
+import com.termux.app.ui.search.SearchBar
+import com.termux.app.ui.search.SearchSession
 import com.termux.app.ui.sessions.SessionsBar
 import com.termux.app.ui.sessions.SessionsRestoreHandle
 import com.termux.app.ui.sessions.SessionsState
@@ -165,6 +167,7 @@ fun installTerminalShellHost(
     linkActionState: LinkActionState,
     savedTextInput: String?,
     callbacks: ShellHostCallbacks,
+    searchSession: SearchSession? = null,
 ) {
     composeView.setContent {
         TerminalShellHost(
@@ -180,6 +183,7 @@ fun installTerminalShellHost(
             linkActionState,
             savedTextInput,
             callbacks,
+            searchSession,
         )
     }
 }
@@ -198,6 +202,7 @@ private fun TerminalShellHost(
     linkActionState: LinkActionState,
     savedTextInput: String?,
     callbacks: ShellHostCallbacks,
+    searchSession: SearchSession? = null,
 ) {
     val hostView = LocalView.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -216,6 +221,7 @@ private fun TerminalShellHost(
         openSettings = stringResource(R.string.palette_action_settings),
         toggleKeys = stringResource(R.string.palette_action_toggle_keys),
         paste = stringResource(R.string.palette_action_paste),
+        findInTerminal = stringResource(R.string.palette_action_find),
     )
     // Keyed on what a row is built from, not on the session objects: a title or active change
     // rebuilds the rows, while an unrelated field of a session does not.
@@ -334,6 +340,22 @@ private fun TerminalShellHost(
                         ),
                 ) {
                     AndroidView(factory = { terminalView })
+
+                    if (searchSession != null && searchSession.state.visible) {
+                        SearchBar(
+                            state = searchSession.state,
+                            onQueryChange = searchSession::updateQuery,
+                            onToggleCase = { searchSession.setIgnoreCase(!searchSession.state.ignoreCase) },
+                            onToggleRegex = { searchSession.setUseRegex(!searchSession.state.useRegex) },
+                            onToggleWord = { searchSession.setWholeWord(!searchSession.state.wholeWord) },
+                            onPrevious = searchSession::previous,
+                            onNext = searchSession::next,
+                            onClose = searchSession::close,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(8.dp),
+                        )
+                    }
 
                     // The extra-keys collapse handle floats over the terminal at the bottom-end
                     // corner instead of inside the bar, so it never covers the last key of the

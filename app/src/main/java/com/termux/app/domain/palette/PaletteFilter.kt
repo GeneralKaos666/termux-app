@@ -34,6 +34,7 @@ fun paletteEntries(
         PaletteEntry("settings", labels.openSettings, null, PaletteAction.OPEN_SETTINGS),
         PaletteEntry("toggle-keys", labels.toggleKeys, null, PaletteAction.TOGGLE_KEYS),
         PaletteEntry("paste", labels.paste, null, PaletteAction.PASTE),
+        PaletteEntry("find", labels.findInTerminal, null, PaletteAction.FIND_IN_TERMINAL),
     )
     val sessionRows = sessions.map { session ->
         PaletteEntry(

@@ -10,6 +10,7 @@ enum class PaletteAction {
     TOGGLE_KEYS,
     PASTE,
     RUN_SNIPPET,
+    FIND_IN_TERMINAL,
 }
 
 /**
@@ -32,4 +33,5 @@ data class PaletteLabels(
     val openSettings: String,
     val toggleKeys: String,
     val paste: String,
+    val findInTerminal: String = "",
 )

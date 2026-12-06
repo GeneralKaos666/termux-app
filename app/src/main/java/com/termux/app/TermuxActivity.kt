@@ -65,6 +65,8 @@ import com.termux.app.ui.installTerminalShellHost
 import com.termux.app.ui.keys.ExtraKeysState
 import com.termux.app.ui.palette.PaletteState
 import com.termux.app.ui.palette.isPaletteShortcut
+import com.termux.app.ui.search.SearchController
+import com.termux.app.ui.search.SearchSession
 import com.termux.app.ui.sessions.SessionsState
 import com.termux.app.ui.snippets.SnippetChipsState
 import com.termux.app.ui.terminal.LinkActionState
@@ -282,8 +284,35 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     /**
      * The callbacks from the Compose sessions bar back into this activity.
      */
+    /** Find-bar state; Compose observes it through [SearchSession.state]. */
+    private lateinit var mSearchSession: SearchSession
+
+    private val mSearchController = object : SearchController {
+        private val screen get() = getCurrentSession()?.emulator?.screen
+
+        override fun search(query: String, ignoreCase: Boolean, useRegex: Boolean, wholeWord: Boolean) =
+            screen?.search(query, ignoreCase, useRegex, wholeWord) ?: emptyList()
+
+        override fun validateRegex(query: String): String? = screen?.validateSearchRegex(query)
+
+        override fun applyHighlights(matches: List<com.termux.terminal.SearchMatch>, activeIndex: Int) {
+            if (this@TermuxActivity::mTerminalView.isInitialized) {
+                mTerminalView.setSearchHighlights(matches, activeIndex)
+            }
+        }
+
+        override fun clearHighlights() {
+            if (this@TermuxActivity::mTerminalView.isInitialized) mTerminalView.clearSearchHighlights()
+        }
+
+        override fun scrollTo(match: com.termux.terminal.SearchMatch) {
+            if (this@TermuxActivity::mTerminalView.isInitialized) mTerminalView.scrollToSearchMatch(match)
+        }
+    }
+
     private val mShellHostCallbacks: ShellHostCallbacks = object : ShellHostCallbacks {
         override fun onSessionSelected(id: Int) {
+            if (this@TermuxActivity::mSearchSession.isInitialized) mSearchSession.close()
             selectSessionById(id)
         }
 
@@ -356,6 +385,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                         val session = getCurrentSession()
                         if (session != null) session.write(payload)
                     }
+                PaletteAction.FIND_IN_TERMINAL -> mSearchSession.open()
             }
         }
 
@@ -874,11 +904,13 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
         val savedTextInput = savedInstanceState?.getString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT)
 
+        mSearchSession = SearchSession(mSearchController)
         val terminalShellHost: ComposeView = findViewById(R.id.terminal_shell_host)
         installTerminalShellHost(
             terminalShellHost, mTerminalView, sessionsState,
             extraKeysState, snackbarState, terminalBackgroundState, shellChromeState, firstRunState,
             paletteState, snippetChipsState, linkActionState, savedTextInput, mShellHostCallbacks,
+            mSearchSession,
         )
 
         mTermuxTerminalViewClient?.onCreate()
