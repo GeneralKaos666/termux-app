@@ -10,11 +10,11 @@ class ImageBitmapCacheTest {
 
     @Test
     fun evictsTheLeastRecentlyUsedEntry() {
-        val cache = ImageBitmapCache<String>(maxEntries = 2, maxBytes = 100)
-        cache.put(1, 1L, 10, "a")
-        cache.put(2, 2L, 10, "b")
+        val cache = ImageBitmapCache<Long, String>(maxEntries = 2, maxBytes = 100)
+        cache.put(imageId = 1, version = 1, key = 1L, bytes = 10, value = "a")
+        cache.put(imageId = 2, version = 1, key = 2L, bytes = 10, value = "b")
         assertEquals("a", cache.get(1L))
-        cache.put(3, 3L, 10, "c")
+        cache.put(imageId = 3, version = 1, key = 3L, bytes = 10, value = "c")
 
         assertEquals("a", cache.get(1L))
         assertEquals(null, cache.get(2L))
@@ -22,9 +22,9 @@ class ImageBitmapCacheTest {
 
     @Test
     fun aNewVersionReplacesTheOldOne() {
-        val cache = ImageBitmapCache<String>(maxEntries = 8, maxBytes = 100)
-        cache.put(7, 7L, 10, "old")
-        cache.put(7, 8L, 10, "new")
+        val cache = ImageBitmapCache<Long, String>(maxEntries = 8, maxBytes = 100)
+        cache.put(imageId = 7, version = 1, key = 7L, bytes = 10, value = "old")
+        cache.put(imageId = 7, version = 2, key = 8L, bytes = 10, value = "new")
 
         assertEquals("new", cache.get(8L))
         assertEquals(null, cache.get(7L))
@@ -33,14 +33,25 @@ class ImageBitmapCacheTest {
 
     @Test
     fun byteBudgetEvictsEvenBelowTheEntryCap() {
-        val cache = ImageBitmapCache<String>(maxEntries = 8, maxBytes = 25)
-        cache.put(1, 1L, 10, "a")
-        cache.put(2, 2L, 10, "b")
-        cache.put(3, 3L, 10, "c")
+        val cache = ImageBitmapCache<Long, String>(maxEntries = 8, maxBytes = 25)
+        cache.put(imageId = 1, version = 1, key = 1L, bytes = 10, value = "a")
+        cache.put(imageId = 2, version = 1, key = 2L, bytes = 10, value = "b")
+        cache.put(imageId = 3, version = 1, key = 3L, bytes = 10, value = "c")
 
         assertEquals("b", cache.get(2L))
         assertEquals("c", cache.get(3L))
         assertEquals(null, cache.get(1L))
+    }
+
+    @Test
+    fun framesOfTheSameVersionCoexist() {
+        val cache = ImageBitmapCache<Long, String>(maxEntries = 8, maxBytes = 100)
+        cache.put(imageId = 7, version = 1, key = 70L, bytes = 10, value = "frame0")
+        cache.put(imageId = 7, version = 1, key = 71L, bytes = 10, value = "frame1")
+
+        assertEquals("frame0", cache.get(70L))
+        assertEquals("frame1", cache.get(71L))
+        assertEquals(2, cache.size)
     }
 
     @Test

@@ -264,8 +264,10 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
             }
     }
 
-    /** Bitmaps decoded for redraws, keyed by image id and version. Access-ordered and bounded. */
-    private val imageBitmaps = ImageBitmapCache<Bitmap>(maxEntries = IMAGE_CACHE_MAX)
+    private data class ImageFrameKey(val imageId: Int, val version: Long, val frameIndex: Int)
+
+    /** Bitmaps decoded for redraws, keyed by image id, version and frame. Bounded. */
+    private val imageBitmaps = ImageBitmapCache<ImageFrameKey, Bitmap>(maxEntries = IMAGE_CACHE_MAX)
 
     /**
      * Decodes an engine image to an ARGB bitmap, or null when the payload is malformed or too large.
@@ -273,36 +275,67 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
      * the UI thread; synchronized because the cache is mutable. A PNG payload uses the native
      * decoder to avoid the per-pixel IntArray.
      */
+    fun getAnimatedImages(): List<ImageAnimationInfo> {
+        val state = emulator.johNan.screenState.value
+        return state.images.values
+            .filter {
+                it.animationState == com.johnan.terminal.core.KittyAnimationState.RUNNING ||
+                    it.totalFrameCount > 1
+            }
+            .map { image ->
+                ImageAnimationInfo(
+                    imageId = image.id,
+                    frameCount = image.totalFrameCount,
+                    currentFrameIndex = image.currentFrameIndex.coerceIn(0, image.totalFrameCount - 1),
+                    loopCount = image.loopCount,
+                    running = image.animationState == com.johnan.terminal.core.KittyAnimationState.RUNNING,
+                    frameGapsMs = IntArray(image.totalFrameCount) { image.getFrameGapMs(it) },
+                )
+            }
+    }
+
     @Synchronized
     fun getImageBitmap(imageId: Int): Bitmap? {
         val image = emulator.johNan.screenState.value.images[imageId] ?: return null
-        val key = (imageId.toLong() shl 32) or (image.version and 0xffffffffL)
+        return getImageBitmap(imageId, image.currentFrameIndex)
+    }
+
+    /**
+     * Decodes one frame to an ARGB bitmap. Frame 0 can use the native PNG decoder; later frames are
+     * raw RGBA. Cached by image id, version and frame so the animation clock does not reconvert.
+     */
+    @Synchronized
+    fun getImageBitmap(imageId: Int, frameIndex: Int): Bitmap? {
+        val image = emulator.johNan.screenState.value.images[imageId] ?: return null
+        val frame = frameIndex.coerceIn(0, image.totalFrameCount - 1)
+        val key = ImageFrameKey(imageId, image.version, frame)
         imageBitmaps.get(key)?.let { return it }
-        if (!canDecodeImage(image.widthPx, image.heightPx, image.rgbaBytes.size.toLong())) return null
+
+        val rgba = image.getFrameRgbaBytes(frame)
+        if (!canDecodeImage(image.widthPx, image.heightPx, rgba.size.toLong())) return null
 
         val decodedBytes = image.widthPx.toLong() * image.heightPx * 4
         val bitmap = try {
-            val png = image.encodedPngBytes
+            val png = if (frame == 0) image.encodedPngBytes else null
             if (png != null) {
                 BitmapFactory.decodeByteArray(png, 0, png.size)
             } else {
                 val colors = IntArray(image.widthPx * image.heightPx)
                 var byteIndex = 0
                 for (i in colors.indices) {
-                    val r = image.rgbaBytes[byteIndex++].toInt() and 0xFF
-                    val g = image.rgbaBytes[byteIndex++].toInt() and 0xFF
-                    val b = image.rgbaBytes[byteIndex++].toInt() and 0xFF
-                    val a = image.rgbaBytes[byteIndex++].toInt() and 0xFF
+                    val r = rgba[byteIndex++].toInt() and 0xFF
+                    val g = rgba[byteIndex++].toInt() and 0xFF
+                    val b = rgba[byteIndex++].toInt() and 0xFF
+                    val a = rgba[byteIndex++].toInt() and 0xFF
                     colors[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
                 }
                 Bitmap.createBitmap(colors, image.widthPx, image.heightPx, Bitmap.Config.ARGB_8888)
             }
         } catch (_: Throwable) {
-            // A malformed payload or an allocation failure must not escape onDraw.
             null
         } ?: return null
 
-        imageBitmaps.put(imageId, key, decodedBytes, bitmap)
+        imageBitmaps.put(imageId, image.version, key, decodedBytes, bitmap)
         return bitmap
     }
 

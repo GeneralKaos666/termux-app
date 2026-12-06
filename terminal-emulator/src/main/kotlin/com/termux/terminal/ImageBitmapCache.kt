@@ -17,33 +17,35 @@ internal fun canDecodeImage(widthPx: Int, heightPx: Int, byteCount: Long): Boole
 }
 
 /**
- * Access-ordered bitmap cache with both an entry cap and a byte budget. Replacing an image version
- * drops its older versions, so stale frames cannot pin memory.
+ * Access-ordered bitmap cache with an entry cap and a byte budget. Entries carry their image id and
+ * version so a new version drops all older frames while frames of the current version coexist.
  */
-internal class ImageBitmapCache<V>(
+internal class ImageBitmapCache<K, V>(
     private val maxEntries: Int = 8,
     private val maxBytes: Long = 64L * 1024 * 1024,
 ) {
-    private class Entry<V>(val imageId: Int, val bytes: Long, val value: V)
+    private class Entry<V>(val imageId: Int, val version: Long, val bytes: Long, val value: V)
 
-    private val entries = LinkedHashMap<Long, Entry<V>>(16, 0.75f, true)
+    private val entries = LinkedHashMap<K, Entry<V>>(16, 0.75f, true)
     private var totalBytes = 0L
 
     val size: Int get() = entries.size
 
-    fun get(key: Long): V? = entries[key]?.value
+    fun get(key: K): V? = entries[key]?.value
 
-    fun put(imageId: Int, key: Long, bytes: Long, value: V) {
+    fun put(imageId: Int, version: Long, key: K, bytes: Long, value: V) {
         entries.remove(key)?.let { totalBytes -= it.bytes }
-        val iterator = entries.entries.iterator()
-        while (iterator.hasNext()) {
-            val entry = iterator.next()
-            if (entry.value.imageId == imageId) {
+
+        val stale = entries.entries.iterator()
+        while (stale.hasNext()) {
+            val entry = stale.next()
+            if (entry.value.imageId == imageId && entry.value.version != version) {
                 totalBytes -= entry.value.bytes
-                iterator.remove()
+                stale.remove()
             }
         }
-        entries[key] = Entry(imageId, bytes, value)
+
+        entries[key] = Entry(imageId, version, bytes, value)
         totalBytes += bytes
         while (entries.isNotEmpty() && (entries.size > maxEntries || totalBytes > maxBytes)) {
             val eldest = entries.entries.iterator()
