@@ -318,39 +318,47 @@ class TerminalEmulator(
             }
 
             if (newRows < oldRows) {
-                val delta = oldRows - newRows
-                // Push the rows that leave the top of the screen into the transcript.
+                // Drop blank rows below the cursor before moving content into the transcript, so the
+                // prompt stays visible instead of being scrolled away by empty space.
+                var shift = oldRows - newRows
+                for (i in oldRows - 1 downTo 1) {
+                    if (oldCursorRow >= i) break
+                    val row = oldBuffer.getOrNull(i) ?: continue
+                    @Suppress("UNCHECKED_CAST")
+                    val cells = row as Array<com.johnan.terminal.core.TerminalCell>
+                    if (cells.all { it.isDefault() }) {
+                        shift--
+                        if (shift == 0) break
+                    }
+                }
                 if (maxScrollback > 0) {
-                    for (i in 0 until delta) {
+                    for (i in 0 until shift) {
                         val row = oldBuffer.getOrNull(i) ?: continue
                         if (scrollback.size >= maxScrollback) scrollback.removeFirst()
                         scrollback.addLast(row)
                     }
                 }
-                // Keep the bottom of the old screen, which is where the cursor lives.
                 for (i in 0 until newRows) {
-                    buffer[i] = oldBuffer.getOrNull(delta + i)
+                    buffer[i] = oldBuffer.getOrNull(shift + i) ?: buffer[i]
                 }
-                screen.setCursorPosition((oldCursorRow - delta).coerceIn(0, newRows - 1), screen.cursorCol)
+                screen.setCursorPosition((oldCursorRow - shift).coerceIn(0, newRows - 1), screen.cursorCol)
             } else {
                 val delta = newRows - oldRows
-                // The rows appended by resize are blank and can be reused for the revealed top rows.
-                val blanks = ArrayList<Any?>()
-                for (i in oldRows until newRows) blanks.add(buffer[i])
-
-                for (i in newRows - 1 downTo delta) {
-                    buffer[i] = buffer[i - delta]
-                }
-                // Pull the newest transcript rows out in reverse, then place them top-down.
+                // Only rows that actually exist in the transcript can be revealed; the rest of the
+                // grown area stays blank below the old screen.
+                val actual = minOf(delta, scrollback.size)
                 val revealed = ArrayList<Any?>()
-                repeat(delta) {
+                repeat(actual) {
                     if (scrollback.isNotEmpty()) revealed.add(scrollback.removeLast())
                 }
                 revealed.reverse()
-                for (i in 0 until delta) {
-                    buffer[i] = revealed.getOrNull(i) ?: blanks.getOrNull(i)
+                for (i in 0 until actual) {
+                    buffer[i] = revealed.getOrNull(i) ?: buffer[i]
                 }
-                screen.setCursorPosition((oldCursorRow + delta).coerceIn(0, newRows - 1), screen.cursorCol)
+                for (i in 0 until oldRows) {
+                    buffer[actual + i] = oldBuffer.getOrNull(i) ?: buffer[actual + i]
+                }
+                screen.setCursorPosition((oldCursorRow + actual).coerceIn(0, newRows - 1), screen.cursorCol)
             }
 
             try {
