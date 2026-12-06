@@ -76,4 +76,13 @@ allprojects {
             force "commons-io:commons-io:2.22.0"
         }
     }
+
+    // The project compiles for Java 21. CodeQL's autobuilder launches Gradle on Java 17, so javac
+    // must fork a 21 toolchain instead of inheriting the daemon JVM. Lint has its own toolchain
+    // setting in each module for the same reason.
+    tasks.withType(JavaCompile).configureEach {
+        javaCompiler = javaToolchains.compilerFor {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
 }

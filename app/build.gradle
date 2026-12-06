@@ -149,6 +149,11 @@ android {
     }
 
     lint {
+        // Lint must run on a JVM at least as new as the Java target (21), even when Gradle itself
+        // is launched on 17 (CodeQL autobuild does exactly that).
+        toolchain {
+            languageVersion = org.gradle.jvm.toolchain.JavaLanguageVersion.of(21)
+        }
         disable 'ProtectedPermissions'
     }
 

@@ -34,6 +34,14 @@ android {
         targetCompatibility JavaVersion.VERSION_21
     }
 
+    lint {
+        // Lint must run on a JVM at least as new as the Java target (21), even when Gradle itself
+        // is launched on 17 (CodeQL autobuild does exactly that).
+        toolchain {
+            languageVersion = org.gradle.jvm.toolchain.JavaLanguageVersion.of(21)
+        }
+    }
+
     testOptions {
         // TerminalBuffer (from :terminal-emulator) calls android.os.SystemClock and references
         // android.graphics.Bitmap/Rect, which are inert stubs in the unit-test runtime.
