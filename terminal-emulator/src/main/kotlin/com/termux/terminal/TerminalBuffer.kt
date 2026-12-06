@@ -1,5 +1,6 @@
 package com.termux.terminal
 
+import android.graphics.Bitmap
 import com.johnan.terminal.core.TerminalCell
 import com.johnan.terminal.core.TerminalColor
 import com.johnan.terminal.core.TerminalScreenState
@@ -17,6 +18,9 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     companion object {
         /** Same cap the old in-house buffer applied before dropping its link registry. */
         const val LINK_IDS_MAX = 4096
+
+        /** Decoded images kept for redraws; the engine caps source data at 32 MB. */
+        const val IMAGE_CACHE_MAX = 8
     }
 
     class RowSnapshot(
@@ -155,6 +159,63 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     fun getSixelBitmap(style: Long): android.graphics.Bitmap? = null
 
     fun getSixelRect(style: Long): android.graphics.Rect? = null
+
+    /** Snapshot of every non-virtual image placement, in engine paint order. */
+    fun getImagePlacements(): List<ImagePlacementInfo> {
+        val state = emulator.johNan.screenState.value
+        return state.imagePlacements
+            .filterNot { it.isVirtual }
+            .map { p ->
+                ImagePlacementInfo(
+                    imageId = p.imageId,
+                    anchorLine = p.anchorLine,
+                    column = p.col,
+                    columns = p.cols,
+                    rows = p.rows,
+                    srcX = p.srcX,
+                    srcY = p.srcY,
+                    srcWidth = p.srcWidth,
+                    srcHeight = p.srcHeight,
+                    cellOffsetX = p.cellOffsetX,
+                    cellOffsetY = p.cellOffsetY,
+                    zIndex = p.zIndex,
+                )
+            }
+    }
+
+    /** Bitmaps decoded for redraws, keyed by image id and version. Bounded, LRU. */
+    private val imageBitmaps = LinkedHashMap<Long, Bitmap>()
+
+    /**
+     * Decodes an engine image to an ARGB bitmap, or null when the payload is malformed. Cached by
+     * `(imageId, version)` so a redraw does not reconvert every pixel.
+     */
+    fun getImageBitmap(imageId: Int): Bitmap? {
+        val image = emulator.johNan.screenState.value.images[imageId] ?: return null
+        val key = (imageId.toLong() shl 32) or (image.version and 0xffffffffL)
+        imageBitmaps[key]?.let { return it }
+
+        if (image.widthPx <= 0 || image.heightPx <= 0) return null
+        val pixelCount = image.widthPx.toLong() * image.heightPx
+        if (pixelCount * 4 > image.rgbaBytes.size) return null
+
+        val colors = IntArray(pixelCount.toInt())
+        var byteIndex = 0
+        for (i in colors.indices) {
+            val r = image.rgbaBytes[byteIndex++].toInt() and 0xFF
+            val g = image.rgbaBytes[byteIndex++].toInt() and 0xFF
+            val b = image.rgbaBytes[byteIndex++].toInt() and 0xFF
+            val a = image.rgbaBytes[byteIndex++].toInt() and 0xFF
+            colors[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        val bitmap = Bitmap.createBitmap(colors, image.widthPx, image.heightPx, Bitmap.Config.ARGB_8888)
+        imageBitmaps[key] = bitmap
+        while (imageBitmaps.size > IMAGE_CACHE_MAX) {
+            val eldest = imageBitmaps.keys.first()
+            imageBitmaps.remove(eldest)
+        }
+        return bitmap
+    }
 
     fun getClient(): TerminalSessionClient? = emulator.client
 
