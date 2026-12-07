@@ -807,12 +807,13 @@ accepted these gaps:
   (viewport, cursor controller, gesture handler, selection delegate; 2,059 → about 1,600). The
   `TermuxActivity` `ShellHostCallbacks` implementation moved to `ui/ShellHostActions.kt` with a
   narrow host interface (1,745 → 1,675); further session/background extraction remains open.
-- `[open]` **two UI state conventions in `:app`**: `ui/backup/` is `BackupViewModel` plus an
-  immutable `BackupUiState`; `ui/appearance/` and `ui/snippets/` are Compose-observable `*State.kt`
-  classes (`AppearanceState`, `SnippetsState`) with no ViewModel. Both work; choose one before the
-  next screen copies whichever it lands next to. Naming note: no `*Contract.kt` exists in the repo
-  and none is required — `*State.kt` is this repo's name for the same thing (an external audit
-  flagged the absence; it was a false positive).
+- `[decided 2026-12-07]` **UI state convention**: screen-level state uses `ViewModel` + an immutable
+  `*UiState` (the `ui/backup/` shape); Compose `*State.kt` holders are reserved for activity-owned
+  shell chrome that is not a screen (bars, search, palette, background, first run). New screens
+  follow the ViewModel rule. `AppearanceState`/`SnippetsState` migrate when those screens are next
+  touched; they are not copied as a pattern. Naming note: no `*Contract.kt` exists in the repo and
+  none is required — `*UiState` is this repo's name for the same thing (an external audit flagged
+  the absence; it was a false positive).
 - `[record 2026-11-18]` file-size audit re-measure (500-line threshold): `TerminalEmulator.java`
   3,376, `FileUtils.java` 2,113, `TerminalView.kt` 1,857, `TermuxActivity.kt` 1,681,
   `TermuxConstants.java` 1,338, `TerminalBuffer.java` 1,215, `TermuxService.kt` 976,
