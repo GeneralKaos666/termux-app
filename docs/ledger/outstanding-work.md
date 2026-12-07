@@ -750,11 +750,14 @@ accepted these gaps:
       by a test rather than derived or corrected — `TerminalGeometryTest`, 5 cases.
     `TerminalView` keeps every public method and delegates, so the `:app` and companion-app surface is
     unchanged; `:app:assembleDebug` passes after the split.
-  - `[open]` `TerminalView` View-bound half — the gesture listener, scroll/viewport
-    (`onTouchEvent`, `computeVerticalScroll*`), selection delegation, autofill, cursor blinker
-    (`Handler`) and session binding (`attachSession`/`updateSize`/`setTopRow`) stay in the class: they
-    need Robolectric `View`/`Handler` infra, which `:terminal-view` still does not have. Add that test
-    infrastructure to the module before attempting them. The same applies to the `eventSource` gate
+  - `[done 2026-12-07]` `:terminal-view` now has Robolectric 4.18.1 (`@ConscryptMode(OFF)` for this
+    host) with `includeAndroidResources`. `[done 2026-12-07]` the scroll/viewport state moved to a
+    pure `TerminalViewport` (`TerminalViewportTest`, `TerminalViewViewportIntegrationTest`) and the
+    cursor blinker moved to `CursorBlinkController` behind `FrameScheduler`/clock seams, reusing
+    `CursorFx` for the math (`CursorBlinkControllerTest`, `TerminalViewCursorIntegrationTest`).
+  - `[open]` `TerminalView` View-bound remainder — gesture dispatch (`onTouchEvent`), selection
+    delegation, autofill and session binding (`attachSession`/`updateSize`) stay in the class; the
+    Robolectric infrastructure above now exists for them. The same applies to the `eventSource` gate
     around `KeyCodePoints.normalizeExternalKeyboard` and to the shift-then-control combination, which
     spans `ImeTextEncoder` and `inputCodePoint`: both are only reachable through a real `TerminalView`.
 - `[deferred]` two settings stacks: the legacy Java `PreferenceFragment` screens under

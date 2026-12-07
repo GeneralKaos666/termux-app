@@ -78,44 +78,33 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     /** Observes the system animator scale so a change while attached stops or resumes the cursor. */
     private var mAnimatorScaleObserver: ContentObserver? = null
 
-    @Volatile
-    private var mTerminalCursorBlinkerRunnable: TerminalCursorBlinkerRunnable? = null
-    private var mTerminalCursorBlinkerRate = 0
+    /** Stable Choreographer callbacks for the controller's frame lambda. */
+    private val mFrameCallbacks = HashMap<() -> Unit, Choreographer.FrameCallback>()
 
-    /** Half-life of the eased cursor glide: the remaining distance halves every this many milliseconds. */
-    private val mCursorEasingHalfLifeMs = 26f
+    private val mCursorFrameScheduler = object : FrameScheduler {
+        override fun post(callback: () -> Unit) {
+            val choreographer = mChoreographer ?: Choreographer.getInstance().also { mChoreographer = it }
+            val frame = mFrameCallbacks.getOrPut(callback) { Choreographer.FrameCallback { callback() } }
+            choreographer.postFrameCallback(frame)
+        }
 
-    /**
-     * The system animator duration scale, multiplied into the blink period and the glide half-life.
-     * `0` means "remove animations" is on. Read here and refreshed when the setting changes, so the
-     * cursor follows a 0.5x or 2x scale the way the Compose shell does, without a settings lookup on
-     * every frame.
-     */
-    @Volatile
-    private var mAnimatorDurationScale = readAnimatorDurationScale()
+        override fun remove(callback: () -> Unit) {
+            mFrameCallbacks[callback]?.let { frame -> mChoreographer?.removeFrameCallback(frame) }
+        }
+    }
 
-    /** Cursor opacity of the current frame, from the fade-blink envelope. */
-    @Volatile
-    private var mCursorAlpha = 1f
+    /** Owns the cursor fade/glide state; the view only supplies Android glue and invalidation. */
+    internal val cursorBlink: CursorBlinkController = CursorBlinkController(
+        mCursorFrameScheduler,
+        { SystemClock.uptimeMillis() },
+    ) { oldRow, oldCol, newRow, newCol ->
+        cursorBlink.markCursorOnlyFrame()
+        invalidateCursor(oldRow, oldCol, newRow, newCol)
+    }
 
-    /** The cursor position drawn so far, in cells, for the eased bar/underline cursor; negative when unset. */
-    @Volatile
-    private var mDisplayCursorRow = -1f
-
-    @Volatile
-    private var mDisplayCursorCol = -1f
-
-    /** Whether the cursor is currently gliding towards its true cell. */
-    @Volatile
-    private var mCursorEasing = false
-
-    /** Whether the blink envelope owns [mCursorAlpha]; false means the cursor stays opaque. */
-    @Volatile
-    private var mCursorBlinkRunning = false
-
-    /** Set while a frame was requested only to repaint the cursor, so it must not consume the dirty state. */
-    @Volatile
-    private var mCursorOnlyFrame = false
+    init {
+        cursorBlink.animatorScale = readAnimatorDurationScale()
+    }
 
     /** The top row of text to display; the clamp rules live in [TerminalViewport]. */
     private val mViewport = TerminalViewport()
@@ -1098,8 +1087,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             resetDirtyRepaintState()
             mClient.onEmulatorSet()
 
-            // Update mTerminalCursorBlinkerRunnable inner class mEmulator on session change
-            mTerminalCursorBlinkerRunnable?.setEmulator(mEmulator)
+            cursorBlink.emulator = mEmulator
 
             // Restore cached top row value if session/emulator was switched back from a
             // different session or after activity restart. The top row value also needs to be
@@ -1129,7 +1117,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             canvas.drawColor(0xFF000000.toInt())
             // The frame that was going to repaint the cursor cell never happened: do not let the flag leak
             // into the first frame after a rebind, which would skip that frame's dirty-state consumption.
-            mCursorOnlyFrame = false
+            cursorBlink.consumeCursorOnlyFrame()
         } else {
             // render the terminal view and highlight any selected text
             val sel = mDefaultSelectors
@@ -1150,12 +1138,12 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
             // The eased position is only supplied while the cursor is actually gliding: at rest the inline path
             // draws the bar/underline behind the glyphs and across the whole cluster's cells.
-            val cursorEases = mCursorEasing && isCursorStyleEaseable(emulator.cursorStyle)
+            val cursorEases = cursorBlink.easing && isCursorStyleEaseable(emulator.cursorStyle)
             mRenderer!!.render(
                 emulator, canvas, mViewport.topRow, sel[0], sel[1], sel[2], sel[3],
-                band.firstRow, band.lastRowExclusive, mCursorAlpha, cursorGlowRadius(),
-                if (cursorEases) mDisplayCursorRow else -1f,
-                if (cursorEases) mDisplayCursorCol else -1f,
+                band.firstRow, band.lastRowExclusive, cursorBlink.alpha, cursorGlowRadius(),
+                if (cursorEases) cursorBlink.displayRow else -1f,
+                if (cursorEases) cursorBlink.displayCol else -1f,
             )
 
             // Consume the dirty state only once the frame has been drawn: invalidates coalesce, so this
@@ -1163,7 +1151,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             // must leave the dirty flags for the next screen update; the change counter and the overlay
             // bookkeeping are advanced either way, or every later update would look like a full repaint.
             val screen = emulator.screen
-            if (!mCursorOnlyFrame) screen.clearDirtyState()
+            if (!cursorBlink.consumeCursorOnlyFrame()) screen.clearDirtyState()
             mLastSeenChangeCounter = screen.changeCounter
             mLastCursorRow = emulator.cursorRow
             mLastCursorCol = emulator.cursorCol
@@ -1171,7 +1159,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             mLastCursorVisible = emulator.shouldCursorBeVisible()
             mLastCursorStyle = emulator.cursorStyle
             mLastPaletteChangeCounter = emulator.mColors.changeCounter
-            mCursorOnlyFrame = false
 
             // render the text selection handles
             renderTextSelection()
@@ -1186,23 +1173,10 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      */
     private fun updateCursorAnimationBeforeRender() {
         val emulator = mEmulator ?: return
-        val cursorRow = emulator.cursorRow
-        val cursorCol = emulator.cursorCol
-        if (!emulator.shouldCursorBeVisible() || !isCursorStyleEaseable(emulator.cursorStyle)) {
-            mCursorEasing = false
-            mDisplayCursorRow = cursorRow.toFloat()
-            mDisplayCursorCol = cursorCol.toFloat()
-            return
-        }
-        if (mDisplayCursorRow < 0f || mDisplayCursorCol < 0f) {
-            mDisplayCursorRow = cursorRow.toFloat()
-            mDisplayCursorCol = cursorCol.toFloat()
-            return
-        }
-        if (animationsEnabled() && (mDisplayCursorRow != cursorRow.toFloat() || mDisplayCursorCol != cursorCol.toFloat()) && !mCursorEasing) {
-            mCursorEasing = true
-            if (!mCursorBlinkRunning) startCursorAnimationFrames()
-        }
+        cursorBlink.updateBeforeRender(
+            emulator.shouldCursorBeVisible(),
+            isCursorStyleEaseable(emulator.cursorStyle),
+        )
     }
 
     /**
@@ -1210,9 +1184,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      * the cursor stays steady and fully opaque and a bar or underline cursor snaps to its cell instead of
      * gliding, so no frame loop is started at all.
      */
-    private fun animationsEnabled(): Boolean {
-        return mAnimatorDurationScale > 0f
-    }
+    private fun animationsEnabled(): Boolean = cursorBlink.animatorScale > 0f
 
     /** Reads the system animator duration scale; `0` means "remove animations" is on. */
     private fun readAnimatorDurationScale(): Float {
@@ -1231,12 +1203,10 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     private fun onAnimatorScaleChanged() {
         // Refresh the scale first: a change from one non-zero scale to another (0.5x to 2x) does not
         // restart the cursor, it only changes the speed the running frame loop uses.
-        mAnimatorDurationScale = readAnimatorDurationScale()
-        // Re-base the running envelope before it reads the new scale, so the fade does not jump.
-        mTerminalCursorBlinkerRunnable?.setBlinkScale(mAnimatorDurationScale)
+        cursorBlink.animatorScale = readAnimatorDurationScale()
         val emulator = mEmulator ?: return
         if (animationsEnabled()) {
-            if (!mCursorBlinkRunning) setTerminalCursorBlinkerState(true, true)
+            if (!cursorBlink.blinkRunning) setTerminalCursorBlinkerState(true, true)
         } else {
             stopTerminalCursorBlinker()
             emulator.setCursorBlinkingEnabled(false)
@@ -1246,24 +1216,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     /** The cursor halo radius: one eighth of the line spacing, but always at least one pixel. */
     private fun cursorGlowRadius(): Float {
         return Math.max(1f, mRenderer!!.mFontLineSpacing / 8f)
-    }
-
-    /** Starts the frame loop that drives the cursor's easing, when blink is disabled and nothing else keeps it up. */
-    private fun startCursorAnimationFrames() {
-        if (mChoreographer == null)
-            mChoreographer = Choreographer.getInstance()
-        var current = mTerminalCursorBlinkerRunnable
-        if (current == null || current.isCancelled() || current.mEmulator !== mEmulator) {
-            // Cancel the old runnable so a frame already executing cannot re-post itself alongside the new one.
-            if (current != null) {
-                current.cancel()
-                mChoreographer!!.removeFrameCallback(current)
-            }
-            current = TerminalCursorBlinkerRunnable(mEmulator, mTerminalCursorBlinkerRate)
-            mTerminalCursorBlinkerRunnable = current
-        }
-        mChoreographer!!.removeFrameCallback(current)
-        mChoreographer!!.postFrameCallback(current)
     }
 
     /**
@@ -1278,10 +1230,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         mLastCursorVisible = true
         mLastCursorStyle = -1
         mLastPaletteChangeCounter = -1
-        mCursorEasing = false
-        mDisplayCursorRow = -1f
-        mDisplayCursorCol = -1f
-        mCursorOnlyFrame = false
+        cursorBlink.reset()
     }
 
     fun getCurrentSession(): TerminalSession? {
@@ -1587,15 +1536,15 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         // If cursor blinking rate is not valid
         if (blinkRate != 0 && (blinkRate < TERMINAL_CURSOR_BLINK_RATE_MIN || blinkRate > TERMINAL_CURSOR_BLINK_RATE_MAX)) {
             mClient.logError(LOG_TAG, "The cursor blink rate must be in between " + TERMINAL_CURSOR_BLINK_RATE_MIN + "-" + TERMINAL_CURSOR_BLINK_RATE_MAX + ": " + blinkRate)
-            mTerminalCursorBlinkerRate = 0
+            cursorBlink.blinkRate = 0
             result = false
         } else {
             mClient.logVerbose(LOG_TAG, "Setting cursor blinker rate to " + blinkRate)
-            mTerminalCursorBlinkerRate = blinkRate
+            cursorBlink.blinkRate = blinkRate
             result = true
         }
 
-        if (mTerminalCursorBlinkerRate == 0) {
+        if (cursorBlink.blinkRate == 0) {
             mClient.logVerbose(LOG_TAG, "Cursor blinker disabled")
             stopTerminalCursorBlinker()
         }
@@ -1605,7 +1554,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     /**
      * Sets whether cursor blinker should be started or stopped. Cursor blinker will only be
-     * started if [mTerminalCursorBlinkerRate] does not equal 0 and is between
+     * started if [CursorBlinkController.blinkRate] does not equal 0 and is between
      * [TERMINAL_CURSOR_BLINK_RATE_MIN] and [TERMINAL_CURSOR_BLINK_RATE_MAX].
      *
      * This should be called when the view holding this activity is resumed or stopped so that
@@ -1632,7 +1581,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      *
      * How cursor blinker starting works is by registering a [Runnable] with the looper of
      * the main thread of the app which when run, toggles the cursor blinking state and re-registers
-     * itself to be called with the delay set by [mTerminalCursorBlinkerRate]. When cursor
+     * itself to be called with the delay set by [CursorBlinkController.blinkRate]. When cursor
      * blinking needs to be disabled, we just cancel any callbacks registered. We don't run our own
      * "thread" and let the thread for the main looper do the work for us, whose usage is also
      * required to update the UI, since it also handles other calls to update the UI as well based
@@ -1660,14 +1609,13 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         val emulator = mEmulator ?: return
 
         emulator.setCursorBlinkingEnabled(false)
-        mCursorBlinkRunning = false
 
         if (start) {
             // "Remove animations" is on: keep the cursor steady and fully opaque instead of fading it,
             // and never start the frame loop.
             if (!animationsEnabled()) return
             // If cursor blinker is not enabled or is not valid
-            if (mTerminalCursorBlinkerRate < TERMINAL_CURSOR_BLINK_RATE_MIN || mTerminalCursorBlinkerRate > TERMINAL_CURSOR_BLINK_RATE_MAX)
+            if (cursorBlink.blinkRate < TERMINAL_CURSOR_BLINK_RATE_MIN || cursorBlink.blinkRate > TERMINAL_CURSOR_BLINK_RATE_MAX)
                 return
             // If cursor blinder is to be started only if cursor is enabled
             else if (startOnlyIfCursorEnabled && !emulator.isCursorEnabled) {
@@ -1678,17 +1626,12 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
             // Start cursor blinker runnable
             if (TERMINAL_VIEW_KEY_LOGGING_ENABLED)
-                mClient.logVerbose(LOG_TAG, "Starting cursor blinker with the blink rate " + mTerminalCursorBlinkerRate)
-            if (mChoreographer == null)
-                mChoreographer = Choreographer.getInstance()
-            mTerminalCursorBlinkerRunnable = TerminalCursorBlinkerRunnable(mEmulator, mTerminalCursorBlinkerRate)
+                mClient.logVerbose(LOG_TAG, "Starting cursor blinker with the blink rate " + cursorBlink.blinkRate)
             emulator.setCursorBlinkingEnabled(true)
             // The fade replaces the hard on/off toggle: the blink state stays visible and the envelope owns the alpha.
             emulator.setCursorBlinkState(true)
-            mCursorAlpha = 1f
-            mCursorBlinkRunning = true
-            // Run on the main thread like every later frame, so the animation never touches the view off it.
-            mChoreographer!!.postFrameCallback(mTerminalCursorBlinkerRunnable)
+            cursorBlink.emulator = mEmulator
+            cursorBlink.startBlinking()
         }
     }
 
@@ -1696,23 +1639,11 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      * Cancel the terminal cursor blinker callbacks
      */
     private fun stopTerminalCursorBlinker() {
-        if (mChoreographer != null && mTerminalCursorBlinkerRunnable != null) {
-            if (TERMINAL_VIEW_KEY_LOGGING_ENABLED)
-                mClient.logVerbose(LOG_TAG, "Stopping cursor blinker")
-            // Everything here runs on the UI thread (the emulator is fed by TerminalSession's main-thread
-            // handler), so removeFrameCallback alone would suffice today. The flag is kept as defence for a
-            // future off-thread caller: a frame already executing then declines to re-post itself.
-            mTerminalCursorBlinkerRunnable!!.cancel()
-            mChoreographer!!.removeFrameCallback(mTerminalCursorBlinkerRunnable)
-        }
+        if (cursorBlink.blinkRunning && TERMINAL_VIEW_KEY_LOGGING_ENABLED)
+            mClient.logVerbose(LOG_TAG, "Stopping cursor blinker")
         // A faded or gliding cursor must be redrawn opaque at its true cell when the animation stops.
-        val wasAnimating = mCursorAlpha != 1f || mCursorEasing
-        mCursorBlinkRunning = false
-        mCursorAlpha = 1f
-        // Drop any glide in progress so the next draw snaps to the true cell instead of resuming mid-way.
-        mCursorEasing = false
-        mDisplayCursorRow = -1f
-        mDisplayCursorCol = -1f
+        val wasAnimating = cursorBlink.alpha != 1f || cursorBlink.easing
+        cursorBlink.stop()
         if (wasAnimating) postInvalidate()
     }
 
@@ -1733,112 +1664,12 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             (Math.min(oldRow, newRow) - mViewport.topRow) * mRenderer!!.mFontLineSpacing - glow
         val bottom = mRenderer!!.mFontLineSpacingAndAscent +
             (Math.max(oldRow, newRow) - mViewport.topRow + 1f) * mRenderer!!.mFontLineSpacing + glow
-        mCursorOnlyFrame = true
+        cursorBlink.markCursorOnlyFrame()
         // Only reached from the animation runnable, which always runs on the main thread.
         invalidate(
             Math.floor(left.toDouble()).toInt(), Math.floor(top.toDouble()).toInt(),
             Math.ceil(right.toDouble()).toInt(), Math.ceil(bottom.toDouble()).toInt(),
         )
-    }
-
-    private inner class TerminalCursorBlinkerRunnable(emulator: TerminalEmulator?, private val mBlinkRate: Int) :
-        Choreographer.FrameCallback {
-
-        @Volatile
-        var mEmulator: TerminalEmulator? = emulator
-
-        /** Start of the blink envelope, so the cursor is fully visible on the first frame after starting. */
-        private var mBlinkStartUptimeMs = SystemClock.uptimeMillis()
-
-        /** The animator duration scale this runnable times its blink and glide with. */
-        private var mBlinkScale = mAnimatorDurationScale
-
-        /** Frame time of the previous callback, in nanos; negative until the first frame so its delta is 0. */
-        private var mLastFrameNanos = -1L
-
-        /**
-         * Set by [stopTerminalCursorBlinker]. The view and this runnable both run on the UI thread
-         * today, so this is defence for a future off-thread caller: a frame that is already executing then
-         * declines to draw again or re-post itself.
-         */
-        @Volatile
-        private var mCancelled = false
-
-        fun setEmulator(emulator: TerminalEmulator?) {
-            this.mEmulator = emulator
-        }
-
-        /** Stops this runnable from drawing again or re-posting itself. */
-        fun cancel() {
-            mCancelled = true
-        }
-
-        /** Whether [cancel] was called; a cancelled runnable is never posted again. */
-        fun isCancelled(): Boolean {
-            return mCancelled
-        }
-
-        /**
-         * Takes a new animator duration scale, keeping the cursor at the same point of the fade: the
-         * envelope start moves so the elapsed phase keeps its ratio to the new period. Without this a
-         * scale change mid-blink jumps the alpha to whatever the old start time says in the new period.
-         */
-        fun setBlinkScale(scale: Float) {
-            val now = SystemClock.uptimeMillis()
-            val oldPeriod = (2.0 * mBlinkRate * mBlinkScale).toLong().coerceAtLeast(1L)
-            val newPeriod = (2.0 * mBlinkRate * scale).toLong().coerceAtLeast(1L)
-            val phase = ((now - mBlinkStartUptimeMs) % oldPeriod + oldPeriod) % oldPeriod
-            mBlinkStartUptimeMs = now - (phase.toFloat() / oldPeriod * newPeriod).toLong()
-            mBlinkScale = scale
-        }
-
-        override fun doFrame(frameTimeNanos: Long) {
-            try {
-                if (mCancelled) return
-                // Elapsed time since the previous frame, so the glide speed does not depend on the frame
-                // cadence. The first frame has no previous time and holds still.
-                var dtMs = 0f
-                if (mLastFrameNanos >= 0L) dtMs = (frameTimeNanos - mLastFrameNanos) / 1_000_000f
-                mLastFrameNanos = frameTimeNanos
-                val emulator = mEmulator
-                if (emulator != null) {
-                    // Fade the cursor instead of toggling it on and off, and glide a bar or underline cursor to
-                    // the cell it just moved to. Either effect invalidates the cursor's own pixels so this
-                    // callback paints the next frame, which is what keeps the animation running.
-                    val oldRow = if (mDisplayCursorRow >= 0f) mDisplayCursorRow else emulator.cursorRow.toFloat()
-                    val oldCol = if (mDisplayCursorCol >= 0f) mDisplayCursorCol else emulator.cursorCol.toFloat()
-                    // Both effects follow the system animator duration scale: 0.5x halves their
-                    // duration, 2x doubles it, matching the Compose chrome.
-                    val durationScale = mBlinkScale
-                    val blinkPeriodMs = (2.0 * mBlinkRate * durationScale).toLong().coerceAtLeast(1L)
-                    mCursorAlpha =
-                        if (mCursorBlinkRunning) {
-                            CursorFx.blinkAlpha(SystemClock.uptimeMillis() - mBlinkStartUptimeMs, blinkPeriodMs)
-                        } else {
-                            1f
-                        }
-                    if (mCursorEasing) {
-                        val targetRow = emulator.cursorRow.toFloat()
-                        val targetCol = emulator.cursorCol.toFloat()
-                        val halfLifeMs = mCursorEasingHalfLifeMs * durationScale
-                        mDisplayCursorRow = CursorFx.easeTowards(mDisplayCursorRow, targetRow, dtMs, halfLifeMs)
-                        mDisplayCursorCol = CursorFx.easeTowards(mDisplayCursorCol, targetCol, dtMs, halfLifeMs)
-                        if (Math.abs(mDisplayCursorRow - targetRow) < 0.05f) mDisplayCursorRow = targetRow
-                        if (Math.abs(mDisplayCursorCol - targetCol) < 0.05f) mDisplayCursorCol = targetCol
-                        if (mDisplayCursorRow == targetRow && mDisplayCursorCol == targetCol) mCursorEasing = false
-                    }
-                    invalidateCursor(
-                        oldRow, oldCol,
-                        if (mDisplayCursorRow >= 0f) mDisplayCursorRow else emulator.cursorRow.toFloat(),
-                        if (mDisplayCursorCol >= 0f) mDisplayCursorCol else emulator.cursorCol.toFloat(),
-                    )
-                }
-            } finally {
-                // Keep the loop alive only while an effect is actually running and this callback was not cancelled.
-                if (!mCancelled && (mCursorBlinkRunning || mCursorEasing) && mChoreographer != null)
-                    mChoreographer!!.postFrameCallback(this)
-            }
-        }
     }
 
     /**
@@ -1931,7 +1762,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         // Follow the "remove animations" setting while the view is on screen: toggling it stops or
         // resumes the cursor without the activity being recreated. Re-read the current scale now,
         // since the observer only reports later changes.
-        mAnimatorDurationScale = readAnimatorDurationScale()
+        cursorBlink.animatorScale = readAnimatorDurationScale()
         if (mAnimatorScaleObserver == null) {
             mAnimatorScaleObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
                 override fun onChange(selfChange: Boolean) {
