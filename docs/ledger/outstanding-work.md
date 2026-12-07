@@ -799,9 +799,10 @@ accepted these gaps:
   Split before adding anything else to the tab. Done in `5754d157`: the tab, its menu, the state
   dot, the empty-state row and the previews each have a file, `SessionsBar.kt` is 455 lines and no
   file in `ui/sessions/` exceeds 500.
-- `[open]` `TerminalShellHost(...)` at `app/src/main/java/com/termux/app/ui/ShellHost.kt:185` is one
-  278-line private composable (file total 462). Split the host body from the chrome wiring. Pure
-  `:app` extraction, no plugin surface moves.
+- `[done 2026-12-07]` `TerminalShellHost` split: the background, terminal pane, chrome and overlays
+  now live in `ShellBackground.kt`, `TerminalPane.kt`, `ShellChrome.kt` and `ShellOverlays.kt`;
+  `ShellHost.kt` is 337 lines and only holds state/wiring. Pure `:app` extraction, no plugin surface
+  move.
 - `[open]` **Kotlin-conversion line growth** in two files the 2026-11-04/2026-11-15 splits had just
   reduced: `terminal-view/src/main/java/com/termux/view/TerminalView.kt` 1,585 → 1,857
   (`4ae6905b`) and `app/src/main/java/com/termux/app/TermuxActivity.kt` 1,477 → 1,681

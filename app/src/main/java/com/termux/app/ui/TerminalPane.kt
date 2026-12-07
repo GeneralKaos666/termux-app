@@ -1,0 +1,67 @@
+package com.termux.app.ui
+
+import android.view.View
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.termux.app.ui.keys.ExtraKeysHandle
+import com.termux.app.ui.keys.ExtraKeysState
+
+/** The weighted terminal area: the embedded view, the extra-keys handle and the snackbar host. */
+@Composable
+internal fun TerminalPane(
+    modifier: Modifier,
+    terminalView: View,
+    extraKeysState: ExtraKeysState,
+    extraKeysExpanded: Boolean,
+    onToggleKeys: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+    chromeAlpha: Float,
+    shellChromeState: ShellChromeState,
+) {
+    // The terminal view is painted transparent (its default background is the window decor colour
+    // behind the Compose host), so the background picture drawn behind the whole shell shows
+    // through it.
+    Box(
+        modifier = modifier
+            // Terminal margin, not shell margin: the bars stay flush with the screen edges, and
+            // the decor background (the terminal background colour) is only exposed around the
+            // terminal itself, where it belongs.
+            .padding(
+                horizontal = shellChromeState.terminalMarginHorizontalDp.dp,
+                vertical = shellChromeState.terminalMarginVerticalDp.dp,
+            ),
+    ) {
+        AndroidView(factory = { terminalView })
+
+        // The extra-keys collapse handle floats over the terminal at the bottom-end corner instead
+        // of inside the bar, so it never covers the last key of the grid; collapsed, it sits at the
+        // bottom edge like SessionsRestoreHandle.
+        if (extraKeysState.visible) {
+            ExtraKeysHandle(
+                keysVisible = extraKeysExpanded,
+                onToggle = onToggleKeys,
+                backgroundAlpha = chromeAlpha,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(4.dp),
+            )
+        }
+
+        // Inside the terminal area, not over the whole shell: a snackbar must not cover the
+        // extra-keys bar (or the writing field) while the user is typing.
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+}
