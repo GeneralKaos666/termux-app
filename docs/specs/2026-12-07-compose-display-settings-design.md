@@ -53,9 +53,9 @@ margin; both write preferences. Users cross into Compose and back to finish one 
   Removing the image deletes that file and the preference.
 - After any background/margin write, send the existing reload broadcast so `TermuxActivity`
   re-syncs the shell; the existing `AppearanceStyling`/broadcast receiver path is reused.
-- The screen state follows the recorded convention: a screen `ViewModel` plus immutable `*UiState`.
-  This cycle migrates the appearance screen's state holder as part of the same change; the
-  Apply/Discard logic moves unchanged.
+- The existing activity-scoped `AppearanceController`/`AppearanceState` stays the state owner for
+  this screen; the ViewModel convention applies to new screens. Background and margin values join
+  that state, and the Apply/Discard logic is unchanged.
 
 ## 5. UI
 
