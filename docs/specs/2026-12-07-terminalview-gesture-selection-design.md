@@ -49,6 +49,8 @@ interface Host {
     fun linkAt(row: Int, column: Int): String?
     fun sendMouseEvent(event: MotionEvent, button: Int, pressed: Boolean)
     fun scroll(event: MotionEvent, rows: Int)
+    fun showContextMenu()
+    fun pasteFromClipboard()
     fun post(action: Runnable)
 }
 ```
