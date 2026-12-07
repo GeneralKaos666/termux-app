@@ -660,8 +660,9 @@ accepted these gaps:
     the guard and was queued as a stray `0xFF` byte, so the guard now rejects `codePoint < 0`. Still
     device-only: `initializeEmulator`, the reader/writer/waiter threads, `MainThreadHandler`, and
     `finishIfRunning` (JNI `createSubprocess`, `Os.kill`).
-  - `[open]` `TerminalBitmap` remains untested: its surface is `Bitmap`/`Canvas` pixel ops (native
-    graphics), so it shares the Sixel `readData` limitation.
+  - `[obsolete 2026-12-07]` `TerminalBitmap` has no class left to test: the JohNan migration removed
+    it, and only `TextStyle`'s deprecated bitmap-slice encoders remain for binary compatibility.
+    No facade path emits bitmap cells.
   - `[limitation]` `:terminal-view` `TerminalView` + selection controllers: the pure seams are
     already covered (`LinkUrisTest`, `ShapedRunPolicyTest`, `TerminalRendererRunTest`,
     `TerminalViewLinkHitTest`, plus `RenderBandTest`, `KeyCodePointsTest`, `ImeTextEncoderTest` and
