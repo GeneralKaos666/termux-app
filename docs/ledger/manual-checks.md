@@ -61,6 +61,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-48 | Kitty animation: cycling, finite loop stop, pause/resume, two gaps | **passed 2026-12-07** on NX769J (cycle, finite stop, two gaps, Home/return resume; off-screen not re-measured) | §34 below |
 | D-49 | Kitty unicode placeholders: 4×2 `U+10EEEE` cells, scrolling, no tofu | **passed 2026-12-07** on NX769J (solid 4×2 slices, no glyph pixels, scroll round trip) | §35 below |
 | D-50 | Kitty z-order passes: under-background, under-text, over-text | **passed 2026-12-07** on NX769J for the static three-bucket order | §36 below |
+| D-51 | Relative kitty placement (`P=`/`Q=`/`H=`/`V=`) lands at the parent offset | **open** (device locked at check time; behavior pinned by `ImagePlacementTest.relativePlacementsAreResolvedToAbsoluteAnchors`) | §37 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1245,3 +1246,25 @@ print(out, end="")
 - [ ] **Animation.** Repeat with the D-48 multi-frame payload; each bucket keeps its z-order while
       cycling and no full-view repaint artefacts appear. Not run on 2026-12-07; D-48 covers the
       animation paths.
+
+## 37. D-51 — relative kitty placements (2026-12-07)
+
+```python
+import base64
+def b64(b): return base64.b64encode(b).decode()
+ESC = "\x1b"
+red = bytes([255, 0, 0, 255]) * 2
+green = bytes([0, 255, 0, 255]) * 2
+out = ESC + "[2J" + ESC + "[H"
+out += f"{ESC}_Ga=t,f=32,s=2,v=1,i=1;{b64(red)}{ESC}\\"
+out += f"{ESC}_Ga=p,i=1,c=2,r=1,C=1{ESC}\\"
+out += f"{ESC}_Ga=t,f=32,s=2,v=1,i=2;{b64(green)}{ESC}\\"
+out += f"{ESC}_Ga=p,i=2,P=1,H=3,V=1{ESC}\\"
+print(out, end="")
+```
+
+- [ ] **Offset.** The red parent sits at row 0, columns 0–1; the green child sits one row down and
+      three columns right (row 1, columns 3–4).
+- [ ] **Scroll.** Scroll both off-screen and back; the child keeps its offset.
+- [ ] **Missing parent.** Replay without the first placement; the engine answers `ENOENT` and draws
+      nothing for the child.

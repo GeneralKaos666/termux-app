@@ -157,6 +157,30 @@ class ImagePlacementTest {
     }
 
     @Test
+    fun relativePlacementsAreResolvedToAbsoluteAnchors() {
+        val emu = TerminalEmulator(FakeTerminalOutput(), 20, 6, 10, 20, 100, null)
+        val rgba = ByteArray(4 * 2 * 4) { i ->
+            when (i % 4) {
+                0, 3 -> 0xFF.toByte()
+                else -> 0
+            }
+        }
+        val payload = java.util.Base64.getEncoder().encodeToString(rgba)
+        val bytes = (
+            "\u001B_Ga=t,f=32,s=2,v=1,i=1;$payload\u001B\\" +
+                "\u001B_Ga=p,i=1,c=2,r=1,C=1\u001B\\" +
+                "\u001B_Ga=t,f=32,s=2,v=1,i=2;$payload\u001B\\" +
+                "\u001B_Ga=p,i=2,P=1,H=3,V=1\u001B\\"
+            ).toByteArray()
+
+        emu.append(bytes, bytes.size)
+
+        val child = emu.screen.getImagePlacements().single { it.imageId == 2 }
+        assertEquals("relative rows resolve against the parent anchor", 1, child.anchorLine)
+        assertEquals("relative columns resolve against the parent column", 3, child.column)
+    }
+
+    @Test
     fun placementsSnapshotIsStableUntilNextRead() {
         val emu = TerminalEmulator(FakeTerminalOutput(), 20, 6, 10, 20, 100, null)
         val bytes = "\u001BPq\"1;1;20;40#0;2;100;0;0#0BB\u001B\\".toByteArray()

@@ -588,14 +588,18 @@ accepted these gaps:
   renderer consumes placeholder cells from the text runs and draws their slices after the cell
   background pass and before the glyphs. Animated placeholder images full-invalidate because their pixels are not in one rect.
   Covered by `PlaceholderSlicesTest` and `ImagePlacementTest`; device D-49 is open with its payload
-  recipe recorded in `manual-checks.md` §35; D-49 passed 2026-12-07 on NX769J. Parent/relative
-  placements (`P=`/`Q=`/`H=`/`V=`) remain the only graphics gap.
+  recipe recorded in `manual-checks.md` §35; D-49 passed 2026-12-07 on NX769J.
 - **Kitty z-order passes — done 2026-12-06.** `ImageViewport.passFor` classifies `z < -2^30` below
   cell backgrounds, `[-2^30, 0)` above backgrounds and below glyphs, and `>= 0` above text. The
   renderer collects text runs once, then paints backgrounds, placeholder slices, under-text
   placements and glyphs in that order, with under-background placements before the row walk and
   over-text placements after the cursor. Covered by `ImageViewportTest` and
   `TerminalRendererPassTest`; device D-50 passed 2026-12-07 on NX769J for the static order.
+- **Relative kitty placements — done 2026-12-07.** The engine resolves `P=`/`Q=`/`H=`/`V=` to
+  absolute anchors before the facade sees them, so `TerminalRenderer` already draws them; no code
+  change was needed. Pinned by
+  `ImagePlacementTest.relativePlacementsAreResolvedToAbsoluteAnchors`. Device D-51 is open because
+  the test device was locked (keyguard) at check time; recipe in `manual-checks.md` §37.
 - **Selection copy — done 2026-12-05.** `getSelectedText` is inclusive again, trims trailing
   spaces, joins soft-wrapped rows, keeps hard newlines, handles wide glyphs (including selections that start on a continuation cell), clamps to the
   transcript, and the `joinBackLines`/`joinFullLines` overloads plus the transcript helpers are
