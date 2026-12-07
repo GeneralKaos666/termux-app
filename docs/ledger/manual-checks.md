@@ -59,6 +59,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-46 | Find-in-terminal: query, highlights, next/prev, regex error, close | **passed 2026-12-05** on NX769J for the UI rows; the wrapped/scrollback row is unit-tested only (dialog covered the match on device) | §32 below |
 | D-47 | Selection copy: wrapped join, no trailing padding, transcript block, last column | **open** | §33 below |
 | D-48 | Kitty animation: cycling, finite loop stop, pause/resume, two gaps | **open** (wireless test device offline at run time) | §34 below |
+| D-49 | Kitty unicode placeholders: 4×2 `U+10EEEE` cells, scrolling, no tofu | **open** (payload recipe recorded; needs a manual pass) | §35 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1184,3 +1185,34 @@ left, which must not be touched), so the ticker wiring is unverified on hardware
 - [ ] **Two gaps.** Two animations with different `z=` gaps stay independent and smooth.
 - [ ] **Off-screen.** Scroll the animation out and back; it resumes without a full-screen repaint
       (watch for jank).
+
+## 35. D-49 — kitty unicode placeholders (2026-12-06)
+
+The 4×2 payload below transmits a red 4×2 RGBA image as virtual placement `i=7,c=4,r=2`, then
+prints eight `U+10EEEE` cells whose foreground encodes image 7 and whose diacritics encode row and
+column. Run it in Termux (or `adb shell` inside a session); the same recipe is exercised for the
+cell metadata by `ImagePlacementTest.placeholderCellsExposeResolvedIds`.
+
+```python
+import base64
+rgba = bytes([255, 0, 0, 255]) * 8  # 4x2 pixels, one per cell
+b64 = base64.b64encode(rgba).decode()
+D = [0x0305, 0x030D, 0x030E, 0x0310]  # first four kitty diacritics
+out = "\x1b_Ga=t,f=32,s=4,v=2,i=7;" + b64 + "\x1b\\"
+out += "\x1b_Ga=p,U=1,i=7,c=4,r=2\x1b\\" + "\x1b[38;2;0;0;7m"
+for row in range(2):
+    for col in range(4):
+        out += "\U0010EEEE" + chr(D[row]) + chr(D[col])
+    out += "\r\n"
+print(out, end="")
+```
+
+- [ ] **No tofu.** The eight cells show red image slices, not placeholder/private-use glyphs.
+- [ ] **Slices.** Each cell is one quarter of the image width and one half of its height; resizing
+      the font keeps the grid aligned.
+- [ ] **Scrolling.** Scroll the two rows into the transcript and back; the slices move with their
+      cells and draw correctly after the round trip.
+- [ ] **Animated placeholder (if scriptable).** Replace the transmission with a multi-frame payload
+      (D-48 recipe) plus the same virtual placement; the eight cells cycle frames together and the
+      full-view invalidation path stays smooth.
+

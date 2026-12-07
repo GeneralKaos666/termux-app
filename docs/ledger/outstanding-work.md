@@ -555,13 +555,13 @@ accepted these gaps:
 
 - **Graphics — static placements done 2026-12-05.** `TerminalBuffer.getImagePlacements()` /
   `getImageBitmap()` feed `TerminalRenderer`, which draws negative-z placements before text and
-  z>=0 after it. The cache is access-ordered with an 8-entry/64 MB budget, drops older versions of
+  z>=0 after it. The cache is access-ordered with a 32-entry/64 MB budget, drops older versions of
   the same image, uses the native PNG decoder, and rejects oversized extents before allocating.
   `graphicsVersion` forces a repaint for placements, deletions and alt-screen changes; alt-screen
-  anchors are normalized to absolute rows. Animation frames, virtual/unicode placeholders and a
-  distinct under-background pass remain deferred. Large raw sixel payloads still decode on the
-  draw thread; measure before moving that to a worker. Device check D-45 passed 2026-12-05 on
-  NX769J.
+  anchors are normalized to absolute rows. Animation frames and virtual/unicode placeholders are
+  done (below); a distinct under-background pass remains deferred. Large raw sixel payloads still
+  decode on the draw thread; measure before moving that to a worker. Device check D-45 passed
+  2026-12-05 on NX769J.
 - **Test surface.** The engine conformance suites were deleted with the old internals (58 → 29 test
   files). The facade now has behavior tests for cursor style, scroll counters, row dirtiness, SGR
   mouse encoding, link-registry bound and bottom-anchored resize
@@ -580,8 +580,16 @@ accepted these gaps:
   passed 2026-12-05 on NX769J.
 - **Kitty animation — done 2026-12-06.** Facade `ImageAnimationInfo` / frame-keyed bitmaps, pure
   `KittyAnimationClock`, and a per-image due-time ticker in `TerminalView` that invalidates only
-  placement rects and pauses when the window is hidden or the view detached (scrolled-away animations keep ticking but skip invalidation). Virtual/unicode placeholders and the under-background pass
-  remain. Device D-48 is open (wireless device offline during the run).
+  placement rects and pauses when the window is hidden or the view detached (scrolled-away animations keep ticking but skip invalidation). Device D-48 is open (wireless device offline during the run).
+- **Kitty unicode placeholders — done 2026-12-06.** `ImagePlacementInfo` now carries `isVirtual` and
+  the placement id, and `getImagePlacements()` returns virtual placements; normal image passes skip
+  them. `RowSnapshot` resolves the image and placement ids per `U+10EEEE` cell, a pure
+  `PlaceholderSlices` computes the virtual placement's span and per-cell source rects, and the
+  renderer consumes placeholder cells from the text runs and draws their slices after the text
+  pass. Animated placeholder images full-invalidate because their pixels are not in one rect.
+  Covered by `PlaceholderSlicesTest` and `ImagePlacementTest`; device D-49 is open with its payload
+  recipe recorded in `manual-checks.md` §35. Parent/relative placements (`P=`/`Q=`/`H=`/`V=`) and
+  the under-background pass remain.
 - **Selection copy — done 2026-12-05.** `getSelectedText` is inclusive again, trims trailing
   spaces, joins soft-wrapped rows, keeps hard newlines, handles wide glyphs (including selections that start on a continuation cell), clamps to the
   transcript, and the `joinBackLines`/`joinFullLines` overloads plus the transcript helpers are
