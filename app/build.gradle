@@ -29,7 +29,6 @@ android {
     compileSdkMinor project.properties.compileSdkMinorVersion.toInteger()
     ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
     def appVersionName = System.getenv("TERMUX_APP_VERSION_NAME") ?: ""
-    def apkVersionTag = System.getenv("TERMUX_APK_VERSION_TAG") ?: ""
     def splitAPKsForDebugBuilds = System.getenv("TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS") ?: "1"
     def splitAPKsForReleaseBuilds = System.getenv("TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS") ?: "0" // F-Droid does not support split APKs #1904
 
@@ -169,21 +168,24 @@ android {
         }
     }
 
-    applicationVariants.all { variant ->
-        variant.outputs.all { output ->
-            if (variant.buildType.name == "debug") {
-                def abi = output.getFilter(com.android.build.OutputFile.ABI)
-                outputFileName = new File("termux-app_" + (apkVersionTag ? apkVersionTag : project.ext.packageVariant + "-" + "debug") + "_" + (abi ? abi : "universal") + ".apk")
-            } else if (variant.buildType.name == "release") {
-                def abi = output.getFilter(com.android.build.OutputFile.ABI)
-                outputFileName = new File("termux-app_" + (apkVersionTag ? apkVersionTag : project.ext.packageVariant + "-" + "release") + "_" + (abi ? abi : "universal") + ".apk")
-            }
-        }
-    }
-
     buildFeatures {
         buildConfig = true
         compose = true
+    }
+}
+
+// AGP's supported output-name hook; applicationVariants is removed in AGP 10.
+def androidComponentsExtension = androidComponents
+androidComponentsExtension.onVariants(androidComponentsExtension.selector().all()) { variant ->
+    def buildType = variant.buildType
+    if (buildType != "debug" && buildType != "release") return
+    def versionTag = System.getenv("TERMUX_APK_VERSION_TAG") ?: ""
+    def suffix = versionTag ?: (project.ext.packageVariant + "-" + buildType)
+    variant.outputs.each { output ->
+        def abi = output.filters.find {
+            it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI
+        }?.identifier
+        output.outputFileName.set("termux-app_" + suffix + "_" + (abi ?: "universal") + ".apk")
     }
 }
 

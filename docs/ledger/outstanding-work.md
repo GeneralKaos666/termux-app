@@ -868,15 +868,15 @@ accepted these gaps:
   (see the §2.5 companion-app desugaring note).
 - `terminal-view/build.gradle` now uses the AndroidX instrumentation runner (`823542d7`) — the former
   audit entry about `android.support.test.runner.AndroidJUnitRunner` is closed.
-- `[open]` Migrate the APK file-name hook off the legacy `applicationVariants` API before AGP 10.
-  AGP 9.1's new `VariantOutput`/`ApkOutput` DSL has no file-name property, so the build currently
-  relies on `android.newDsl=false`. Options: a post-`assemble` copy task that writes the expected
-  names next to AGP's defaults, or renaming the released assets and updating both release workflows.
-- `[open]` Re-evaluate `-dontoptimize` in `app/proguard-rules.pro` when R8 hardening is taken up.
-  AGP 9.1 no longer ships `proguard-android.txt`; the build now uses
-  `proguard-android-optimize.txt` plus the explicit `-dontoptimize` flag, which keeps today's
-  non-optimized release behavior. Enabling optimization is a deliberate follow-up, not this
-  migration.
+- `[done 2026-12-07]` APK file-name hook moved to `androidComponents.onVariants` with the explicit
+  selector Groovy needs (`onVariants(selector().all()) { ... }`); `output.outputFileName` is honored
+  without `applicationVariants`. Names verified with and without `TERMUX_APK_VERSION_TAG`;
+  `android.newDsl=false` stays for other legacy behavior but is no longer needed for naming.
+- `[deferred 2026-12-07]` Re-evaluated `-dontoptimize` in `app/proguard-rules.pro`: removing it makes
+  `:app:minifyReleaseWithR8` build (dex 4.47 MB vs 7.42 MB, one dex instead of two), but this
+  aarch64 host cannot assemble a release APK (`ndk-build`: "Unknown host CPU architecture:
+  aarch64"), so the optimized artifact cannot be device-verified here. Keep the flag until a
+  release-capable host can run it.
 
 ### 4.2 Toolchain and CI
 
@@ -888,9 +888,9 @@ accepted these gaps:
   version 61). The three Java-only libraries set `enableKotlin = false`, which removes their Kotlin
   tasks and keeps `kotlin-stdlib` out of the published POM (verified: 0 occurrences). Each library
   pins `defaultConfig.aarMetadata.minCompileSdk = 1` because AGP 9 would otherwise require consumers
-  to use compileSdk 36; `minAndroidGradlePluginVersion` stays `1.0.0`. `android.newDsl=false` keeps
-  the `applicationVariants` APK-rename hook that both release workflows depend on (five
-  `termux-app_<tag>_<abi>.apk` names verified with and without `TERMUX_APK_VERSION_TAG`).
+  to use compileSdk 36; `minAndroidGradlePluginVersion` stays `1.0.0`. The APK-rename hook now runs through
+  `androidComponents.onVariants` (explicit selector required from Groovy); five
+  `termux-app_<tag>_<abi>.apk` names were re-verified with and without `TERMUX_APK_VERSION_TAG`.
   `getDefaultProguardFile('proguard-android.txt')` is disallowed in AGP 9, so all four modules use
   `proguard-android-optimize.txt` and `app/proguard-rules.pro` adds `-dontoptimize` to preserve the
   previous non-optimized release behavior; `packagingOptions` was renamed to `packaging`. AGP

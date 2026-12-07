@@ -16,5 +16,7 @@
 #-keepattributes SourceFile,LineNumberTable
 
 # The default file above no longer implies this; keep the release artifact's current
-# non-optimized R8 behavior. Re-evaluate when R8 hardening is taken up.
+# non-optimized R8 behavior. Re-evaluated 2026-12-07: removing it builds (dex 4.47 MB vs
+# 7.42 MB), but this aarch64 host cannot assemble a release APK (ndk-build: "Unknown host CPU
+# architecture: aarch64"), so the optimized artifact stays device-unverified.
 -dontoptimize
