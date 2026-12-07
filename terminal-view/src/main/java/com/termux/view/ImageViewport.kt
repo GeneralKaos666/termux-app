@@ -22,6 +22,20 @@ object ImageViewport {
         val bottom: Int,
     )
 
+    /** Kitty's z-order buckets, in paint order. */
+    enum class Pass { UNDER_BG, UNDER_TEXT, OVER_TEXT }
+
+    /**
+     * -2^30 is the engine's cut for images drawn below cell backgrounds. Values in
+     * [-2^30, 0) draw above backgrounds but below glyphs; zero and up draw over text.
+     */
+    @JvmStatic
+    fun passFor(zIndex: Int): Pass = when {
+        zIndex < -1_073_741_824 -> Pass.UNDER_BG
+        zIndex < 0 -> Pass.UNDER_TEXT
+        else -> Pass.OVER_TEXT
+    }
+
     @JvmStatic
     fun isNegativeZ(placement: ImagePlacementInfo): Boolean = placement.zIndex < 0
 

@@ -97,4 +97,13 @@ public class ImageViewportTest {
         assertFalse(ImageViewport.isNegativeZ(placement(0, 0, 1, 1, 0, 0, 0, 0, 0)));
         assertFalse(ImageViewport.isNegativeZ(placement(0, 0, 1, 1, 0, 0, 0, 0, 1)));
     }
+
+    @Test
+    public void passForUsesKittyZBuckets() {
+        assertEquals(ImageViewport.Pass.UNDER_BG, ImageViewport.passFor(-1_073_741_825));
+        assertEquals(ImageViewport.Pass.UNDER_TEXT, ImageViewport.passFor(-1_073_741_824));
+        assertEquals(ImageViewport.Pass.UNDER_TEXT, ImageViewport.passFor(-1));
+        assertEquals(ImageViewport.Pass.OVER_TEXT, ImageViewport.passFor(0));
+        assertEquals(ImageViewport.Pass.OVER_TEXT, ImageViewport.passFor(1));
+    }
 }
