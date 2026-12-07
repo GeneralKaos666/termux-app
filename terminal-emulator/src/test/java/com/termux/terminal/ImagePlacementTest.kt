@@ -1,5 +1,6 @@
 package com.termux.terminal
 
+import com.johnan.terminal.core.TerminalColor
 import com.johnan.terminal.core.TerminalImagePlacement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -8,7 +9,7 @@ import org.junit.Test
 /**
  * Pins the facade's view of engine image placements: sixel and kitty payloads surface as
  * [ImagePlacementInfo] with absolute anchor lines, cell spans and z-order, and virtual placements
- * stay invisible to the renderer.
+ * are exposed for placeholder rendering while normal passes filter them out.
  */
 class ImagePlacementTest {
 
@@ -26,6 +27,7 @@ class ImagePlacementTest {
         assertEquals("a 40 px image over 20 px rows spans two rows", 2, placement.rows)
         assertEquals("the image anchors on the cursor row before the advance", 0, placement.anchorLine)
         assertEquals("the engine advances rows - 1 lines after a sixel", 1, emu.cursorRow)
+        assertEquals(false, placement.isVirtual)
     }
 
     @Test
@@ -81,7 +83,7 @@ class ImagePlacementTest {
     }
 
     @Test
-    fun virtualPlacementsAreFilteredOut() {
+    fun virtualPlacementsAreReturnedForPlaceholderRendering() {
         val emu = TerminalEmulator(FakeTerminalOutput(), 20, 6, 10, 20, 100, null)
         emu.johNan.getScreenBuffer().addPlacement(
             TerminalImagePlacement(
@@ -91,10 +93,34 @@ class ImagePlacementTest {
                 cols = 1,
                 rows = 1,
                 isVirtual = true,
+                placementId = 5,
             ),
         )
+        emu.johNan.snapshotScreenState()
 
-        assertTrue(emu.screen.getImagePlacements().isEmpty())
+        val placement = emu.screen.getImagePlacements().single()
+        assertEquals(99, placement.imageId)
+        assertEquals(5, placement.placementId)
+        assertTrue(placement.isVirtual)
+    }
+
+    @Test
+    fun placeholderColorsResolveIds() {
+        val emu = TerminalEmulator(FakeTerminalOutput(), 20, 6, 10, 20, 100, null)
+        val screen = emu.screen
+
+        assertEquals(7, screen.resolvePlaceholderImageId(TerminalColor.Rgb(0, 0, 7), 0))
+        assertEquals(42, screen.resolvePlaceholderImageId(TerminalColor.Palette256(42), 0))
+        assertEquals(0, screen.resolvePlaceholderImageId(TerminalColor.Default, 0))
+        assertEquals(
+            "the info MSB extends the 24-bit color id",
+            0x1000007,
+            screen.resolvePlaceholderImageId(TerminalColor.Rgb(0, 0, 7), 2 shl 20),
+        )
+
+        assertEquals(9, screen.resolvePlaceholderId(TerminalColor.Rgb(0, 0, 9)))
+        assertEquals(3, screen.resolvePlaceholderId(TerminalColor.Standard(3)))
+        assertEquals(0, screen.resolvePlaceholderId(TerminalColor.Default))
     }
 
     @Test

@@ -15,8 +15,11 @@ package com.termux.terminal
  * @property cellOffsetX sub-cell horizontal pixel offset within the anchor cell
  * @property cellOffsetY sub-cell vertical pixel offset within the anchor cell
  * @property zIndex stacking order; negative draws under text, non-negative over text
+ * @property placementId kitty placement id; 0 when the payload carried none
+ * @property isVirtual true for kitty unicode-placeholder placements, which describe the image span
+ *   but are never drawn as a rectangle of their own
  */
-data class ImagePlacementInfo(
+data class ImagePlacementInfo @JvmOverloads constructor(
     val imageId: Int,
     val anchorLine: Int,
     val column: Int,
@@ -29,4 +32,6 @@ data class ImagePlacementInfo(
     val cellOffsetX: Int,
     val cellOffsetY: Int,
     val zIndex: Int,
+    val placementId: Int = 0,
+    val isVirtual: Boolean = false,
 )

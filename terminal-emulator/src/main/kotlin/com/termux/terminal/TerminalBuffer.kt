@@ -2,6 +2,7 @@ package com.termux.terminal
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.johnan.terminal.core.KittyUnicodePlaceholders
 import com.johnan.terminal.core.TerminalCell
 import com.johnan.terminal.core.TerminalColor
 import com.johnan.terminal.core.TerminalScreenState
@@ -22,6 +23,9 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
 
         /** Decoded images kept for redraws; the engine caps source data at 32 MB. */
         const val IMAGE_CACHE_MAX = 32
+
+        /** Codepoint kitty uses for unicode placeholder cells. */
+        private const val KITTY_PLACEHOLDER_CODEPOINT = 0x10EEEE
     }
 
     class RowSnapshot(
@@ -29,6 +33,12 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         @JvmField val styles: LongArray,
         @JvmField val linkIds: IntArray,
         @JvmField val underlineColors: IntArray,
+        /** Resolved kitty image id per cell; 0 when the cell is not a unicode placeholder. */
+        @JvmField val placeholderImageId: IntArray,
+        /** Resolved virtual placement id per cell; 0 when not a placeholder or unspecified. */
+        @JvmField val placeholderPlacementId: IntArray,
+        /** Raw kitty placeholder info per cell (row/col indexes and id MSB). */
+        @JvmField val placeholderInfo: IntArray,
         @JvmField val spaceUsed: Int,
     )
 
@@ -238,14 +248,13 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     fun validateSearchRegex(query: String): String? =
         com.johnan.terminal.core.validateSearchRegex(query)
 
-    /** Snapshot of every non-virtual image placement, in engine paint order. */
+    /** Snapshot of every image placement, virtual ones included, in engine paint order. */
     fun getImagePlacements(): List<ImagePlacementInfo> {
         val state = emulator.johNan.screenState.value
         // The engine anchors alternate-screen placements at the screen row; the renderer works in
         // absolute rows (scrollback retained across ?1049h + screen row), so normalize here.
         val transcriptOffset = if (emulator.isAlternateBufferActive) state.scrollback.size else 0
         return state.imagePlacements
-            .filterNot { it.isVirtual }
             .map { p ->
                 ImagePlacementInfo(
                     imageId = p.imageId,
@@ -260,9 +269,19 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
                     cellOffsetX = p.cellOffsetX,
                     cellOffsetY = p.cellOffsetY,
                     zIndex = p.zIndex,
+                    placementId = p.placementId,
+                    isVirtual = p.isVirtual,
                 )
             }
     }
+
+    /** Resolves the image id a kitty unicode placeholder cell references from its foreground. */
+    internal fun resolvePlaceholderImageId(foreground: TerminalColor, info: Int): Int =
+        KittyUnicodePlaceholders.resolveImageId(foreground, info)
+
+    /** Resolves the virtual placement id a kitty unicode placeholder cell references. */
+    internal fun resolvePlaceholderId(underline: TerminalColor): Int =
+        KittyUnicodePlaceholders.resolvePlacementId(underline)
 
     private data class ImageFrameKey(val imageId: Int, val version: Long, val frameIndex: Int)
 
@@ -357,6 +376,9 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         val styles = LongArray(cols) { TextStyle.NORMAL }
         val linkIds = IntArray(cols)
         val underlineColors = IntArray(cols) { TextStyle.COLOR_INDEX_FOREGROUND }
+        val placeholderImageId = IntArray(cols)
+        val placeholderPlacementId = IntArray(cols)
+        val placeholderInfo = IntArray(cols)
         var spaceUsed = 0
         if (row != null) {
             val limit = minOf(cols, row.size)
@@ -368,11 +390,26 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
                     val url = cell.hyperlinkUrl
                     if (url != null) linkIds[c] = idForUrl(url)
                     underlineColors[c] = colorToInt(cell.underlineColor, false)
+                    if (cell.codepoint == KITTY_PLACEHOLDER_CODEPOINT) {
+                        placeholderImageId[c] =
+                            resolvePlaceholderImageId(cell.foregroundColor, cell.kittyPlaceholderInfo)
+                        placeholderPlacementId[c] = resolvePlaceholderId(cell.underlineColor)
+                        placeholderInfo[c] = cell.kittyPlaceholderInfo
+                    }
                     spaceUsed = c + 1
                 }
             }
         }
-        return RowSnapshot(text, styles, linkIds, underlineColors, spaceUsed)
+        return RowSnapshot(
+            text,
+            styles,
+            linkIds,
+            underlineColors,
+            placeholderImageId,
+            placeholderPlacementId,
+            placeholderInfo,
+            spaceUsed,
+        )
     }
 
     /**
@@ -394,6 +431,9 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
                 hash = hash * 31 + encodeStyle(cell)
                 hash = hash * 31 + colorToInt(cell.underlineColor, false)
                 hash = hash * 31 + (cell.hyperlinkUrl?.hashCode() ?: 0)
+                if (cell.codepoint == KITTY_PLACEHOLDER_CODEPOINT) {
+                    hash = hash * 31 + cell.kittyPlaceholderInfo
+                }
                 spaceUsed = c + 1
             }
         }
