@@ -755,9 +755,10 @@ accepted these gaps:
     pure `TerminalViewport` (`TerminalViewportTest`, `TerminalViewViewportIntegrationTest`) and the
     cursor blinker moved to `CursorBlinkController` behind `FrameScheduler`/clock seams, reusing
     `CursorFx` for the math (`CursorBlinkControllerTest`, `TerminalViewCursorIntegrationTest`).
-  - `[done 2026-12-07]` gesture dispatch and fling moved to `TerminalGestureHandler`
-    (`TerminalGestureHandlerTest`), and the selection lifecycle to `TextSelectionDelegate`
-    (`TextSelectionDelegateTest`). `[open]` The View-bound remainder is now autofill/`InputConnection`
+  - `[done 2026-12-07]` gesture dispatch (including the fling loop) moved to
+    `TerminalGestureHandler`; the public `mScroller`/`mScrollRemainder` fields stay view-owned and
+    are shared through the host. The selection lifecycle moved to `TextSelectionDelegate`
+    (`TerminalGestureHandlerTest`, `TextSelectionDelegateTest`). `[open]` The View-bound remainder is now autofill/`InputConnection`
     and session binding (`attachSession`/`updateSize`); the Robolectric infrastructure above now
     exists for both. The same applies to the `eventSource` gate
     around `KeyCodePoints.normalizeExternalKeyboard` and to the shift-then-control combination, which

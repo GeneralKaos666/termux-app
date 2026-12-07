@@ -128,6 +128,34 @@ class TerminalGestureHandlerTest {
     }
 
     @Test
+    fun dragScrollsWholeRowsAndCarriesTheRemainder() {
+        val event = event(MotionEvent.ACTION_MOVE, 0, 100f, 100f)
+        handler.scrollByPixels(event, 45f)
+        assertEquals(listOf("scroll:2"), events)
+        assertEquals(5f, host.scrollRemainder, 0.001f)
+
+        handler.scrollByPixels(event, 14f)
+        assertEquals(listOf("scroll:2", "scroll:0"), events)
+        assertEquals(19f, host.scrollRemainder, 0.001f)
+
+        handler.scrollByPixels(event, 1f)
+        assertEquals(listOf("scroll:2", "scroll:0", "scroll:1"), events)
+        assertEquals(0f, host.scrollRemainder, 0.001f)
+    }
+
+    @Test
+    fun mouseTrackingRoutesButtonEventsInsteadOfScrolling() {
+        val bytes = "\u001B[?1000h".toByteArray()
+        emulator.append(bytes, bytes.size)
+        val event = event(MotionEvent.ACTION_MOVE, 0, 100f, 100f)
+        event.setSource(android.view.InputDevice.SOURCE_MOUSE)
+
+        handler.scrollByPixels(event, 40f)
+
+        assertTrue(events.single().startsWith("mouse:"))
+    }
+
+    @Test
     fun tapWhileSelectingStopsSelection() {
         selecting = true
         tap()
@@ -145,6 +173,17 @@ class TerminalGestureHandlerTest {
 
         assertEquals(0, selectionStarts)
         assertFalse(events.contains("haptic"))
+    }
+
+    @Test
+    fun acceptedLongPressStartsSelection() {
+        client.acceptsLongPress = true
+        handler.onTouchEvent(event(MotionEvent.ACTION_DOWN, 0, 100f, 100f))
+        shadowOf(context.mainLooper).idleFor(Duration.ofMillis(800))
+        handler.onTouchEvent(event(MotionEvent.ACTION_UP, 800, 100f, 100f))
+
+        assertEquals(1, selectionStarts)
+        assertTrue(events.contains("haptic"))
     }
 
 }

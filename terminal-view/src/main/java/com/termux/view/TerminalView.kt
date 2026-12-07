@@ -20,16 +20,13 @@ import android.text.InputType
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.Log
-import android.view.ActionMode
 import android.view.Choreographer
 import android.view.HapticFeedbackConstants
-import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityManager
 import android.view.autofill.AutofillManager
@@ -132,7 +129,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     @JvmField
     val mGestureRecognizer: GestureAndScaleRecognizer
 
-    private lateinit var mGestureHandler: TerminalGestureHandler
+    private val mGestureHandler: TerminalGestureHandler
 
     /** Keep track of where mouse touch event started which we report as mouse scroll. */
     private var mMouseScrollStartX = -1
@@ -237,7 +234,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             override fun requestViewFocus(): Boolean = requestFocus()
             override fun columnAndRow(event: MotionEvent, relativeToScroll: Boolean): IntArray =
                 getColumnAndRow(event, relativeToScroll)
-            override fun linkAt(row: Int, column: Int): String? = getLinkUriAt(mEmulator!!, row, column)
+            override fun linkAt(row: Int, column: Int): String? = mEmulator?.let { getLinkUriAt(it, row, column) }
             override fun sendMouseEvent(event: MotionEvent, button: Int, pressed: Boolean) =
                 sendMouseEventCode(event, button, pressed)
             override fun scroll(event: MotionEvent, rows: Int) = doScroll(event, rows)
@@ -516,10 +513,10 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      * @param color an opaque ARGB colour, or 0 to keep the drawables' built-in colour.
      */
     fun setSelectionHandleTint(color: Int) {
-        selection.handleTint(color)
+        selection.handleTint = color
     }
 
-    fun getSelectionHandleTint(): Int = selection.currentHandleTint()
+    fun getSelectionHandleTint(): Int = selection.handleTint
 
     /**
      * Sets the text size, which in turn sets the number of rows and columns.
@@ -1607,11 +1604,17 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         }
 
         selection.onDetached()
+        mGestureHandler.abortFling()
     }
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
         mEmulator?.sendFocusEvent(hasWindowFocus)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.M)
+    fun hideFloatingToolbar() {
+        selection.hideFloatingToolbar()
     }
 
     fun updateFloatingToolbarVisibility(event: MotionEvent) {

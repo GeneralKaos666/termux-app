@@ -18,7 +18,11 @@ class TextSelectionDelegate(
     private val client: () -> TerminalViewClient,
 ) {
     private var controller: TextSelectionCursorController? = null
-    private var handleTintValue = 0
+    var handleTint: Int = 0
+        set(value) {
+            field = value
+            controller?.setHandleTint(value)
+        }
 
     private val hideToolbarRunnable = Runnable {
         actionMode()?.hide(0)
@@ -76,18 +80,12 @@ class TextSelectionDelegate(
         return true
     }
 
-    fun handleTint(color: Int) {
-        handleTintValue = color
-        controller?.setHandleTint(color)
-    }
-
-    fun currentHandleTint(): Int = handleTintValue
-
     fun decrementCursors(decrement: Int) {
         controller?.decrementYTextSelectionCursors(decrement)
     }
 
     fun onContextMenuClosed(menu: Menu) {
+        // Unset the stored text since it shouldn't be used anymore and should be cleared from memory
         unsetStoredSelectedText()
     }
 
@@ -98,7 +96,7 @@ class TextSelectionDelegate(
         }
     }
 
-    fun showFloatingToolbarAfterDelay() {
+    fun hideFloatingToolbarAfterDelay() {
         if (actionMode() != null) {
             val delay = ViewConfiguration.getDoubleTapTimeout()
             view.postDelayed(hideToolbarRunnable, delay.toLong())
@@ -112,7 +110,7 @@ class TextSelectionDelegate(
 
                 MotionEvent.ACTION_UP, // fall through
                 MotionEvent.ACTION_CANCEL,
-                -> showFloatingToolbarAfterDelay()
+                -> hideFloatingToolbarAfterDelay()
             }
         }
     }

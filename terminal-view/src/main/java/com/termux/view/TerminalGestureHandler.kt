@@ -77,12 +77,12 @@ class TerminalGestureHandler(context: Context, private val host: Host) {
                 // If moving with mouse pointer while pressing button, report that instead of scroll.
                 host.sendMouseEvent(e2, TerminalEmulator.MOUSE_LEFT_BUTTON_MOVED, true)
             } else {
+                // If moving with mouse pointer while pressing button, report that instead of scroll.
+                // This means that we never report moving with button press-events for touch input,
+                // since we cannot just start sending these events without a starting press event,
+                // which we do not do for touch input, only mouse in onTouchEvent().
                 scrolledWithFinger = true
-                var distanceY = dy
-                distanceY += host.scrollRemainder
-                val deltaRows = (distanceY / host.cellHeight).toInt()
-                host.scrollRemainder = distanceY - deltaRows * host.cellHeight
-                host.scroll(e2, deltaRows)
+                scrollByPixels(e2, dy)
             }
             return true
         }
@@ -192,6 +192,32 @@ class TerminalGestureHandler(context: Context, private val host: Host) {
 
         recognizer.onTouchEvent(event)
         return true
+    }
+
+    /**
+     * Scroll for one event delta. A mouse drag while tracking reports a move event instead; finger
+     * scroll converts pixels to whole rows and carries the remainder into the next event.
+     */
+    internal fun scrollByPixels(event: MotionEvent, dy: Float) {
+        val emulator = host.emulator ?: return
+        if (emulator.isMouseTrackingActive && event.isFromSource(InputDevice.SOURCE_MOUSE)) {
+            // If moving with mouse pointer while pressing button, report that instead of scroll.
+            // This means that we never report moving with button press-events for touch input,
+            // since we cannot just start sending these events without a starting press event,
+            // which we do not do for touch input, only mouse in onTouchEvent().
+            host.sendMouseEvent(event, TerminalEmulator.MOUSE_LEFT_BUTTON_MOVED, true)
+            return
+        }
+        var distanceY = dy
+        distanceY += host.scrollRemainder
+        val deltaRows = (distanceY / host.cellHeight).toInt()
+        host.scrollRemainder = distanceY - deltaRows * host.cellHeight
+        host.scroll(event, deltaRows)
+    }
+
+    /** Stops a running fling (selection start or detach). */
+    fun abortFling() {
+        host.scroller.abortAnimation()
     }
 
     fun onGenericMotionEvent(event: MotionEvent): Boolean {

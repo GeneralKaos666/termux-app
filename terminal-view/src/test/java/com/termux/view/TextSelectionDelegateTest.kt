@@ -78,7 +78,7 @@ class TextSelectionDelegateTest {
         val started = delegate.start(event)
 
         assertTrue("view must take focus", started)
-        assertEquals("one copy-mode notification per start", listOf(delegate.isSelecting()), client.copyModes)
+        assertEquals("one copy-mode notification per start", listOf(true), client.copyModes)
     }
 
     @Test
@@ -89,7 +89,7 @@ class TextSelectionDelegateTest {
 
     @Test
     fun handleTintRoundTrips() {
-        delegate.handleTint(0xFF00FF)
-        assertEquals(0xFF00FF, delegate.currentHandleTint())
+        delegate.handleTint = 0xFF00FF
+        assertEquals(0xFF00FF, delegate.handleTint)
     }
 }
