@@ -68,10 +68,8 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     lateinit var mClient: TerminalViewClient
 
-    private var mTextSelectionCursorController: TextSelectionCursorController? = null
-
-    /** Colour the text-selection handles are tinted with; 0 keeps their built-in colour. */
-    private var mSelectionHandleTint = 0
+    /** Text-selection lifecycle, created lazily with its controller. */
+    internal val selection = TextSelectionDelegate(this) { mClient }
 
     private var mChoreographer: Choreographer? = null
 
@@ -508,8 +506,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      * when context menu for the [TerminalView] is started by
      * TextSelectionCursorController.ACTION_MORE is closed. */
     fun onContextMenuClosed(menu: Menu) {
-        // Unset the stored text since it shouldn't be used anymore and should be cleared from memory
-        unsetStoredSelectedText()
+        selection.onContextMenuClosed(menu)
     }
 
     /**
@@ -519,13 +516,10 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      * @param color an opaque ARGB colour, or 0 to keep the drawables' built-in colour.
      */
     fun setSelectionHandleTint(color: Int) {
-        mSelectionHandleTint = color
-        mTextSelectionCursorController?.setHandleTint(color)
+        selection.handleTint(color)
     }
 
-    fun getSelectionHandleTint(): Int {
-        return mSelectionHandleTint
-    }
+    fun getSelectionHandleTint(): Int = selection.currentHandleTint()
 
     /**
      * Sets the text size, which in turn sets the number of rows and columns.
@@ -992,7 +986,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         } else {
             // render the terminal view and highlight any selected text
             val sel = mDefaultSelectors
-            mTextSelectionCursorController?.getSelectors(sel)
+            selection.selectors(sel)
 
             // Restrict the render to the rows the canvas clip actually covers (the dirty band), with one
             // row of slack on either side. An empty/unbounded clip falls back to the whole visible band;
@@ -1547,89 +1541,40 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     /**
      * Define functions required for text selection and its handles.
      */
-    fun getTextSelectionCursorController(): TextSelectionCursorController {
-        var controller = mTextSelectionCursorController
-        if (controller == null) {
-            controller = TextSelectionCursorController(this)
-            mTextSelectionCursorController = controller
-
-            val observer: ViewTreeObserver? = viewTreeObserver
-            if (observer != null) {
-                observer.addOnTouchModeChangeListener(controller)
-            }
-        }
-
-        return controller
-    }
-
-    private fun showTextSelectionCursors(event: MotionEvent) {
-        getTextSelectionCursorController().show(event)
-    }
-
-    private fun hideTextSelectionCursors(): Boolean {
-        return getTextSelectionCursorController().hide()
-    }
+    fun getTextSelectionCursorController(): TextSelectionCursorController = selection.controller()
 
     private fun renderTextSelection() {
-        mTextSelectionCursorController?.render()
+        selection.render()
     }
 
-    fun isSelectingText(): Boolean {
-        return mTextSelectionCursorController?.isActive() ?: false
-    }
+    fun isSelectingText(): Boolean = selection.isSelecting()
 
     /** Get the currently selected text if selecting. */
-    fun getSelectedText(): String? {
-        return if (isSelectingText() && mTextSelectionCursorController != null) {
-            mTextSelectionCursorController!!.selectedText
-        } else {
-            null
-        }
-    }
+    fun getSelectedText(): String? = selection.selectedText()
 
     /** Get the selected text stored before "MORE" button was pressed on the context menu. */
-    fun getStoredSelectedText(): String? {
-        return mTextSelectionCursorController?.storedSelectedText
-    }
+    fun getStoredSelectedText(): String? = selection.storedSelectedText()
 
     /** Unset the selected text stored before "MORE" button was pressed on the context menu. */
-    fun unsetStoredSelectedText() {
-        mTextSelectionCursorController?.unsetStoredSelectedText()
-    }
-
-    private fun getTextSelectionActionMode(): ActionMode? {
-        return mTextSelectionCursorController?.actionMode
-    }
+    fun unsetStoredSelectedText() = selection.unsetStoredSelectedText()
 
     fun startTextSelectionMode(event: MotionEvent) {
-        if (!requestFocus()) {
-            return
-        }
-
-        showTextSelectionCursors(event)
-        mClient.copyModeChanged(isSelectingText())
-
-        invalidate()
+        selection.start(event)
     }
 
     fun stopTextSelectionMode() {
-        if (hideTextSelectionCursors()) {
-            mClient.copyModeChanged(isSelectingText())
-            invalidate()
-        }
+        selection.stop()
     }
 
     private fun decrementYTextSelectionCursors(decrement: Int) {
-        mTextSelectionCursorController?.decrementYTextSelectionCursors(decrement)
+        selection.decrementCursors(decrement)
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         reconcileAnimations()
 
-        if (mTextSelectionCursorController != null) {
-            viewTreeObserver.addOnTouchModeChangeListener(mTextSelectionCursorController)
-        }
+        selection.onAttached()
 
         // Follow the "remove animations" setting while the view is on screen: toggling it stops or
         // resumes the cursor without the activity being recreated. Re-read the current scale now,
@@ -1661,14 +1606,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             context.contentResolver.unregisterContentObserver(mAnimatorScaleObserver!!)
         }
 
-        if (mTextSelectionCursorController != null) {
-            // Might solve the following exception
-            // android.view.WindowLeaked: Activity com.termux.app.TermuxActivity has leaked window android.widget.PopupWindow
-            stopTextSelectionMode()
-
-            viewTreeObserver.removeOnTouchModeChangeListener(mTextSelectionCursorController)
-            mTextSelectionCursorController!!.onDetached()
-        }
+        selection.onDetached()
     }
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
@@ -1676,39 +1614,8 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         mEmulator?.sendFocusEvent(hasWindowFocus)
     }
 
-    /**
-     * Define functions required for long hold toolbar.
-     */
-    private val mShowFloatingToolbar: Runnable = Runnable {
-        getTextSelectionActionMode()?.hide(0) // hide off.
-    }
-
-    @RequiresApi(Build.VERSION_CODES.M)
-    private fun showFloatingToolbar() {
-        if (getTextSelectionActionMode() != null) {
-            val delay = ViewConfiguration.getDoubleTapTimeout()
-            postDelayed(mShowFloatingToolbar, delay.toLong())
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.M)
-    fun hideFloatingToolbar() {
-        if (getTextSelectionActionMode() != null) {
-            removeCallbacks(mShowFloatingToolbar)
-            getTextSelectionActionMode()!!.hide(-1)
-        }
-    }
-
     fun updateFloatingToolbarVisibility(event: MotionEvent) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && getTextSelectionActionMode() != null) {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_MOVE -> hideFloatingToolbar()
-
-                MotionEvent.ACTION_UP, // fall through
-                MotionEvent.ACTION_CANCEL,
-                -> showFloatingToolbar()
-            }
-        }
+        selection.updateFloatingToolbarVisibility(event)
     }
 
     companion object {

@@ -755,9 +755,11 @@ accepted these gaps:
     pure `TerminalViewport` (`TerminalViewportTest`, `TerminalViewViewportIntegrationTest`) and the
     cursor blinker moved to `CursorBlinkController` behind `FrameScheduler`/clock seams, reusing
     `CursorFx` for the math (`CursorBlinkControllerTest`, `TerminalViewCursorIntegrationTest`).
-  - `[open]` `TerminalView` View-bound remainder — gesture dispatch (`onTouchEvent`), selection
-    delegation, autofill and session binding (`attachSession`/`updateSize`) stay in the class; the
-    Robolectric infrastructure above now exists for them. The same applies to the `eventSource` gate
+  - `[done 2026-12-07]` gesture dispatch and fling moved to `TerminalGestureHandler`
+    (`TerminalGestureHandlerTest`), and the selection lifecycle to `TextSelectionDelegate`
+    (`TextSelectionDelegateTest`). `[open]` The View-bound remainder is now autofill/`InputConnection`
+    and session binding (`attachSession`/`updateSize`); the Robolectric infrastructure above now
+    exists for both. The same applies to the `eventSource` gate
     around `KeyCodePoints.normalizeExternalKeyboard` and to the shift-then-control combination, which
     spans `ImeTextEncoder` and `inputCodePoint`: both are only reachable through a real `TerminalView`.
 - `[deferred]` two settings stacks: the legacy Java `PreferenceFragment` screens under
