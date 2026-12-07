@@ -803,13 +803,10 @@ accepted these gaps:
   now live in `ShellBackground.kt`, `TerminalPane.kt`, `ShellChrome.kt` and `ShellOverlays.kt`;
   `ShellHost.kt` is 337 lines and only holds state/wiring. Pure `:app` extraction, no plugin surface
   move.
-- `[open]` **Kotlin-conversion line growth** in two files the 2026-11-04/2026-11-15 splits had just
-  reduced: `terminal-view/src/main/java/com/termux/view/TerminalView.kt` 1,585 → 1,857
-  (`4ae6905b`) and `app/src/main/java/com/termux/app/TermuxActivity.kt` 1,477 → 1,681
-  (`fe4a1010`, with `TermuxService.kt` at 976 from 961). The extracted seams are untouched; the
-  growth is the Java → Kotlin conversion plus later cursor/render work. Re-split on the same terms
-  as the earlier passes; the `TerminalView` View-bound half still needs Robolectric `View`/`Handler`
-  infrastructure (`[open]` above).
+- `[partly done 2026-12-07]` **Kotlin-conversion line growth**: `TerminalView.kt` was re-split
+  (viewport, cursor controller, gesture handler, selection delegate; 2,059 → about 1,600). The
+  `TermuxActivity` `ShellHostCallbacks` implementation moved to `ui/ShellHostActions.kt` with a
+  narrow host interface (1,745 → 1,675); further session/background extraction remains open.
 - `[open]` **two UI state conventions in `:app`**: `ui/backup/` is `BackupViewModel` plus an
   immutable `BackupUiState`; `ui/appearance/` and `ui/snippets/` are Compose-observable `*State.kt`
   classes (`AppearanceState`, `SnippetsState`) with no ViewModel. Both work; choose one before the

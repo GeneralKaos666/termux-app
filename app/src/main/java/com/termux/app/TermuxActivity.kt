@@ -56,6 +56,7 @@ import com.termux.app.terminal.TermuxTerminalViewClient
 import com.termux.app.terminal.io.FullScreenWorkAround
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys
 import com.termux.app.ui.ShellChromeState
+import com.termux.app.ui.ShellHostActions
 import com.termux.app.ui.ShellHostCallbacks
 import com.termux.app.ui.SnackbarState
 import com.termux.app.ui.appearance.AppearanceActivity
@@ -322,101 +323,50 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         }
     }
 
-    private val mShellHostCallbacks: ShellHostCallbacks = object : ShellHostCallbacks {
-        override fun onSessionSelected(id: Int) {
-            closeSearchIfOpen()
-            selectSessionById(id)
-        }
-
-        override fun onSessionRename(id: Int) {
-            renameSessionById(id)
-        }
-
-        override fun onSessionClose(id: Int) {
-            closeSessionById(id)
-        }
-
-        override fun onSessionMoved(id: Int, toIndex: Int) {
-            moveSessionById(id, toIndex)
-        }
-
-        override fun onNewSession() {
+    private val mShellHostCallbacks: ShellHostCallbacks = ShellHostActions(object : ShellHostActions.Host {
+        override fun closeSearchIfOpen() = this@TermuxActivity.closeSearchIfOpen()
+        override fun selectSession(id: Int) = selectSessionById(id)
+        override fun renameSession(id: Int) = renameSessionById(id)
+        override fun closeSession(id: Int) = closeSessionById(id)
+        override fun moveSession(id: Int, toIndex: Int) = moveSessionById(id, toIndex)
+        override fun addNewSession() {
             mTermuxTerminalSessionActivityClient?.addNewSession(false, null)
         }
-
-        override fun onNewFloatSession() {
+        override fun showNewFloatSession() {
             getTermuxService()?.getFloatController()?.showNewSession()
         }
-
-        override fun onStarterCommand(command: String) {
-            val client = mTermuxTerminalSessionActivityClient ?: return
-            client.addNewSession(false, null)
-            val session = getCurrentSession() ?: return
-            // The shell process is created asynchronously; write once it is running, and only if
-            // the user has not switched away in the meantime.
-            Handler(Looper.getMainLooper()).postDelayed({
-                if (getCurrentSession() === session && session.isRunning()) {
-                    session.write(command + "\r")
-                }
-            }, 300)
+        override fun currentSession(): TerminalSession? = getCurrentSession()
+        override fun postDelayed(delayMs: Long, action: Runnable) {
+            Handler(Looper.getMainLooper()).postDelayed(action, delayMs)
         }
-
-        override fun onInsertText(text: String) {
-            val session = getCurrentSession()
-            // Insert only: the user decides when to run it.
-            if (session != null) session.write(text)
-        }
-
-        override fun onOpenPalette() {
+        override fun writeToSession(session: TerminalSession, text: String) = session.write(text)
+        override fun openPalette() {
             mPaletteState?.open()
         }
-
-        override fun onPaletteAction(action: PaletteAction, payload: String?) {
-            when (action) {
-                PaletteAction.NEW_SESSION ->
-                    mTermuxTerminalSessionActivityClient?.addNewSession(false, null)
-                PaletteAction.NEW_FLOAT_SESSION -> {
-                    getTermuxService()?.getFloatController()?.showNewSession()
-                }
-                PaletteAction.JUMP_SESSION ->
-                    if (payload != null) selectSessionById(Integer.parseInt(payload))
-                PaletteAction.OPEN_APPEARANCE ->
-                    launchAppearanceScreen()
-                PaletteAction.OPEN_SETTINGS ->
-                    ActivityUtils.startActivity(
-                        this@TermuxActivity,
-                        Intent(this@TermuxActivity, SettingsActivity::class.java),
-                    )
-                PaletteAction.TOGGLE_KEYS ->
-                    toggleTerminalToolbar()
-                PaletteAction.PASTE ->
-                    mTermuxTerminalSessionActivityClient?.onPasteTextFromClipboard(getCurrentSession())
-                PaletteAction.RUN_SNIPPET ->
-                    // Insert the command only: the user decides when to press Enter.
-                    if (payload != null) {
-                        val session = getCurrentSession()
-                        if (session != null) session.write(payload)
-                    }
-                PaletteAction.FIND_IN_TERMINAL -> {
-                    // Hand the IME to the find field: the platform terminal view must stop being
-                    // focusable, not merely call clearFocus(), or key events keep landing there.
-                    mTerminalView.clearFocus()
-                    mTerminalView.isFocusable = false
-                    mTerminalView.isFocusableInTouchMode = false
-                    val shellHost = findViewById<ComposeView>(R.id.terminal_shell_host)
-                    shellHost.isFocusable = true
-                    shellHost.isFocusableInTouchMode = true
-                    shellHost.requestFocus()
-                    mSearchSession.open()
-                }
-            }
+        override fun openAppearance() = launchAppearanceScreen()
+        override fun openSettings() {
+            ActivityUtils.startActivity(this@TermuxActivity, Intent(this@TermuxActivity, SettingsActivity::class.java))
         }
-
+        override fun toggleKeys() = toggleTerminalToolbar()
+        override fun pasteFromClipboard() {
+            mTermuxTerminalSessionActivityClient?.onPasteTextFromClipboard(getCurrentSession())
+        }
+        override fun openSearch() {
+            // Hand the IME to the find field: the platform terminal view must stop being
+            // focusable, not merely call clearFocus(), or key events keep landing there.
+            mTerminalView.clearFocus()
+            mTerminalView.isFocusable = false
+            mTerminalView.isFocusableInTouchMode = false
+            val shellHost = findViewById<ComposeView>(R.id.terminal_shell_host)
+            shellHost.isFocusable = true
+            shellHost.isFocusableInTouchMode = true
+            shellHost.requestFocus()
+            mSearchSession.open()
+        }
         override fun onExtraKeysViewCreated(page: Int, view: ExtraKeysView) {
             if (page == ExtraKeysState.PAGE_KEYS_2) setExtraKeysView2(view) else setExtraKeysView(view)
 
             val extraKeys = mTermuxTerminalExtraKeys ?: return
-
             view.setExtraKeysViewClient(extraKeys)
             view.setButtonTextAllCaps(mProperties.shouldExtraKeysTextBeAllCaps())
             view.setKeycapVisuals(mProperties.shouldKeycapVisualsBeEnabled())
@@ -429,53 +379,34 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                 FullScreenWorkAround.apply(this@TermuxActivity)
             }
         }
-
         override fun onExtraKeysViewReleased(page: Int) {
             if (page == ExtraKeysState.PAGE_KEYS_2) setExtraKeysView2(null) else setExtraKeysView(null)
         }
-
-        override fun onExtraKeysTextSend(text: String) {
-            val session = getCurrentSession() ?: return
-
+        override fun sendExtraKeysText(session: TerminalSession, text: String) {
             if (session.isRunning()) {
                 session.write(if (text.isEmpty()) "\r" else text)
             } else {
                 mTermuxTerminalSessionActivityClient?.removeFinishedSession(session)
             }
         }
-
-        override fun onSnackbarUndo() {
+        override fun runSnackbarUndo() {
             val undoAction = mSnackbarUndoAction
             if (undoAction != null) {
                 undoAction.run()
                 mSnackbarUndoAction = null
             }
         }
-
-        override fun onLinkAction(action: LinkAction, url: String) {
-            when (action) {
-                LinkAction.OPEN ->
-                    ShareUtils.openUrl(this@TermuxActivity, url)
-                LinkAction.COPY ->
-                    ShareUtils.copyTextToClipboard(
-                        this@TermuxActivity,
-                        url,
-                        getString(R.string.link_action_copied),
-                    )
-                LinkAction.SHARE ->
-                    ShareUtils.shareText(
-                        this@TermuxActivity,
-                        getString(R.string.title_share_link),
-                        url,
-                    )
-            }
+        override fun openUrl(url: String) = ShareUtils.openUrl(this@TermuxActivity, url)
+        override fun copyUrl(url: String) {
+            ShareUtils.copyTextToClipboard(
+                this@TermuxActivity, url, getString(R.string.link_action_copied),
+            )
         }
-
-        override fun onFirstRunInstall() {
-            startFirstRunBootstrapInstall()
+        override fun shareUrl(url: String) {
+            ShareUtils.shareText(this@TermuxActivity, getString(R.string.title_share_link), url)
         }
-
-        override fun onFirstRunSkip() {
+        override fun startFirstRunInstall() = startFirstRunBootstrapInstall()
+        override fun skipFirstRun() {
             // The explicit escape from the forced install: a failsafe session is the same recovery
             // path the launcher shortcut uses. Clear the overlay flag as well, so closing that
             // session later does not bring onboarding back.
@@ -483,7 +414,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             mLaunchFailsafe = true
             addSessionAfterBootstrap()
         }
-    }
+    })
 
     /**
      * The [TermuxActivity] broadcast receiver for various things like terminal style configuration changes.
