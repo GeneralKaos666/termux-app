@@ -60,6 +60,25 @@ class TerminalRenderer(
         val info: Int,
     )
 
+    /** One text run collected during the row walk, painted in the background and glyph passes. */
+    private data class TextRun(
+        val y: Float,
+        val text: CharArray,
+        val startColumn: Int,
+        val widthColumns: Int,
+        val startCharIndex: Int,
+        val widthChars: Int,
+        val cursor: Int,
+        val textStyle: Long,
+        val reverseVideo: Boolean,
+        val invertCursorTextColor: Boolean,
+        val linkId: Int,
+        val underlineColor: Int,
+    )
+
+    /** Runs collected by this render, in row order; cleared before each render. */
+    private val mTextRuns = ArrayList<TextRun>()
+
     /** Highlight set for this frame; drawn over text but under over-text images. */
     private var mSearchMatches: List<SearchMatch> = emptyList()
     private var mSearchActiveIndex = -1
@@ -190,6 +209,7 @@ class TerminalRenderer(
         mEaseActive = easedCursorRow >= 0f && easedCursorCol >= 0f &&
             (cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR ||
                 cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE)
+        mTextRuns.clear()
 
         if (reverseVideo) {
             canvas.drawColor(palette[TextStyle.COLOR_INDEX_FOREGROUND], PorterDuff.Mode.SRC)
@@ -208,7 +228,7 @@ class TerminalRenderer(
             )
         }
 
-        drawImagePlacements(canvas, screen, imagePlacements, transcriptRows, topRow, firstScreenRow, lastScreenRowExclusive, negative = true)
+        drawImagePlacements(canvas, screen, imagePlacements, transcriptRows, topRow, firstScreenRow, lastScreenRowExclusive, ImageViewport.Pass.UNDER_BG)
 
         // The offset is advanced by one line spacing per row, so rows skipped at the start of the range must be
         // accounted for here to keep every row at its true pixel offset.
@@ -286,11 +306,13 @@ class TerminalRenderer(
                         if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
                             invertCursorTextColor = true
                         }
-                        drawTextRun(
-                            canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun,
-                            lastRunStartIndex, charsSinceLastRun,
-                            cursorColor, cursorShape, lastRunStyle, reverseVideo || lastRunInsideSelection,
-                            invertCursorTextColor, lastRunLinkId, lastRunUnderlineColor,
+                        mTextRuns.add(
+                            TextRun(
+                                heightOffset, line, lastRunStartColumn, columnWidthSinceLastRun,
+                                lastRunStartIndex, charsSinceLastRun,
+                                cursorColor, lastRunStyle, reverseVideo || lastRunInsideSelection,
+                                invertCursorTextColor, lastRunLinkId, lastRunUnderlineColor,
+                            ),
                         )
                     }
                     if (placeholderImageId != 0) {
@@ -335,14 +357,23 @@ class TerminalRenderer(
             if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
                 invertCursorTextColor = true
             }
-            drawTextRun(
-                canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun, lastRunStartIndex, charsSinceLastRun,
-                cursorColor, cursorShape, lastRunStyle, reverseVideo || lastRunInsideSelection,
-                invertCursorTextColor, lastRunLinkId, lastRunUnderlineColor,
+            mTextRuns.add(
+                TextRun(
+                    heightOffset, line, lastRunStartColumn, columnWidthSinceLastRun,
+                    lastRunStartIndex, charsSinceLastRun,
+                    cursorColor, lastRunStyle, reverseVideo || lastRunInsideSelection,
+                    invertCursorTextColor, lastRunLinkId, lastRunUnderlineColor,
+                ),
             )
         }
 
+        for (run in mTextRuns) drawTextRun(canvas, run, palette, cursorShape, backgroundPass = true)
+
         drawPlaceholderCells(canvas, screen, imagePlacements, placeholderCells, topRow)
+
+        drawImagePlacements(canvas, screen, imagePlacements, transcriptRows, topRow, firstScreenRow, lastScreenRowExclusive, ImageViewport.Pass.UNDER_TEXT)
+
+        for (run in mTextRuns) drawTextRun(canvas, run, palette, cursorShape, backgroundPass = false)
 
         drawSearchHighlights(canvas, transcriptRows, topRow, firstScreenRow, lastScreenRowExclusive, mEmulator.mColumns)
 
@@ -357,13 +388,9 @@ class TerminalRenderer(
         }
 
         // Over-text images cover both cursor styles, matching the snapped cursor baked into the run.
-        drawImagePlacements(canvas, screen, imagePlacements, transcriptRows, topRow, firstScreenRow, lastScreenRowExclusive, negative = false)
+        drawImagePlacements(canvas, screen, imagePlacements, transcriptRows, topRow, firstScreenRow, lastScreenRowExclusive, ImageViewport.Pass.OVER_TEXT)
     }
 
-    /**
-     * Draws the placements for one z pass: [negative] before the text, the rest after it. Absolute
-     * anchor rows are translated through the transcript size inside [ImageViewport].
-     */
     private fun drawSearchHighlights(
         canvas: Canvas,
         transcriptRows: Int,
@@ -388,6 +415,10 @@ class TerminalRenderer(
         }
     }
 
+    /**
+     * Draws the placements for one z pass. Absolute anchor rows are translated through the
+     * transcript size inside [ImageViewport].
+     */
     private fun drawImagePlacements(
         canvas: Canvas,
         screen: TerminalBuffer,
@@ -396,10 +427,10 @@ class TerminalRenderer(
         topRow: Int,
         firstRow: Int,
         lastRowExclusive: Int,
-        negative: Boolean,
+        pass: ImageViewport.Pass,
     ) {
         val placements = placementsInPaintOrder
-            .filter { !it.isVirtual && ImageViewport.isNegativeZ(it) == negative }
+            .filter { !it.isVirtual && ImageViewport.passFor(it.zIndex) == pass }
             .sortedBy { it.zIndex }
         for (placement in placements) {
             val destination = ImageViewport.destination(
@@ -507,11 +538,25 @@ class TerminalRenderer(
     }
 
     private fun drawTextRun(
-        canvas: Canvas, text: CharArray, palette: IntArray, y: Float, startColumn: Int, runWidthColumns: Int,
-        startCharIndex: Int, runWidthChars: Int, cursor: Int, cursorStyle: Int,
-        textStyle: Long, reverseVideo: Boolean, invertCursorTextColor: Boolean,
-        linkId: Int, underlineColor: Int,
+        canvas: Canvas,
+        run: TextRun,
+        palette: IntArray,
+        cursorStyle: Int,
+        backgroundPass: Boolean,
     ) {
+        val text = run.text
+        val y = run.y
+        val startColumn = run.startColumn
+        val runWidthColumns = run.widthColumns
+        val startCharIndex = run.startCharIndex
+        val runWidthChars = run.widthChars
+        val cursor = run.cursor
+        val textStyle = run.textStyle
+        val reverseVideo = run.reverseVideo
+        val invertCursorTextColor = run.invertCursorTextColor
+        val linkId = run.linkId
+        val underlineColor = run.underlineColor
+
         var foreColor = TextStyle.decodeForeColor(textStyle)
         val effect = TextStyle.decodeEffect(textStyle)
         var backColor = TextStyle.decodeBackColor(textStyle)
@@ -570,7 +615,7 @@ class TerminalRenderer(
         }
 
         val left = startColumn * mFontWidth
-        var right = left + runWidthColumns * mFontWidth
+        val right = left + runWidthColumns * mFontWidth
 
         // The run's background, cursor and custom underline are cell-exact and are never scaled; only the
         // glyphs are, and only within a span (drawGlyphs). The rectangles are therefore drawn directly at
@@ -578,15 +623,21 @@ class TerminalRenderer(
         // Kept before the cursor block below can shorten "right" (bar cursor): an underline spans the run.
         val runRight = right
 
-        if (backColor != palette[TextStyle.COLOR_INDEX_BACKGROUND]) {
-            // Only draw non-default background.
-            mTextPaint.color = backColor
-            canvas.drawRect(left, y - mFontLineSpacingAndAscent + mFontAscent, right, y, mTextPaint)
+        if (backgroundPass) {
+            if (backColor != palette[TextStyle.COLOR_INDEX_BACKGROUND]) {
+                // Only draw non-default background.
+                mTextPaint.color = backColor
+                canvas.drawRect(left, y - mFontLineSpacingAndAscent + mFontAscent, right, y, mTextPaint)
+            }
+
+            if (cursor != 0 && !mEaseActive && !fadingBlockCursor) {
+                drawCursorRect(canvas, left, right, y, cursorStyle, cursor)
+            }
+            return
         }
 
-        if (cursor != 0 && !mEaseActive && !fadingBlockCursor) {
-            drawCursorRect(canvas, left, right, y, cursorStyle, cursor)
-        }
+        // The cursor rect restores 255, but the glyph stage must not inherit a faded alpha.
+        mTextPaint.alpha = 255
 
         if (effect and TextStyle.CHARACTER_ATTRIBUTE_INVISIBLE == 0) {
             if (dim) {

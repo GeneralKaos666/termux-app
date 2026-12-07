@@ -36,9 +36,6 @@ object ImageViewport {
         else -> Pass.OVER_TEXT
     }
 
-    @JvmStatic
-    fun isNegativeZ(placement: ImagePlacementInfo): Boolean = placement.zIndex < 0
-
     /**
      * Viewport rect for [placement], or null when it does not intersect rows
      * `[firstRow, lastRowExclusive)`. [anchorLine] is absolute; the viewport is relative to

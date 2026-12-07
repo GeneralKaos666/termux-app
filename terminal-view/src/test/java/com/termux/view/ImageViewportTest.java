@@ -1,7 +1,6 @@
 package com.termux.view;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -89,13 +88,6 @@ public class ImageViewportTest {
     public void emptySourceRectIsRejected() {
         assertNull(ImageViewport.source(
                 placement(0, 0, 1, 1, 100, 0, 0, 0, 0), 100, 40));
-    }
-
-    @Test
-    public void negativeZIsTheUnderTextPass() {
-        assertTrue(ImageViewport.isNegativeZ(placement(0, 0, 1, 1, 0, 0, 0, 0, -1)));
-        assertFalse(ImageViewport.isNegativeZ(placement(0, 0, 1, 1, 0, 0, 0, 0, 0)));
-        assertFalse(ImageViewport.isNegativeZ(placement(0, 0, 1, 1, 0, 0, 0, 0, 1)));
     }
 
     @Test
