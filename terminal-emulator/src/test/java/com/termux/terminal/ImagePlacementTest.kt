@@ -124,6 +124,39 @@ class ImagePlacementTest {
     }
 
     @Test
+    fun placeholderCellsExposeResolvedIds() {
+        val emu = TerminalEmulator(FakeTerminalOutput(), 10, 4, 10, 20, 100, null)
+        val rgba = ByteArray(4 * 2 * 4) { i ->
+            when (i % 4) {
+                0, 3 -> 0xFF.toByte()
+                else -> 0
+            }
+        }
+        val payload = java.util.Base64.getEncoder().encodeToString(rgba)
+        val placeholder = "\uDBFB\uDEEE"
+        val bytes = (
+            "\u001B_Ga=t,f=32,s=4,v=2,i=7;$payload\u001B\\" +
+                "\u001B_Ga=p,U=1,i=7,c=4,r=2\u001B\\" +
+                "\u001B[38;2;0;0;7m" + placeholder.repeat(4)
+            ).toByteArray()
+
+        emu.append(bytes, bytes.size)
+
+        val placement = emu.screen.getImagePlacements().single { it.isVirtual }
+        assertTrue(placement.isVirtual)
+        assertEquals(7, placement.imageId)
+
+        val row = emu.screen.snapshotRow(0)
+        for (column in 0 until 4) {
+            assertEquals("column $column resolves the foreground image id", 7, row.placeholderImageId[column])
+            assertEquals("no underline color means placement 0", 0, row.placeholderPlacementId[column])
+            assertEquals(0, row.placeholderInfo[column])
+        }
+        assertEquals("cells after the placeholders stay normal", 0, row.placeholderImageId[4])
+        assertEquals("the placeholder glyph is not drawn as text", ' ', row.text[0])
+    }
+
+    @Test
     fun placementsSnapshotIsStableUntilNextRead() {
         val emu = TerminalEmulator(FakeTerminalOutput(), 20, 6, 10, 20, 100, null)
         val bytes = "\u001BPq\"1;1;20;40#0;2;100;0;0#0BB\u001B\\".toByteArray()

@@ -1395,13 +1395,20 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         scheduleAnimationTick()
     }
 
-    /** Invalidate only the placement rects of one image; never the whole view. */
+    /**
+     * Invalidates one image. Placeholder pixels live in arbitrary cells, so a virtual placement
+     * falls back to a full repaint; normal placements keep the rect-only path.
+     */
     private fun invalidateAnimatedImage(
         imageId: Int,
         placements: List<com.termux.terminal.ImagePlacementInfo>,
     ) {
         val emulator = mEmulator ?: return
         if (placements.isEmpty()) return
+        if (placements.any { it.isVirtual }) {
+            invalidate()
+            return
+        }
         val transcriptRows = emulator.screen.activeTranscriptRows
         for (placement in placements) {
             val rect = ImageViewport.destination(

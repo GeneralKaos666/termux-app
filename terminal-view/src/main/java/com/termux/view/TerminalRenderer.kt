@@ -51,6 +51,15 @@ class TerminalRenderer(
     /** Active animation frame per image; empty for static images. */
     private var mAnimationFrames: Map<Int, Int> = emptyMap()
 
+    /** One placeholder cell collected during a row pass; drawn after the row's text. */
+    private data class PlaceholderCell(
+        val row: Int,
+        val column: Int,
+        val imageId: Int,
+        val placementId: Int,
+        val info: Int,
+    )
+
     /** Highlight set for this frame; drawn over text but under over-text images. */
     private var mSearchMatches: List<SearchMatch> = emptyList()
     private var mSearchActiveIndex = -1
@@ -203,6 +212,7 @@ class TerminalRenderer(
 
         // The offset is advanced by one line spacing per row, so rows skipped at the start of the range must be
         // accounted for here to keep every row at its true pixel offset.
+        val placeholderCells = ArrayList<PlaceholderCell>()
         var heightOffset = (mFontLineSpacingAndAscent + (firstScreenRow - topRow) * mFontLineSpacing).toFloat()
         for (row in firstScreenRow until lastScreenRowExclusive) {
             heightOffset += mFontLineSpacing
@@ -249,6 +259,9 @@ class TerminalRenderer(
                 val clusterColumns = GraphemeClusters.clusterWidth(line, currentCharIndex, charsUsedInLine)
                 val insideCursor = cursorX == column || (clusterColumns == 2 && cursorX == column + 1)
                 val insideSelection = column in selx1..selx2
+                // A unicode placeholder is a real cell whose pixels come from its image; it must never
+                // reach a text run. A resolved image id of 0 means the cell references no image.
+                val placeholderImageId = rowSnapshot.placeholderImageId[column]
 
                 // Check if the measured text width for this cell's cluster is not the same as that expected by its
                 // column count. This could happen for some fonts which are not truly monospace, or for more exotic
@@ -262,7 +275,7 @@ class TerminalRenderer(
                     }
                 val fontWidthMismatch = Math.abs(measuredCodePointWidth / mFontWidth - clusterColumns) > 0.01
 
-                if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || fontWidthMismatch || lastRunFontWidthMismatch || linkId != lastRunLinkId || underlineColor != lastRunUnderlineColor) {
+                if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || fontWidthMismatch || lastRunFontWidthMismatch || linkId != lastRunLinkId || underlineColor != lastRunUnderlineColor || placeholderImageId != 0) {
                     if (column == 0 || column == lastRunStartColumn) {
                         // Skip first column as there is nothing to draw, just record the current style.
                     } else {
@@ -279,6 +292,28 @@ class TerminalRenderer(
                             cursorColor, cursorShape, lastRunStyle, reverseVideo || lastRunInsideSelection,
                             invertCursorTextColor, lastRunLinkId, lastRunUnderlineColor,
                         )
+                    }
+                    if (placeholderImageId != 0) {
+                        placeholderCells.add(
+                            PlaceholderCell(
+                                row = row,
+                                column = column,
+                                imageId = placeholderImageId,
+                                placementId = rowSnapshot.placeholderPlacementId[column],
+                                info = rowSnapshot.placeholderInfo[column],
+                            ),
+                        )
+                        column += clusterColumns
+                        currentCharIndex = clusterEnd
+                        lastRunStyle = style
+                        lastRunLinkId = linkId
+                        lastRunUnderlineColor = underlineColor
+                        lastRunInsideCursor = insideCursor
+                        lastRunInsideSelection = insideSelection
+                        lastRunStartColumn = column
+                        lastRunStartIndex = currentCharIndex
+                        lastRunFontWidthMismatch = false
+                        continue
                     }
                     lastRunStyle = style
                     lastRunLinkId = linkId
@@ -306,6 +341,8 @@ class TerminalRenderer(
                 invertCursorTextColor, lastRunLinkId, lastRunUnderlineColor,
             )
         }
+
+        drawPlaceholderCells(canvas, screen, imagePlacements, placeholderCells, topRow)
 
         drawSearchHighlights(canvas, transcriptRows, topRow, firstScreenRow, lastScreenRowExclusive, mEmulator.mColumns)
 
@@ -362,7 +399,7 @@ class TerminalRenderer(
         negative: Boolean,
     ) {
         val placements = placementsInPaintOrder
-            .filter { ImageViewport.isNegativeZ(it) == negative }
+            .filter { !it.isVirtual && ImageViewport.isNegativeZ(it) == negative }
             .sortedBy { it.zIndex }
         for (placement in placements) {
             val destination = ImageViewport.destination(
@@ -377,6 +414,93 @@ class TerminalRenderer(
                 bitmap,
                 Rect(source.left.toInt(), source.top.toInt(), source.right.toInt(), source.bottom.toInt()),
                 RectF(destination.left, destination.top, destination.right, destination.bottom),
+                mImagePaint,
+            )
+        }
+    }
+
+    /**
+     * Draws the slices of the unicode placeholder cells collected in this pass, in row order. The
+     * info indexes select the slice; a missing column advances across consecutive placeholders of
+     * the same image and placement, as the engine renderer does. The active animation frame's
+     * bitmap is used, so an animated placeholder image follows its ticker.
+     */
+    private fun drawPlaceholderCells(
+        canvas: Canvas,
+        screen: TerminalBuffer,
+        placements: List<ImagePlacementInfo>,
+        cells: List<PlaceholderCell>,
+        topRow: Int,
+    ) {
+        if (cells.isEmpty()) return
+        val placementCache = HashMap<Long, ImagePlacementInfo?>()
+        var lastRow = Int.MIN_VALUE
+        var prevWasPlaceholder = false
+        var prevRowIndex = -1
+        var prevColIndex = -1
+        var prevImageId = -1
+        var prevPlacementId = -1
+
+        for (cell in cells) {
+            if (cell.row != lastRow) {
+                lastRow = cell.row
+                prevWasPlaceholder = false
+                prevRowIndex = -1
+                prevColIndex = -1
+                prevImageId = -1
+                prevPlacementId = -1
+            }
+
+            val infoRow = placeholderRowIndex(cell.info)
+            val rowIndex = if (infoRow >= 0) {
+                infoRow
+            } else if (prevWasPlaceholder) {
+                prevRowIndex
+            } else {
+                0
+            }
+            val infoCol = placeholderColIndex(cell.info)
+            val colIndex = if (infoCol >= 0) {
+                infoCol
+            } else if (prevWasPlaceholder && prevImageId == cell.imageId &&
+                prevPlacementId == cell.placementId
+            ) {
+                prevColIndex + 1
+            } else {
+                0
+            }
+
+            prevWasPlaceholder = true
+            prevRowIndex = rowIndex
+            prevColIndex = colIndex
+            prevImageId = cell.imageId
+            prevPlacementId = cell.placementId
+
+            val cacheKey = (cell.imageId.toLong() shl 32) or
+                (cell.placementId.toLong() and 0xFFFFFFFFL)
+            val placement = if (placementCache.containsKey(cacheKey)) {
+                placementCache[cacheKey]
+            } else {
+                PlaceholderSlices.placementFor(cell.imageId, cell.placementId, placements)
+                    .also { placementCache[cacheKey] = it }
+            }
+
+            val frame = RenderFrames.frameFor(
+                cell.imageId, mAnimationFrames, screen.getImageCurrentFrame(cell.imageId),
+            )
+            val bitmap = screen.getImageBitmap(cell.imageId, frame) ?: continue
+            val totalCols = PlaceholderSlices.columnCount(placement, bitmap.width, mFontWidth)
+            val totalRows = PlaceholderSlices.rowCount(placement, bitmap.height, mFontLineSpacing.toFloat())
+            val source = PlaceholderSlices.sourceRect(
+                rowIndex, colIndex, placement, bitmap.width, bitmap.height, totalCols, totalRows,
+            ) ?: continue
+
+            val left = cell.column * mFontWidth
+            val top = (mFontLineSpacingAndAscent + (cell.row - topRow) * mFontLineSpacing).toFloat()
+            canvas.drawBitmap(
+                bitmap,
+                Rect(source.left, source.top, source.right, source.bottom),
+                RectF(left, top, left + mFontWidth, top + mFontLineSpacing),
                 mImagePaint,
             )
         }
@@ -722,6 +846,12 @@ class TerminalRenderer(
 
         /** Font features that ligatures-off requests. */
         const val LIGATURES_OFF = "-liga,-calt"
+
+        /** Zero-based placeholder row index from the raw kitty info field; -1 when unset. */
+        private fun placeholderRowIndex(info: Int): Int = (info and 0x3FF) - 1
+
+        /** Zero-based placeholder column index from the raw kitty info field; -1 when unset. */
+        private fun placeholderColIndex(info: Int): Int = ((info ushr 10) and 0x3FF) - 1
 
         /** Linear blend of two opaque colours: `factor` 0 keeps `from`, 1 returns `to`. */
         private fun blendColor(from: Int, to: Int, factor: Float): Int {
