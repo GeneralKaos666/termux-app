@@ -51,6 +51,27 @@ class TerminalViewCursorIntegrationTest {
     }
 
     @Test
+    fun cursorOnlyFrameKeepsDirtyRowsForTheNextScreenUpdate() {
+        val view = TerminalView(RuntimeEnvironment.getApplication(), null)
+        val emulator = TerminalEmulator(ViewStubOutput(), 20, 6, 10, 20, 0, null)
+        view.mEmulator = emulator
+        view.cursorBlink.emulator = emulator
+        view.mRenderer = TerminalRenderer(14, Typeface.MONOSPACE)
+        val canvas = Canvas(Bitmap.createBitmap(200, 120, Bitmap.Config.ARGB_8888))
+
+        append(emulator, "a")
+        view.draw(canvas)
+        append(emulator, "b")
+
+        view.cursorBlink.markCursorOnlyFrame()
+        view.draw(canvas)
+        assertTrue("a cursor-only frame must not clear dirty rows", emulator.screen.isRowDirty(0))
+
+        view.draw(canvas)
+        assertFalse("the next full frame clears the dirty state", emulator.screen.isRowDirty(0))
+    }
+
+    @Test
     fun fullFrameConsumesNoCursorOnlyFlag() {
         val view = TerminalView(RuntimeEnvironment.getApplication(), null)
         val emulator = TerminalEmulator(ViewStubOutput(), 20, 6, 10, 20, 0, null)

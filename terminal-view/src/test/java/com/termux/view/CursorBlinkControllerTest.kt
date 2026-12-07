@@ -93,6 +93,55 @@ class CursorBlinkControllerTest {
     }
 
     @Test
+    fun resetKeepsTheBlinkLoopAlive() {
+        controller.blinkRate = 500
+        controller.startBlinking()
+        now += 100
+        scheduler.tick()
+        controller.reset()
+        val posted = scheduler.posted
+        scheduler.tick()
+
+        assertTrue(controller.blinkRunning)
+        assertTrue("reset must not cancel the loop", scheduler.posted > posted)
+    }
+
+    @Test
+    fun firstFrameIsFullyVisible() {
+        controller.blinkRate = 500
+        controller.startBlinking()
+        scheduler.tick()
+
+        assertEquals(1f, controller.alpha, 0.001f)
+    }
+
+    @Test
+    fun scaleRebaseKeepsTheFadePhase() {
+        controller.blinkRate = 500
+        controller.startBlinking()
+        now += 500
+        scheduler.tick()
+        val midPhase = controller.alpha
+
+        controller.animatorScale = 2f
+        scheduler.tick()
+
+        assertEquals(midPhase, controller.alpha, 0.01f)
+    }
+
+    @Test
+    fun nullEmulatorKeepsTheLoopAlive() {
+        controller.blinkRate = 500
+        controller.startBlinking()
+        controller.emulator = null
+        val posted = scheduler.posted
+        now += 100
+        scheduler.tick()
+
+        assertTrue("a rebind gap must not kill the loop", scheduler.posted > posted)
+    }
+
+    @Test
     fun cursorOnlyFrameIsOneShot() {
         controller.markCursorOnlyFrame()
         assertTrue(controller.consumeCursorOnlyFrame())

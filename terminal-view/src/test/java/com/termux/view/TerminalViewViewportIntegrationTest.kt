@@ -27,7 +27,10 @@ class TerminalViewViewportIntegrationTest {
     @Test
     fun scrollMetricsAgreeWithTheViewport() {
         val view = TerminalView(RuntimeEnvironment.getApplication(), null)
-        view.mEmulator = TerminalEmulator(StubOutput(), 20, 6, 10, 20, 0, null)
+        val emulator = TerminalEmulator(StubOutput(), 20, 6, 10, 20, 100, null)
+        view.mEmulator = emulator
+        val history = "\r\n".repeat(40).toByteArray()
+        emulator.append(history, history.size)
 
         view.setTopRow(-2)
 
@@ -35,6 +38,20 @@ class TerminalViewViewportIntegrationTest {
         assertEquals(6, scrollMetric(view, "computeVerticalScrollExtent"))
         assertEquals(-2, scrollMetric(view, "computeVerticalScrollOffset"))
         assertEquals(-2, view.getTopRow())
+    }
+
+    @Test
+    fun setTopRowClampsToTheTranscriptAndTheTop() {
+        val view = TerminalView(RuntimeEnvironment.getApplication(), null)
+        val emulator = TerminalEmulator(StubOutput(), 20, 6, 10, 20, 100, null)
+        view.mEmulator = emulator
+        val bytes = "\r\n".repeat(40).toByteArray()
+        emulator.append(bytes, bytes.size)
+
+        view.setTopRow(-1000)
+        assertEquals(-emulator.screen.activeTranscriptRows, view.getTopRow())
+        view.setTopRow(5)
+        assertEquals(0, view.getTopRow())
     }
 
     @Test

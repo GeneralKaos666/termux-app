@@ -33,9 +33,8 @@ clearest state boundary: the scroll viewport and the cursor blinker.
 
 ## 3. Robolectric infrastructure
 
-- Add `testImplementation libs.robolectric` (4.17, the version `:app` uses) and
-  `testImplementation libs.androidx.test.core` (or the existing catalog alias for `core-ktx` test
-  artifacts).
+- Add `testImplementation libs.robolectric` (4.18.1, the catalog version `:app` uses). No
+  `androidx.test` artifact is needed: tests use `RuntimeEnvironment.getApplication()`.
 - Set `testOptions.unitTests.includeAndroidResources = true`; keep `returnDefaultValues = true`.
 - Tests construct `TerminalView(ApplicationProvider.getApplicationContext(), null)`, set `mEmulator`
   and `mRenderer` directly (they are `@JvmField`) against a `TerminalEmulator(FakeTerminalOutput(),
@@ -123,11 +122,11 @@ delegate to the controller. A cursor-only frame is consumed exactly once, as tod
 
 - `TerminalViewportTest` (plain JUnit): clamp both ends, `scrollBy` both directions, the three
   scrollbar metrics, no-emulator fallbacks.
-- `CursorBlinkTest` (plain JUnit): alpha at envelope start/middle/end, glide convergence and zero
-  scale, scale rebasing keeps the phase.
+- `CursorFxTest` (existing): alpha at envelope start/middle/end, glide convergence and zero scale.
 - `CursorBlinkControllerTest` (plain JUnit, fake scheduler and clock): starts on a cursor move only
   when easing is allowed, stops when blink is disabled, zero animator scale keeps the cursor steady
-  and opaque, cancelled frames do not re-post, `consumeCursorOnlyFrame` is one-shot.
+  and opaque, first frame fully visible, scale rebasing keeps the phase, `reset()` keeps the loop
+  alive, a null-emulator rebind gap keeps posting, `consumeCursorOnlyFrame` is one-shot.
 - Robolectric `TerminalViewViewportIntegrationTest`: bind `mEmulator`/`mRenderer`, assert
   `setTopRow` and `computeVerticalScrollOffset` agree with `TerminalViewport`.
 - Robolectric `TerminalViewCursorIntegrationTest`: `onDraw` uses the controller's alpha and display

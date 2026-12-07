@@ -12,6 +12,11 @@ class TerminalViewport {
     /** Clamps a requested top row to the available transcript and the live screen. */
     fun clamp(requested: Int, transcriptRows: Int): Int = requested.coerceIn(-transcriptRows, 0)
 
+    /** The only write path, so [topRow] always satisfies its documented range. */
+    fun setTopRow(requested: Int, transcriptRows: Int) {
+        topRow = clamp(requested, transcriptRows)
+    }
+
     /** Moves by one row: negative towards history, positive towards the present. */
     fun scrollBy(rows: Int, transcriptRows: Int) {
         topRow = clamp(topRow + rows, transcriptRows)

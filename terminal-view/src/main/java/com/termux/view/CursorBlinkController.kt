@@ -80,11 +80,6 @@ class CursorBlinkController(
         blinkRunning = false
         alpha = 1f
         if (!animationsEnabled()) return
-        if (blinkRate < TerminalView.TERMINAL_CURSOR_BLINK_RATE_MIN ||
-            blinkRate > TerminalView.TERMINAL_CURSOR_BLINK_RATE_MAX
-        ) {
-            return
-        }
         blinkRunning = true
         envelopeStartMs = clock()
         lastFrameMs = -1L
@@ -101,8 +96,11 @@ class CursorBlinkController(
         displayCol = -1f
     }
 
+    /** Snaps the drawn cursor without stopping an active blink loop (rebinds and resizes call this). */
     fun reset() {
-        stop()
+        easing = false
+        displayRow = -1f
+        displayCol = -1f
         cursorOnlyFrame = false
     }
 
@@ -123,7 +121,12 @@ class CursorBlinkController(
 
     private fun onFrame() {
         val emulator = emulator
-        if (emulator == null || (!blinkRunning && !easing)) return
+        if (emulator == null) {
+            // Keep the loop alive across a session rebind that momentarily has no emulator.
+            if (blinkRunning || easing) postFrame()
+            return
+        }
+        if (!blinkRunning && !easing) return
         val now = clock()
         val oldRow = if (displayRow >= 0f) displayRow else emulator.cursorRow.toFloat()
         val oldCol = if (displayCol >= 0f) displayCol else emulator.cursorCol.toFloat()
@@ -145,7 +148,9 @@ class CursorBlinkController(
             if (displayRow == targetRow && displayCol == targetCol) easing = false
         }
         lastFrameMs = now
-        onFrame(oldRow, oldCol, displayRow, displayCol)
+        val newRow = if (displayRow >= 0f) displayRow else emulator.cursorRow.toFloat()
+        val newCol = if (displayCol >= 0f) displayCol else emulator.cursorCol.toFloat()
+        onFrame(oldRow, oldCol, newRow, newCol)
         if (blinkRunning || easing) postFrame()
     }
 

@@ -78,18 +78,21 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     /** Observes the system animator scale so a change while attached stops or resumes the cursor. */
     private var mAnimatorScaleObserver: ContentObserver? = null
 
-    /** Stable Choreographer callbacks for the controller's frame lambda. */
-    private val mFrameCallbacks = HashMap<() -> Unit, Choreographer.FrameCallback>()
+    /** The controller posts one stable lambda; this adapter maps it to a Choreographer callback. */
+    private var mCursorFrameAction: (() -> Unit)? = null
+    private val mCursorFrameCallback = Choreographer.FrameCallback { mCursorFrameAction?.invoke() }
 
     private val mCursorFrameScheduler = object : FrameScheduler {
         override fun post(callback: () -> Unit) {
+            mCursorFrameAction = callback
             val choreographer = mChoreographer ?: Choreographer.getInstance().also { mChoreographer = it }
-            val frame = mFrameCallbacks.getOrPut(callback) { Choreographer.FrameCallback { callback() } }
-            choreographer.postFrameCallback(frame)
+            choreographer.postFrameCallback(mCursorFrameCallback)
         }
 
         override fun remove(callback: () -> Unit) {
-            mFrameCallbacks[callback]?.let { frame -> mChoreographer?.removeFrameCallback(frame) }
+            if (mCursorFrameAction !== callback) return
+            mCursorFrameAction = null
+            mChoreographer?.removeFrameCallback(mCursorFrameCallback)
         }
     }
 
@@ -1267,7 +1270,8 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     }
 
     fun setTopRow(topRow: Int, updateEmulator: Boolean) {
-        mViewport.topRow = topRow
+        val transcriptRows = mEmulator?.screen?.activeTranscriptRows ?: 0
+        mViewport.setTopRow(topRow, transcriptRows)
         if (updateEmulator && mEmulator != null) {
             mEmulator!!.setTopRow(mViewport.topRow)
         }
