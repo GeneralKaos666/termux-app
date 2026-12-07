@@ -585,8 +585,8 @@ accepted these gaps:
   the placement id, and `getImagePlacements()` returns virtual placements; normal image passes skip
   them. `RowSnapshot` resolves the image and placement ids per `U+10EEEE` cell, a pure
   `PlaceholderSlices` computes the virtual placement's span and per-cell source rects, and the
-  renderer consumes placeholder cells from the text runs and draws their slices after the text
-  pass. Animated placeholder images full-invalidate because their pixels are not in one rect.
+  renderer consumes placeholder cells from the text runs and draws their slices after the cell
+  background pass and before the glyphs. Animated placeholder images full-invalidate because their pixels are not in one rect.
   Covered by `PlaceholderSlicesTest` and `ImagePlacementTest`; device D-49 is open with its payload
   recipe recorded in `manual-checks.md` §35. Parent/relative placements (`P=`/`Q=`/`H=`/`V=`) remain
   the only graphics gap.

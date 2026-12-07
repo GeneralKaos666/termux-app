@@ -51,7 +51,7 @@ class TerminalRenderer(
     /** Active animation frame per image; empty for static images. */
     private var mAnimationFrames: Map<Int, Int> = emptyMap()
 
-    /** One placeholder cell collected during a row pass; drawn after the row's text. */
+    /** One placeholder cell collected during a row pass; drawn after backgrounds and below glyphs. */
     private data class PlaceholderCell(
         val row: Int,
         val column: Int,

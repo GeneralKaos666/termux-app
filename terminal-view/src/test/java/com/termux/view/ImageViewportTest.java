@@ -10,7 +10,7 @@ import org.junit.Test;
 
 /**
  * Pure geometry for image placements: absolute anchor rows to viewport coordinates, source-rect
- * clamping, and the negative/positive z split. Android graphics is deliberately absent so this runs
+ * clamping, and the three kitty z buckets. Android graphics is deliberately absent so this runs
  * as a plain JVM test.
  */
 public class ImageViewportTest {

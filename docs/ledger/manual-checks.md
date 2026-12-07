@@ -1217,7 +1217,6 @@ print(out, end="")
       (D-48 recipe) plus the same virtual placement; the eight cells cycle frames together and the
       full-view invalidation path stays smooth.
 
-
 ## 36. D-50 — kitty z-order passes (2026-12-06)
 
 The payload transmits a green 2×1 image as three placements over cells with a red background, then
@@ -1227,7 +1226,7 @@ prints `XY` under the over-text placement. Run it in Termux and compare the thre
 import base64
 px = bytes([0, 255, 0, 255]) * 2
 b64 = base64.b64encode(px).decode()
-place = lambda z: f"\x1b_Ga=p,i=8,c=2,r=1,z={z}\x1b\\"
+place = lambda z: f"\x1b_Ga=p,i=8,c=2,r=1,z={z},C=1\x1b\\"
 out = "\x1b_Ga=t,f=32,s=2,v=1,i=8;" + b64 + "\x1b\\"
 out += "\x1b[41m" + " " * 12 + "\x1b[0m\r\n"
 out += "\x1b[H" + place(-1073741825) + "\x1b[3C" + place(-1)
