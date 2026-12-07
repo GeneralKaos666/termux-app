@@ -60,6 +60,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-47 | Selection copy: wrapped join, no trailing padding, transcript block, last column | **open** | §33 below |
 | D-48 | Kitty animation: cycling, finite loop stop, pause/resume, two gaps | **open** (wireless test device offline at run time) | §34 below |
 | D-49 | Kitty unicode placeholders: 4×2 `U+10EEEE` cells, scrolling, no tofu | **open** (payload recipe recorded; needs a manual pass) | §35 below |
+| D-50 | Kitty z-order passes: under-background, under-text, over-text | **open** (payload recipe recorded; needs a manual pass) | §36 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1216,3 +1217,26 @@ print(out, end="")
       (D-48 recipe) plus the same virtual placement; the eight cells cycle frames together and the
       full-view invalidation path stays smooth.
 
+
+## 36. D-50 — kitty z-order passes (2026-12-06)
+
+The payload transmits a green 2×1 image as three placements over cells with a red background, then
+prints `XY` under the over-text placement. Run it in Termux and compare the three groups of cells.
+
+```python
+import base64
+px = bytes([0, 255, 0, 255]) * 2
+b64 = base64.b64encode(px).decode()
+place = lambda z: f"\x1b_Ga=p,i=8,c=2,r=1,z={z}\x1b\\"
+out = "\x1b_Ga=t,f=32,s=2,v=1,i=8;" + b64 + "\x1b\\"
+out += "\x1b[41m" + " " * 12 + "\x1b[0m\r\n"
+out += "\x1b[H" + place(-1073741825) + "\x1b[3C" + place(-1)
+out += "\x1b[3C" + "XY" + "\x1b[2D" + place(1)
+print(out, end="")
+```
+
+- [ ] **Under background.** Cells 0–1 are plain red; the green image is hidden.
+- [ ] **Under text.** Cells 3–4 show the green image on the red background.
+- [ ] **Over text.** Cells 6–7 show the green image covering `XY`.
+- [ ] **Animation.** Repeat with the D-48 multi-frame payload; each bucket keeps its z-order while
+      cycling and no full-view repaint artefacts appear.
