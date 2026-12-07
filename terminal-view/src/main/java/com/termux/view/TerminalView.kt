@@ -134,6 +134,8 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     @JvmField
     val mGestureRecognizer: GestureAndScaleRecognizer
 
+    private lateinit var mGestureHandler: TerminalGestureHandler
+
     /** Keep track of where mouse touch event started which we report as mouse scroll. */
     private var mMouseScrollStartX = -1
     private var mMouseScrollStartY = -1
@@ -218,138 +220,46 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     init {
         mScroller = Scroller(context)
 
-        mGestureRecognizer = GestureAndScaleRecognizer(context, object : GestureAndScaleRecognizer.Listener {
+        mGestureHandler = TerminalGestureHandler(context, object : TerminalGestureHandler.Host {
+            override val emulator: TerminalEmulator? get() = mEmulator
+            override val client: TerminalViewClient get() = mClient
+            override val cellHeight: Int get() = mRenderer!!.mFontLineSpacing
+            override val viewportTopRow: Int get() = mViewport.topRow
+            override val scroller: Scroller get() = mScroller
+            override var scrollRemainder: Float
+                get() = mScrollRemainder
+                set(value) { mScrollRemainder = value }
+            override var scaleFactor: Float
+                get() = mScaleFactor
+                set(value) { mScaleFactor = value }
 
-            var scrolledWithFinger = false
-
-            override fun onUp(e: MotionEvent): Boolean {
-                mScrollRemainder = 0.0f
-                if (mEmulator != null && mEmulator!!.isMouseTrackingActive && !e.isFromSource(InputDevice.SOURCE_MOUSE) && !isSelectingText() && !scrolledWithFinger) {
-                    // Quick event processing when mouse tracking is active - do not wait for check of double tapping
-                    // for zooming.
-                    sendMouseEventCode(e, TerminalEmulator.MOUSE_LEFT_BUTTON, true)
-                    sendMouseEventCode(e, TerminalEmulator.MOUSE_LEFT_BUTTON, false)
-                    return true
-                }
-                scrolledWithFinger = false
-                return false
-            }
-
-            override fun onSingleTapUp(e: MotionEvent): Boolean {
-                if (mEmulator == null) return true
-
-                if (isSelectingText()) {
-                    stopTextSelectionMode()
-                    return true
-                }
-                requestFocus()
-                val columnAndRow = getColumnAndRow(e, true)
-                val linkUri = getLinkUriAt(mEmulator!!, columnAndRow[1], columnAndRow[0])
-                if (linkUri != null) {
-                    // A hyperlink hit consumes the gesture: the tap opened the link, it is not also a
-                    // client tap (which would toggle the soft keyboard, etc.).
-                    mClient.onLinkClicked(linkUri)
-                    return true
-                }
-                mClient.onSingleTapUp(e)
-                return true
-            }
-
-            override fun onScroll(e2: MotionEvent, dx: Float, dy: Float): Boolean {
-                if (mEmulator == null) return true
-                if (mEmulator!!.isMouseTrackingActive && e2.isFromSource(InputDevice.SOURCE_MOUSE)) {
-                    // If moving with mouse pointer while pressing button, report that instead of scroll.
-                    // This means that we never report moving with button press-events for touch input,
-                    // since we cannot just start sending these events without a starting press event,
-                    // which we do not do for touch input, only mouse in onTouchEvent().
-                    sendMouseEventCode(e2, TerminalEmulator.MOUSE_LEFT_BUTTON_MOVED, true)
-                } else {
-                    scrolledWithFinger = true
-                    var distanceY = dy
-                    distanceY += mScrollRemainder
-                    val deltaRows = (distanceY / mRenderer!!.mFontLineSpacing).toInt()
-                    mScrollRemainder = distanceY - deltaRows * mRenderer!!.mFontLineSpacing
-                    doScroll(e2, deltaRows)
-                }
-                return true
-            }
-
-            override fun onScale(focusX: Float, focusY: Float, scale: Float): Boolean {
-                if (mEmulator == null || isSelectingText()) return true
-                mScaleFactor *= scale
-                mScaleFactor = mClient.onScale(mScaleFactor)
-                return true
-            }
-
-            override fun onFling(e: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-                if (mEmulator == null) return true
-                // Do not start scrolling until last fling has been taken care of:
-                if (!mScroller.isFinished) return true
-
-                val mouseTrackingAtStartOfFling = mEmulator!!.isMouseTrackingActive
-                val scale = 0.25f
-                if (mouseTrackingAtStartOfFling) {
-                    mScroller.fling(0, 0, 0, -(velocityY * scale).toInt(), 0, 0, -mEmulator!!.mRows / 2, mEmulator!!.mRows / 2)
-                } else {
-                    mScroller.fling(0, mViewport.topRow, 0, -(velocityY * scale).toInt(), 0, 0, -mEmulator!!.screen.activeTranscriptRows, 0)
-                }
-
-                // The frame loop outlives this dispatch, and the framework recycles the dispatched event
-                // as soon as it returns, so scroll with our own copy and recycle it when the loop ends.
-                val flingEvent = MotionEvent.obtain(e)
-                post(object : Runnable {
-                    private var mLastY = 0
-
-                    override fun run() {
-                        try {
-                            val emulator = mEmulator ?: return
-                            if (mouseTrackingAtStartOfFling != emulator.isMouseTrackingActive) {
-                                mScroller.abortAnimation()
-                                return
-                            }
-                            if (mScroller.isFinished) return
-                            val more = mScroller.computeScrollOffset()
-                            val newY = mScroller.currY
-                            val diff = if (mouseTrackingAtStartOfFling) newY - mLastY else newY - mViewport.topRow
-                            doScroll(flingEvent, diff)
-                            mLastY = newY
-                            if (FlingLoop.continues(more, mScroller.isFinished)) post(this)
-                        } finally {
-                            // Both this return and the abort above finish the scroller, which is the
-                            // single point where the copy is no longer needed. A gone emulator also
-                            // ends the loop.
-                            if (mScroller.isFinished || mEmulator == null) flingEvent.recycle()
-                        }
+            override fun isSelectingText(): Boolean = this@TerminalView.isSelectingText()
+            override fun stopTextSelection() = stopTextSelectionMode()
+            override fun startTextSelection(event: MotionEvent) = startTextSelectionMode(event)
+            override fun requestViewFocus(): Boolean = requestFocus()
+            override fun columnAndRow(event: MotionEvent, relativeToScroll: Boolean): IntArray =
+                getColumnAndRow(event, relativeToScroll)
+            override fun linkAt(row: Int, column: Int): String? = getLinkUriAt(mEmulator!!, row, column)
+            override fun sendMouseEvent(event: MotionEvent, button: Int, pressed: Boolean) =
+                sendMouseEventCode(event, button, pressed)
+            override fun scroll(event: MotionEvent, rows: Int) = doScroll(event, rows)
+            override fun showContextMenu() { this@TerminalView.showContextMenu() }
+            override fun pasteFromClipboard() {
+                val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clipData: ClipData? = clipboardManager.primaryClip
+                if (clipData != null) {
+                    val clipItem: ClipData.Item? = clipData.getItemAt(0)
+                    if (clipItem != null) {
+                        val text = clipItem.coerceToText(context)
+                        if (!TextUtils.isEmpty(text)) mEmulator!!.paste(text.toString())
                     }
-                })
-
-                return true
-            }
-
-            override fun onDown(x: Float, y: Float): Boolean {
-                // Why is true not returned here?
-                // https://developer.android.com/training/gestures/detector.html#detect-a-subset-of-supported-gestures
-                // Although setting this to true still does not solve the following errors when long pressing in terminal view text area
-                // ViewDragHelper: Ignoring pointerId=0 because ACTION_DOWN was not received for this pointer before ACTION_MOVE
-                // Commenting out the call to mGestureDetector.onTouchEvent(event) in GestureAndScaleRecognizer#onTouchEvent() removes
-                // the error logging, so issue is related to GestureDetector
-                return false
-            }
-
-            override fun onDoubleTap(e: MotionEvent): Boolean {
-                // Do not treat is as a single confirmed tap - it may be followed by zoom.
-                return false
-            }
-
-            override fun onLongPress(e: MotionEvent) {
-                if (mGestureRecognizer.isInProgress()) return
-                if (mClient.onLongPress(e)) return
-                if (!isSelectingText()) {
-                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    startTextSelectionMode(e)
                 }
             }
+            override fun updateSelectionToolbar(event: MotionEvent) = updateFloatingToolbarVisibility(event)
+            override fun hapticFeedback() { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+            override fun post(action: Runnable) { this@TerminalView.post(action) }
         })
+        mGestureRecognizer = mGestureHandler.recognizer
 
         val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
         mAccessibilityEnabled = am.isEnabled
@@ -718,54 +628,12 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     }
 
     /** Overriding [View.onGenericMotionEvent]. */
-    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        if (mEmulator != null && event.isFromSource(InputDevice.SOURCE_MOUSE) && event.action == MotionEvent.ACTION_SCROLL) {
-            // Handle mouse wheel scrolling.
-            val up = event.getAxisValue(MotionEvent.AXIS_VSCROLL) > 0.0f
-            doScroll(event, if (up) -3 else 3)
-            return true
-        }
-        return false
-    }
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean =
+        mGestureHandler.onGenericMotionEvent(event)
 
     @SuppressLint("ClickableViewAccessibility")
     @TargetApi(23)
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (mEmulator == null) return true
-        val action = event.action
-
-        if (isSelectingText()) {
-            updateFloatingToolbarVisibility(event)
-            mGestureRecognizer.onTouchEvent(event)
-            return true
-        } else if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
-            if (event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
-                if (action == MotionEvent.ACTION_DOWN) showContextMenu()
-                return true
-            } else if (event.isButtonPressed(MotionEvent.BUTTON_TERTIARY)) {
-                val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                val clipData: ClipData? = clipboardManager.primaryClip
-                if (clipData != null) {
-                    val clipItem: ClipData.Item? = clipData.getItemAt(0)
-                    if (clipItem != null) {
-                        val text = clipItem.coerceToText(context)
-                        if (!TextUtils.isEmpty(text)) mEmulator!!.paste(text.toString())
-                    }
-                }
-            } else if (mEmulator!!.isMouseTrackingActive) { // BUTTON_PRIMARY.
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN,
-                    MotionEvent.ACTION_UP,
-                    -> sendMouseEventCode(event, TerminalEmulator.MOUSE_LEFT_BUTTON, event.action == MotionEvent.ACTION_DOWN)
-
-                    MotionEvent.ACTION_MOVE -> sendMouseEventCode(event, TerminalEmulator.MOUSE_LEFT_BUTTON_MOVED, true)
-                }
-            }
-        }
-
-        mGestureRecognizer.onTouchEvent(event)
-        return true
-    }
+    override fun onTouchEvent(event: MotionEvent): Boolean = mGestureHandler.onTouchEvent(event)
 
     override fun onKeyPreIme(keyCode: Int, event: KeyEvent): Boolean {
         if (TERMINAL_VIEW_KEY_LOGGING_ENABLED)
