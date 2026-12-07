@@ -23,7 +23,7 @@ buildscript {
             force "org.apache.commons:commons-compress:1.28.0"
             force "io.opentelemetry:opentelemetry-api:1.68.0"
             force "io.opentelemetry:opentelemetry-context:1.68.0"
-            force "com.google.protobuf:protobuf-java:3.25.9"
+            force "com.google.protobuf:protobuf-java:4.36.2"
             force "com.google.protobuf:protobuf-kotlin:3.25.9"
             eachDependency { details ->
                 if (details.requested.group == "io.netty") details.useVersion("4.1.141.Final")
