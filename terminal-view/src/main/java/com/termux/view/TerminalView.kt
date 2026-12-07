@@ -117,8 +117,8 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     @Volatile
     private var mCursorOnlyFrame = false
 
-    /** The top row of text to display. Ranges from -activeTranscriptRows to 0. */
-    private var mTopRow = 0
+    /** The top row of text to display; the clamp rules live in [TerminalViewport]. */
+    private val mViewport = TerminalViewport()
 
     /** Search hits in absolute rows, plus the index of the active one. */
     private var mSearchMatches: List<SearchMatch> = emptyList()
@@ -299,7 +299,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
                 if (mouseTrackingAtStartOfFling) {
                     mScroller.fling(0, 0, 0, -(velocityY * scale).toInt(), 0, 0, -mEmulator!!.mRows / 2, mEmulator!!.mRows / 2)
                 } else {
-                    mScroller.fling(0, mTopRow, 0, -(velocityY * scale).toInt(), 0, 0, -mEmulator!!.screen.activeTranscriptRows, 0)
+                    mScroller.fling(0, mViewport.topRow, 0, -(velocityY * scale).toInt(), 0, 0, -mEmulator!!.screen.activeTranscriptRows, 0)
                 }
 
                 // The frame loop outlives this dispatch, and the framework recycles the dispatched event
@@ -318,7 +318,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
                             if (mScroller.isFinished) return
                             val more = mScroller.computeScrollOffset()
                             val newY = mScroller.currY
-                            val diff = if (mouseTrackingAtStartOfFling) newY - mLastY else newY - mTopRow
+                            val diff = if (mouseTrackingAtStartOfFling) newY - mLastY else newY - mViewport.topRow
                             doScroll(flingEvent, diff)
                             mLastY = newY
                             if (FlingLoop.continues(more, mScroller.isFinished)) post(this)
@@ -498,15 +498,18 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     }
 
     override fun computeVerticalScrollRange(): Int {
-        return if (mEmulator == null) 1 else mEmulator!!.screen.activeRows
+        val emulator = mEmulator ?: return 1
+        return mViewport.scrollRange(emulator.screen.activeRows)
     }
 
     override fun computeVerticalScrollExtent(): Int {
-        return if (mEmulator == null) 1 else mEmulator!!.mRows
+        val emulator = mEmulator ?: return 1
+        return mViewport.scrollExtent(emulator.mRows)
     }
 
     override fun computeVerticalScrollOffset(): Int {
-        return if (mEmulator == null) 1 else mEmulator!!.screen.activeRows + mTopRow - mEmulator!!.mRows
+        val emulator = mEmulator ?: return 1
+        return mViewport.scrollOffset(emulator.screen.activeRows, emulator.mRows)
     }
 
     fun onScreenUpdated() {
@@ -518,15 +521,15 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         var skipScrolling = skipScrollingIn
 
         // Captured before the clamp below, so a clamp-induced viewport move counts as a scroll.
-        val topRowBefore = mTopRow
+        val topRowBefore = mViewport.topRow
 
         val rowsInHistory = emulator.screen.activeTranscriptRows
-        if (mTopRow < -rowsInHistory) setTopRow(-rowsInHistory)
+        if (mViewport.topRow < -rowsInHistory) setTopRow(-rowsInHistory)
 
         if (isSelectingText() || emulator.isAutoScrollDisabled) {
             // Do not scroll when selecting text.
             val rowShift = emulator.scrollCounter
-            if (-mTopRow + rowShift > rowsInHistory) {
+            if (-mViewport.topRow + rowShift > rowsInHistory) {
                 // .. unless we're hitting the end of history transcript, in which
                 // case we abort text selection and scroll to end.
                 if (isSelectingText())
@@ -538,14 +541,14 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
                 }
             } else {
                 skipScrolling = true
-                setTopRow(mTopRow - rowShift)
+                setTopRow(mViewport.topRow - rowShift)
                 decrementYTextSelectionCursors(rowShift)
             }
         }
 
-        if (!skipScrolling && mTopRow != 0) {
+        if (!skipScrolling && mViewport.topRow != 0) {
             // Scroll down if not already there.
-            if (mTopRow < -3) {
+            if (mViewport.topRow < -3) {
                 // Awaken scroll bars only if scrolling a noticeable amount
                 // - we do not want visible scroll bars during normal typing
                 // of one row at a time.
@@ -557,7 +560,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         emulator.clearScrollCounter()
 
         val screen: TerminalBuffer = emulator.screen
-        val topRowChanged = (mTopRow != topRowBefore)
+        val topRowChanged = (mViewport.topRow != topRowBefore)
         // The renderer paints the cursor into the row band, and reverse video (CSI ? 5 h/l) changes no
         // cell, so neither would dirty a row or tick the change counter: compare against the last draw.
         val overlayChanged = emulator.cursorRow != mLastCursorRow ||
@@ -570,7 +573,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         val decision = RowInvalidation.decide(
             mLastSeenChangeCounter,
             screen.changeCounter, topRowChanged || overlayChanged,
-            RowInvalidation.dirtyByIndex(screen, mTopRow, emulator.mRows),
+            RowInvalidation.dirtyByIndex(screen, mViewport.topRow, emulator.mRows),
             emulator.mRows, height,
             mRenderer!!.mFontLineSpacing, mRenderer!!.mFontLineSpacingAndAscent,
         )
@@ -679,7 +682,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         val column = (event.x / renderer.mFontWidth).toInt()
         var row = ((event.y - renderer.mFontLineSpacingAndAscent) / renderer.mFontLineSpacing).toInt()
         if (relativeToScroll) {
-            row += mTopRow
+            row += mViewport.topRow
         }
         return intArrayOf(column, row)
     }
@@ -715,7 +718,8 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
                 // e.g. less, which shifts to the alt screen without mouse handling.
                 handleKeyCode(if (up) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, 0)
             } else {
-                setTopRow(Math.min(0, Math.max(-emulator.screen.activeTranscriptRows, mTopRow + (if (up) -1 else 1))))
+                mViewport.scrollBy(if (up) -1 else 1, emulator.screen.activeTranscriptRows)
+                setTopRow(mViewport.topRow)
                 if (!awakenScrollBars()) invalidate()
             }
         }
@@ -1136,7 +1140,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             // the return value matters, because on a false return the Rect must not be trusted as current.
             val clipKnown = canvas.getClipBounds(mClipBounds) && !mClipBounds.isEmpty
             val band = RenderBand.forClip(
-                mTopRow, emulator.mRows, mRenderer!!.mFontLineSpacing,
+                mViewport.topRow, emulator.mRows, mRenderer!!.mFontLineSpacing,
                 clipKnown, mClipBounds.top, mClipBounds.bottom,
             )
 
@@ -1148,7 +1152,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             // draws the bar/underline behind the glyphs and across the whole cluster's cells.
             val cursorEases = mCursorEasing && isCursorStyleEaseable(emulator.cursorStyle)
             mRenderer!!.render(
-                emulator, canvas, mTopRow, sel[0], sel[1], sel[2], sel[3],
+                emulator, canvas, mViewport.topRow, sel[0], sel[1], sel[2], sel[3],
                 band.firstRow, band.lastRowExclusive, mCursorAlpha, cursorGlowRadius(),
                 if (cursorEases) mDisplayCursorRow else -1f,
                 if (cursorEases) mDisplayCursorCol else -1f,
@@ -1286,7 +1290,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     private fun getText(): CharSequence? {
         val emulator = mEmulator ?: return null
-        return emulator.screen.getSelectedText(0, mTopRow, emulator.mColumns, mTopRow + emulator.mRows)
+        return emulator.screen.getSelectedText(0, mViewport.topRow, emulator.mColumns, mViewport.topRow + emulator.mRows)
     }
 
     fun getCursorX(x: Float): Int {
@@ -1294,7 +1298,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     }
 
     fun getCursorY(y: Float): Int {
-        return TerminalGeometry.cursorRow(y, mRenderer!!.mFontLineSpacing.toFloat(), mTopRow)
+        return TerminalGeometry.cursorRow(y, mRenderer!!.mFontLineSpacing.toFloat(), mViewport.topRow)
     }
 
     fun getPointX(cx: Int): Int {
@@ -1302,11 +1306,11 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     }
 
     fun getPointY(cy: Int): Int {
-        return TerminalGeometry.pointY(cy, mTopRow, mRenderer!!.mFontLineSpacing.toFloat())
+        return TerminalGeometry.pointY(cy, mViewport.topRow, mRenderer!!.mFontLineSpacing.toFloat())
     }
 
     fun getTopRow(): Int {
-        return mTopRow
+        return mViewport.topRow
     }
 
     fun setTopRow(topRow: Int) {
@@ -1314,9 +1318,9 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     }
 
     fun setTopRow(topRow: Int, updateEmulator: Boolean) {
-        mTopRow = topRow
+        mViewport.topRow = topRow
         if (updateEmulator && mEmulator != null) {
-            mEmulator!!.setTopRow(mTopRow)
+            mEmulator!!.setTopRow(mViewport.topRow)
         }
     }
 
@@ -1412,9 +1416,9 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         val transcriptRows = emulator.screen.activeTranscriptRows
         for (placement in placements) {
             val rect = ImageViewport.destination(
-                placement, mTopRow, transcriptRows,
+                placement, mViewport.topRow, transcriptRows,
                 mRenderer!!.mFontLineSpacingAndAscent.toFloat(), mRenderer!!.mFontWidth,
-                mRenderer!!.mFontLineSpacing.toFloat(), mTopRow, mTopRow + emulator.mRows,
+                mRenderer!!.mFontLineSpacing.toFloat(), mViewport.topRow, mViewport.topRow + emulator.mRows,
             ) ?: continue
             val left = floor(rect.left).toInt().coerceIn(0, width)
             val top = floor(rect.top).toInt().coerceIn(0, height)
@@ -1726,9 +1730,9 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         val left = Math.min(oldCol, newCol) * mRenderer!!.mFontWidth - glow
         val right = (Math.max(oldCol, newCol) + 1f) * mRenderer!!.mFontWidth + glow
         val top = mRenderer!!.mFontLineSpacingAndAscent +
-            (Math.min(oldRow, newRow) - mTopRow) * mRenderer!!.mFontLineSpacing - glow
+            (Math.min(oldRow, newRow) - mViewport.topRow) * mRenderer!!.mFontLineSpacing - glow
         val bottom = mRenderer!!.mFontLineSpacingAndAscent +
-            (Math.max(oldRow, newRow) - mTopRow + 1f) * mRenderer!!.mFontLineSpacing + glow
+            (Math.max(oldRow, newRow) - mViewport.topRow + 1f) * mRenderer!!.mFontLineSpacing + glow
         mCursorOnlyFrame = true
         // Only reached from the animation runnable, which always runs on the main thread.
         invalidate(
