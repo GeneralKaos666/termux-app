@@ -250,9 +250,10 @@ JNIEXPORT jint JNICALL Java_com_termux_terminal_JNI_waitFor(JNIEnv* TERMUX_UNUSE
 {
     int status;
     while (waitpid(pid, &status, 0) == -1) {
-        // A signal delivered to this thread interrupts the syscall; only a real failure is
-        // reported, and 0 is the "unknown" value the caller already handled.
-        if (errno != EINTR) return 0;
+        // A signal delivered to this thread interrupts the syscall and is retried; a real failure
+        // reports -1000, which is neither a legal exit code nor a legal -WTERMSIG value, so every
+        // caller treats it as a failure instead of a clean exit.
+        if (errno != EINTR) return -1000;
     }
     if (WIFEXITED(status)) {
         return WEXITSTATUS(status);
