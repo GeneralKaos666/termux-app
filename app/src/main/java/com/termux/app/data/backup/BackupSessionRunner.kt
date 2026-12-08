@@ -18,9 +18,16 @@ interface BackupSessionRunner {
     /** Re-reads the progress file for a screen that just opened and resumes polling a live run. */
     fun attach(): BackupProgress
 
-    /** Starts [command] unless a live run holds the lock. */
+    /**
+     * Starts [command] unless a live run holds the lock.
+     *
+     * @param releaseSession called when the session is abandoned before it can report that it
+     *   finished, so the owner can drop the count it took when creating the session
+     * @param startSession creates the hidden session; returns the terminal session or null on failure
+     */
     fun start(
         command: BackupCommand,
+        releaseSession: (TerminalSession) -> Unit = {},
         startSession: (ExecutionCommand, BackupSessionClient) -> TerminalSession?,
     ): StartResult
 

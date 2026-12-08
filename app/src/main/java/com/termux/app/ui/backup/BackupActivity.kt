@@ -86,6 +86,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
             startSession = { command, client -> createBackupSession(command, client) },
             async = { block -> workScope.launch { block() } },
             strings = AndroidBackupStrings(resources),
+            releaseSession = { session -> service?.releaseHiddenSession(session) },
         )
 
         setContent {

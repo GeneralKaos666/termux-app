@@ -396,6 +396,7 @@ class BackupViewModelTest {
 
         override fun start(
             command: BackupCommand,
+            releaseSession: (TerminalSession) -> Unit,
             startSession: (ExecutionCommand, BackupSessionClient) -> TerminalSession?,
         ): StartResult {
             startCount++

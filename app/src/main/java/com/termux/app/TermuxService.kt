@@ -112,6 +112,12 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
     @Volatile
     private var hiddenSessionsRunning = 0
 
+    /**
+     * Hidden sessions still counted in [hiddenSessionsRunning]. Guarded by the service monitor, and
+     * a session leaves the set exactly once, so the count can never be released twice or leaked.
+     */
+    private val hiddenSessions = mutableSetOf<TermuxSession>()
+
     private val mServiceNotification = ServiceNotification(this)
 
     override fun onCreate() {
@@ -225,7 +231,17 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
     }
 
     /** Process action to stop service. */
+    @Synchronized
     private fun actionStopService() {
+        // A hidden session is not killed here, so stopping would run onDestroy() and clear TMPDIR
+        // under a script that is still running. Keep the service alive and say why in the log.
+        if (hiddenSessionsRunning > 0) {
+            Logger.logWarn(
+                LOG_TAG,
+                "Ignoring stop request: " + hiddenSessionsRunning + " hidden session(s) still running",
+            )
+            return
+        }
         mWantsToStop = true
         stopFloatController()
         killAllTermuxExecutionCommands()
@@ -608,9 +624,11 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
         val reportedFinished = AtomicBoolean(false)
         val trackingClient = object : TerminalSessionClient by terminalSessionClient {
             override fun onSessionFinished(finishedSession: TerminalSession) {
-                terminalSessionClient.onSessionFinished(finishedSession)
-                if (reportedFinished.compareAndSet(false, true)) {
-                    onHiddenSessionFinished()
+                try {
+                    terminalSessionClient.onSessionFinished(finishedSession)
+                } finally {
+                    // The delegate runs first, so a throw there cannot leave the count stuck.
+                    if (reportedFinished.compareAndSet(false, true)) onHiddenSessionFinished(finishedSession)
                 }
             }
         }
@@ -623,15 +641,40 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
             hiddenSessionsRunning -= 1
             return null
         }
+        // A session that already reported its finish was decremented by the client, so tracking it
+        // would leave an entry that nothing ever removes.
+        if (!reportedFinished.get()) hiddenSessions.add(termuxSession)
         // A hidden session has no TerminalView, so nothing else sizes it and the pty is never
         // created: the shell would never start and its pid would stay 0. Give it a fixed geometry.
         termuxSession.terminalSession.updateSize(BACKUP_SESSION_COLUMNS, BACKUP_SESSION_ROWS, 0, 0)
         return termuxSession
     }
 
-    /** Drops a finished hidden session from the count and refreshes the notification. */
+    /**
+     * Releases the count taken by [createBackupSession] for a session that will never report
+     * [TerminalSessionClient.onSessionFinished], like a shell whose pty never started.
+     */
     @Synchronized
-    private fun onHiddenSessionFinished() {
+    fun releaseHiddenSession(session: TermuxSession) {
+        if (!hiddenSessions.remove(session)) return
+        hiddenSessionsRunning -= 1
+        updateNotification()
+    }
+
+    /** Releases the count for the hidden session that owns [session], if it is still tracked. */
+    @Synchronized
+    fun releaseHiddenSession(session: TerminalSession) {
+        val termuxSession = hiddenSessions.firstOrNull { it.terminalSession == session } ?: return
+        releaseHiddenSession(termuxSession)
+    }
+
+    /**
+     * Drops a hidden session that reported its finish from the count and refreshes the notification.
+     * Removes its tracking entry first, so a later [releaseHiddenSession] cannot decrement again.
+     */
+    @Synchronized
+    private fun onHiddenSessionFinished(finishedSession: TerminalSession) {
+        hiddenSessions.removeAll { it.terminalSession == finishedSession }
         hiddenSessionsRunning -= 1
         updateNotification()
     }

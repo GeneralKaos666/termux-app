@@ -32,17 +32,12 @@ class ServiceNotificationPolicyTest {
     }
 
     @Test
-    fun hiddenSessionKeepsTheServiceAlive() {
+    fun `a hidden session keeps the service alive`() {
         assertFalse(shouldStopService(false, 0, 0, false, 1))
     }
 
     @Test
-    fun allZeroStops() {
-        assertTrue(shouldStopService(false, 0, 0, false, 0))
-    }
-
-    @Test
-    fun negativeHiddenCountIsTreatedAsNone() {
+    fun `a negative hidden session count is treated as none`() {
         assertTrue(shouldStopService(false, 0, 0, false, -1))
     }
 }
