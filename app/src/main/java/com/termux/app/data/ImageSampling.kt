@@ -18,7 +18,9 @@ internal fun calculateInSampleSize(
     targetHeight: Int,
 ): Int {
     val limitWidth = max(targetWidth, 1) * 2
-    val limitHeight = max(targetHeight, 1) * 2
+    // A non-positive height means "bound by width only": a preview that crops the source to a wide
+    // strip must keep the width, because the height it discards is not visible.
+    val limitHeight = if (targetHeight > 0) max(targetHeight, 1) * 2 else Int.MAX_VALUE
     var sampleSize = 1
     while (sourceWidth / sampleSize > limitWidth || sourceHeight / sampleSize > limitHeight) {
         sampleSize *= 2

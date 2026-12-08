@@ -217,7 +217,8 @@ class AppearanceActivity : ComponentActivity() {
         // Bump the revision so the terminal reloads when it next resumes; the reload cannot be a
         // broadcast because the terminal is stopped while this screen is on top (see AppearanceStyling).
         AppearanceStyling.bumpRevision(this)
-        finish()
+        // An edit made while the write ran is still staged and dirty; closing here would discard it.
+        if (!controller.state.isDirty) finish()
     }
 
     /** Persists background and margin values immediately; these are not part of Apply/Discard. */
