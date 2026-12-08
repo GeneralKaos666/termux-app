@@ -29,6 +29,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.termux.R
@@ -129,9 +130,13 @@ class AppearanceActivity : ComponentActivity() {
         controller.state.markBusy(true)
         lifecycleScope.launch {
             try {
-                val staged = withContext(Dispatchers.IO) { controller.applyStaged(removingFont, fontSource, draft) }
-                controller.completeApply(staged)
-                onAppearanceApplied(staged.result)
+                // Cancellation must not land between the write and the revision bump: that would
+                // leave the files updated with no reload signal for the terminal.
+                withContext(NonCancellable) {
+                    val staged = withContext(Dispatchers.IO) { controller.applyStaged(removingFont, fontSource, draft) }
+                    controller.completeApply(staged, expectedDraft = draft)
+                    onAppearanceApplied(staged.result)
+                }
             } finally {
                 controller.state.markBusy(false)
             }

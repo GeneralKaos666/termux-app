@@ -91,6 +91,16 @@ class AppearanceState(
         draft = appearance
     }
 
+    /**
+     * Publishes an appearance written off the main thread. When the user edited the draft while the
+     * write was in flight, the edits are kept: only the applied value is refreshed, so the screen
+     * stays dirty and a second apply writes them.
+     */
+    fun publishApplied(appearance: TerminalAppearance, keepDraft: Boolean) {
+        loaded = appearance
+        if (!keepDraft) draft = appearance
+    }
+
     /** Commits the draft, making it the applied appearance. */
     fun apply() {
         loaded = draft

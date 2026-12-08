@@ -25,6 +25,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -165,10 +166,10 @@ class AppearanceController(
     }
 
     /** The main-thread half of [apply]: publishes [staged] and clears the pending font. */
-    internal fun completeApply(staged: StagedApply) {
+    internal fun completeApply(staged: StagedApply, expectedDraft: TerminalAppearance = state.draft) {
         pendingFontSource = null
         removeInstalledFont = false
-        state.load(staged.appearance)
+        state.publishApplied(staged.appearance, keepDraft = state.draft != expectedDraft)
     }
 
     /** Whether the staged draft removes the installed font; read before [applyStaged] runs on IO. */
@@ -854,18 +855,20 @@ private fun BackgroundModeChip(
 
 @Composable
 private fun BackgroundImagePreview(path: String, decoder: BackgroundPreviewDecoder) {
-    val density = LocalDensity.current
-    // The strip is 120dp tall, so sampling to that many pixels keeps a 32 MiB source small.
-    val targetWidthPx = with(density) { BACKGROUND_PREVIEW_EDGE.toPx() }.toInt().coerceAtLeast(1)
-    val bitmap by produceState<ImageBitmap?>(null, path, targetWidthPx) {
-        value = withContext(Dispatchers.IO) { decoder.decode(path, targetWidthPx) }
-    }
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .height(120.dp)
             .testTag(AppearanceTags.BACKGROUND_PREVIEW),
     ) {
+        val density = LocalDensity.current
+        // The strip is cropped to fill its width, so the width axis must survive sampling too;
+        // otherwise a 32 MiB source is decoded small, then upscaled and visibly soft.
+        val targetWidthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
+        val targetHeightPx = with(density) { BACKGROUND_PREVIEW_EDGE.toPx() }.toInt().coerceAtLeast(1)
+        val bitmap by produceState<ImageBitmap?>(null, path, targetWidthPx, targetHeightPx) {
+            value = withContext(Dispatchers.IO) { decoder.decode(path, targetWidthPx, targetHeightPx) }
+        }
         bitmap?.let { loaded ->
             Image(
                 bitmap = loaded,
@@ -1024,15 +1027,15 @@ private fun cursorStyleLabel(style: CursorStyle): Int = when (style) {
  * hands to the decoder; production uses [DefaultBackgroundPreviewDecoder].
  */
 internal fun interface BackgroundPreviewDecoder {
-    fun decode(path: String, targetWidthPx: Int): ImageBitmap?
+    fun decode(path: String, targetWidthPx: Int, targetHeightPx: Int): ImageBitmap?
 }
 
 /** Samples the picture down to the preview size before allocating it, from an IO thread. */
-internal val DefaultBackgroundPreviewDecoder = BackgroundPreviewDecoder { path, targetWidthPx ->
-    decodeSampledBitmap(path, targetWidthPx, targetWidthPx)?.asImageBitmap()
+internal val DefaultBackgroundPreviewDecoder = BackgroundPreviewDecoder { path, targetWidthPx, targetHeightPx ->
+    decodeSampledBitmap(path, targetWidthPx, targetHeightPx)?.asImageBitmap()
 }
 
-/** Height of the background strip; also caps the decode, since the image is cropped to fill it. */
+/** Height of the background strip; the width comes from the layout constraints. */
 private val BACKGROUND_PREVIEW_EDGE = 120.dp
 
 private const val DEFAULT_BLINK_RATE = 500
