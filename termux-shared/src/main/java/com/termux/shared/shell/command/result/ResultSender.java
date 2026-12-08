@@ -187,6 +187,20 @@ public class ResultSender {
         // only done if resultDirectoryPath is under resultDirectoryAllowedParentPath.
         // We try to set execute permissions, but ignore if they are missing, since only read and write
         // permissions are required for working directories.
+
+        // Validate the result file basename before touching the filesystem, so a rejected basename
+        // never causes the result directory to be created.
+        if (resultConfig.resultSingleFile) {
+            // If resultFileBasename is null, empty, is a dot segment or contains forward slashes "/"
+            if (DataUtils.isNullOrEmpty(resultConfig.resultFileBasename) ||
+                    ".".equals(resultConfig.resultFileBasename) ||
+                    "..".equals(resultConfig.resultFileBasename) ||
+                    resultConfig.resultFileBasename.contains("/")) {
+                error = ResultSenderErrno.ERROR_RESULT_FILE_BASENAME_NULL_OR_INVALID.getError(resultConfig.resultFileBasename);
+                return error;
+            }
+        }
+
         error = FileUtils.validateDirectoryFileExistenceAndPermissions("result", resultConfig.resultDirectoryPath,
             resultConfig.resultDirectoryAllowedParentPath, true,
             FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS, true, true,
@@ -197,15 +211,6 @@ public class ResultSender {
         }
 
         if (resultConfig.resultSingleFile) {
-            // If resultFileBasename is null, empty, is a dot segment or contains forward slashes "/"
-            if (DataUtils.isNullOrEmpty(resultConfig.resultFileBasename) ||
-                    ".".equals(resultConfig.resultFileBasename) ||
-                    "..".equals(resultConfig.resultFileBasename) ||
-                    resultConfig.resultFileBasename.contains("/")) {
-                error = ResultSenderErrno.ERROR_RESULT_FILE_BASENAME_NULL_OR_INVALID.getError(resultConfig.resultFileBasename);
-                return error;
-            }
-
             String error_or_output;
 
             if (resultData.isStateFailed()) {

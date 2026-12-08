@@ -453,8 +453,16 @@ public class Logger {
     public static void setDefaultLogTag(@NonNull String defaultLogTag) {
         if (defaultLogTag.length() >= 23) {
             String truncatedDefaultLogTag = defaultLogTag.substring(0, 22);
-            logWarn("The default log tag \"" + defaultLogTag + "\" has been truncated to \"" + truncatedDefaultLogTag + "\" because it is longer than the maximum allowed 22 characters.");
+            // A truncated tag that collapses onto the tag currently in use would make logs from two
+            // different callers indistinguishable, so reject it instead of assigning it. A public
+            // library API must not throw here.
+            if (truncatedDefaultLogTag.equals(DEFAULT_LOG_TAG) && !defaultLogTag.equals(DEFAULT_LOG_TAG)) {
+                logError("The default log tag \"" + defaultLogTag + "\" has been truncated to \"" + truncatedDefaultLogTag + "\", which already is the current default log tag \"" + DEFAULT_LOG_TAG + "\". The default log tag will not be changed.");
+                return;
+            }
+            // Assign before logging so the warning is emitted under the new tag.
             DEFAULT_LOG_TAG = truncatedDefaultLogTag;
+            logWarn("The default log tag \"" + defaultLogTag + "\" is longer than the 23 characters Android allows and has been truncated to \"" + truncatedDefaultLogTag + "\" (22 characters, for headroom).");
         } else {
             DEFAULT_LOG_TAG = defaultLogTag;
         }
