@@ -20,6 +20,7 @@ import com.termux.app.data.appearance.TermuxDisplayPreferences
 import com.termux.app.data.ui.AndroidUiPreferences
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -64,7 +65,9 @@ class AppearanceActivity : ComponentActivity() {
 
         Thread({
             val path = runCatching {
-                contentResolver.openInputStream(uri)?.use(backgroundImageStore::copyFrom)
+                contentResolver.openInputStream(uri)?.use { input ->
+                    backgroundImageStore.copyFrom(input, ::isDecodableImage)
+                }
             }.getOrNull()
             runOnUiThread {
                 if (path == null) {
@@ -194,6 +197,13 @@ class AppearanceActivity : ComponentActivity() {
             val present = display.getImagePath()?.let(display::imageExists) == true
             runOnUiThread { controller.state.setImagePresent(present) }
         }, "background-image-check").start()
+    }
+
+    /** A file the bitmap decoder cannot read must not become the terminal background. */
+    private fun isDecodableImage(file: File): Boolean {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, options)
+        return options.outWidth > 0 && options.outHeight > 0
     }
 
     /** Deletes the stored picture and falls back to the solid background. */

@@ -14,7 +14,7 @@ class BackgroundImageStore(
 ) {
 
     /** Copies [input] into the background file, returning its path or `null` when the copy failed. */
-    fun copyFrom(input: InputStream?): String? {
+    fun copyFrom(input: InputStream?, isValid: (File) -> Boolean = { true }): String? {
         if (input == null) return null
         if (!directory.exists() && !directory.mkdirs()) return null
         val target = File(directory, fileName)
@@ -35,9 +35,8 @@ class BackgroundImageStore(
                     output.write(buffer, 0, read)
                 }
             }
-            if (temporary.renameTo(target)) target.absolutePath else null
+            if (isValid(temporary) && temporary.renameTo(target)) target.absolutePath else null
         } catch (t: Throwable) {
-            temporary.delete()
             null
         } finally {
             temporary.delete()

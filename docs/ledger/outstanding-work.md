@@ -768,7 +768,7 @@ accepted these gaps:
   opens `AppearanceActivity`. Background, margin, link action sheet and interface transparency are
   Compose controls over the unchanged keys, and snippets has its own hub row. Spec
   `docs/specs/2026-12-07-compose-display-settings-design.md`, plan
-  `docs/plans/2026-12-07-compose-display-settings.md`; device check D-52 is open.
+  `docs/plans/2026-12-07-compose-display-settings.md`; device check D-52 passed 2026-12-08 on NX769J / API 36.
 - `[deferred]` two settings stacks remain: the XML `PreferenceFragment` screens under
   `app/src/main/java/com/termux/app/fragments/settings/` (Keyboard, Advanced/Debugging and the
   plugin screens) and the Compose appearance screen under `ui/appearance/`. Consolidation of the

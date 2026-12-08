@@ -59,6 +59,15 @@ class BackgroundImageStoreTest {
     }
 
     @Test
+    fun `an undecodable picture is refused and keeps the previous one`() {
+        val store = store()
+        store.copyFrom(ByteArrayInputStream("old".toByteArray()))
+
+        assertNull(store.copyFrom(ByteArrayInputStream("not an image".toByteArray())) { false })
+        assertArrayEquals("old".toByteArray(), File(temp.root, "terminal_background.jpg").readBytes())
+    }
+
+    @Test
     fun `removing the picture deletes the file`() {
         val path = store().copyFrom(ByteArrayInputStream("image".toByteArray()))!!
 
