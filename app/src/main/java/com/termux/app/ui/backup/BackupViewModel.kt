@@ -152,7 +152,11 @@ class BackupViewModel(
 
     /** Publishes a progress snapshot, called from the activity's collector. */
     fun onProgress(progress: BackupProgress) {
-        mutableState.update { it.copy(run = progress) }
+        val terminal = when (progress.state) {
+            is BackupRunState.Finished, BackupRunState.Interrupted -> true
+            else -> false
+        }
+        mutableState.update { it.copy(run = progress, busy = if (terminal) false else it.busy) }
     }
 
     private fun runCommand(command: BackupCommand) = async {

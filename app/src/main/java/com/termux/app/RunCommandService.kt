@@ -54,7 +54,7 @@ open class RunCommandService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Logger.logDebug(LOG_TAG, "onStartCommand")
 
-        if (intent == null) return START_NOT_STICKY
+        if (intent == null) return finish(startId)
 
         // Run again in case service is already started and onCreate() is not called
         runStartForeground()
@@ -284,8 +284,8 @@ open class RunCommandService : Service() {
     }
 
     private fun finish(startId: Int): Int {
-        runStopForeground()
-        requestStopSelf(startId)
+        val stopped = requestStopSelf(startId)
+        if (stopped) runStopForeground() else runStartForeground()
         return START_NOT_STICKY
     }
 
