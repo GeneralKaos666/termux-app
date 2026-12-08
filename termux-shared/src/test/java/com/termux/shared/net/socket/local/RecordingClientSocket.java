@@ -17,6 +17,10 @@ public class RecordingClientSocket extends LocalClientSocket {
     @NonNull
     public final List<String> sent = new ArrayList<>();
 
+    /** The payload that {@link #readDataOnInputStream} appends instead of reading the socket. */
+    @NonNull
+    public String input = "";
+
     public RecordingClientSocket(@NonNull LocalSocketManager localSocketManager, int fd) {
         this(localSocketManager, fd, new PeerCred());
     }
@@ -29,6 +33,12 @@ public class RecordingClientSocket extends LocalClientSocket {
     @Override
     public Error sendDataToOutputStream(@NonNull String data, boolean closeStreamOnFinish) {
         sent.add(data);
+        return null;
+    }
+
+    @Override
+    public Error readDataOnInputStream(@NonNull StringBuilder data, boolean closeStreamOnFinish) {
+        data.append(input);
         return null;
     }
 

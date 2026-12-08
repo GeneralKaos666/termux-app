@@ -1,6 +1,7 @@
 package com.termux.shared.net.socket.local;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.errors.Error;
@@ -253,18 +254,27 @@ public class LocalClientSocket implements Closeable {
     }
 
     /**
-     * The fd that was last passed to {@link LocalSocketManager#available} through
-     * {@link #availableForTest}. Only meant to be read by tests, never by production code.
+     * Whether {@link #availableImpl} records the fd it was called with in {@link #sLastAvailableFd}.
+     * Only {@code LocalClientSocketFdTest} sets this to {@code true}, production code never does.
      */
-    static int sLastAvailableFd = Integer.MIN_VALUE;
+    static volatile boolean sRecordAvailableFd = false;
 
     /**
-     * Test-only indirection for {@link LocalSocketManager#available} that records the fd it was
-     * called with in {@link #sLastAvailableFd}. Production code must always call this instead of
-     * {@link LocalSocketManager#available} directly so that tests can verify which fd is used.
+     * The fd that was last passed to {@link LocalSocketManager#available} while
+     * {@link #sRecordAvailableFd} was {@code true}. Only {@code LocalClientSocketFdTest} reads it,
+     * production code never reads it.
      */
-    static JniResult availableForTest(@NonNull String title, int fd) {
-        sLastAvailableFd = fd;
+    static volatile int sLastAvailableFd = Integer.MIN_VALUE;
+
+    /**
+     * Wrapper for {@link LocalSocketManager#available} that records the fd it was called with in
+     * {@link #sLastAvailableFd} when {@link #sRecordAvailableFd} is {@code true}.
+     */
+    @Nullable
+    private static JniResult availableImpl(@NonNull String title, int fd) {
+        if (sRecordAvailableFd) {
+            sLastAvailableFd = fd;
+        }
         return LocalSocketManager.available(title, fd);
     }
 
@@ -290,7 +300,7 @@ public class LocalClientSocket implements Closeable {
             return null;
         }
 
-        JniResult result = availableForTest(mLocalSocketRunConfig.getLogTitle() + " (client)", mFD);
+        JniResult result = availableImpl(mLocalSocketRunConfig.getLogTitle() + " (client)", mFD);
         if (result == null || result.retval != 0) {
             return LocalSocketErrno.ERRNO_CHECK_AVAILABLE_DATA_ON_CLIENT_SOCKET_FAILED.getError(
                 mLocalSocketRunConfig.getTitle(), JniResult.getErrorString(result));

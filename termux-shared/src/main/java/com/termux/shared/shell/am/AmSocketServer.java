@@ -37,7 +37,8 @@ import java.util.List;
  *
  * The client must send the am command as a string without the initial "am" arg on its output stream
  * and then wait for the result on its input stream. The result of the execution or error is sent
- * back in the format `exit_code\0stdout\0stderr\0` where `\0` represents a null character.
+ * back in the format `exit_code\0stdout\0stderr` where `\0` represents a null character and no
+ * trailing null character is sent after the stderr value.
  * Check termux/termux-am-socket for implementation of a native c client.
  *
  * Usage:
@@ -109,12 +110,35 @@ public class AmSocketServer {
         Logger.logDebug(LOG_TAG, "am command received from peer " + clientSocket.getPeerCred().getMinimalString() +
             "\n" + ExecutionCommand.getArgumentsLogString("am command", amCommandArray));
 
+        // Run am command and send its result to the client
+        dispatchAmCommand(localSocketManager.getContext(), localSocketManager, clientSocket, amCommandArray);
+    }
+
+    /** Test seam: runs the am command; production always uses {@link #runAmCommand}. */
+    interface AmCommandRunner {
+        Error run(Context context, String[] amCommandArray, StringBuilder stdout, StringBuilder stderr,
+                  boolean checkDisplayOverAppsPermission);
+    }
+
+    /** The {@link AmCommandRunner} used by {@link #dispatchAmCommand}. Tests may replace it. */
+    static volatile AmCommandRunner sAmCommandRunner = AmSocketServer::runAmCommand;
+
+    /**
+     * Runs the am command through {@link #sAmCommandRunner} and sends its result to the client
+     * exactly once.
+     *
+     * @param context The {@link Context} to run the am command with.
+     * @param localSocketManager The {@link LocalSocketManager} instance for the local socket.
+     * @param clientSocket The {@link LocalClientSocket} to which the result is to be sent.
+     * @param amCommandArray The am command array.
+     */
+    static void dispatchAmCommand(@NonNull Context context, @NonNull LocalSocketManager localSocketManager,
+                                  @NonNull LocalClientSocket clientSocket, @NonNull String[] amCommandArray) {
         AmSocketServerRunConfig amSocketServerRunConfig = (AmSocketServerRunConfig) localSocketManager.getLocalSocketRunConfig();
 
-        // Run am command and send its result to the client
         StringBuilder stdout = new StringBuilder();
         StringBuilder stderr = new StringBuilder();
-        error = runAmCommand(localSocketManager.getContext(), amCommandArray, stdout, stderr,
+        Error error = sAmCommandRunner.run(context, amCommandArray, stdout, stderr,
             amSocketServerRunConfig.shouldCheckDisplayOverAppsPermission());
         sendOneResult(localSocketManager, clientSocket, error, stdout.toString(), stderr.toString());
     }
