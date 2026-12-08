@@ -40,7 +40,8 @@ public class ResultConfig {
      * (err, error, stdout, stderr, exit_code) in {@link #resultDirectoryPath}. */
     public boolean resultSingleFile;
     /** Defines the basename of the result file that should be created in {@link #resultDirectoryPath}
-     * if {@link #resultSingleFile} is {@code true}. */
+     * if {@link #resultSingleFile} is {@code true}. It must not be {@code null}, empty, a dot segment
+     * ({@code "."} or {@code ".."}) or contain forward slashes ({@code "/"}). */
     public String resultFileBasename;
     /** Defines the output {@link Formatter} format of the {@link #resultFileBasename} result file. */
     public String resultFileOutputFormat;
