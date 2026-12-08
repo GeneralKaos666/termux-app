@@ -670,11 +670,13 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
 
     /**
      * Drops a hidden session that reported its finish from the count and refreshes the notification.
-     * Removes its tracking entry first, so a later [releaseHiddenSession] cannot decrement again.
+     * Removes its tracking entry first, so a later [releaseHiddenSession] cannot decrement again, and
+     * the first remover wins: a finish for a session that is no longer tracked is ignored.
      */
     @Synchronized
     private fun onHiddenSessionFinished(finishedSession: TerminalSession) {
-        hiddenSessions.removeAll { it.terminalSession == finishedSession }
+        val removed = hiddenSessions.removeAll { it.terminalSession == finishedSession }
+        if (!removed) return
         hiddenSessionsRunning -= 1
         updateNotification()
     }
