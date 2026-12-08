@@ -1277,3 +1277,32 @@ scheduled after them; when the code work above settles, run that file end to end
 work; the maintainer reported the rest (D-1's legacy path, D-5, D-10, D-13 remainder, D-14, D-15,
 D-18, D-21, D-22, D-23, D-34) complete and they are recorded as maintainer verdicts, not
 machine-measured.
+
+### 5.4b Review remediation — deferred items — `[deferred]`
+
+The 2026-12-08 whole-repo review shipped most of its findings on
+`fix/repo-review-remediation`. These were ruled out of that batch and need their own cycle:
+
+- **`FileUtils` split (2113 lines)** — extract `FilePermissions`, `FileContentIO`, `FileDelete` and
+  `FileCopyMove`, re-exported from `FileUtils`. The behaviour fixes from the review (symlink-cycle
+  copy, payload logging, `java.nio.file` removal) also wait on it.
+- **`TermuxActivity` split (1679 lines)** — four extractions: sessions-bar presenter (also moves the
+  `/proc` label reads off the frame path), terminal background controller, chrome/extra-keys
+  controller, first-run flow. The `TermuxActivityTest` gap closes with the presenter.
+- **`AppearanceScreen` split (963 lines)** and **`BackupScreen` split (664 lines)** — section/dialog
+  extraction; the appearance draft already survives recreation, so this is readability only.
+- **`android.net.LocalSocket` migration** for `termux-shared` sockets — retires four review findings
+  and replaces the hand-rolled JNI fd state machine.
+- **Local socket `shutdown(fd, SHUT_RDWR)`** and the `SocketOps` seam with loop-level tests — needs a
+  new JNI export and a device run; the accept-loop cap and the interrupt path are the shipped
+  mitigation today.
+- **`ExecutionCommand` field encapsulation** — private fields plus getters is a source break for the
+  companion apps, so it needs a major-version note.
+- **Device checks** — `D-53` (pty error paths), `D-54` (socket accept/stop) and the emoji/cluster
+  rendering rows are recorded in `manual-checks.md` and are not yet run.
+
+Known environment limits, not code defects: `:app:assembleDebug` and
+`:terminal-emulator:externalNativeBuildDebug` fail on this aarch64 host with
+`ERROR: Unknown host CPU architecture: aarch64` (NDK 30 host detection), so the native and APK gates
+were verified by a direct `clang --target=aarch64-linux-android28 -fsyntax-only -Wall -Wextra -Werror`
+compile of `termux.c` against the NDK sysroot instead.
