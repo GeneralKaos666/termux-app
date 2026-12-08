@@ -197,8 +197,10 @@ public class ResultSender {
         }
 
         if (resultConfig.resultSingleFile) {
-            // If resultFileBasename is null, empty or contains forward slashes "/"
+            // If resultFileBasename is null, empty, is a dot segment or contains forward slashes "/"
             if (DataUtils.isNullOrEmpty(resultConfig.resultFileBasename) ||
+                    ".".equals(resultConfig.resultFileBasename) ||
+                    "..".equals(resultConfig.resultFileBasename) ||
                     resultConfig.resultFileBasename.contains("/")) {
                 error = ResultSenderErrno.ERROR_RESULT_FILE_BASENAME_NULL_OR_INVALID.getError(resultConfig.resultFileBasename);
                 return error;
