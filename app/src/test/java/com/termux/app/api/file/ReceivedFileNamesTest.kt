@@ -5,9 +5,37 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class ReceivedFileNamesTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    @Test
+    fun `a duplicate received name is suffixed before the extension`() {
+        val dir = temp.newFolder("downloads")
+        File(dir, "notes.txt").createNewFile()
+
+        assertEquals(File(dir, "notes-1.txt"), uniqueReceivedFile(dir, "notes.txt"))
+        File(dir, "notes-1.txt").createNewFile()
+        assertEquals(File(dir, "notes-2.txt"), uniqueReceivedFile(dir, "notes.txt"))
+    }
+
+    @Test
+    fun `a unique received name is kept unchanged`() {
+        val dir = temp.newFolder("downloads")
+        assertEquals(File(dir, "notes.txt"), uniqueReceivedFile(dir, "notes.txt"))
+    }
+
+    @Test
+    fun `a hidden name is suffixed at the end`() {
+        val dir = temp.newFolder("downloads")
+        File(dir, ".bashrc").createNewFile()
+        assertEquals(File(dir, ".bashrc-1"), uniqueReceivedFile(dir, ".bashrc"))
+    }
 
     @Test
     fun `plain names are kept`() {

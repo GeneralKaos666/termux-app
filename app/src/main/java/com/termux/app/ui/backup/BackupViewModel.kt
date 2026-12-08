@@ -41,9 +41,6 @@ class BackupViewModel(
     private val mutableState = MutableStateFlow(BackupUiState())
     val state: StateFlow<BackupUiState> = mutableState.asStateFlow()
 
-    private var lastCommand: BackupCommand? = null
-    private var lastTranscript: String? = null
-
     /**
      * Commands whose `start`/`awaitResult` follow-up work has not returned yet. Counted because the
      * poller publishes a terminal snapshot before the run's own reloads finish, so `busy` may only
@@ -117,12 +114,6 @@ class BackupViewModel(
     /** Closes whichever confirmation dialog is open. */
     fun onDismissDialog() {
         mutableState.update { it.copy(restoreDialog = null, confirmDelete = null) }
-    }
-
-    /** Records the result of the run that just ended. */
-    fun onRunFinished(exitCode: Int) {
-        val command = lastCommand ?: return
-        finish(command, Outcome(lastTranscript, exitCode))
     }
 
     /** Clears the restart prompt once the user acted on it. */
@@ -249,11 +240,9 @@ class BackupViewModel(
      * failures on the screen instead of throwing.
      */
     private suspend fun execute(command: BackupCommand): Outcome {
-        lastCommand = command
         return when (val result = runner.start(command, releaseSession, startSession)) {
             StartResult.Started -> {
                 val transcript = runner.awaitResult()
-                lastTranscript = transcript
                 // A cancel already published `Cancelled`; re-reading the progress file would
                 // resurrect the killed run and overwrite that result with its exit code.
                 val cancelled = state.value.result is RunResult.Cancelled

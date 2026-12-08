@@ -16,24 +16,20 @@ import com.termux.app.domain.sessions.StarterCommand
 class SessionsState {
     var sessions: List<SessionItem> by mutableStateOf(emptyList())
 
-    /**
-     * Stable ids of sessions that produced output while they were not active. Kept beside
-     * [sessions] so an output callback can update one badge without rebuilding every tab.
-     */
-    var unseen: Set<Int> by mutableStateOf(emptySet())
-
     /** Start-here chips for the empty bar; empty once a session exists or before bootstrap. */
     var starterCommands: List<StarterCommand> by mutableStateOf(emptyList())
 
-    /** Marks [id] as having unseen output; the caller skips the call when the mark exists. */
+    /**
+     * Marks [id] as having unseen output on its [SessionItem]; the caller skips the call when the
+     * flag is already set. The item is the single source of the flag.
+     */
     fun markUnseen(id: Int) {
-        if (id in unseen) return
-        unseen = unseen + id
+        if (sessions.none { it.id == id && !it.unseenOutput }) return
+        sessions = sessions.map { if (it.id == id) it.copy(unseenOutput = true) else it }
     }
 
-    /** Clears the mark once the user selects the tab. */
+    /** Clears the flag on [id] once the user selects the tab. */
     fun markSelected(id: Int) {
-        if (id !in unseen) return
-        unseen = unseen - id
+        sessions = sessions.map { if (it.id == id) it.copy(unseenOutput = false) else it }
     }
 }

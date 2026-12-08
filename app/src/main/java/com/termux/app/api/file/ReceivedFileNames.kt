@@ -22,3 +22,22 @@ internal fun isDirectChildOf(directory: File, candidate: File): Boolean =
     } catch (e: IOException) {
         false
     }
+
+/**
+ * Returns [name] inside [directory], suffixed `-1`, `-2`, … before the extension while a file of
+ * that name already exists, so a received share never overwrites an earlier one.
+ */
+internal fun uniqueReceivedFile(directory: File, name: String): File {
+    val candidate = File(directory, name)
+    if (!candidate.exists()) return candidate
+
+    val dot = name.lastIndexOf('.')
+    val base = if (dot > 0) name.substring(0, dot) else name
+    val extension = if (dot > 0) name.substring(dot) else ""
+    var index = 1
+    while (true) {
+        val unique = File(directory, "$base-$index$extension")
+        if (!unique.exists()) return unique
+        index++
+    }
+}

@@ -51,7 +51,7 @@ internal fun ShellSessionsBar(
             onStarterCommand = callbacks::onStarterCommand,
             onOpenPalette = callbacks::onOpenPalette,
             backgroundAlpha = chromeAlpha,
-            unseen = sessionsState.unseen,
+            unseen = sessionsState.sessions.filter { it.unseenOutput }.map { it.id }.toSet(),
             starterCommands = sessionsState.starterCommands,
             bellFlash = bellFlash,
         )
