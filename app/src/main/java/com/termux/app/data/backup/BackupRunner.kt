@@ -70,6 +70,9 @@ class BackupRunner(
     private var client: BackupSessionClient? = null
     private var pollJob: Job? = null
 
+    @Volatile
+    private var closed = false
+
     /** Clears a lock whose pid is dead or whose contents cannot be parsed. */
     override fun sweepStaleLock() {
         val lock = readLock() ?: run {
@@ -191,6 +194,7 @@ class BackupRunner(
      * away does not pin an IO thread for the whole timeout.
      */
     override suspend fun awaitResult(timeoutMs: Long): String? {
+        if (closed) return null
         val active = client ?: return null
         withTimeoutOrNull(timeoutMs) { active.finished.await() }
         return active.transcript
@@ -198,6 +202,7 @@ class BackupRunner(
 
     /** Stops the poll loop so a screen that goes away leaves no coroutine behind. */
     fun close() {
+        closed = true
         pollJob?.cancel()
         pollJob = null
     }

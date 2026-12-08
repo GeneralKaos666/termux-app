@@ -289,6 +289,27 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `a finished run clears the busy flag on a re-attached screen`() {
+        val running = BackupProgress(
+            BackupRunState.Running("backup", BackupPhase.ARCHIVING_HOME, "2026-01-01T00:00:00Z"),
+            listOf(BackupPhase.ARCHIVING_HOME),
+            "2026-01-01T00:00:00Z",
+        )
+        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson), attachState = running)
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+
+        viewModel.open()
+        assertTrue(viewModel.state.value.busy)
+
+        viewModel.onProgress(
+            BackupProgress(BackupRunState.Finished("backup", 0, true), listOf(BackupPhase.ARCHIVING_HOME), null),
+        )
+
+        assertFalse(viewModel.state.value.busy)
+        assertEquals(BackupRunState.Finished("backup", 0, true), viewModel.state.value.run?.state)
+    }
+
+    @Test
     fun `open reports a run whose process is gone as interrupted`() {
         val interrupted = BackupProgress(BackupRunState.Interrupted, emptyList(), "2026-01-01T00:00:00Z")
         val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson), attachState = interrupted)
