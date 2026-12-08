@@ -1105,6 +1105,17 @@ blanket `invalidate()`, so a palette-only change still repaints but a no-op colo
 re-applying the same 256-colour palette every prompt) does not. The counter behaviour is unit-tested
 in `TerminalColorsTest`.
 
+### 5.4a Engine colour-reset API — `[needs spec]`
+
+`TerminalEmulator.reloadColorScheme()` has no engine entry point to clear dynamic colours: the
+1.2.0 facade exposes `TerminalScreenState.dynamicPaletteOverrides` / `dynamicForegroundRgb` /
+`dynamicBackgroundRgb` / `dynamicCursorRgb` as read-only getters and nothing to reset them. The
+current implementation therefore feeds OSC 104/110/111/112 into the engine's parser. That is
+correct while the parser is idle (the facade writes synchronously), but a shell mid-escape-sequence
+could absorb the injected bytes and lose the reset. Options: ask the engine for an explicit
+reset-colours call, or keep a parser-state guard before injecting. Behaviour today is pinned by
+`ColorParityTest.reloadColorSchemeDropsEngineOverrides`; the CLI/mid-sequence case is not covered.
+
 ### 5.5 termux-backup phase 2 (in-app UI) — `[done 2026-11-17]`
 
 Phase 1 shipped the environment backup/restore tool as a script only (`scripts/termux-backup`, spec
