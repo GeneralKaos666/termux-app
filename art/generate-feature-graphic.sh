@@ -1,5 +1,6 @@
 #!/bin/bash
+set -eu
 
-echo "Generating feature graphics to ~/termux-icons/termux-feature-graphic.png..."
-mkdir -p ~/termux-icons/
-rsvg-convert feature-graphic.svg > ~/termux-icons/feature-graphic.png
+echo "Generating feature graphics to $HOME/termux-icons/termux-feature-graphic.png..."
+mkdir -p "$HOME/termux-icons/"
+rsvg-convert feature-graphic.svg > "$HOME/termux-icons/feature-graphic.png"
