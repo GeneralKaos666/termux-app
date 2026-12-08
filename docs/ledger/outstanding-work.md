@@ -613,16 +613,16 @@ accepted these gaps:
   integration.md`) still has to be run on the test device: launch, colors, cursor style, keyboard
   resize, scrollback and selection.
 
-Deleted the unused `com.termux.terminal.kitty` package (838 production lines across 7 files and
-163 test lines across 5 files, 33 test methods). The classes were `public` and shipped in the
+Deleted the unused `com.termux.terminal.kitty` package (637 production lines across 7 files and
+367 test lines across 5 files, 34 test methods). The classes were `public` and shipped in the
 `v2.6.x` AAR/source jar, so their removal is a source and binary break for anyone who imported
 them; no `com.termux.terminal` public signature ever referenced them (the only callers were the
 package-private `KittyGraphicsHandler` and `TerminalEmulator.setKittyGraphicsImageDecoder`, both
-removed with the engine migration), so `:terminal-view`, `:app` and the companion apps still
-compile. Kitty parsing, chunk reassembly and frame decoding are owned by
-`io.github.johnan:terminal-core-android:1.2.0` and its test suite, which is why the local tests
-were removed rather than replaced. Confirm the release path sets `VERSION` past the `0.118.0`
-fallback in `terminal-emulator/build.gradle` before publishing this AAR.
+removed with the engine migration), so the in-repo consumers (`:terminal-emulator`,
+`:terminal-view`, `:app`) still compile. Kitty parsing, chunk reassembly and frame decoding are
+owned by `io.github.johnan:terminal-core-android:1.2.0` and its test suite, which is why the
+local tests were removed rather than replaced. Confirm the release path sets `VERSION` past
+the `0.118.0` fallback in `terminal-emulator/build.gradle` before publishing this AAR.
 
 ## 3. Code and test gaps
 
