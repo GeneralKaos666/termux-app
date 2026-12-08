@@ -343,7 +343,8 @@ public class FileUtils {
      * @param label The optional label for the regular file. This can optionally be {@code null}.
      * @param filePath The {@code path} for file to validate. Symlinks will not be followed.
      * @param parentDirPath The optional {@code parent directory path} to restrict operations to.
-     *                      This can optionally be {@code null}. It is not canonicalized and only normalized.
+     *                      This can optionally be {@code null}. It is canonicalized before the
+     *                      containment check, and an unresolvable path is treated as not containing.
      * @param permissionsToCheck The 3 character string that contains the "r", "w", "x" or "-" in-order.
      * @param setPermissions The {@code boolean} that decides if permissions are to be
      *                              automatically set defined by {@code permissionsToCheck}.
@@ -419,7 +420,8 @@ public class FileUtils {
      * @param label The optional label for the directory file. This can optionally be {@code null}.
      * @param filePath The {@code path} for file to validate or create. Symlinks will not be followed.
      * @param parentDirPath The optional {@code parent directory path} to restrict operations to.
-     *                      This can optionally be {@code null}. It is not canonicalized and only normalized.
+     *                      This can optionally be {@code null}. It is canonicalized before the
+     *                      containment check, and an unresolvable path is treated as not containing.
      * @param createDirectoryIfMissing The {@code boolean} that decides if directory file
      *                                 should be created if its missing.
      * @param permissionsToCheck The 3 character string that contains the "r", "w", "x" or "-" in-order.
