@@ -28,4 +28,54 @@ class ResizeAnchoringTest {
         countPrompts(24, 10)
         countPrompts(30, 12)
     }
+
+    /**
+     * The screen is full and the transcript already holds rows. Shrinking must re-anchor on the
+     * bottom rows, so the prompt marker survives and only the top rows move into the transcript.
+     * If the re-anchor silently no-ops, JohNan's top-anchored resize keeps the top rows instead and
+     * the marker is lost.
+     */
+    @Test
+    fun shrinkKeepsTheScrollbackMarkerAboveTheAnchor() {
+        val emu = overflowedEmulator()
+        assertEquals("MARK $", rowText(emu, 5))
+        assertEquals(7, emu.screen.activeTranscriptRows)
+
+        emu.resize(COLUMNS, 4, 10, 20)
+
+        assertEquals("the two dropped rows join the transcript", 9, emu.screen.activeTranscriptRows)
+        assertEquals("history 10", rowText(emu, 0))
+        assertEquals("the prompt marker stays visible", "MARK $", rowText(emu, 3))
+        assertEquals("the cursor follows the re-anchored rows", 3, emu.cursorRow)
+        assertEquals(6, emu.cursorCol)
+    }
+
+    /** Growing back must reveal the transcript rows the shrink hid, marker included. */
+    @Test
+    fun growRevealsTheTranscriptRowsInOrder() {
+        val emu = overflowedEmulator()
+        emu.resize(COLUMNS, 4, 10, 20)
+
+        emu.resize(COLUMNS, 6, 10, 20)
+
+        assertEquals("the transcript gives the rows back", 7, emu.screen.activeTranscriptRows)
+        assertEquals("history 8", rowText(emu, 0))
+        assertEquals("MARK $", rowText(emu, 5))
+        assertEquals("the cursor returns to the marker line", 5, emu.cursorRow)
+    }
+
+    private fun overflowedEmulator(): TerminalEmulator {
+        val emu = TerminalEmulator(FakeTerminalOutput(), COLUMNS, 6, 10, 20, 100, null)
+        val content = (1..12).joinToString("\r\n") { "history $it" } + "\r\nMARK $"
+        val bytes = content.toByteArray()
+        emu.append(bytes, bytes.size)
+        return emu
+    }
+
+    private fun rowText(emu: TerminalEmulator, row: Int): String =
+        String(emu.screen.snapshotRow(row).text).trim()
+
+    private companion object {
+        const val COLUMNS = 20
+    }
 }

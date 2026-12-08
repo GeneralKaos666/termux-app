@@ -5,6 +5,7 @@ import com.johnan.terminal.core.MouseTrackingMode
 import com.johnan.terminal.core.TerminalConfig
 import com.johnan.terminal.core.TerminalScreenState
 import com.johnan.terminal.core.TerminalEmulator as JohNanEmulator
+import java.lang.reflect.Field
 
 /**
  * Compatibility facade over JohNan's terminal engine. Preserves the public API that
@@ -80,6 +81,56 @@ class TerminalEmulator(
             )
         }
         supported
+    }
+
+    @Volatile
+    private var reflectionFailureLogged = false
+
+    /**
+     * Terminal-core 1.2.x keeps its row storage and transcript in fields it does not expose.
+     * Resolve them once per screen class: repeated reflection on every IME animation frame is
+     * measurable, and a package rename should not retry (and fail) on every resize.
+     */
+    private class ScreenBufferFields(
+        val buffer: Field,
+        val scrollback: Field,
+        val maxScrollback: Field?,
+        val scrollbackVersion: Field?,
+    ) {
+        companion object {
+            @Volatile
+            private var cached: Pair<Class<*>, ScreenBufferFields>? = null
+
+            fun forScreenClass(screenClass: Class<*>): ScreenBufferFields {
+                cached?.let { (cachedClass, fields) ->
+                    if (cachedClass === screenClass) return fields
+                }
+                return resolve(screenClass).also { cached = screenClass to it }
+            }
+
+            private fun resolve(screenClass: Class<*>): ScreenBufferFields = ScreenBufferFields(
+                buffer = screenClass.fieldOrNull("buffer")
+                    ?: throw NoSuchFieldException("ScreenBuffer.buffer"),
+                scrollback = screenClass.fieldOrNull("scrollback")
+                    ?: throw NoSuchFieldException("ScreenBuffer.scrollback"),
+                maxScrollback = screenClass.fieldOrNull("maxScrollback"),
+                scrollbackVersion = screenClass.fieldOrNull("scrollbackVersion"),
+            )
+
+            private fun Class<*>.fieldOrNull(name: String): Field? =
+                try {
+                    getDeclaredField(name).apply { isAccessible = true }
+                } catch (_: Throwable) {
+                    null
+                }
+        }
+    }
+
+    /** Warns once per emulator, so a drifted engine cannot flood the log every resize. */
+    private fun warnReflectionOnce(reason: String) {
+        if (reflectionFailureLogged) return
+        reflectionFailureLogged = true
+        client?.logWarn("TerminalEmulator", reason)
     }
 
     private var mCursorStyle: Int = DEFAULT_TERMINAL_CURSOR_STYLE
@@ -303,9 +354,12 @@ class TerminalEmulator(
     @Suppress("UNCHECKED_CAST")
     private fun captureBuffer(screen: com.johnan.terminal.core.ScreenBuffer): Array<Any?>? =
         try {
-            val field = screen.javaClass.getDeclaredField("buffer").apply { isAccessible = true }
-            field.get(screen) as Array<Any?>
-        } catch (_: Throwable) {
+            ScreenBufferFields.forScreenClass(screen.javaClass).buffer.get(screen) as Array<Any?>
+        } catch (t: Throwable) {
+            warnReflectionOnce(
+                "Cannot read the resize buffer on ${screen.javaClass.simpleName}; " +
+                    "falling back to top-anchored resize: $t",
+            )
             null
         }
 
@@ -325,15 +379,13 @@ class TerminalEmulator(
     ) {
         if (!reflectionReanchorSupported) return
         try {
-            val bufferField = screen.javaClass.getDeclaredField("buffer").apply { isAccessible = true }
+            val fields = ScreenBufferFields.forScreenClass(screen.javaClass)
             @Suppress("UNCHECKED_CAST")
-            val buffer = bufferField.get(screen) as Array<Any?>
-            val scrollbackField = screen.javaClass.getDeclaredField("scrollback").apply { isAccessible = true }
+            val buffer = fields.buffer.get(screen) as Array<Any?>
             @Suppress("UNCHECKED_CAST")
-            val scrollback = scrollbackField.get(screen) as ArrayDeque<Any?>
+            val scrollback = fields.scrollback.get(screen) as ArrayDeque<Any?>
             val maxScrollback = try {
-                val maxField = screen.javaClass.getDeclaredField("maxScrollback").apply { isAccessible = true }
-                maxField.getInt(screen)
+                fields.maxScrollback?.getInt(screen) ?: maxScrollbackRows
             } catch (_: Throwable) {
                 maxScrollbackRows
             }
@@ -383,14 +435,17 @@ class TerminalEmulator(
             }
 
             try {
-                val versionField = screen.javaClass.getDeclaredField("scrollbackVersion").apply { isAccessible = true }
-                versionField.setLong(screen, versionField.getLong(screen) + 1)
+                fields.scrollbackVersion?.let { it.setLong(screen, it.getLong(screen) + 1) }
             } catch (_: Throwable) {
             }
             johNan.snapshotScreenState()
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
             // Never let a package-private layout change break resizing; fall back to JohNan's
             // top-anchored result.
+            warnReflectionOnce(
+                "Cannot re-anchor the resized rows on ${screen.javaClass.simpleName}; " +
+                    "falling back to top-anchored resize: $t",
+            )
         }
     }
 
