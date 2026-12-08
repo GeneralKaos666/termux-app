@@ -27,6 +27,10 @@ public class ExecutionCommand {
     The shell command {@link #exitCode} being non-zero **does not** mean that execution command failed.
     Only the {@link #errCode} being non-zero means that execution command failed from the Termux app
     perspective.
+
+    The payload fields ({@link #executable}, {@link #executableUri}, {@link #arguments}, {@link #stdin},
+    {@link #workingDirectory}, {@link #runner} and the result configs) are not synchronized and must
+    not be mutated after the command has started, since the runner reads them from other threads.
     */
 
     /** The {@link Enum} that defines {@link ExecutionCommand} state. */
@@ -248,7 +252,8 @@ public class ExecutionCommand {
     public ExecutionCommand(Integer id, String executable, String[] arguments, String stdin, String workingDirectory, String runner, boolean isFailsafe) {
         this.id = id;
         this.executable = executable;
-        this.arguments = arguments;
+        // Copy defensively so a caller mutating its array cannot change the command payload mid-run.
+        this.arguments = arguments == null ? null : arguments.clone();
         this.stdin = stdin;
         this.workingDirectory = workingDirectory;
         this.runner = runner;

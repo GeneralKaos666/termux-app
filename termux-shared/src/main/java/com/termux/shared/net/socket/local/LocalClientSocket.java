@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.io.Reader;
 
 /** The client socket for {@link LocalSocketManager}. */
 public class LocalClientSocket implements Closeable {
@@ -189,17 +190,16 @@ public class LocalClientSocket implements Closeable {
      * @param closeStreamOnFinish If set to {@code true}, then underlying input stream will closed
      *                            and further attempts to read from socket will fail.
      * @return Returns the {@code error} if reading was not successful containing {@link JniResult}
-     * error {@link String}, otherwise {@code null}.
+     * error {@link String}, otherwise {@code null}. An error is also returned when the peer sent
+     * more than the maximum allowed number of characters.
      */
     public Error readDataOnInputStream(@NonNull StringBuilder data, boolean closeStreamOnFinish) {
-        int c;
         InputStreamReader inputStreamReader = getInputStreamReader();
         try {
-            int total = 0;
-            while ((c = inputStreamReader.read()) != -1) {
-                if (total >= MAX_INPUT_READ_CHARS) break;
-                data.append((char) c);
-                total++;
+            int read = readUntilEofOrCap(inputStreamReader, data, MAX_INPUT_READ_CHARS);
+            if (read > MAX_INPUT_READ_CHARS) {
+                return LocalSocketErrno.ERRNO_INPUT_DATA_TOO_LARGE.getError(
+                    mLocalSocketRunConfig.getTitle(), MAX_INPUT_READ_CHARS);
             }
         } catch (IOException e) {
             // The SocketInputStream.read() throws the Error message in an IOException,
@@ -220,6 +220,30 @@ public class LocalClientSocket implements Closeable {
         }
 
         return null;
+    }
+
+    /**
+     * Reads up to {@code maxChars} chars from {@code reader} into {@code data} and returns the
+     * chars read, or {@code maxChars + 1} when more than {@code maxChars} chars are available.
+     *
+     * When the count reaches {@code maxChars}, one additional char is probed to detect overflow.
+     * If the probe is not {@code -1} then {@code maxChars + 1} is returned and the probe char is
+     * discarded. A return value of {@code maxChars} means the input ended exactly at the cap, and
+     * any value below {@code maxChars} means EOF was reached before the cap.
+     *
+     * @return The number of chars appended to {@code data}, or {@code maxChars + 1} on overflow.
+     */
+    static int readUntilEofOrCap(@NonNull Reader reader, @NonNull StringBuilder data, int maxChars) throws IOException {
+        int total = 0;
+        int c;
+        while (total < maxChars && (c = reader.read()) != -1) {
+            data.append((char) c);
+            total++;
+        }
+        if (total == maxChars && reader.read() != -1) {
+            return maxChars + 1;
+        }
+        return total;
     }
 
     /**
