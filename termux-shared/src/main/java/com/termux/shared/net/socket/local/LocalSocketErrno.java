@@ -35,6 +35,7 @@ public class LocalSocketErrno extends Errno {
     public static final Errno ERRNO_CHECK_AVAILABLE_DATA_ON_CLIENT_SOCKET_FAILED = new Errno(TYPE, 206, "Check available data on \"%1$s\" client socket failed.\n%2$s");
     public static final Errno ERRNO_CLOSE_CLIENT_SOCKET_FAILED_WITH_EXCEPTION = new Errno(TYPE, 207, "Close \"%1$s\" client socket failed.\n%2$s");
     public static final Errno ERRNO_USING_CLIENT_SOCKET_WITH_INVALID_FD = new Errno(TYPE, 208, "Trying to use client socket with invalid file descriptor \"%1$s\" for \"%2$s\" server.");
+    public static final Errno ERRNO_INPUT_DATA_TOO_LARGE = new Errno(TYPE, 209, "The input read from \"%1$s\" client socket exceeded the maximum allowed size of \"%2$s\" characters.");
 
     LocalSocketErrno(final String type, final int code, final String message) {
         super(type, code, message);
