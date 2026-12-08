@@ -6,7 +6,48 @@ on:
       - published
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # Required to clone the tagged commit and run the test suite and lint
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Setup java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Cache Robolectric android-all jars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-m2-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle.properties') }}
+
+      - name: Execute tests
+        run: ./gradlew test
+
+      - name: Run lint
+        run: ./gradlew lint
+
   attach-apks:
+    # Gate the release on the test job, except for prereleases, which skip the gate.
+    needs: test
+    if: ${{ !cancelled() && (github.event.release.prerelease || needs.test.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write # Required to upload release assets and delete them on failure
@@ -30,6 +71,7 @@ jobs:
           TERMUX_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.TERMUX_RELEASE_KEYSTORE_PASSWORD }}
           TERMUX_RELEASE_KEY_ALIAS: ${{ secrets.TERMUX_RELEASE_KEY_ALIAS }}
           TERMUX_RELEASE_KEY_PASSWORD: ${{ secrets.TERMUX_RELEASE_KEY_PASSWORD }}
+          TERMUX_RELEASE_CERT_SHA256: ${{ vars.TERMUX_RELEASE_CERT_SHA256 }}
         run: |
           # Drops only the assets this leg may have attached, so the other package variant can
           # still publish its own set. The release and its tag are left in place.
@@ -91,10 +133,32 @@ jobs:
           done
 
           echo "Validating the release signature"
+          # Normalize the pinned digest so the comparison is case- and separator-insensitive.
+          normalize_sha256() {
+              tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]'
+          }
+
+          expected_cert_sha256="$(printf '%s' "${TERMUX_RELEASE_CERT_SHA256:-}" | normalize_sha256)"
+          if [ -z "$expected_cert_sha256" ]; then
+            exit_on_error "The TERMUX_RELEASE_CERT_SHA256 repository variable is not set, so the release signature cannot be pinned."
+          fi
+
+          apksigner="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          apksigner="$ANDROID_HOME/build-tools/$apksigner/apksigner"
           for abi in universal arm64-v8a; do
-            if ! "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify \
-              --print-certs "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_$abi.apk"; then
+            apk_path="$APK_DIR_PATH/${APK_BASENAME_PREFIX}_$abi.apk"
+            if ! certs="$("$apksigner" verify --print-certs "$apk_path")"; then
               exit_on_error "The '$abi' APK is not signed by the release key."
+            fi
+            echo "$certs"
+            actual_cert_sha256="$(printf '%s\n' "$certs" \
+              | sed -n 's/^Signer #1 certificate SHA-256 digest:[[:space:]]*//p' \
+              | head -1 | normalize_sha256)"
+            if [ -z "$actual_cert_sha256" ]; then
+              exit_on_error "Failed to read the signing certificate SHA-256 digest from the '$abi' APK."
+            fi
+            if [ "$actual_cert_sha256" != "$expected_cert_sha256" ]; then
+              exit_on_error "The '$abi' APK is signed by an unexpected certificate. Expected SHA-256 '$expected_cert_sha256', got '$actual_cert_sha256'."
             fi
           done
 
