@@ -149,16 +149,50 @@ class AppearanceController(
         removeInstalledFont = false
     }
 
-    /** Writes the staged appearance; a rejected font leaves the installed one in place. */
-    fun apply(): AppearanceWriteResult {
-        if (removeInstalledFont && pendingFontSource == null) store.removeFont()
-        val result = store.write(state.draft, fontSource = pendingFontSource)
+    /**
+     * The disk half of [apply]: removes or installs the font, writes `colors.properties` and the
+     * preferences, then reads the result back. It touches no Compose state, so a caller may run it
+     * on an IO thread and hand the outcome to [completeApply] on the main thread.
+     */
+    internal fun applyStaged(
+        removingFont: Boolean,
+        fontSource: File?,
+        draft: TerminalAppearance,
+    ): StagedApply {
+        if (removingFont && fontSource == null) store.removeFont()
+        val result = store.write(draft, fontSource = fontSource)
+        return StagedApply(result, store.read())
+    }
+
+    /** The main-thread half of [apply]: publishes [staged] and clears the pending font. */
+    internal fun completeApply(staged: StagedApply) {
         pendingFontSource = null
         removeInstalledFont = false
-        state.load(store.read())
-        return result
+        state.load(staged.appearance)
+    }
+
+    /** Whether the staged draft removes the installed font; read before [applyStaged] runs on IO. */
+    internal fun shouldRemoveInstalledFont(): Boolean = removeInstalledFont
+
+    /** The staged font to install, if any; read before [applyStaged] runs on IO. */
+    internal fun pendingFont(): File? = pendingFontSource
+
+    /** Writes the staged appearance; a rejected font leaves the installed one in place. */
+    fun apply(): AppearanceWriteResult {
+        val staged = applyStaged(removeInstalledFont, pendingFontSource, state.draft)
+        completeApply(staged)
+        return staged.result
     }
 }
+
+/**
+ * Outcome of the disk half of an apply: the store's result and the appearance read back from the
+ * written files. Produced by [AppearanceController.applyStaged] off the main thread.
+ */
+internal class StagedApply(
+    val result: AppearanceWriteResult,
+    val appearance: TerminalAppearance,
+)
 
 /** Which colour the picker is currently editing. */
 private sealed interface ColorTarget {
@@ -199,6 +233,8 @@ object AppearanceTags {
     const val BACKGROUND_BLUR = "background_blur"
     const val BACKGROUND_OPACITY = "background_opacity"
     const val DISPLAY_MARGIN = "display_margin"
+    const val ACTION_CHOOSE_FONT = "appearance_action_choose_font"
+    const val ACTION_APPLY = "appearance_action_apply"
     const val DISPLAY_LINK_ACTION_SHEET = "display_link_action_sheet"
     const val DISPLAY_INTERFACE_TRANSPARENCY = "display_interface_transparency"
 }
@@ -223,7 +259,7 @@ internal fun AppearanceScreen(
     onPickBackgroundImage: () -> Unit,
     onRemoveBackgroundImage: () -> Unit,
     onDisplayChanged: (DisplaySettings) -> Unit,
-    onApplied: (AppearanceWriteResult) -> Unit,
+    onApply: () -> Unit,
     onDiscard: () -> Unit,
     backgroundPreviewDecoder: BackgroundPreviewDecoder = DefaultBackgroundPreviewDecoder,
 ) {
@@ -302,6 +338,7 @@ internal fun AppearanceScreen(
                 fontFile = draft.fontPath?.let(::File),
                 onChooseFont = onPickFont,
                 onRemoveFont = controller::removeFont,
+                enabled = !state.busy,
             )
             FontSizeRow(draft.fontSize, fontSizeRange) { state.setFontSize(it) }
             LigaturesRow(draft.ligatures) { state.setLigatures(it) }
@@ -376,7 +413,8 @@ internal fun AppearanceScreen(
         HorizontalDivider()
         ActionBar(
             onReset = controller::resetToDefault,
-            onApply = { onApplied(controller.apply()) },
+            onApply = onApply,
+            enabled = !state.busy,
         )
     }
 
@@ -710,7 +748,12 @@ private fun BlinkRow(rate: Int?, onChange: (Int?) -> Unit) {
 }
 
 @Composable
-private fun FontRow(fontFile: File?, onChooseFont: () -> Unit, onRemoveFont: () -> Unit) {
+private fun FontRow(
+    fontFile: File?,
+    onChooseFont: () -> Unit,
+    onRemoveFont: () -> Unit,
+    enabled: Boolean,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -719,7 +762,13 @@ private fun FontRow(fontFile: File?, onChooseFont: () -> Unit, onRemoveFont: () 
             text = fontFile?.name ?: stringResource(R.string.appearance_font_none),
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onChooseFont) { Text(stringResource(R.string.appearance_action_choose_font)) }
+        TextButton(
+            onClick = onChooseFont,
+            enabled = enabled,
+            modifier = Modifier.testTag(AppearanceTags.ACTION_CHOOSE_FONT),
+        ) {
+            Text(stringResource(R.string.appearance_action_choose_font))
+        }
         TextButton(onClick = onRemoveFont, enabled = fontFile != null) {
             Text(stringResource(R.string.appearance_action_remove_font))
         }
@@ -946,7 +995,7 @@ private fun MarginRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun ActionBar(onReset: () -> Unit, onApply: () -> Unit) {
+private fun ActionBar(enabled: Boolean, onReset: () -> Unit, onApply: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -956,7 +1005,11 @@ private fun ActionBar(onReset: () -> Unit, onApply: () -> Unit) {
         TextButton(onClick = onReset, modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.appearance_action_reset))
         }
-        Button(onClick = onApply) { Text(stringResource(R.string.appearance_action_apply)) }
+        Button(
+            onClick = onApply,
+            enabled = enabled,
+            modifier = Modifier.testTag(AppearanceTags.ACTION_APPLY),
+        ) { Text(stringResource(R.string.appearance_action_apply)) }
     }
 }
 

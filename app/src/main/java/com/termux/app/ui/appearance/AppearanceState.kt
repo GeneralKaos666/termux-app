@@ -36,6 +36,18 @@ class AppearanceState(
     val isDirty: Boolean
         get() = draft != loaded
 
+    /**
+     * True while a disk operation (copying or validating a picked font, or writing the appearance)
+     * is in flight; the screen disables the controls that would start a second one.
+     */
+    var busy: Boolean by mutableStateOf(false)
+        private set
+
+    /** Publishes the in-flight state of the disk work the activity runs off the main thread. */
+    fun markBusy(value: Boolean) {
+        busy = value
+    }
+
     private fun readDisplay(): DisplaySettings {
         val preferences = displayPreferences
         val path = preferences?.getImagePath()

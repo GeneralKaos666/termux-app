@@ -27,6 +27,10 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.termux.R
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.termux.TermuxConstants
@@ -89,19 +93,47 @@ class AppearanceActivity : ComponentActivity() {
     private val pickFont = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@registerForActivityResult
 
-        val candidate = copyFontToCache(uri)
-        val error = candidate?.let(FontValidator::validate)
-        when {
-            candidate == null -> Toast.makeText(this, R.string.appearance_font_error_not_found, Toast.LENGTH_SHORT).show()
-            error != null -> {
-                candidate.delete()
-                Toast.makeText(this, fontErrorMessage(error), Toast.LENGTH_SHORT).show()
+        // Copying and validating up to 8 MiB is disk work; keep it off the main thread and disable
+        // the picker until it finishes.
+        controller.state.markBusy(true)
+        lifecycleScope.launch {
+            val candidate: File?
+            val error: FontError?
+            try {
+                candidate = withContext(Dispatchers.IO) { copyFontToCache(uri) }
+                error = withContext(Dispatchers.IO) { candidate?.let(FontValidator::validate) }
+            } finally {
+                controller.state.markBusy(false)
             }
-            else -> {
-                // Each pick gets its own cache file, so the preview reloads the typeface instead of
-                // reusing the one already cached against the previous file's (unchanged) path.
-                pendingFontCandidate.replace(candidate)
-                controller.chooseFont(candidate)
+            when {
+                candidate == null -> Toast.makeText(this@AppearanceActivity, R.string.appearance_font_error_not_found, Toast.LENGTH_SHORT).show()
+                error != null -> {
+                    candidate.delete()
+                    Toast.makeText(this@AppearanceActivity, fontErrorMessage(error), Toast.LENGTH_SHORT).show()
+                }
+                else -> {
+                    // Each pick gets its own cache file, so the preview reloads the typeface instead of
+                    // reusing the one already cached against the previous file's (unchanged) path.
+                    pendingFontCandidate.replace(candidate)
+                    controller.chooseFont(candidate)
+                }
+            }
+        }
+    }
+
+    /** Applies the staged appearance: the disk half on IO, the state publication on the main thread. */
+    private fun applyAppearance() {
+        val removingFont = controller.shouldRemoveInstalledFont()
+        val fontSource = controller.pendingFont()
+        val draft = controller.state.draft
+        controller.state.markBusy(true)
+        lifecycleScope.launch {
+            try {
+                val staged = withContext(Dispatchers.IO) { controller.applyStaged(removingFont, fontSource, draft) }
+                controller.completeApply(staged)
+                onAppearanceApplied(staged.result)
+            } finally {
+                controller.state.markBusy(false)
             }
         }
     }
@@ -164,7 +196,7 @@ class AppearanceActivity : ComponentActivity() {
                     onPickBackgroundImage = { pickBackgroundImage.launch(arrayOf(BACKGROUND_IMAGE_MIME_TYPE)) },
                     onRemoveBackgroundImage = ::removeBackgroundImage,
                     onDisplayChanged = ::updateDisplay,
-                    onApplied = ::onAppearanceApplied,
+                    onApply = ::applyAppearance,
                     onDiscard = { finish() },
                 )
             }
