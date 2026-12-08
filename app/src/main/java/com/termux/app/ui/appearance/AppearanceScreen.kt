@@ -1031,8 +1031,9 @@ internal fun interface BackgroundPreviewDecoder {
 }
 
 /** Samples the picture down to the preview size before allocating it, from an IO thread. */
-internal val DefaultBackgroundPreviewDecoder = BackgroundPreviewDecoder { path, targetWidthPx, targetHeightPx ->
-    decodeSampledBitmap(path, targetWidthPx, targetHeightPx)?.asImageBitmap()
+internal val DefaultBackgroundPreviewDecoder = BackgroundPreviewDecoder { path, targetWidthPx, _ ->
+    // Crop discards the source height, so only the visible width may bound the sample size.
+    decodeSampledBitmap(path, targetWidthPx, 0)?.asImageBitmap()
 }
 
 /** Height of the background strip; the width comes from the layout constraints. */
