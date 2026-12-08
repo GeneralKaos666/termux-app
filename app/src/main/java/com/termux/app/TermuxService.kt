@@ -45,6 +45,7 @@ import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import java.util.ArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * A service holding a list of [TermuxSession] in [TermuxShellManager.mTermuxSessions] and background [AppShell]
@@ -103,6 +104,13 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
 
     /** Lazily built orchestrator for the in-app floating terminal overlay and its session. */
     private var mFloatController: FloatController? = null
+
+    /**
+     * Sessions running outside [TermuxShellManager.mTermuxSessions], like the backup session.
+     * They are invisible to the session count, so they must keep the service alive on their own.
+     */
+    @Volatile
+    private var hiddenSessionsRunning = 0
 
     private val mServiceNotification = ServiceNotification(this)
 
@@ -585,16 +593,47 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
     /**
      * Starts [executionCommand] in a hidden session that is never added to the sessions list and
      * never updates the notification. The backup runner reports on it through its own client.
+     *
+     * The service counts the session from the moment it is created, because an untracked session
+     * would let [updateNotification] see no work and stop the service mid-run, and `onDestroy`
+     * would then wipe `TMPDIR` under the running script.
      */
+    @Synchronized
     fun createBackupSession(
         executionCommand: ExecutionCommand,
         terminalSessionClient: TerminalSessionClient,
     ): TermuxSession? {
-        val termuxSession = executeTermuxSession(executionCommand, terminalSessionClient) ?: return null
+        // A session must decrement the count exactly once, even if its client reports the finish
+        // twice; a double decrement would pin the service alive forever.
+        val reportedFinished = AtomicBoolean(false)
+        val trackingClient = object : TerminalSessionClient by terminalSessionClient {
+            override fun onSessionFinished(finishedSession: TerminalSession) {
+                terminalSessionClient.onSessionFinished(finishedSession)
+                if (reportedFinished.compareAndSet(false, true)) {
+                    onHiddenSessionFinished()
+                }
+            }
+        }
+
+        // Count before the shell can start, so a session that exits at once still decrements a
+        // count that already includes it.
+        hiddenSessionsRunning += 1
+        val termuxSession = executeTermuxSession(executionCommand, trackingClient)
+        if (termuxSession == null) {
+            hiddenSessionsRunning -= 1
+            return null
+        }
         // A hidden session has no TerminalView, so nothing else sizes it and the pty is never
         // created: the shell would never start and its pid would stay 0. Give it a fixed geometry.
         termuxSession.terminalSession.updateSize(BACKUP_SESSION_COLUMNS, BACKUP_SESSION_ROWS, 0, 0)
         return termuxSession
+    }
+
+    /** Drops a finished hidden session from the count and refreshes the notification. */
+    @Synchronized
+    private fun onHiddenSessionFinished() {
+        hiddenSessionsRunning -= 1
+        updateNotification()
     }
 
     /**
@@ -841,6 +880,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
                 getTermuxSessionsSize(),
                 mShellManager.mTermuxTasks.size,
                 isFloatSessionRunning(),
+                hiddenSessionsRunning,
             )
         ) {
             // Exit if we are updating after the user disabled all locks with no sessions, tasks or float running.
