@@ -1173,8 +1173,9 @@ terminal and blocked a clean paste-back read. Still open; needs an idle device.
 2026-12-08: on NX769J / API 36 the wrapped token was selected across the soft wrap, copied and
 pasted back with no newline inside it. `termux-clipboard-get` hangs on this device, so the paste-back
 was verified in the terminal. The short-line copy pasted back with no trailing spaces. Long-press
-selected the whole CJK run and the pasted text kept each glyph once. The transcript block still
-needs a manual pass.
+selected the whole CJK run and the pasted text kept each glyph once. A multi-row selection pasted back
+on separate lines (hard newlines preserved), but the first/last-column and blank-line-padding details
+were not byte-verified, so the transcript row stays open for a manual pass.
 
 - [x] **Wrapped token.** Type a token longer than the row, select it across the soft wrap, copy, and
       paste elsewhere: no newline inside the token.
