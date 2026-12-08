@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.CursorBlink
 import com.termux.app.domain.appearance.CursorStyle
+import com.termux.app.domain.appearance.DisplayPreferences
+import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.INDEXED_COLOR_COUNT
 import com.termux.app.domain.appearance.TerminalAppearance
 import com.termux.app.domain.appearance.TerminalColorSet

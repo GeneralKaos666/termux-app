@@ -1,34 +1,8 @@
-package com.termux.app.ui.appearance
+package com.termux.app.data.appearance
 
+import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import java.io.File
-
-/** Display values owned by the Compose screen; keys are unchanged from the XML Display screen. */
-data class DisplaySettings(
-    val mode: String,
-    val imagePresent: Boolean,
-    val dim: Int,
-    val blur: Int,
-    val opacity: Int,
-    val marginEnabled: Boolean,
-)
-
-/** Seam over the display preference keys so the state is testable without the shared-prefs stack. */
-interface DisplayPreferences {
-    fun getMode(): String?
-    fun setMode(value: String)
-    fun getImagePath(): String?
-    fun setImagePath(value: String?)
-    fun getDim(): Int
-    fun setDim(value: Int)
-    fun getBlur(): Int
-    fun setBlur(value: Int)
-    fun getOpacity(): Int
-    fun setOpacity(value: Int)
-    fun isMarginEnabled(): Boolean
-    fun setMarginEnabled(value: Boolean)
-    fun imageExists(path: String): Boolean
-}
 
 /** [DisplayPreferences] backed by the app preferences; the keys match the retired XML screen. */
 class TermuxDisplayPreferences(

@@ -1,5 +1,7 @@
 package com.termux.app.ui.appearance
 
+import com.termux.app.domain.appearance.DisplayPreferences
+import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.TerminalAppearance
 import com.termux.app.domain.appearance.TerminalColorSet
 import org.junit.Assert.assertEquals

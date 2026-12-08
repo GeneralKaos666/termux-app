@@ -1,6 +1,6 @@
 # Compose Display Settings Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Move the terminal background and margin controls into the Compose appearance screen and delete the XML Display screen.
 
@@ -40,7 +40,7 @@
 - Produces `data class DisplaySettings(mode, hasImage, dim, blur, opacity, marginEnabled)` and in
   `AppearanceState`: `display: DisplaySettings`, `fun updateDisplay(settings)`, plus load on init.
 
-- [ ] **Step 1: Write the failing round-trip test**
+- [x] **Step 1: Write the failing round-trip test**
 
 ```kotlin
 @Test fun displayValuesRoundTrip() {
@@ -61,17 +61,17 @@
 
 Use the real `AndroidUiPreferences` accessors; add the missing ones with the existing key constants.
 
-- [ ] **Step 2: Run it and confirm failure**
+- [x] **Step 2: Run it and confirm failure**
 
 Run: `./gradlew :app:testDebugUnitTest --tests "com.termux.app.ui.appearance.AppearanceDisplayStateTest"`
 Expected: FAIL — `display`/`DisplaySettings` unresolved.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Add the data class and load it in `AppearanceState` init from `AndroidUiPreferences`; `updateDisplay`
 writes each value back through the same accessors. Keep the existing appearance fields untouched.
 
-- [ ] **Step 4: Run and commit**
+- [x] **Step 4: Run and commit**
 
 Run: `./gradlew :app:testDebugUnitTest --tests "com.termux.app.ui.appearance.AppearanceDisplayStateTest"`
 Expected: PASS.
@@ -99,32 +99,32 @@ git commit -S -m "Added(app): Load display settings into the appearance state"
   `files/home/terminal_background.jpg`, then calls the state update and
   `AppearanceStyling.bumpRevision(this)`.
 
-- [ ] **Step 1: Failing screen test**
+- [x] **Step 1: Failing screen test**
 
 Robolectric: with `mode = solid`, the choose/remove controls are absent; with `image` they are
 present; slider ranges are 0–90 (dim), 0–25 (blur), 10–100 (opacity); the margin switch reflects the
 state. Assert via test tags/content descriptions.
 
-- [ ] **Step 2: Run and confirm failure**
+- [x] **Step 2: Run and confirm failure**
 
 Run: `./gradlew :app:testDebugUnitTest --tests "com.termux.app.ui.appearance.AppearanceDisplayScreenTest"`
 Expected: FAIL — controls missing.
 
-- [ ] **Step 3: Implement the sections**
+- [x] **Step 3: Implement the sections**
 
 Add a Background section (mode selector, choose/remove image, three sliders) and a Display section
 (margin switch) after Style. Mode `image` without a file falls back to `solid` in the UI and shows
 the existing summary. Every change calls `onDisplayChanged`, which writes through `updateDisplay`
 and bumps the styling revision.
 
-- [ ] **Step 4: Implement the picker**
+- [x] **Step 4: Implement the picker**
 
 Move the fragment's copy logic into `AppearanceActivity`: open the document, copy to
 `TerminalConstants.TERMUX_HOME_DIR/terminal_background.jpg`, and on success set mode `image`, update
 the state and bump the revision. On failure keep the old image and show the existing toast string;
 removing deletes the file and clears the mode to `solid`.
 
-- [ ] **Step 5: Run and commit**
+- [x] **Step 5: Run and commit**
 
 Run: `./gradlew :app:testDebugUnitTest :app:compileDebugKotlin`
 Expected: PASS.

@@ -1,0 +1,31 @@
+package com.termux.app.domain.appearance
+
+/**
+ * Display values owned by the Compose appearance screen. The keys behind them are unchanged from
+ * the retired XML Display screen.
+ */
+data class DisplaySettings(
+    val mode: String,
+    val imagePresent: Boolean,
+    val dim: Int,
+    val blur: Int,
+    val opacity: Int,
+    val marginEnabled: Boolean,
+)
+
+/** Seam over the display preference keys so the state is testable without the shared-prefs stack. */
+interface DisplayPreferences {
+    fun getMode(): String?
+    fun setMode(value: String)
+    fun getImagePath(): String?
+    fun setImagePath(value: String?)
+    fun getDim(): Int
+    fun setDim(value: Int)
+    fun getBlur(): Int
+    fun setBlur(value: Int)
+    fun getOpacity(): Int
+    fun setOpacity(value: Int)
+    fun isMarginEnabled(): Boolean
+    fun setMarginEnabled(value: Boolean)
+    fun imageExists(path: String): Boolean
+}
