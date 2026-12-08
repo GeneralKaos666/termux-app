@@ -16,6 +16,13 @@ data class DisplaySettings(
     val imagePath: String? = null,
 )
 
+/** The persisted terminal background modes; values are shared with the plugin-preferences stack. */
+object TerminalBackgroundMode {
+    const val SOLID = "solid"
+    const val WALLPAPER = "wallpaper"
+    const val IMAGE = "image"
+}
+
 /** Seam over the display preference keys so the state is testable without the shared-prefs stack. */
 interface DisplayPreferences {
     fun getMode(): String?

@@ -13,6 +13,7 @@ import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.INDEXED_COLOR_COUNT
 import com.termux.app.domain.appearance.TerminalAppearance
+import com.termux.app.domain.appearance.TerminalBackgroundMode
 import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.appearance.colorLabel
 import com.termux.app.domain.appearance.colorToHex
@@ -198,9 +199,9 @@ object AppearanceTags {
     const val DISPLAY_INTERFACE_TRANSPARENCY = "display_interface_transparency"
 }
 
-internal const val BACKGROUND_MODE_SOLID = "solid"
-internal const val BACKGROUND_MODE_WALLPAPER = "wallpaper"
-internal const val BACKGROUND_MODE_IMAGE = "image"
+internal const val BACKGROUND_MODE_SOLID = TerminalBackgroundMode.SOLID
+internal const val BACKGROUND_MODE_WALLPAPER = TerminalBackgroundMode.WALLPAPER
+internal const val BACKGROUND_MODE_IMAGE = TerminalBackgroundMode.IMAGE
 
 /**
  * The full-screen appearance editor: colour scheme presets, the managed colours, cursor style and
@@ -349,6 +350,7 @@ fun AppearanceScreen(
 
             SectionTitle(stringResource(R.string.termux_display_preferences_title))
             MarginRow(display.marginEnabled) { onDisplayChanged(state.display.copy(marginEnabled = it)) }
+            SectionTitle(stringResource(R.string.termux_display_layout_header))
             ToggleRow(
                 title = R.string.termux_terminal_view_link_action_sheet_title,
                 summary = R.string.termux_terminal_view_link_action_sheet_summary,
@@ -358,6 +360,7 @@ fun AppearanceScreen(
             LabeledSlider(
                 tag = AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY,
                 title = R.string.termux_display_interface_transparency_title,
+                summary = R.string.termux_display_interface_transparency_summary,
                 value = display.interfaceTransparency,
                 range = TRANSPARENCY_RANGE,
             ) { onDisplayChanged(state.display.copy(interfaceTransparency = it)) }
@@ -849,25 +852,38 @@ private fun LabeledSlider(
     range: IntRange,
     onChange: (Int) -> Unit,
 ) {
+    val titleText = stringResource(title)
+    var sliderValue by remember(value) { mutableStateOf(value.toFloat()) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(title), modifier = Modifier.weight(1f))
-        Text(value.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(titleText, modifier = Modifier.weight(1f))
+        Text(sliderValue.toInt().toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (summary != null) {
+        val summaryText = stringResource(summary)
         Text(
-            text = stringResource(summary, value.toString()),
+            text = if (summaryText.contains("%1\$s")) {
+                stringResource(summary, value.toString())
+            } else {
+                summaryText
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     Slider(
-        value = value.toFloat().coerceIn(range.first.toFloat(), range.last.toFloat()),
-        onValueChange = { onChange(it.toInt()) },
+        value = sliderValue.coerceIn(range.first.toFloat(), range.last.toFloat()),
+        onValueChange = { sliderValue = it },
+        onValueChangeFinished = {
+            val chosen = sliderValue.toInt()
+            if (chosen != value) onChange(chosen)
+        },
         valueRange = range.first.toFloat()..range.last.toFloat(),
-        modifier = Modifier.testTag(tag),
+        modifier = Modifier
+            .testTag(tag)
+            .semantics { contentDescription = titleText },
     )
 }
 

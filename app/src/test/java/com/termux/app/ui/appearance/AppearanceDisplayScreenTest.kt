@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -164,6 +165,27 @@ class AppearanceDisplayScreenTest {
             .performScrollTo()
         compose.onNodeWithText("Darkens the background picture to keep text readable. Percentage: 60")
             .assertExists()
+    }
+
+    @Test
+    fun `an unchanged slider release does not persist`() {
+        var reported: DisplaySettings? = null
+        showScreen(ScreenDisplayPreferences()) { reported = it }
+
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_DIM)
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(60f) }
+
+        assertNull(reported)
+    }
+
+    @Test
+    fun `a slider exposes its label to accessibility`() {
+        showScreen(ScreenDisplayPreferences())
+
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_DIM)
+            .performScrollTo()
+            .assertContentDescriptionEquals("Background dim")
     }
 
     @Test

@@ -10,6 +10,7 @@ import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.INDEXED_COLOR_COUNT
 import com.termux.app.domain.appearance.TerminalAppearance
+import com.termux.app.domain.appearance.TerminalBackgroundMode
 import com.termux.app.domain.appearance.TerminalColorSet
 
 /**
@@ -39,8 +40,10 @@ class AppearanceState(
         val preferences = displayPreferences
         val path = preferences?.getImagePath()
         return DisplaySettings(
-            mode = preferences?.getMode() ?: "solid",
-            imagePresent = path != null && preferences.imageExists(path),
+            mode = preferences?.getMode() ?: TerminalBackgroundMode.SOLID,
+            // File existence is verified off the main thread; the terminal read site also treats a
+            // missing file as solid, so a stale path cannot blank the background.
+            imagePresent = path != null,
             dim = preferences?.getDim() ?: 60,
             blur = preferences?.getBlur() ?: 0,
             opacity = preferences?.getOpacity() ?: 100,
@@ -63,6 +66,11 @@ class AppearanceState(
             preferences.setInterfaceTransparency(settings.interfaceTransparency)
         }
         display = settings
+    }
+
+    /** Records the result of the off-main-thread file check for the stored picture. */
+    fun setImagePresent(present: Boolean) {
+        if (display.imagePresent != present) display = display.copy(imagePresent = present)
     }
 
     /** Takes the appearance just read from the store as both the draft and the applied value. */

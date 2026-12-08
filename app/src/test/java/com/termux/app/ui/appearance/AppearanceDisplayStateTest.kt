@@ -69,9 +69,15 @@ class AppearanceDisplayStateTest {
     }
 
     @Test
-    fun `missing image is not reported as present`() {
+    fun `image presence is corrected after the off-main-thread check`() {
         val preferences = FakeDisplayPreferences().apply { imageValue = false }
-        assertFalse(AppearanceState(appearance, preferences).display.imagePresent)
+        val state = AppearanceState(appearance, preferences)
+
+        assertTrue("a stored path is assumed present until checked", state.display.imagePresent)
+
+        state.setImagePresent(false)
+
+        assertFalse(state.display.imagePresent)
     }
 
     @Test

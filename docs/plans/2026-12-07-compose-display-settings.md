@@ -37,7 +37,7 @@
 - Test: `app/src/test/java/com/termux/app/ui/appearance/AppearanceDisplayStateTest.kt`
 
 **Interfaces:**
-- Produces `data class DisplaySettings(mode, hasImage, dim, blur, opacity, marginEnabled)` and in
+- Produces `data class DisplaySettings(mode, imagePresent, dim, blur, opacity, marginEnabled)` and in
   `AppearanceState`: `display: DisplaySettings`, `fun updateDisplay(settings)`, plus load on init.
 
 - [x] **Step 1: Write the failing round-trip test**
@@ -96,7 +96,7 @@ git commit -S -m "Added(app): Load display settings into the appearance state"
 - `AppearanceScreen` gains `onPickBackgroundImage`, `onRemoveBackgroundImage`,
   `onDisplayChanged: (DisplaySettings) -> Unit`.
 - `AppearanceActivity` registers `OpenDocument` (`image/*`) and copies to
-  `files/home/terminal_background.jpg`, then calls the state update and
+  `files/backgrounds/terminal_background.jpg`, then calls the state update and
   `AppearanceStyling.bumpRevision(this)`.
 
 - [x] **Step 1: Failing screen test**

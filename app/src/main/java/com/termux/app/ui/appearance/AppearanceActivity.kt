@@ -36,7 +36,8 @@ import java.io.InputStream
 /**
  * Hosts the Compose [AppearanceScreen]. Reached from the terminal's Style action and Settings; on
  * Apply it writes the appearance and bumps the styling revision, so the terminal reloads when it
- * next resumes (the reload broadcast is ignored while the terminal is not visible).
+ * next resumes (the reload broadcast is ignored while the terminal is not visible). Background,
+ * margin and layout values are written immediately instead of waiting for Apply.
  */
 class AppearanceActivity : ComponentActivity() {
 
@@ -67,7 +68,7 @@ class AppearanceActivity : ComponentActivity() {
             }.getOrNull()
             runOnUiThread {
                 if (path == null) {
-                    Toast.makeText(this, BACKGROUND_IMAGE_ERROR, Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
                 } else {
                     displayPreferences?.setImagePath(path)
                     updateDisplay(
@@ -146,6 +147,7 @@ class AppearanceActivity : ComponentActivity() {
             ),
             display,
         )
+        verifyBackgroundImage(display)
 
         setContent {
             TermuxShellTheme {
@@ -180,8 +182,18 @@ class AppearanceActivity : ComponentActivity() {
 
     /** Persists background and margin values immediately; these are not part of Apply/Discard. */
     private fun updateDisplay(settings: DisplaySettings) {
+        if (settings == controller.state.display) return
         controller.state.updateDisplay(settings)
         AppearanceStyling.bumpRevision(this)
+    }
+
+    /** Checks the stored picture without touching the disk on the main thread. */
+    private fun verifyBackgroundImage(display: DisplayPreferences?) {
+        if (display == null) return
+        Thread({
+            val present = display.getImagePath()?.let(display::imageExists) == true
+            runOnUiThread { controller.state.setImagePresent(present) }
+        }, "background-image-check").start()
     }
 
     /** Deletes the stored picture and falls back to the solid background. */
@@ -274,6 +286,5 @@ class AppearanceActivity : ComponentActivity() {
 
         const val BACKGROUND_DIRECTORY = "backgrounds"
         const val BACKGROUND_IMAGE_MIME_TYPE = "image/*"
-        const val BACKGROUND_IMAGE_ERROR = "Failed to read the selected image"
     }
 }

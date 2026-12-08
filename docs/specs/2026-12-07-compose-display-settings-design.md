@@ -49,7 +49,7 @@ margin; both write preferences. Users cross into Compose and back to finish one 
   their existing staged Apply/Discard behaviour. The screen shows the mixed semantics explicitly
   ("Background changes apply immediately").
 - Image pick: `ActivityResultContracts.OpenDocument` for images, copied to
-  `files/home/terminal_background.jpg` the same way the fragment does, then a mode change to `image`.
+  `files/backgrounds/terminal_background.jpg` the same way the fragment does, then a mode change to `image`.
   Removing the image deletes that file and the preference.
 - After any background/margin write, send the existing reload broadcast so `TermuxActivity`
   re-syncs the shell; the existing `AppearanceStyling`/broadcast receiver path is reused.
