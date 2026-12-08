@@ -82,8 +82,9 @@ public class LocalSocketManager {
             }
         }
 
-        mIsRunning = true;
-        return mServerSocket.start();
+        Error error = mServerSocket.start();
+        mIsRunning = (error == null);
+        return error;
     }
 
     /**
