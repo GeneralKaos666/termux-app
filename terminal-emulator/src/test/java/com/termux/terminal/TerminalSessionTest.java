@@ -124,6 +124,15 @@ public class TerminalSessionTest extends TestCase {
         assertEquals("a session without a live pty must drop writes", 0, takeWritten(session).length);
     }
 
+    public void testZeroLengthWriteIsIgnored() {
+        TerminalSession session = startedSession();
+
+        session.write(new byte[0], 0, 0);
+        session.write(new byte[]{1}, 0, 0);
+
+        assertEquals("a zero-length write must not reach the process", 0, takeWritten(session).length);
+    }
+
     public void testGettersBeforeTheProcessStarts() {
         TerminalSession session = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
 
