@@ -95,8 +95,9 @@ public class FileUtils {
     }
 
     /**
-     * Determines whether path is in {@code dirPath}. The {@code dirPath} is not canonicalized and
-     * only normalized.
+     * Determines whether path is in {@code dirPath}. Both the {@code path} and the {@code dirPath}
+     * are canonicalized before comparing, and a path that cannot be canonicalized is reported as
+     * not contained.
      *
      * @param path The {@code path} to check.
      * @param dirPath The {@code directory path} to check in.
@@ -109,8 +110,9 @@ public class FileUtils {
     }
 
     /**
-     * Determines whether path is in one of the {@code dirPaths}. The {@code dirPaths} are not
-     * canonicalized and only normalized.
+     * Determines whether path is in one of the {@code dirPaths}. Both the {@code path} and the
+     * {@code dirPaths} are canonicalized before comparing, and a path that cannot be canonicalized
+     * is reported as not contained.
      *
      * @param path The {@code path} to check.
      * @param dirPaths The {@code directory paths} to check in.
@@ -126,14 +128,13 @@ public class FileUtils {
      * True when {@code filePath} canonicalises to a file directly inside {@code directoryPath}.
      * Unlike {@link #isPathInDirPath}, both sides are canonicalised, so {@code /data/data} and
      * {@code /data/user/0} compare correctly, and the separator keeps a sibling prefix ({@code dir2})
-     * out.
+     * out. If either side cannot be canonicalised, the path is not contained.
      */
     public static boolean isDirectChildPath(String directoryPath, String filePath) {
         if (directoryPath == null || filePath == null) return false;
-        String directory = getCanonicalPath(directoryPath, null);
-        String candidate = getCanonicalPath(filePath, null);
-        return directory != null && candidate != null
-            && candidate.startsWith(directory + File.separator);
+        String directory = FilePaths.getCanonicalPathOrNull(directoryPath, null);
+        String candidate = FilePaths.getCanonicalPathOrNull(filePath, null);
+        return FilePaths.isPathContainedInDirPath(candidate, directory, true);
     }
 
 
