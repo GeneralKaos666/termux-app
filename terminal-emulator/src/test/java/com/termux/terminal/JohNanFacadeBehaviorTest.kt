@@ -191,6 +191,13 @@ class JohNanFacadeBehaviorTest {
 
         emu.feed("\u001B]0;build\u0007")
         assertEquals("an unchanged title is not reported twice", 1, output.titles.size)
+
+        emu.reset()
+        emu.feed("\u001B]0;build\u0007")
+        assertEquals("a reset must not re-report an unchanged title", 1, output.titles.size)
+
+        emu.feed("\u001B]0;foo\u0007")
+        assertEquals(listOf<Pair<String?, String?>>(null to "build", "build" to "foo"), output.titles)
     }
 
     private fun rowText(emu: TerminalEmulator, row: Int): String =
