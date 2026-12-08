@@ -22,7 +22,11 @@ final class FilePaths {
     /**
      * Get the canonical path for {@code path}.
      *
-     * If an exception is raised to get the canonical path, then absolute path is returned.
+     * If an exception is raised to get the canonical path, then absolute path is returned. The
+     * fallback is only meant for display, logging and non-security callers: it is identical to the
+     * input, so it has not been resolved. Callers that use the result for a containment check must
+     * use {@link #getCanonicalPathOrNull(String, String)} instead and treat {@code null} as "not
+     * contained".
      *
      * @param path The {@code path} to convert.
      * @param prefixForNonAbsolutePath Optional prefix path to prefix before non-absolute paths. This
@@ -31,26 +35,46 @@ final class FilePaths {
      *                                 will automatically do this anyways.
      * @return Returns the {@code canonical path}.
      */
-    public static String getCanonicalPath(String path, final String prefixForNonAbsolutePath) {        if (path == null) path = "";
+    public static String getCanonicalPath(String path, final String prefixForNonAbsolutePath) {
+        String canonicalPath = getCanonicalPathOrNull(path, prefixForNonAbsolutePath);
+        if (canonicalPath != null) return canonicalPath;
 
-        String absolutePath;
+        return getAbsolutePath(path, prefixForNonAbsolutePath);
+    }
+
+    /**
+     * Get the canonical path for {@code path}, or {@code null} if it cannot be resolved.
+     *
+     * Unlike {@link #getCanonicalPath(String, String)} this never falls back to an unresolved path,
+     * so containment checks fail closed when the canonical form is unavailable.
+     *
+     * @param path The {@code path} to convert.
+     * @param prefixForNonAbsolutePath Optional prefix path to prefix before non-absolute paths.
+     * @return Returns the {@code canonical path}, or {@code null} if it could not be resolved.
+     */
+    static String getCanonicalPathOrNull(String path, final String prefixForNonAbsolutePath) {
+        try {
+            return new File(getAbsolutePath(path, prefixForNonAbsolutePath)).getCanonicalPath();
+        } catch (Exception e) {
+        }
+
+        return null;
+    }
+
+    /**
+     * Get the absolute form of {@code path} without resolving it, applying
+     * {@code prefixForNonAbsolutePath} to non-absolute paths.
+     */
+    private static String getAbsolutePath(String path, final String prefixForNonAbsolutePath) {
+        if (path == null) path = "";
 
         // If path is already an absolute path
-        if (path.startsWith("/")) {
-            absolutePath = path;
-        } else {
-            if (prefixForNonAbsolutePath != null)
-                absolutePath = prefixForNonAbsolutePath + "/" + path;
-            else
-                absolutePath = "/" + path;
-        }
+        if (path.startsWith("/")) return path;
 
-        try {
-            return new File(absolutePath).getCanonicalPath();
-        } catch(Exception e) {
-        }
-
-        return absolutePath;
+        if (prefixForNonAbsolutePath != null)
+            return prefixForNonAbsolutePath + "/" + path;
+        else
+            return "/" + path;
     }
 
     /**
@@ -99,8 +123,9 @@ final class FilePaths {
     }
 
     /**
-     * Determines whether path is in {@code dirPath}. The {@code dirPath} is not canonicalized and
-     * only normalized.
+     * Determines whether path is in {@code dirPath}. Both the {@code path} and the {@code dirPath}
+     * are canonicalized before comparing, and a path that cannot be canonicalized is reported as
+     * not contained.
      *
      * @param path The {@code path} to check.
      * @param dirPath The {@code directory path} to check in.
@@ -113,8 +138,9 @@ final class FilePaths {
     }
 
     /**
-     * Determines whether path is in one of the {@code dirPaths}. The {@code dirPaths} are not
-     * canonicalized and only normalized.
+     * Determines whether path is in one of the {@code dirPaths}. Both the {@code path} and the
+     * {@code dirPaths} are canonicalized before comparing, and a path that cannot be canonicalized
+     * is reported as not contained.
      *
      * @param path The {@code path} to check.
      * @param dirPaths The {@code directory paths} to check in.
@@ -125,23 +151,39 @@ final class FilePaths {
     public static boolean isPathInDirPaths(String path, final List<String> dirPaths, final boolean ensureUnder) {
         if (path == null || path.isEmpty() || dirPaths == null || dirPaths.size() < 1) return false;
 
-        try {
-            path = new File(path).getCanonicalPath();
-        } catch(Exception e) {
-            return false;
-        }
+        String canonicalPath = getCanonicalPathOrNull(path, null);
+        if (canonicalPath == null) return false;
 
         for (String dirPath : dirPaths) {
-            String normalizedDirPath = normalizePath(dirPath);
+            String canonicalDirPath = getCanonicalPathOrNull(dirPath, null);
+            if (canonicalDirPath == null) continue;
+
+            String normalizedDirPath = normalizePath(canonicalDirPath);
             if (normalizedDirPath == null) continue;
 
-            boolean isPathInDirPaths = path.equals(normalizedDirPath) || path.startsWith(normalizedDirPath + "/");
-            if (ensureUnder) isPathInDirPaths = isPathInDirPaths && !path.equals(normalizedDirPath);
-
-            if (isPathInDirPaths) return true;
+            if (isPathContainedInDirPath(canonicalPath, normalizedDirPath, ensureUnder)) return true;
         }
 
         return false;
+    }
+
+    /**
+     * Determines whether the canonical {@code path} is the canonical {@code dirPath} or is under
+     * it. A sibling whose name merely starts with the directory name is not contained, because the
+     * separator is part of the prefix. An unavailable canonical path is never contained.
+     *
+     * @param path The canonical {@code path} to check, or {@code null} if it is unavailable.
+     * @param dirPath The canonical {@code directory path} to check in, or {@code null}.
+     * @param ensureUnder If set to {@code true}, then it will be ensured that {@code path} is
+     *                    under the directory and does not equal it.
+     * @return Returns {@code true} if path in {@code dirPath}, otherwise returns {@code false}.
+     */
+    static boolean isPathContainedInDirPath(final String path, final String dirPath, final boolean ensureUnder) {
+        if (path == null || dirPath == null) return false;
+
+        if (path.equals(dirPath)) return !ensureUnder;
+
+        return path.startsWith(dirPath + File.separator);
     }
 
     /**
