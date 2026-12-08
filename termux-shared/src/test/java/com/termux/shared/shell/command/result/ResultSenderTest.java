@@ -1,8 +1,9 @@
 package com.termux.shared.shell.command.result;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
 
 import android.content.ContextWrapper;
 
@@ -21,13 +22,13 @@ import java.io.File;
  * {@code unitTests.returnDefaultValues = true} makes {@code Os.lstat} return {@code null}, so
  * {@code FileTypes} degrades to {@code NO_EXIST}. Placing the result directory under an allowed
  * parent makes the directory-containment check pass and return {@code null}, which lets the call
- * reach the basename/suffix validation under test. Assertions use {@link Error#getCode()} rather
- * than filesystem effects.
+ * reach the basename/suffix validation under test. Rejection assertions check the {@link Error#getCode()}
+ * and confirm the result directory was never created.
  */
 public class ResultSenderTest {
 
-    private static final int ERRNO_RESULT_FILE_BASENAME_NULL_OR_INVALID = 100;
-    private static final int ERRNO_RESULT_FILES_SUFFIX_INVALID = 101;
+    private static final int ERRNO_BASENAME = ResultSenderErrno.ERROR_RESULT_FILE_BASENAME_NULL_OR_INVALID.getCode();
+    private static final int ERRNO_SUFFIX = ResultSenderErrno.ERROR_RESULT_FILES_SUFFIX_INVALID.getCode();
 
     @Rule
     public final TemporaryFolder temporaryFolder = new TemporaryFolder();
@@ -58,10 +59,11 @@ public class ResultSenderTest {
     }
 
     private void assertBasenameRejected(String basename) throws Exception {
-        File resultDir = temporaryFolder.newFolder("result");
+        File resultDir = new File(temporaryFolder.getRoot(), "result");
         Error error = send(newSingleFileConfig(resultDir, basename));
         assertNotNull(error);
-        assertEquals(ERRNO_RESULT_FILE_BASENAME_NULL_OR_INVALID, error.getCode().intValue());
+        assertEquals(ERRNO_BASENAME, error.getCode().intValue());
+        assertFalse("a rejected basename must not create the result directory", resultDir.exists());
     }
 
     @Test
@@ -89,18 +91,19 @@ public class ResultSenderTest {
         File resultDir = temporaryFolder.newFolder("result");
         Error error = send(newMultiFileConfig(resultDir, "dir/sub"));
         assertNotNull(error);
-        assertEquals(ERRNO_RESULT_FILES_SUFFIX_INVALID, error.getCode().intValue());
+        assertEquals(ERRNO_SUFFIX, error.getCode().intValue());
     }
 
     @Test
-    public void plainBasenameIsAccepted() throws Exception {
+    public void plainBasenameIsNotRejected() throws Exception {
         File resultDir = temporaryFolder.newFolder("result");
         Error error = send(newSingleFileConfig(resultDir, "out.txt"));
 
-        // A valid basename clears the 100/101 validation. The subsequent file write may still fail
-        // under the JVM with a later filesystem errno, so accept null or any code beyond the checks.
-        assertTrue("unexpected validation errno: " + (error == null ? "null" : error.getCode()),
-            error == null || error.getCode() > ERRNO_RESULT_FILES_SUFFIX_INVALID);
+        // A valid basename must not produce the 100/101 validation errors. The JVM stubs make the
+        // later write stage fail with 200 (ERRNO_CREATING_FILE_FAILED), so acceptance itself cannot
+        // be observed here; only the absence of the guard errors distinguishes this case.
+        assertNotEquals(ERRNO_BASENAME, error == null ? -1 : error.getCode());
+        assertNotEquals(ERRNO_SUFFIX, error == null ? -1 : error.getCode());
     }
 
 }
