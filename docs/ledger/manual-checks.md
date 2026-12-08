@@ -1297,3 +1297,14 @@ second-copy replacement is covered by `BackgroundImageStoreTest`.
 - [x] **Restart.** Kill and reopen the app; every value above survives.
 - [x] **Failed pick.** Pick a file the picker cannot read (or revoke access mid-pick); the previous
       background and mode stay in place and the error toast appears.
+
+## 39. D-53 — pty JNI error paths (2026-12-08)
+
+The pty master fd is closed on every failure path after `open("/dev/ptmx")`, `waitpid` failure now
+returns `-1` instead of an uninitialized status, and `tcgetattr` failures skip the `tcsetattr` write.
+
+- [ ] **Fd growth.** Open and close 20 terminal sessions; the app's `/proc/<pid>/fd` count must not
+      grow monotonically across them.
+- [ ] **Exit code.** Run `exit 7` in a shell; the session reports exit code 7.
+- [ ] **Unreachable path.** A forced `tcgetattr` failure is not reachable from the UI; that branch is
+      verified by inspection only.
