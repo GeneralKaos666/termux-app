@@ -285,4 +285,14 @@ class AppearanceStateTest {
         state.resetToDefault()
         assertFalse(state.draft.ligatures)
     }
+
+    @Test
+    fun busyFlagTracksInFlightDiskWork() {
+        val state = AppearanceState(appearance())
+        assertFalse(state.busy)
+        state.markBusy(true)
+        assertTrue("the screen disables apply and font pick while disk work runs", state.busy)
+        state.markBusy(false)
+        assertFalse(state.busy)
+    }
 }

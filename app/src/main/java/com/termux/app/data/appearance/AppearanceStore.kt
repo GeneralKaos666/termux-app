@@ -26,7 +26,7 @@ data class AppearanceWriteResult(val fontInstalled: Boolean, val fontError: Font
  * The colors file is edited line by line, so keys this screen does not manage (anything other than
  * `foreground`/`background`/`cursor` and `color0`..`color255`) survive a write untouched.
  */
-class AppearanceStore(
+open class AppearanceStore(
     private val colorsFile: File,
     private val fontFile: File,
     private val preferences: AppearancePreferences,
@@ -44,7 +44,7 @@ class AppearanceStore(
      * the Termux default scheme per key), the installed font, the font size, and any app-local
      * cursor override (`null` when `termux.properties` governs the cursor instead).
      */
-    fun read(): TerminalAppearance {
+    open fun read(): TerminalAppearance {
         val document = ColorPropertiesDocument(existingColorsText())
         val defaults = ColorSchemes.TERMUX_DEFAULT.colors
 
@@ -78,7 +78,7 @@ class AppearanceStore(
      * valid font file; otherwise the installed font is left alone, so a rejected candidate never
      * removes the font already in use.
      */
-    fun write(appearance: TerminalAppearance, fontSource: File? = null): AppearanceWriteResult {
+    open fun write(appearance: TerminalAppearance, fontSource: File? = null): AppearanceWriteResult {
         val document = ColorPropertiesDocument(existingColorsText())
         val colors = appearance.colors
         document.set("foreground", colorToHex(colors.foreground))
@@ -107,7 +107,7 @@ class AppearanceStore(
     }
 
     /** Removes the installed custom font, returning to the monospace fallback. */
-    fun removeFont(): Boolean = !fontFile.exists() || fontFile.delete()
+    open fun removeFont(): Boolean = !fontFile.exists() || fontFile.delete()
 
     /**
      * The cursor color to use when `colors.properties` does not set one. Mirrors the engine's

@@ -99,7 +99,7 @@ class AppearanceDisplayScreenTest {
                 onPickBackgroundImage = {},
                 onRemoveBackgroundImage = {},
                 onDisplayChanged = onDisplayChanged,
-                onApplied = {},
+                onApply = {},
                 onDiscard = {},
             )
         }
@@ -236,7 +236,7 @@ class AppearanceDisplayScreenTest {
                 onPickBackgroundImage = {},
                 onRemoveBackgroundImage = {},
                 onDisplayChanged = { reported = it },
-                onApplied = {},
+                onApply = {},
                 onDiscard = {},
             )
         }
