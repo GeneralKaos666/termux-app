@@ -396,3 +396,54 @@ test_restore_errors_use_the_tool_prefix() {
     assert_contains "termux-backup: restore: backup arch" "$err" "prefixed error"
     teardown_sandbox
 }
+
+test_restore_does_not_write_through_a_preexisting_symlink() {
+    setup_sandbox
+    local dir="$SANDBOX/backups/termux_backup_20260101_000000"
+    mkdir -p "$dir" "$HOME" "$SANDBOX/outside" "$SANDBOX/tree/.termux"
+    echo safe >"$SANDBOX/outside/colors.properties"
+    echo keep >"$SANDBOX/outside/keep.txt"
+    # $HOME/.termux itself resolves outside $HOME, and colors.properties is a link to another file.
+    ln -s "$SANDBOX/outside" "$HOME/.termux"
+    ln -s "$SANDBOX/outside/keep.txt" "$HOME/file-link.txt"
+    echo payload >"$SANDBOX/tree/.termux/colors.properties"
+    echo payload >"$SANDBOX/tree/file-link.txt"
+    # A crafted archive: the member sits under .termux without a .termux directory entry, so
+    # extraction follows the destination link instead of replacing it.
+    ( cd "$SANDBOX/tree" && tar -czf "$dir/home.tar.gz" .termux/colors.properties file-link.txt )
+    ( cd "$dir" && sha256sum -- home.tar.gz >SHA256SUMS )
+    load_libs
+    assert_success restore_extract "$dir"
+    assert_eq "safe" "$(cat "$SANDBOX/outside/colors.properties")" "outside file untouched"
+    assert_eq "keep" "$(cat "$SANDBOX/outside/keep.txt")" "symlink target untouched"
+    assert_eq "payload" "$(cat "$HOME/.termux/colors.properties")" "regular file extracted"
+    assert_eq "payload" "$(cat "$HOME/file-link.txt")" "regular file replaced the link"
+    teardown_sandbox
+}
+
+# Replaces df in the sandbox so the restore free-space gate sees a fixed budget.
+fake_free_space_kb() {
+    cat >"$SANDBOX/shims/df" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "Filesystem 1024-blocks Used Available Capacity Mounted on"
+printf '%s\n' "/dev/fake 10000000 0 $1 1% /"
+EOF
+    chmod 755 "$SANDBOX/shims/df"
+}
+
+test_restore_preflight_refuses_when_uncompressed_size_exceeds_free_space() {
+    setup_sandbox
+    local dir="$SANDBOX/backups/termux_backup_20260101_000000"
+    mkdir -p "$dir"
+    # 1 MiB of zeros compresses to a few hundred bytes, but extraction still writes 1 MiB.
+    head -c 1048576 /dev/zero >"$SANDBOX/zeros"
+    ( cd "$SANDBOX" && tar -czf "$dir/home.tar.gz" zeros )
+    ( cd "$dir" && sha256sum -- home.tar.gz >SHA256SUMS )
+    load_libs
+    assert_eq 1048576 "$(restore_uncompressed_bytes "$dir")" "uncompressed total"
+    fake_free_space_kb 100
+    assert_exit 2 restore_preflight "$dir" 0
+    fake_free_space_kb 10000
+    assert_success restore_preflight "$dir" 0
+    teardown_sandbox
+}

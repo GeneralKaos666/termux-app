@@ -25,6 +25,20 @@ restore_resolve() {
     esac
 }
 
+# Uncompressed bytes a restore will write: the sum of the size columns of every member that is not a
+# directory. The archive size is compressed and can be several times smaller than what extraction
+# needs, so the free-space gate must use this figure rather than backup_size_bytes.
+restore_uncompressed_bytes() {
+    local dir=$1 archive listing total=0 part
+    for archive in "$dir"/*.tar.*; do
+        [ -f "$archive" ] || continue
+        listing=$(tar -tvf "$archive" 2>/dev/null) || return 1
+        part=$(printf '%s\n' "$listing" | awk '$1 !~ /^d/ && $3 ~ /^[0-9]+$/ { total += $3 } END { print total + 0 }')
+        total=$((total + part))
+    done
+    printf '%s' "$total"
+}
+
 restore_preflight() {
     local dir=$1 force=${2:-0}
     local manifest fv arch size free failed=0
@@ -52,10 +66,12 @@ restore_preflight() {
         log_warn "termux-backup: warning: no manifest.json; skipping format and architecture checks"
     fi
 
-    size=$(backup_size_bytes "$dir")
+    size=$(restore_uncompressed_bytes "$dir" 2>/dev/null || true)
     free=$(free_space_bytes "$HOME" || true)
     if [ -z "$free" ]; then
         log_warn "termux-backup: warning: cannot determine free space for $HOME; skipping space check"
+    elif [ -z "$size" ]; then
+        log_warn "termux-backup: warning: cannot determine the uncompressed size of $dir; skipping space check"
     elif [ "$free" -lt $((size * 2)) ]; then
         log_error "termux-backup: restore: not enough free space in $HOME (need $((size * 2)) bytes, have $free)"
         failed=1
@@ -146,17 +162,42 @@ Usage: termux-backup restore (--name NAME | --latest) [options]
 EOF
 }
 
+# Unlink destination symlinks that an archive member would be written through. tar unlinks a member
+# path itself, but it follows a symlinked parent directory, so such a link must be removed before the
+# member is extracted. Only links that resolve outside the destination are removed: a link that stays
+# inside it cannot escape the restore target, so it keeps whatever meaning it had.
+restore_clear_escaping_links() {
+    local archive=$1 dest=$2 listing parent real
+    listing=$(tar -tf "$archive" 2>/dev/null) || return 1
+    while IFS= read -r parent; do
+        [ -n "$parent" ] || continue
+        [ -L "$dest/$parent" ] || continue
+        real=$(readlink -f -- "$dest/$parent" 2>/dev/null || true)
+        case $real in
+            "$dest" | "$dest"/*) ;;
+            *) rm -f -- "$dest/$parent" || return 1 ;;
+        esac
+    done <<<"$(printf '%s\n' "$listing" |
+        awk -F/ '{ p = $1; for (i = 1; i < NF; i++) { p = (i == 1 ? $i : p "/" $i); print p } }' |
+        LC_ALL=C sort -u)"
+}
+
 restore_extract() {
     local dir=$1 archive
+    # --overwrite unlinks an existing path before writing it, and --no-same-permissions keeps the
+    # umask authoritative instead of the archive's modes. --unlink-first cannot be used: it aborts on
+    # a non-empty existing directory, which every merge into a populated $HOME hits.
     progress_phase extracting_etc
     for archive in "$dir"/usr_etc.tar.*; do
         [ -f "$archive" ] || continue
-        tar -x -f "$archive" -C "$PREFIX" --no-same-owner --no-overwrite-dir || return 1
+        restore_clear_escaping_links "$archive" "$PREFIX" || return 1
+        tar -x -f "$archive" -C "$PREFIX" --no-same-owner --overwrite --no-same-permissions || return 1
     done
     progress_phase extracting_home
     for archive in "$dir"/home.tar.*; do
         [ -f "$archive" ] || continue
-        tar -x -f "$archive" -C "$HOME" --no-same-owner --no-overwrite-dir || return 1
+        restore_clear_escaping_links "$archive" "$HOME" || return 1
+        tar -x -f "$archive" -C "$HOME" --no-same-owner --overwrite --no-same-permissions || return 1
     done
 }
 
