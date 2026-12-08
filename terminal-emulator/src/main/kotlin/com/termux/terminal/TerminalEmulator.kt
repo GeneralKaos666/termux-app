@@ -83,13 +83,14 @@ class TerminalEmulator(
         supported
     }
 
-    @Volatile
-    private var reflectionFailureLogged = false
+    /** Reflection warnings already logged, keyed by message so each drift is reported once. */
+    private val loggedReflectionWarnings =
+        java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     /**
      * Terminal-core 1.2.x keeps its row storage and transcript in fields it does not expose.
      * Resolve them once per screen class: repeated reflection on every IME animation frame is
-     * measurable, and a package rename should not retry (and fail) on every resize.
+     * measurable, and a package rename must not retry (and fail) on every resize.
      */
     private class ScreenBufferFields(
         val buffer: Field,
@@ -101,11 +102,25 @@ class TerminalEmulator(
             @Volatile
             private var cached: Pair<Class<*>, ScreenBufferFields>? = null
 
-            fun forScreenClass(screenClass: Class<*>): ScreenBufferFields {
+            /** The first class whose lookup failed, so a drifted engine is not re-probed per resize. */
+            @Volatile
+            private var cachedFailureClass: Class<*>? = null
+
+            /**
+             * Returns the fields for [screenClass], or null when a previous lookup for that same
+             * class failed. A first failure throws so the caller can log the cause.
+             */
+            fun forScreenClass(screenClass: Class<*>): ScreenBufferFields? {
                 cached?.let { (cachedClass, fields) ->
                     if (cachedClass === screenClass) return fields
                 }
-                return resolve(screenClass).also { cached = screenClass to it }
+                if (cachedFailureClass === screenClass) return null
+                return try {
+                    resolve(screenClass).also { cached = screenClass to it }
+                } catch (t: Throwable) {
+                    cachedFailureClass = screenClass
+                    throw t
+                }
             }
 
             private fun resolve(screenClass: Class<*>): ScreenBufferFields = ScreenBufferFields(
@@ -126,11 +141,12 @@ class TerminalEmulator(
         }
     }
 
-    /** Warns once per emulator, so a drifted engine cannot flood the log every resize. */
+    /** Warns once per distinct reason, so a drifted engine cannot flood the log every resize. */
     private fun warnReflectionOnce(reason: String) {
-        if (reflectionFailureLogged) return
-        reflectionFailureLogged = true
-        client?.logWarn("TerminalEmulator", reason)
+        if (loggedReflectionWarnings.contains(reason)) return
+        val currentClient = client ?: return
+        currentClient.logWarn("TerminalEmulator", reason)
+        loggedReflectionWarnings.add(reason)
     }
 
     private var mCursorStyle: Int = DEFAULT_TERMINAL_CURSOR_STYLE
@@ -354,7 +370,7 @@ class TerminalEmulator(
     @Suppress("UNCHECKED_CAST")
     private fun captureBuffer(screen: com.johnan.terminal.core.ScreenBuffer): Array<Any?>? =
         try {
-            ScreenBufferFields.forScreenClass(screen.javaClass).buffer.get(screen) as Array<Any?>
+            ScreenBufferFields.forScreenClass(screen.javaClass)?.buffer?.get(screen) as Array<Any?>?
         } catch (t: Throwable) {
             warnReflectionOnce(
                 "Cannot read the resize buffer on ${screen.javaClass.simpleName}; " +
@@ -379,7 +395,7 @@ class TerminalEmulator(
     ) {
         if (!reflectionReanchorSupported) return
         try {
-            val fields = ScreenBufferFields.forScreenClass(screen.javaClass)
+            val fields = ScreenBufferFields.forScreenClass(screen.javaClass) ?: return
             @Suppress("UNCHECKED_CAST")
             val buffer = fields.buffer.get(screen) as Array<Any?>
             @Suppress("UNCHECKED_CAST")
