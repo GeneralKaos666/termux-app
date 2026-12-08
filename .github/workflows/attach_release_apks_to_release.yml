@@ -61,11 +61,11 @@ jobs:
         with:
           ref: ${{ github.ref }}
 
-      - name: Build and attach APKs to release
+      - name: Build and verify release APKs
         shell: bash {0}
         env:
-          # Only this step calls `gh`; the rest of the job needs no token.
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # No GH_TOKEN here: this step checks out and runs the tagged build code, and only the
+          # attach step below needs a token.
           PACKAGE_VARIANT: ${{ matrix.package_variant }}
           TERMUX_RELEASE_KEYSTORE_BASE64: ${{ secrets.TERMUX_RELEASE_KEYSTORE_BASE64 }}
           TERMUX_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.TERMUX_RELEASE_KEYSTORE_PASSWORD }}
@@ -73,20 +73,8 @@ jobs:
           TERMUX_RELEASE_KEY_PASSWORD: ${{ secrets.TERMUX_RELEASE_KEY_PASSWORD }}
           TERMUX_RELEASE_CERT_SHA256: ${{ vars.TERMUX_RELEASE_CERT_SHA256 }}
         run: |
-          # Drops only the assets this leg may have attached, so the other package variant can
-          # still publish its own set. The release and its tag are left in place.
-          delete_own_assets() {
-              [ -n "${APK_BASENAME_PREFIX:-}" ] || return 0
-              for abi in universal arm64-v8a; do
-                  gh release delete-asset "$RELEASE_VERSION_NAME" "${APK_BASENAME_PREFIX}_$abi.apk" --yes
-              done
-              gh release delete-asset "$RELEASE_VERSION_NAME" "${APK_BASENAME_PREFIX}_sha256sums" --yes
-          }
-
           exit_on_error() {
               echo "$1"
-              echo "Deleting the assets of '$RELEASE_VERSION_NAME' that this leg attached"
-              delete_own_assets
               exit 1
           }
 
@@ -107,7 +95,7 @@ jobs:
           export TERMUX_RELEASE_SIGNING_REQUIRED=1
 
           APK_DIR_PATH="./app/build/outputs/apk/release"
-          APK_VERSION_TAG="$RELEASE_VERSION_NAME+${{ env.PACKAGE_VARIANT }}-github-release"
+          APK_VERSION_TAG="$RELEASE_VERSION_NAME+$PACKAGE_VARIANT-github-release"
           APK_BASENAME_PREFIX="termux-app_$APK_VERSION_TAG"
 
           echo "Checking the tag against the app version"
@@ -118,7 +106,7 @@ jobs:
 
           echo "Building APKs for '$APK_VERSION_TAG' release"
           export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG" # Used by app/build.gradle
-          export TERMUX_PACKAGE_VARIANT="${{ env.PACKAGE_VARIANT }}" # Used by app/build.gradle
+          export TERMUX_PACKAGE_VARIANT="$PACKAGE_VARIANT" # Used by app/build.gradle
           export TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS=1 # Build the universal and arm64-v8a APKs for the release assets
           if ! ./gradlew assembleRelease; then
             exit_on_error "Build failed for '$APK_VERSION_TAG' release."
@@ -170,11 +158,37 @@ jobs:
             exit_on_error "Generate sha25sums failed for '$APK_VERSION_TAG' release."
           fi
 
+      - name: Attach APKs to github release
+        shell: bash
+        env:
+          # Only this step calls `gh`, so the release token is never exposed to build code.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE_VARIANT: ${{ matrix.package_variant }}
+        run: |
+          set -euo pipefail
+
+          RELEASE_VERSION_NAME="${GITHUB_REF/refs\/tags\//}"
+          APK_DIR_PATH="./app/build/outputs/apk/release"
+          APK_VERSION_TAG="$RELEASE_VERSION_NAME+$PACKAGE_VARIANT-github-release"
+          APK_BASENAME_PREFIX="termux-app_$APK_VERSION_TAG"
+
+          # Drops only the assets this leg may have attached, so the other package variant can
+          # still publish its own set. The release and its tag are left in place.
+          delete_own_assets() {
+              for abi in universal arm64-v8a; do
+                  gh release delete-asset "$RELEASE_VERSION_NAME" "${APK_BASENAME_PREFIX}_$abi.apk" --yes || true
+              done
+              gh release delete-asset "$RELEASE_VERSION_NAME" "${APK_BASENAME_PREFIX}_sha256sums" --yes || true
+          }
+
           echo "Attaching APKs to github release"
           if ! gh release upload "$RELEASE_VERSION_NAME" \
-          "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_universal.apk" \
-          "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_arm64-v8a.apk" \
-          "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_sha256sums" \
-          --clobber; then
-            exit_on_error "Attach APKs to release failed for '$APK_VERSION_TAG' release."
+            "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_universal.apk" \
+            "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_arm64-v8a.apk" \
+            "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_sha256sums" \
+            --clobber; then
+            echo "Attach APKs to release failed for '$APK_VERSION_TAG' release."
+            echo "Deleting the assets of '$RELEASE_VERSION_NAME' that this leg attached"
+            delete_own_assets
+            exit 1
           fi
