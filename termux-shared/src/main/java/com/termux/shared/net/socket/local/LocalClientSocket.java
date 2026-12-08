@@ -252,6 +252,22 @@ public class LocalClientSocket implements Closeable {
         return null;
     }
 
+    /**
+     * The fd that was last passed to {@link LocalSocketManager#available} through
+     * {@link #availableForTest}. Only meant to be read by tests, never by production code.
+     */
+    static int sLastAvailableFd = Integer.MIN_VALUE;
+
+    /**
+     * Test-only indirection for {@link LocalSocketManager#available} that records the fd it was
+     * called with in {@link #sLastAvailableFd}. Production code must always call this instead of
+     * {@link LocalSocketManager#available} directly so that tests can verify which fd is used.
+     */
+    static JniResult availableForTest(@NonNull String title, int fd) {
+        sLastAvailableFd = fd;
+        return LocalSocketManager.available(title, fd);
+    }
+
     /** Wrapper for {@link #available(MutableInt, boolean)} that checks deadline. The
      * {@link SocketInputStream} calls this. */
     public Error available(MutableInt available) {
@@ -274,7 +290,7 @@ public class LocalClientSocket implements Closeable {
             return null;
         }
 
-        JniResult result = LocalSocketManager.available(mLocalSocketRunConfig.getLogTitle() + " (client)", mLocalSocketRunConfig.getFD());
+        JniResult result = availableForTest(mLocalSocketRunConfig.getLogTitle() + " (client)", mFD);
         if (result == null || result.retval != 0) {
             return LocalSocketErrno.ERRNO_CHECK_AVAILABLE_DATA_ON_CLIENT_SOCKET_FAILED.getError(
                 mLocalSocketRunConfig.getTitle(), JniResult.getErrorString(result));
