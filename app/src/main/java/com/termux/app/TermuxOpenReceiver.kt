@@ -135,26 +135,27 @@ class TermuxOpenReceiver : BroadcastReceiver() {
             selectionArgs: Array<String>?,
             sortOrder: String?,
         ): Cursor {
-            val file = File(uri.path!!)
-
             val columns = projection ?: arrayOf(
                 MediaStore.MediaColumns.DISPLAY_NAME,
                 MediaStore.MediaColumns.SIZE,
                 MediaStore.MediaColumns._ID,
             )
 
+            val cursor = MatrixCursor(columns)
+            val path = uri.path?.takeIf { it.isNotEmpty() } ?: return cursor
+            val file = File(path)
+
             val row = arrayOfNulls<Any>(columns.size)
             for (i in columns.indices) {
                 val column = columns[i]
                 row[i] = when (column) {
                     MediaStore.MediaColumns.DISPLAY_NAME -> file.getName()
-                    MediaStore.MediaColumns.SIZE -> file.length().toInt()
+                    MediaStore.MediaColumns.SIZE -> file.length()
                     MediaStore.MediaColumns._ID -> 1
                     else -> null
                 }
             }
 
-            val cursor = MatrixCursor(columns)
             cursor.addRow(row)
             return cursor
         }
@@ -192,10 +193,12 @@ class TermuxOpenReceiver : BroadcastReceiver() {
         @Throws(FileNotFoundException::class)
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
             var openMode = mode
+            val uriPath = uri.path?.takeIf { it.isNotEmpty() }
+                ?: throw FileNotFoundException("Uri has no path: $uri")
             try {
                 // Resolve to a canonical path first: it is the value that is validated below and
                 // the one that gets opened.
-                val path = File(uri.path!!).canonicalPath
+                val path = File(uriPath).canonicalPath
                 val callingPackageName = callingPackage
                 Logger.logDebug(
                     LOG_TAG,
@@ -204,10 +207,12 @@ class TermuxOpenReceiver : BroadcastReceiver() {
                 val termuxFilesPath = File(TermuxConstants.TERMUX_FILES_DIR_PATH).getCanonicalPath()
                 val storagePath = Environment.getExternalStorageDirectory().getCanonicalPath()
                 // See https://support.google.com/faqs/answer/7496913:
-                if (!path.startsWith(termuxFilesPath)) {
-                    if (!path.startsWith(storagePath)) {
-                        throw IllegalArgumentException("Invalid path: $path")
-                    }
+                val inTermuxFiles = path == termuxFilesPath ||
+                    path.startsWith(termuxFilesPath + File.separator)
+                val inStorage = path == storagePath ||
+                    path.startsWith(storagePath + File.separator)
+                if (!inTermuxFiles && !inStorage) {
+                    throw IllegalArgumentException("Invalid path: $path")
                 }
 
                 // If TermuxConstants.PROP_ALLOW_EXTERNAL_APPS property to not set to "true", then throw exception
@@ -222,6 +227,12 @@ class TermuxOpenReceiver : BroadcastReceiver() {
                 if (TermuxConstants.TERMUX_PROPERTIES_FILE_PATHS_LIST.contains(path) ||
                     TermuxConstants.TERMUX_FLOAT_PROPERTIES_FILE_PATHS_LIST.contains(path)
                 ) {
+                    openMode = "r"
+                }
+
+                // A caller that is not this app may never write through the provider, whatever mode
+                // it asked for: RUN_COMMAND holders would otherwise edit any readable file.
+                if (callingPackageName != getContext()?.packageName) {
                     openMode = "r"
                 }
 
