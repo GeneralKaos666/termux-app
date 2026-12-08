@@ -1,7 +1,6 @@
 package com.termux.view;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -11,7 +10,7 @@ import org.junit.Test;
 
 /**
  * Pure geometry for image placements: absolute anchor rows to viewport coordinates, source-rect
- * clamping, and the negative/positive z split. Android graphics is deliberately absent so this runs
+ * clamping, and the three kitty z buckets. Android graphics is deliberately absent so this runs
  * as a plain JVM test.
  */
 public class ImageViewportTest {
@@ -92,9 +91,11 @@ public class ImageViewportTest {
     }
 
     @Test
-    public void negativeZIsTheUnderTextPass() {
-        assertTrue(ImageViewport.isNegativeZ(placement(0, 0, 1, 1, 0, 0, 0, 0, -1)));
-        assertFalse(ImageViewport.isNegativeZ(placement(0, 0, 1, 1, 0, 0, 0, 0, 0)));
-        assertFalse(ImageViewport.isNegativeZ(placement(0, 0, 1, 1, 0, 0, 0, 0, 1)));
+    public void passForUsesKittyZBuckets() {
+        assertEquals(ImageViewport.Pass.UNDER_BG, ImageViewport.passFor(-1_073_741_825));
+        assertEquals(ImageViewport.Pass.UNDER_TEXT, ImageViewport.passFor(-1_073_741_824));
+        assertEquals(ImageViewport.Pass.UNDER_TEXT, ImageViewport.passFor(-1));
+        assertEquals(ImageViewport.Pass.OVER_TEXT, ImageViewport.passFor(0));
+        assertEquals(ImageViewport.Pass.OVER_TEXT, ImageViewport.passFor(1));
     }
 }

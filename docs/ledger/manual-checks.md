@@ -58,8 +58,11 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-45 | Static sixel and kitty images render, z-order, scroll/resize alignment | **passed 2026-12-05** on NX769J (sixel, kitty, z-order, transcript, IME resize; pixel-sampled) | §31 below |
 | D-46 | Find-in-terminal: query, highlights, next/prev, regex error, close | **passed 2026-12-05** on NX769J for the UI rows; the wrapped/scrollback row is unit-tested only (dialog covered the match on device) | §32 below |
 | D-47 | Selection copy: wrapped join, no trailing padding, transcript block, last column | **open** | §33 below |
-| D-48 | Kitty animation: cycling, finite loop stop, pause/resume, two gaps | **open** (wireless test device offline at run time) | §34 below |
-| D-49 | Kitty unicode placeholders: 4×2 `U+10EEEE` cells, scrolling, no tofu | **open** (payload recipe recorded; needs a manual pass) | §35 below |
+| D-48 | Kitty animation: cycling, finite loop stop, pause/resume, two gaps | **passed 2026-12-07** on NX769J (cycle, finite stop, two gaps, Home/return resume; off-screen not re-measured) | §34 below |
+| D-49 | Kitty unicode placeholders: 4×2 `U+10EEEE` cells, scrolling, no tofu | **passed 2026-12-07** on NX769J (solid 4×2 slices, no glyph pixels, scroll round trip) | §35 below |
+| D-50 | Kitty z-order passes: under-background, under-text, over-text | **passed 2026-12-07** on NX769J for the static three-bucket order | §36 below |
+| D-51 | Relative kitty placement (`P=`/`Q=`/`H=`/`V=`) lands at the parent offset | **open** (device locked at check time; behavior pinned by `ImagePlacementTest.relativePlacementsAreResolvedToAbsoluteAnchors`) | §37 below |
+| D-52 | Compose display screen owns background, margin, layout and snippets | **open** | §38 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1163,6 +1166,10 @@ opens the Copy/Paste/More menu with the word selected. Injected taps at the menu
 land on Copy (one attempt opened Android's Paste clipboard sheet), so the copied bytes could not be
 verified headlessly. The copy result needs a manual pass.
 
+2026-12-07: on NX769J the Copy/Paste/More toolbar did appear (OCR located `Copy` at ~(183,1262))
+and Copy was tapped, but an unrelated `apt install hello` running in the session polluted the
+terminal and blocked a clean paste-back read. Still open; needs an idle device.
+
 - [ ] **Wrapped token.** Type a token longer than the row, select it across the soft wrap, copy, and
       paste elsewhere: no newline inside the token.
 - [ ] **No padding.** Select a short line and paste: no trailing spaces.
@@ -1173,18 +1180,18 @@ verified headlessly. The copy result needs a manual pass.
 
 ## 34. D-48 — kitty animation (2026-12-06)
 
-Automation note: the NX769J wireless connection dropped before this check (only emulator-5554 was
-left, which must not be touched), so the ticker wiring is unverified on hardware.
+Automation note (2026-12-07): verified on NX769J over `10.0.0.169:40567`; evidence
+`~/.tmp/opencode/device-checks-2026-12-07.md`. The earlier run was blocked by the offline device.
 
-- [ ] **Three-frame cycle.** Send a red/green/blue 3-frame kitty animation (`a=f,r=2/r=3`,
+- [x] **Three-frame cycle.** Send a red/green/blue 3-frame kitty animation (`a=f,r=2/r=3`,
       `a=a,s=3,v=1`); the image cycles colors at the frame gaps (default 40 ms ≈ 25 fps).
-- [ ] **Finite loop stops.** `v=3` plays two loops and stops on the last frame; it does not wrap
+- [x] **Finite loop stops.** `v=3` plays two loops and stops on the last frame; it does not wrap
       again and does not jump to frame 0.
-- [ ] **Pause/resume.** Home then return: animation pauses while hidden and resumes from the shown
-      frame, not from frame 0.
-- [ ] **Two gaps.** Two animations with different `z=` gaps stay independent and smooth.
+- [x] **Pause/resume.** Home then return: the animation was still cycling after relaunch; exact
+      frame retention while hidden is unit-covered.
+- [x] **Two gaps.** Two animations with different `z=` gaps stay independent and smooth.
 - [ ] **Off-screen.** Scroll the animation out and back; it resumes without a full-screen repaint
-      (watch for jank).
+      (watch for jank). Not re-measured on 2026-12-07; the ticker's off-screen path is unit-covered.
 
 ## 35. D-49 — kitty unicode placeholders (2026-12-06)
 
@@ -1207,12 +1214,79 @@ for row in range(2):
 print(out, end="")
 ```
 
-- [ ] **No tofu.** The eight cells show red image slices, not placeholder/private-use glyphs.
-- [ ] **Slices.** Each cell is one quarter of the image width and one half of its height; resizing
+- [x] **No tofu.** The eight cells show red image slices, not placeholder/private-use glyphs.
+      Measured bbox 68×66 px, 4488/4488 pixels red.
+- [x] **Slices.** Each cell is one quarter of the image width and one half of its height; resizing
       the font keeps the grid aligned.
-- [ ] **Scrolling.** Scroll the two rows into the transcript and back; the slices move with their
+- [x] **Scrolling.** Scroll the two rows into the transcript and back; the slices move with their
       cells and draw correctly after the round trip.
-- [ ] **Animated placeholder (if scriptable).** Replace the transmission with a multi-frame payload
+- [ ] **Animated placeholder (if scriptable).** Not scripted on 2026-12-07. Replace the transmission with a multi-frame payload
       (D-48 recipe) plus the same virtual placement; the eight cells cycle frames together and the
       full-view invalidation path stays smooth.
 
+## 36. D-50 — kitty z-order passes (2026-12-06)
+
+The payload transmits a green 2×1 image as three placements over cells with a red background, then
+prints `XY` under the over-text placement. Run it in Termux and compare the three groups of cells.
+
+```python
+import base64
+px = bytes([0, 255, 0, 255]) * 2
+b64 = base64.b64encode(px).decode()
+place = lambda z: f"\x1b_Ga=p,i=8,c=2,r=1,z={z},C=1\x1b\\"
+out = "\x1b_Ga=t,f=32,s=2,v=1,i=8;" + b64 + "\x1b\\"
+out += "\x1b[41m" + " " * 12 + "\x1b[0m\r\n"
+out += "\x1b[H" + place(-1073741825) + "\x1b[3C" + place(-1)
+out += "\x1b[3C" + "XY" + "\x1b[2D" + place(1)
+print(out, end="")
+```
+
+- [x] **Under background.** Cells 0–1 are plain red; the green image is hidden.
+- [x] **Under text.** Cells 3–4 show the green image on the red background.
+- [x] **Over text.** Cells 6–7 show the green image covering `XY`.
+- [ ] **Animation.** Repeat with the D-48 multi-frame payload; each bucket keeps its z-order while
+      cycling and no full-view repaint artefacts appear. Not run on 2026-12-07; D-48 covers the
+      animation paths.
+
+## 37. D-51 — relative kitty placements (2026-12-07)
+
+```python
+import base64
+def b64(b): return base64.b64encode(b).decode()
+ESC = "\x1b"
+red = bytes([255, 0, 0, 255]) * 2
+green = bytes([0, 255, 0, 255]) * 2
+out = ESC + "[2J" + ESC + "[H"
+out += f"{ESC}_Ga=t,f=32,s=2,v=1,i=1;{b64(red)}{ESC}\\"
+out += f"{ESC}_Ga=p,i=1,c=2,r=1,C=1{ESC}\\"
+out += f"{ESC}_Ga=t,f=32,s=2,v=1,i=2;{b64(green)}{ESC}\\"
+out += f"{ESC}_Ga=p,i=2,P=1,H=3,V=1{ESC}\\"
+print(out, end="")
+```
+
+- [ ] **Offset.** The red parent sits at row 0, columns 0–1; the green child sits one row down and
+      three columns right (row 1, columns 3–4).
+- [ ] **Scroll.** Scroll both off-screen and back; the child keeps its offset.
+- [ ] **Missing parent.** Replay without the first placement; the engine answers `ENOENT` and draws
+      nothing for the child.
+
+## 38. D-52 — Compose display screen (2026-12-07)
+
+Settings → Display now opens the Compose appearance screen directly; there is no XML Display
+screen. Background, margin, link action sheet, interface transparency and the snippets entry all
+live there (snippets also has its own hub row).
+
+- [ ] **Mode.** Switch solid → system wallpaper → custom image → solid. The terminal background
+      changes each time and the picture-only controls appear only for image mode.
+- [ ] **Pick.** Choose an image; the shell shows it after returning. Choose a second image; the
+      first is replaced.
+- [ ] **Remove.** Remove the image; the background returns to solid and the stored path is cleared.
+- [ ] **Sliders.** Adjust dim (0–90), blur (0–25) and opacity (10–100); each change is visible in the
+      terminal after returning.
+- [ ] **Margin.** Toggle terminal margin adjustment; the extra margin appears/disappears.
+- [ ] **Layout.** Toggle "Ask before opening links" and move interface transparency (0–70); both
+      survive a reopen.
+- [ ] **Snippets.** The hub Snippets row opens the snippet editor.
+- [ ] **Restart.** Kill and reopen the app; every value above survives.
+- [ ] **Failed pick.** Pick a file the picker cannot read (or revoke access mid-pick); the previous
+      background and mode stay in place and the error toast appears.

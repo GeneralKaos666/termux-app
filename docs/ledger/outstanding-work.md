@@ -554,12 +554,12 @@ compatibility facade (`docs/specs/2026-12-05-johnan-terminal-engine-integration-
 accepted these gaps:
 
 - **Graphics — static placements done 2026-12-05.** `TerminalBuffer.getImagePlacements()` /
-  `getImageBitmap()` feed `TerminalRenderer`, which draws negative-z placements before text and
-  z>=0 after it. The cache is access-ordered with a 32-entry/64 MB budget, drops older versions of
+  `getImageBitmap()` feed `TerminalRenderer`, which paints placements in the engine's three z
+  buckets. The cache is access-ordered with a 32-entry/64 MB budget, drops older versions of
   the same image, uses the native PNG decoder, and rejects oversized extents before allocating.
   `graphicsVersion` forces a repaint for placements, deletions and alt-screen changes; alt-screen
   anchors are normalized to absolute rows. Animation frames and virtual/unicode placeholders are
-  done (below); a distinct under-background pass remains deferred. Large raw sixel payloads still
+  done (below). Large raw sixel payloads still
   decode on the draw thread; measure before moving that to a worker. Device check D-45 passed
   2026-12-05 on NX769J.
 - **Test surface.** The engine conformance suites were deleted with the old internals (58 → 29 test
@@ -580,16 +580,26 @@ accepted these gaps:
   passed 2026-12-05 on NX769J.
 - **Kitty animation — done 2026-12-06.** Facade `ImageAnimationInfo` / frame-keyed bitmaps, pure
   `KittyAnimationClock`, and a per-image due-time ticker in `TerminalView` that invalidates only
-  placement rects and pauses when the window is hidden or the view detached (scrolled-away animations keep ticking but skip invalidation). Device D-48 is open (wireless device offline during the run).
+  placement rects and pauses when the window is hidden or the view detached (scrolled-away animations keep ticking but skip invalidation). Device D-48 passed 2026-12-07 on NX769J for cycling, finite stop, two gaps and resume.
 - **Kitty unicode placeholders — done 2026-12-06.** `ImagePlacementInfo` now carries `isVirtual` and
   the placement id, and `getImagePlacements()` returns virtual placements; normal image passes skip
   them. `RowSnapshot` resolves the image and placement ids per `U+10EEEE` cell, a pure
   `PlaceholderSlices` computes the virtual placement's span and per-cell source rects, and the
-  renderer consumes placeholder cells from the text runs and draws their slices after the text
-  pass. Animated placeholder images full-invalidate because their pixels are not in one rect.
+  renderer consumes placeholder cells from the text runs and draws their slices after the cell
+  background pass and before the glyphs. Animated placeholder images full-invalidate because their pixels are not in one rect.
   Covered by `PlaceholderSlicesTest` and `ImagePlacementTest`; device D-49 is open with its payload
-  recipe recorded in `manual-checks.md` §35. Parent/relative placements (`P=`/`Q=`/`H=`/`V=`) and
-  the under-background pass remain.
+  recipe recorded in `manual-checks.md` §35; D-49 passed 2026-12-07 on NX769J.
+- **Kitty z-order passes — done 2026-12-06.** `ImageViewport.passFor` classifies `z < -2^30` below
+  cell backgrounds, `[-2^30, 0)` above backgrounds and below glyphs, and `>= 0` above text. The
+  renderer collects text runs once, then paints backgrounds, placeholder slices, under-text
+  placements and glyphs in that order, with under-background placements before the row walk and
+  over-text placements after the cursor. Covered by `ImageViewportTest` and
+  `TerminalRendererPassTest`; device D-50 passed 2026-12-07 on NX769J for the static order.
+- **Relative kitty placements — done 2026-12-07.** The engine resolves `P=`/`Q=`/`H=`/`V=` to
+  absolute anchors before the facade sees them, so `TerminalRenderer` already draws them; no code
+  change was needed. Pinned by
+  `ImagePlacementTest.relativePlacementsAreResolvedToAbsoluteAnchors`. Device D-51 is open because
+  the test device was locked (keyguard) at check time; recipe in `manual-checks.md` §37.
 - **Selection copy — done 2026-12-05.** `getSelectedText` is inclusive again, trims trailing
   spaces, joins soft-wrapped rows, keeps hard newlines, handles wide glyphs (including selections that start on a continuation cell), clamps to the
   transcript, and the `joinBackLines`/`joinFullLines` overloads plus the transcript helpers are
@@ -654,8 +664,9 @@ accepted these gaps:
     the guard and was queued as a stray `0xFF` byte, so the guard now rejects `codePoint < 0`. Still
     device-only: `initializeEmulator`, the reader/writer/waiter threads, `MainThreadHandler`, and
     `finishIfRunning` (JNI `createSubprocess`, `Os.kill`).
-  - `[open]` `TerminalBitmap` remains untested: its surface is `Bitmap`/`Canvas` pixel ops (native
-    graphics), so it shares the Sixel `readData` limitation.
+  - `[obsolete 2026-12-07]` `TerminalBitmap` has no class left to test: the JohNan migration removed
+    it, and only `TextStyle`'s deprecated bitmap-slice encoders remain for binary compatibility.
+    No facade path emits bitmap cells.
   - `[limitation]` `:terminal-view` `TerminalView` + selection controllers: the pure seams are
     already covered (`LinkUrisTest`, `ShapedRunPolicyTest`, `TerminalRendererRunTest`,
     `TerminalViewLinkHitTest`, plus `RenderBandTest`, `KeyCodePointsTest`, `ImeTextEncoderTest` and
@@ -739,17 +750,29 @@ accepted these gaps:
       by a test rather than derived or corrected — `TerminalGeometryTest`, 5 cases.
     `TerminalView` keeps every public method and delegates, so the `:app` and companion-app surface is
     unchanged; `:app:assembleDebug` passes after the split.
-  - `[open]` `TerminalView` View-bound half — the gesture listener, scroll/viewport
-    (`onTouchEvent`, `computeVerticalScroll*`), selection delegation, autofill, cursor blinker
-    (`Handler`) and session binding (`attachSession`/`updateSize`/`setTopRow`) stay in the class: they
-    need Robolectric `View`/`Handler` infra, which `:terminal-view` still does not have. Add that test
-    infrastructure to the module before attempting them. The same applies to the `eventSource` gate
+  - `[done 2026-12-07]` `:terminal-view` now has Robolectric 4.18.1 (`@ConscryptMode(OFF)` for this
+    host) with `includeAndroidResources`. `[done 2026-12-07]` the scroll/viewport state moved to a
+    pure `TerminalViewport` (`TerminalViewportTest`, `TerminalViewViewportIntegrationTest`) and the
+    cursor blinker moved to `CursorBlinkController` behind `FrameScheduler`/clock seams, reusing
+    `CursorFx` for the math (`CursorBlinkControllerTest`, `TerminalViewCursorIntegrationTest`).
+  - `[done 2026-12-07]` gesture dispatch (including the fling loop) moved to
+    `TerminalGestureHandler`; the public `mScroller`/`mScrollRemainder` fields stay view-owned and
+    are shared through the host. The selection lifecycle moved to `TextSelectionDelegate`
+    (`TerminalGestureHandlerTest`, `TextSelectionDelegateTest`). `[open]` The View-bound remainder is now autofill/`InputConnection`
+    and session binding (`attachSession`/`updateSize`); the Robolectric infrastructure above now
+    exists for both. The same applies to the `eventSource` gate
     around `KeyCodePoints.normalizeExternalKeyboard` and to the shift-then-control combination, which
     spans `ImeTextEncoder` and `inputCodePoint`: both are only reachable through a real `TerminalView`.
-- `[deferred]` two settings stacks: the legacy Java `PreferenceFragment` screens under
-  `app/src/main/java/com/termux/app/fragments/settings/` (13 files) and the Compose appearance
-  screen under `ui/appearance/`. Both write preferences, so the settings surface has two owners.
-  Consolidation is its own spec cycle; the direction is recorded in
+- `[done 2026-12-07]` **Display consolidated into Compose.** The XML `DisplayPreferencesFragment`
+  and `termux_display_preferences.xml` are retired; the hub's Display row (and settings search)
+  opens `AppearanceActivity`. Background, margin, link action sheet and interface transparency are
+  Compose controls over the unchanged keys, and snippets has its own hub row. Spec
+  `docs/specs/2026-12-07-compose-display-settings-design.md`, plan
+  `docs/plans/2026-12-07-compose-display-settings.md`; device check D-52 is open.
+- `[deferred]` two settings stacks remain: the XML `PreferenceFragment` screens under
+  `app/src/main/java/com/termux/app/fragments/settings/` (Keyboard, Advanced/Debugging and the
+  plugin screens) and the Compose appearance screen under `ui/appearance/`. Consolidation of the
+  remainder is its own spec cycle; the direction is recorded in
   `docs/plans/2026-10-16-settings-ia.md`. Excluded from the 2026-11-15 app-layering work.
 - `[non-goal]` `:termux-shared` depends on `:terminal-view`, and 7 files in `:termux-shared` import
   terminal internals. Inverted relative to a clean layering, but `:termux-shared` is published to
@@ -782,22 +805,21 @@ accepted these gaps:
   Split before adding anything else to the tab. Done in `5754d157`: the tab, its menu, the state
   dot, the empty-state row and the previews each have a file, `SessionsBar.kt` is 455 lines and no
   file in `ui/sessions/` exceeds 500.
-- `[open]` `TerminalShellHost(...)` at `app/src/main/java/com/termux/app/ui/ShellHost.kt:185` is one
-  278-line private composable (file total 462). Split the host body from the chrome wiring. Pure
-  `:app` extraction, no plugin surface moves.
-- `[open]` **Kotlin-conversion line growth** in two files the 2026-11-04/2026-11-15 splits had just
-  reduced: `terminal-view/src/main/java/com/termux/view/TerminalView.kt` 1,585 → 1,857
-  (`4ae6905b`) and `app/src/main/java/com/termux/app/TermuxActivity.kt` 1,477 → 1,681
-  (`fe4a1010`, with `TermuxService.kt` at 976 from 961). The extracted seams are untouched; the
-  growth is the Java → Kotlin conversion plus later cursor/render work. Re-split on the same terms
-  as the earlier passes; the `TerminalView` View-bound half still needs Robolectric `View`/`Handler`
-  infrastructure (`[open]` above).
-- `[open]` **two UI state conventions in `:app`**: `ui/backup/` is `BackupViewModel` plus an
-  immutable `BackupUiState`; `ui/appearance/` and `ui/snippets/` are Compose-observable `*State.kt`
-  classes (`AppearanceState`, `SnippetsState`) with no ViewModel. Both work; choose one before the
-  next screen copies whichever it lands next to. Naming note: no `*Contract.kt` exists in the repo
-  and none is required — `*State.kt` is this repo's name for the same thing (an external audit
-  flagged the absence; it was a false positive).
+- `[done 2026-12-07]` `TerminalShellHost` split: the background, terminal pane, chrome and overlays
+  now live in `ShellBackground.kt`, `TerminalPane.kt`, `ShellChrome.kt` and `ShellOverlays.kt`;
+  `ShellHost.kt` is 337 lines and only holds state/wiring. Pure `:app` extraction, no plugin surface
+  move.
+- `[partly done 2026-12-07]` **Kotlin-conversion line growth**: `TerminalView.kt` was re-split
+  (viewport, cursor controller, gesture handler, selection delegate; 2,059 → about 1,600). The
+  `TermuxActivity` `ShellHostCallbacks` implementation moved to `ui/ShellHostActions.kt` with a
+  narrow host interface (1,745 → 1,675); further session/background extraction remains open.
+- `[decided 2026-12-07]` **UI state convention**: screen-level state uses `ViewModel` + an immutable
+  `*UiState` (the `ui/backup/` shape); Compose `*State.kt` holders are reserved for activity-owned
+  shell chrome that is not a screen (bars, search, palette, background, first run). New screens
+  follow the ViewModel rule. `AppearanceState`/`SnippetsState` migrate when those screens are next
+  touched; they are not copied as a pattern. Naming note: no `*Contract.kt` exists in the repo and
+  none is required — `*UiState` is this repo's name for the same thing (an external audit flagged
+  the absence; it was a false positive).
 - `[record 2026-11-18]` file-size audit re-measure (500-line threshold): `TerminalEmulator.java`
   3,376, `FileUtils.java` 2,113, `TerminalView.kt` 1,857, `TermuxActivity.kt` 1,681,
   `TermuxConstants.java` 1,338, `TerminalBuffer.java` 1,215, `TermuxService.kt` 976,
@@ -862,15 +884,15 @@ accepted these gaps:
   (see the §2.5 companion-app desugaring note).
 - `terminal-view/build.gradle` now uses the AndroidX instrumentation runner (`823542d7`) — the former
   audit entry about `android.support.test.runner.AndroidJUnitRunner` is closed.
-- `[open]` Migrate the APK file-name hook off the legacy `applicationVariants` API before AGP 10.
-  AGP 9.1's new `VariantOutput`/`ApkOutput` DSL has no file-name property, so the build currently
-  relies on `android.newDsl=false`. Options: a post-`assemble` copy task that writes the expected
-  names next to AGP's defaults, or renaming the released assets and updating both release workflows.
-- `[open]` Re-evaluate `-dontoptimize` in `app/proguard-rules.pro` when R8 hardening is taken up.
-  AGP 9.1 no longer ships `proguard-android.txt`; the build now uses
-  `proguard-android-optimize.txt` plus the explicit `-dontoptimize` flag, which keeps today's
-  non-optimized release behavior. Enabling optimization is a deliberate follow-up, not this
-  migration.
+- `[done 2026-12-07]` APK file-name hook moved to `androidComponents.onVariants` with the explicit
+  selector Groovy needs (`onVariants(selector().all()) { ... }`); `output.outputFileName` is honored
+  without `applicationVariants`. Names verified with and without `TERMUX_APK_VERSION_TAG`;
+  `android.newDsl=false` stays for other legacy behavior but is no longer needed for naming.
+- `[deferred 2026-12-07]` Re-evaluated `-dontoptimize` in `app/proguard-rules.pro`: removing it makes
+  `:app:minifyReleaseWithR8` build (dex 4.47 MB vs 7.42 MB, one dex instead of two), but this
+  aarch64 host cannot assemble a release APK (`ndk-build`: "Unknown host CPU architecture:
+  aarch64"), so the optimized artifact cannot be device-verified here. Keep the flag until a
+  release-capable host can run it.
 
 ### 4.2 Toolchain and CI
 
@@ -882,9 +904,9 @@ accepted these gaps:
   version 61). The three Java-only libraries set `enableKotlin = false`, which removes their Kotlin
   tasks and keeps `kotlin-stdlib` out of the published POM (verified: 0 occurrences). Each library
   pins `defaultConfig.aarMetadata.minCompileSdk = 1` because AGP 9 would otherwise require consumers
-  to use compileSdk 36; `minAndroidGradlePluginVersion` stays `1.0.0`. `android.newDsl=false` keeps
-  the `applicationVariants` APK-rename hook that both release workflows depend on (five
-  `termux-app_<tag>_<abi>.apk` names verified with and without `TERMUX_APK_VERSION_TAG`).
+  to use compileSdk 36; `minAndroidGradlePluginVersion` stays `1.0.0`. The APK-rename hook now runs through
+  `androidComponents.onVariants` (explicit selector required from Groovy); five
+  `termux-app_<tag>_<abi>.apk` names were re-verified with and without `TERMUX_APK_VERSION_TAG`.
   `getDefaultProguardFile('proguard-android.txt')` is disallowed in AGP 9, so all four modules use
   `proguard-android-optimize.txt` and `app/proguard-rules.pro` adds `-dontoptimize` to preserve the
   previous non-optimized release behavior; `packagingOptions` was renamed to `packaging`. AGP

@@ -20,16 +20,13 @@ import android.text.InputType
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.Log
-import android.view.ActionMode
 import android.view.Choreographer
 import android.view.HapticFeedbackConstants
-import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityManager
 import android.view.autofill.AutofillManager
@@ -68,57 +65,47 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     lateinit var mClient: TerminalViewClient
 
-    private var mTextSelectionCursorController: TextSelectionCursorController? = null
-
-    /** Colour the text-selection handles are tinted with; 0 keeps their built-in colour. */
-    private var mSelectionHandleTint = 0
+    /** Text-selection lifecycle, created lazily with its controller. */
+    internal val selection = TextSelectionDelegate(this) { mClient }
 
     private var mChoreographer: Choreographer? = null
 
     /** Observes the system animator scale so a change while attached stops or resumes the cursor. */
     private var mAnimatorScaleObserver: ContentObserver? = null
 
-    @Volatile
-    private var mTerminalCursorBlinkerRunnable: TerminalCursorBlinkerRunnable? = null
-    private var mTerminalCursorBlinkerRate = 0
+    /** The controller posts one stable lambda; this adapter maps it to a Choreographer callback. */
+    private var mCursorFrameAction: (() -> Unit)? = null
+    private val mCursorFrameCallback = Choreographer.FrameCallback { mCursorFrameAction?.invoke() }
 
-    /** Half-life of the eased cursor glide: the remaining distance halves every this many milliseconds. */
-    private val mCursorEasingHalfLifeMs = 26f
+    private val mCursorFrameScheduler = object : FrameScheduler {
+        override fun post(callback: () -> Unit) {
+            mCursorFrameAction = callback
+            val choreographer = mChoreographer ?: Choreographer.getInstance().also { mChoreographer = it }
+            choreographer.postFrameCallback(mCursorFrameCallback)
+        }
 
-    /**
-     * The system animator duration scale, multiplied into the blink period and the glide half-life.
-     * `0` means "remove animations" is on. Read here and refreshed when the setting changes, so the
-     * cursor follows a 0.5x or 2x scale the way the Compose shell does, without a settings lookup on
-     * every frame.
-     */
-    @Volatile
-    private var mAnimatorDurationScale = readAnimatorDurationScale()
+        override fun remove(callback: () -> Unit) {
+            if (mCursorFrameAction !== callback) return
+            mCursorFrameAction = null
+            mChoreographer?.removeFrameCallback(mCursorFrameCallback)
+        }
+    }
 
-    /** Cursor opacity of the current frame, from the fade-blink envelope. */
-    @Volatile
-    private var mCursorAlpha = 1f
+    /** Owns the cursor fade/glide state; the view only supplies Android glue and invalidation. */
+    internal val cursorBlink: CursorBlinkController = CursorBlinkController(
+        mCursorFrameScheduler,
+        { SystemClock.uptimeMillis() },
+    ) { oldRow, oldCol, newRow, newCol ->
+        cursorBlink.markCursorOnlyFrame()
+        invalidateCursor(oldRow, oldCol, newRow, newCol)
+    }
 
-    /** The cursor position drawn so far, in cells, for the eased bar/underline cursor; negative when unset. */
-    @Volatile
-    private var mDisplayCursorRow = -1f
+    init {
+        cursorBlink.animatorScale = readAnimatorDurationScale()
+    }
 
-    @Volatile
-    private var mDisplayCursorCol = -1f
-
-    /** Whether the cursor is currently gliding towards its true cell. */
-    @Volatile
-    private var mCursorEasing = false
-
-    /** Whether the blink envelope owns [mCursorAlpha]; false means the cursor stays opaque. */
-    @Volatile
-    private var mCursorBlinkRunning = false
-
-    /** Set while a frame was requested only to repaint the cursor, so it must not consume the dirty state. */
-    @Volatile
-    private var mCursorOnlyFrame = false
-
-    /** The top row of text to display. Ranges from -activeTranscriptRows to 0. */
-    private var mTopRow = 0
+    /** The top row of text to display; the clamp rules live in [TerminalViewport]. */
+    private val mViewport = TerminalViewport()
 
     /** Search hits in absolute rows, plus the index of the active one. */
     private var mSearchMatches: List<SearchMatch> = emptyList()
@@ -141,6 +128,8 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     @JvmField
     val mGestureRecognizer: GestureAndScaleRecognizer
+
+    private val mGestureHandler: TerminalGestureHandler
 
     /** Keep track of where mouse touch event started which we report as mouse scroll. */
     private var mMouseScrollStartX = -1
@@ -226,138 +215,46 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     init {
         mScroller = Scroller(context)
 
-        mGestureRecognizer = GestureAndScaleRecognizer(context, object : GestureAndScaleRecognizer.Listener {
+        mGestureHandler = TerminalGestureHandler(context, object : TerminalGestureHandler.Host {
+            override val emulator: TerminalEmulator? get() = mEmulator
+            override val client: TerminalViewClient get() = mClient
+            override val cellHeight: Int get() = mRenderer!!.mFontLineSpacing
+            override val viewportTopRow: Int get() = mViewport.topRow
+            override val scroller: Scroller get() = mScroller
+            override var scrollRemainder: Float
+                get() = mScrollRemainder
+                set(value) { mScrollRemainder = value }
+            override var scaleFactor: Float
+                get() = mScaleFactor
+                set(value) { mScaleFactor = value }
 
-            var scrolledWithFinger = false
-
-            override fun onUp(e: MotionEvent): Boolean {
-                mScrollRemainder = 0.0f
-                if (mEmulator != null && mEmulator!!.isMouseTrackingActive && !e.isFromSource(InputDevice.SOURCE_MOUSE) && !isSelectingText() && !scrolledWithFinger) {
-                    // Quick event processing when mouse tracking is active - do not wait for check of double tapping
-                    // for zooming.
-                    sendMouseEventCode(e, TerminalEmulator.MOUSE_LEFT_BUTTON, true)
-                    sendMouseEventCode(e, TerminalEmulator.MOUSE_LEFT_BUTTON, false)
-                    return true
-                }
-                scrolledWithFinger = false
-                return false
-            }
-
-            override fun onSingleTapUp(e: MotionEvent): Boolean {
-                if (mEmulator == null) return true
-
-                if (isSelectingText()) {
-                    stopTextSelectionMode()
-                    return true
-                }
-                requestFocus()
-                val columnAndRow = getColumnAndRow(e, true)
-                val linkUri = getLinkUriAt(mEmulator!!, columnAndRow[1], columnAndRow[0])
-                if (linkUri != null) {
-                    // A hyperlink hit consumes the gesture: the tap opened the link, it is not also a
-                    // client tap (which would toggle the soft keyboard, etc.).
-                    mClient.onLinkClicked(linkUri)
-                    return true
-                }
-                mClient.onSingleTapUp(e)
-                return true
-            }
-
-            override fun onScroll(e2: MotionEvent, dx: Float, dy: Float): Boolean {
-                if (mEmulator == null) return true
-                if (mEmulator!!.isMouseTrackingActive && e2.isFromSource(InputDevice.SOURCE_MOUSE)) {
-                    // If moving with mouse pointer while pressing button, report that instead of scroll.
-                    // This means that we never report moving with button press-events for touch input,
-                    // since we cannot just start sending these events without a starting press event,
-                    // which we do not do for touch input, only mouse in onTouchEvent().
-                    sendMouseEventCode(e2, TerminalEmulator.MOUSE_LEFT_BUTTON_MOVED, true)
-                } else {
-                    scrolledWithFinger = true
-                    var distanceY = dy
-                    distanceY += mScrollRemainder
-                    val deltaRows = (distanceY / mRenderer!!.mFontLineSpacing).toInt()
-                    mScrollRemainder = distanceY - deltaRows * mRenderer!!.mFontLineSpacing
-                    doScroll(e2, deltaRows)
-                }
-                return true
-            }
-
-            override fun onScale(focusX: Float, focusY: Float, scale: Float): Boolean {
-                if (mEmulator == null || isSelectingText()) return true
-                mScaleFactor *= scale
-                mScaleFactor = mClient.onScale(mScaleFactor)
-                return true
-            }
-
-            override fun onFling(e: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-                if (mEmulator == null) return true
-                // Do not start scrolling until last fling has been taken care of:
-                if (!mScroller.isFinished) return true
-
-                val mouseTrackingAtStartOfFling = mEmulator!!.isMouseTrackingActive
-                val scale = 0.25f
-                if (mouseTrackingAtStartOfFling) {
-                    mScroller.fling(0, 0, 0, -(velocityY * scale).toInt(), 0, 0, -mEmulator!!.mRows / 2, mEmulator!!.mRows / 2)
-                } else {
-                    mScroller.fling(0, mTopRow, 0, -(velocityY * scale).toInt(), 0, 0, -mEmulator!!.screen.activeTranscriptRows, 0)
-                }
-
-                // The frame loop outlives this dispatch, and the framework recycles the dispatched event
-                // as soon as it returns, so scroll with our own copy and recycle it when the loop ends.
-                val flingEvent = MotionEvent.obtain(e)
-                post(object : Runnable {
-                    private var mLastY = 0
-
-                    override fun run() {
-                        try {
-                            val emulator = mEmulator ?: return
-                            if (mouseTrackingAtStartOfFling != emulator.isMouseTrackingActive) {
-                                mScroller.abortAnimation()
-                                return
-                            }
-                            if (mScroller.isFinished) return
-                            val more = mScroller.computeScrollOffset()
-                            val newY = mScroller.currY
-                            val diff = if (mouseTrackingAtStartOfFling) newY - mLastY else newY - mTopRow
-                            doScroll(flingEvent, diff)
-                            mLastY = newY
-                            if (FlingLoop.continues(more, mScroller.isFinished)) post(this)
-                        } finally {
-                            // Both this return and the abort above finish the scroller, which is the
-                            // single point where the copy is no longer needed. A gone emulator also
-                            // ends the loop.
-                            if (mScroller.isFinished || mEmulator == null) flingEvent.recycle()
-                        }
+            override fun isSelectingText(): Boolean = this@TerminalView.isSelectingText()
+            override fun stopTextSelection() = stopTextSelectionMode()
+            override fun startTextSelection(event: MotionEvent) = startTextSelectionMode(event)
+            override fun requestViewFocus(): Boolean = requestFocus()
+            override fun columnAndRow(event: MotionEvent, relativeToScroll: Boolean): IntArray =
+                getColumnAndRow(event, relativeToScroll)
+            override fun linkAt(row: Int, column: Int): String? = mEmulator?.let { getLinkUriAt(it, row, column) }
+            override fun sendMouseEvent(event: MotionEvent, button: Int, pressed: Boolean) =
+                sendMouseEventCode(event, button, pressed)
+            override fun scroll(event: MotionEvent, rows: Int) = doScroll(event, rows)
+            override fun showContextMenu() { this@TerminalView.showContextMenu() }
+            override fun pasteFromClipboard() {
+                val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clipData: ClipData? = clipboardManager.primaryClip
+                if (clipData != null) {
+                    val clipItem: ClipData.Item? = clipData.getItemAt(0)
+                    if (clipItem != null) {
+                        val text = clipItem.coerceToText(context)
+                        if (!TextUtils.isEmpty(text)) mEmulator!!.paste(text.toString())
                     }
-                })
-
-                return true
-            }
-
-            override fun onDown(x: Float, y: Float): Boolean {
-                // Why is true not returned here?
-                // https://developer.android.com/training/gestures/detector.html#detect-a-subset-of-supported-gestures
-                // Although setting this to true still does not solve the following errors when long pressing in terminal view text area
-                // ViewDragHelper: Ignoring pointerId=0 because ACTION_DOWN was not received for this pointer before ACTION_MOVE
-                // Commenting out the call to mGestureDetector.onTouchEvent(event) in GestureAndScaleRecognizer#onTouchEvent() removes
-                // the error logging, so issue is related to GestureDetector
-                return false
-            }
-
-            override fun onDoubleTap(e: MotionEvent): Boolean {
-                // Do not treat is as a single confirmed tap - it may be followed by zoom.
-                return false
-            }
-
-            override fun onLongPress(e: MotionEvent) {
-                if (mGestureRecognizer.isInProgress()) return
-                if (mClient.onLongPress(e)) return
-                if (!isSelectingText()) {
-                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    startTextSelectionMode(e)
                 }
             }
+            override fun updateSelectionToolbar(event: MotionEvent) = updateFloatingToolbarVisibility(event)
+            override fun hapticFeedback() { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+            override fun post(action: Runnable) { this@TerminalView.post(action) }
         })
+        mGestureRecognizer = mGestureHandler.recognizer
 
         val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
         mAccessibilityEnabled = am.isEnabled
@@ -498,15 +395,18 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     }
 
     override fun computeVerticalScrollRange(): Int {
-        return if (mEmulator == null) 1 else mEmulator!!.screen.activeRows
+        val emulator = mEmulator ?: return 1
+        return mViewport.scrollRange(emulator.screen.activeRows)
     }
 
     override fun computeVerticalScrollExtent(): Int {
-        return if (mEmulator == null) 1 else mEmulator!!.mRows
+        val emulator = mEmulator ?: return 1
+        return mViewport.scrollExtent(emulator.mRows)
     }
 
     override fun computeVerticalScrollOffset(): Int {
-        return if (mEmulator == null) 1 else mEmulator!!.screen.activeRows + mTopRow - mEmulator!!.mRows
+        val emulator = mEmulator ?: return 1
+        return mViewport.scrollOffset(emulator.screen.activeRows, emulator.mRows)
     }
 
     fun onScreenUpdated() {
@@ -518,15 +418,15 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         var skipScrolling = skipScrollingIn
 
         // Captured before the clamp below, so a clamp-induced viewport move counts as a scroll.
-        val topRowBefore = mTopRow
+        val topRowBefore = mViewport.topRow
 
         val rowsInHistory = emulator.screen.activeTranscriptRows
-        if (mTopRow < -rowsInHistory) setTopRow(-rowsInHistory)
+        if (mViewport.topRow < -rowsInHistory) setTopRow(-rowsInHistory)
 
         if (isSelectingText() || emulator.isAutoScrollDisabled) {
             // Do not scroll when selecting text.
             val rowShift = emulator.scrollCounter
-            if (-mTopRow + rowShift > rowsInHistory) {
+            if (-mViewport.topRow + rowShift > rowsInHistory) {
                 // .. unless we're hitting the end of history transcript, in which
                 // case we abort text selection and scroll to end.
                 if (isSelectingText())
@@ -538,14 +438,14 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
                 }
             } else {
                 skipScrolling = true
-                setTopRow(mTopRow - rowShift)
+                setTopRow(mViewport.topRow - rowShift)
                 decrementYTextSelectionCursors(rowShift)
             }
         }
 
-        if (!skipScrolling && mTopRow != 0) {
+        if (!skipScrolling && mViewport.topRow != 0) {
             // Scroll down if not already there.
-            if (mTopRow < -3) {
+            if (mViewport.topRow < -3) {
                 // Awaken scroll bars only if scrolling a noticeable amount
                 // - we do not want visible scroll bars during normal typing
                 // of one row at a time.
@@ -557,7 +457,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         emulator.clearScrollCounter()
 
         val screen: TerminalBuffer = emulator.screen
-        val topRowChanged = (mTopRow != topRowBefore)
+        val topRowChanged = (mViewport.topRow != topRowBefore)
         // The renderer paints the cursor into the row band, and reverse video (CSI ? 5 h/l) changes no
         // cell, so neither would dirty a row or tick the change counter: compare against the last draw.
         val overlayChanged = emulator.cursorRow != mLastCursorRow ||
@@ -570,7 +470,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         val decision = RowInvalidation.decide(
             mLastSeenChangeCounter,
             screen.changeCounter, topRowChanged || overlayChanged,
-            RowInvalidation.dirtyByIndex(screen, mTopRow, emulator.mRows),
+            RowInvalidation.dirtyByIndex(screen, mViewport.topRow, emulator.mRows),
             emulator.mRows, height,
             mRenderer!!.mFontLineSpacing, mRenderer!!.mFontLineSpacingAndAscent,
         )
@@ -603,8 +503,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      * when context menu for the [TerminalView] is started by
      * TextSelectionCursorController.ACTION_MORE is closed. */
     fun onContextMenuClosed(menu: Menu) {
-        // Unset the stored text since it shouldn't be used anymore and should be cleared from memory
-        unsetStoredSelectedText()
+        selection.onContextMenuClosed(menu)
     }
 
     /**
@@ -614,13 +513,10 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      * @param color an opaque ARGB colour, or 0 to keep the drawables' built-in colour.
      */
     fun setSelectionHandleTint(color: Int) {
-        mSelectionHandleTint = color
-        mTextSelectionCursorController?.setHandleTint(color)
+        selection.handleTint = color
     }
 
-    fun getSelectionHandleTint(): Int {
-        return mSelectionHandleTint
-    }
+    fun getSelectionHandleTint(): Int = selection.handleTint
 
     /**
      * Sets the text size, which in turn sets the number of rows and columns.
@@ -679,7 +575,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         val column = (event.x / renderer.mFontWidth).toInt()
         var row = ((event.y - renderer.mFontLineSpacingAndAscent) / renderer.mFontLineSpacing).toInt()
         if (relativeToScroll) {
-            row += mTopRow
+            row += mViewport.topRow
         }
         return intArrayOf(column, row)
     }
@@ -715,61 +611,20 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
                 // e.g. less, which shifts to the alt screen without mouse handling.
                 handleKeyCode(if (up) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, 0)
             } else {
-                setTopRow(Math.min(0, Math.max(-emulator.screen.activeTranscriptRows, mTopRow + (if (up) -1 else 1))))
+                mViewport.scrollBy(if (up) -1 else 1, emulator.screen.activeTranscriptRows)
+                setTopRow(mViewport.topRow)
                 if (!awakenScrollBars()) invalidate()
             }
         }
     }
 
     /** Overriding [View.onGenericMotionEvent]. */
-    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        if (mEmulator != null && event.isFromSource(InputDevice.SOURCE_MOUSE) && event.action == MotionEvent.ACTION_SCROLL) {
-            // Handle mouse wheel scrolling.
-            val up = event.getAxisValue(MotionEvent.AXIS_VSCROLL) > 0.0f
-            doScroll(event, if (up) -3 else 3)
-            return true
-        }
-        return false
-    }
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean =
+        mGestureHandler.onGenericMotionEvent(event)
 
     @SuppressLint("ClickableViewAccessibility")
     @TargetApi(23)
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (mEmulator == null) return true
-        val action = event.action
-
-        if (isSelectingText()) {
-            updateFloatingToolbarVisibility(event)
-            mGestureRecognizer.onTouchEvent(event)
-            return true
-        } else if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
-            if (event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
-                if (action == MotionEvent.ACTION_DOWN) showContextMenu()
-                return true
-            } else if (event.isButtonPressed(MotionEvent.BUTTON_TERTIARY)) {
-                val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                val clipData: ClipData? = clipboardManager.primaryClip
-                if (clipData != null) {
-                    val clipItem: ClipData.Item? = clipData.getItemAt(0)
-                    if (clipItem != null) {
-                        val text = clipItem.coerceToText(context)
-                        if (!TextUtils.isEmpty(text)) mEmulator!!.paste(text.toString())
-                    }
-                }
-            } else if (mEmulator!!.isMouseTrackingActive) { // BUTTON_PRIMARY.
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN,
-                    MotionEvent.ACTION_UP,
-                    -> sendMouseEventCode(event, TerminalEmulator.MOUSE_LEFT_BUTTON, event.action == MotionEvent.ACTION_DOWN)
-
-                    MotionEvent.ACTION_MOVE -> sendMouseEventCode(event, TerminalEmulator.MOUSE_LEFT_BUTTON_MOVED, true)
-                }
-            }
-        }
-
-        mGestureRecognizer.onTouchEvent(event)
-        return true
-    }
+    override fun onTouchEvent(event: MotionEvent): Boolean = mGestureHandler.onTouchEvent(event)
 
     override fun onKeyPreIme(keyCode: Int, event: KeyEvent): Boolean {
         if (TERMINAL_VIEW_KEY_LOGGING_ENABLED)
@@ -1094,8 +949,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             resetDirtyRepaintState()
             mClient.onEmulatorSet()
 
-            // Update mTerminalCursorBlinkerRunnable inner class mEmulator on session change
-            mTerminalCursorBlinkerRunnable?.setEmulator(mEmulator)
+            cursorBlink.emulator = mEmulator
 
             // Restore cached top row value if session/emulator was switched back from a
             // different session or after activity restart. The top row value also needs to be
@@ -1125,18 +979,18 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             canvas.drawColor(0xFF000000.toInt())
             // The frame that was going to repaint the cursor cell never happened: do not let the flag leak
             // into the first frame after a rebind, which would skip that frame's dirty-state consumption.
-            mCursorOnlyFrame = false
+            cursorBlink.consumeCursorOnlyFrame()
         } else {
             // render the terminal view and highlight any selected text
             val sel = mDefaultSelectors
-            mTextSelectionCursorController?.getSelectors(sel)
+            selection.selectors(sel)
 
             // Restrict the render to the rows the canvas clip actually covers (the dirty band), with one
             // row of slack on either side. An empty/unbounded clip falls back to the whole visible band;
             // the return value matters, because on a false return the Rect must not be trusted as current.
             val clipKnown = canvas.getClipBounds(mClipBounds) && !mClipBounds.isEmpty
             val band = RenderBand.forClip(
-                mTopRow, emulator.mRows, mRenderer!!.mFontLineSpacing,
+                mViewport.topRow, emulator.mRows, mRenderer!!.mFontLineSpacing,
                 clipKnown, mClipBounds.top, mClipBounds.bottom,
             )
 
@@ -1146,12 +1000,12 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
             // The eased position is only supplied while the cursor is actually gliding: at rest the inline path
             // draws the bar/underline behind the glyphs and across the whole cluster's cells.
-            val cursorEases = mCursorEasing && isCursorStyleEaseable(emulator.cursorStyle)
+            val cursorEases = cursorBlink.easing && isCursorStyleEaseable(emulator.cursorStyle)
             mRenderer!!.render(
-                emulator, canvas, mTopRow, sel[0], sel[1], sel[2], sel[3],
-                band.firstRow, band.lastRowExclusive, mCursorAlpha, cursorGlowRadius(),
-                if (cursorEases) mDisplayCursorRow else -1f,
-                if (cursorEases) mDisplayCursorCol else -1f,
+                emulator, canvas, mViewport.topRow, sel[0], sel[1], sel[2], sel[3],
+                band.firstRow, band.lastRowExclusive, cursorBlink.alpha, cursorGlowRadius(),
+                if (cursorEases) cursorBlink.displayRow else -1f,
+                if (cursorEases) cursorBlink.displayCol else -1f,
             )
 
             // Consume the dirty state only once the frame has been drawn: invalidates coalesce, so this
@@ -1159,7 +1013,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             // must leave the dirty flags for the next screen update; the change counter and the overlay
             // bookkeeping are advanced either way, or every later update would look like a full repaint.
             val screen = emulator.screen
-            if (!mCursorOnlyFrame) screen.clearDirtyState()
+            if (!cursorBlink.consumeCursorOnlyFrame()) screen.clearDirtyState()
             mLastSeenChangeCounter = screen.changeCounter
             mLastCursorRow = emulator.cursorRow
             mLastCursorCol = emulator.cursorCol
@@ -1167,7 +1021,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             mLastCursorVisible = emulator.shouldCursorBeVisible()
             mLastCursorStyle = emulator.cursorStyle
             mLastPaletteChangeCounter = emulator.mColors.changeCounter
-            mCursorOnlyFrame = false
 
             // render the text selection handles
             renderTextSelection()
@@ -1182,23 +1035,10 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      */
     private fun updateCursorAnimationBeforeRender() {
         val emulator = mEmulator ?: return
-        val cursorRow = emulator.cursorRow
-        val cursorCol = emulator.cursorCol
-        if (!emulator.shouldCursorBeVisible() || !isCursorStyleEaseable(emulator.cursorStyle)) {
-            mCursorEasing = false
-            mDisplayCursorRow = cursorRow.toFloat()
-            mDisplayCursorCol = cursorCol.toFloat()
-            return
-        }
-        if (mDisplayCursorRow < 0f || mDisplayCursorCol < 0f) {
-            mDisplayCursorRow = cursorRow.toFloat()
-            mDisplayCursorCol = cursorCol.toFloat()
-            return
-        }
-        if (animationsEnabled() && (mDisplayCursorRow != cursorRow.toFloat() || mDisplayCursorCol != cursorCol.toFloat()) && !mCursorEasing) {
-            mCursorEasing = true
-            if (!mCursorBlinkRunning) startCursorAnimationFrames()
-        }
+        cursorBlink.updateBeforeRender(
+            emulator.shouldCursorBeVisible(),
+            isCursorStyleEaseable(emulator.cursorStyle),
+        )
     }
 
     /**
@@ -1206,9 +1046,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      * the cursor stays steady and fully opaque and a bar or underline cursor snaps to its cell instead of
      * gliding, so no frame loop is started at all.
      */
-    private fun animationsEnabled(): Boolean {
-        return mAnimatorDurationScale > 0f
-    }
+    private fun animationsEnabled(): Boolean = cursorBlink.animatorScale > 0f
 
     /** Reads the system animator duration scale; `0` means "remove animations" is on. */
     private fun readAnimatorDurationScale(): Float {
@@ -1227,12 +1065,10 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     private fun onAnimatorScaleChanged() {
         // Refresh the scale first: a change from one non-zero scale to another (0.5x to 2x) does not
         // restart the cursor, it only changes the speed the running frame loop uses.
-        mAnimatorDurationScale = readAnimatorDurationScale()
-        // Re-base the running envelope before it reads the new scale, so the fade does not jump.
-        mTerminalCursorBlinkerRunnable?.setBlinkScale(mAnimatorDurationScale)
+        cursorBlink.animatorScale = readAnimatorDurationScale()
         val emulator = mEmulator ?: return
         if (animationsEnabled()) {
-            if (!mCursorBlinkRunning) setTerminalCursorBlinkerState(true, true)
+            if (!cursorBlink.blinkRunning) setTerminalCursorBlinkerState(true, true)
         } else {
             stopTerminalCursorBlinker()
             emulator.setCursorBlinkingEnabled(false)
@@ -1242,24 +1078,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     /** The cursor halo radius: one eighth of the line spacing, but always at least one pixel. */
     private fun cursorGlowRadius(): Float {
         return Math.max(1f, mRenderer!!.mFontLineSpacing / 8f)
-    }
-
-    /** Starts the frame loop that drives the cursor's easing, when blink is disabled and nothing else keeps it up. */
-    private fun startCursorAnimationFrames() {
-        if (mChoreographer == null)
-            mChoreographer = Choreographer.getInstance()
-        var current = mTerminalCursorBlinkerRunnable
-        if (current == null || current.isCancelled() || current.mEmulator !== mEmulator) {
-            // Cancel the old runnable so a frame already executing cannot re-post itself alongside the new one.
-            if (current != null) {
-                current.cancel()
-                mChoreographer!!.removeFrameCallback(current)
-            }
-            current = TerminalCursorBlinkerRunnable(mEmulator, mTerminalCursorBlinkerRate)
-            mTerminalCursorBlinkerRunnable = current
-        }
-        mChoreographer!!.removeFrameCallback(current)
-        mChoreographer!!.postFrameCallback(current)
     }
 
     /**
@@ -1274,10 +1092,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         mLastCursorVisible = true
         mLastCursorStyle = -1
         mLastPaletteChangeCounter = -1
-        mCursorEasing = false
-        mDisplayCursorRow = -1f
-        mDisplayCursorCol = -1f
-        mCursorOnlyFrame = false
+        cursorBlink.reset()
     }
 
     fun getCurrentSession(): TerminalSession? {
@@ -1286,7 +1101,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     private fun getText(): CharSequence? {
         val emulator = mEmulator ?: return null
-        return emulator.screen.getSelectedText(0, mTopRow, emulator.mColumns, mTopRow + emulator.mRows)
+        return emulator.screen.getSelectedText(0, mViewport.topRow, emulator.mColumns, mViewport.topRow + emulator.mRows)
     }
 
     fun getCursorX(x: Float): Int {
@@ -1294,7 +1109,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     }
 
     fun getCursorY(y: Float): Int {
-        return TerminalGeometry.cursorRow(y, mRenderer!!.mFontLineSpacing.toFloat(), mTopRow)
+        return TerminalGeometry.cursorRow(y, mRenderer!!.mFontLineSpacing.toFloat(), mViewport.topRow)
     }
 
     fun getPointX(cx: Int): Int {
@@ -1302,11 +1117,11 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     }
 
     fun getPointY(cy: Int): Int {
-        return TerminalGeometry.pointY(cy, mTopRow, mRenderer!!.mFontLineSpacing.toFloat())
+        return TerminalGeometry.pointY(cy, mViewport.topRow, mRenderer!!.mFontLineSpacing.toFloat())
     }
 
     fun getTopRow(): Int {
-        return mTopRow
+        return mViewport.topRow
     }
 
     fun setTopRow(topRow: Int) {
@@ -1314,9 +1129,10 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     }
 
     fun setTopRow(topRow: Int, updateEmulator: Boolean) {
-        mTopRow = topRow
+        val transcriptRows = mEmulator?.screen?.activeTranscriptRows ?: 0
+        mViewport.setTopRow(topRow, transcriptRows)
         if (updateEmulator && mEmulator != null) {
-            mEmulator!!.setTopRow(mTopRow)
+            mEmulator!!.setTopRow(mViewport.topRow)
         }
     }
 
@@ -1412,9 +1228,9 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         val transcriptRows = emulator.screen.activeTranscriptRows
         for (placement in placements) {
             val rect = ImageViewport.destination(
-                placement, mTopRow, transcriptRows,
+                placement, mViewport.topRow, transcriptRows,
                 mRenderer!!.mFontLineSpacingAndAscent.toFloat(), mRenderer!!.mFontWidth,
-                mRenderer!!.mFontLineSpacing.toFloat(), mTopRow, mTopRow + emulator.mRows,
+                mRenderer!!.mFontLineSpacing.toFloat(), mViewport.topRow, mViewport.topRow + emulator.mRows,
             ) ?: continue
             val left = floor(rect.left).toInt().coerceIn(0, width)
             val top = floor(rect.top).toInt().coerceIn(0, height)
@@ -1583,15 +1399,15 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         // If cursor blinking rate is not valid
         if (blinkRate != 0 && (blinkRate < TERMINAL_CURSOR_BLINK_RATE_MIN || blinkRate > TERMINAL_CURSOR_BLINK_RATE_MAX)) {
             mClient.logError(LOG_TAG, "The cursor blink rate must be in between " + TERMINAL_CURSOR_BLINK_RATE_MIN + "-" + TERMINAL_CURSOR_BLINK_RATE_MAX + ": " + blinkRate)
-            mTerminalCursorBlinkerRate = 0
+            cursorBlink.blinkRate = 0
             result = false
         } else {
             mClient.logVerbose(LOG_TAG, "Setting cursor blinker rate to " + blinkRate)
-            mTerminalCursorBlinkerRate = blinkRate
+            cursorBlink.blinkRate = blinkRate
             result = true
         }
 
-        if (mTerminalCursorBlinkerRate == 0) {
+        if (cursorBlink.blinkRate == 0) {
             mClient.logVerbose(LOG_TAG, "Cursor blinker disabled")
             stopTerminalCursorBlinker()
         }
@@ -1601,7 +1417,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     /**
      * Sets whether cursor blinker should be started or stopped. Cursor blinker will only be
-     * started if [mTerminalCursorBlinkerRate] does not equal 0 and is between
+     * started if [CursorBlinkController.blinkRate] does not equal 0 and is between
      * [TERMINAL_CURSOR_BLINK_RATE_MIN] and [TERMINAL_CURSOR_BLINK_RATE_MAX].
      *
      * This should be called when the view holding this activity is resumed or stopped so that
@@ -1628,7 +1444,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      *
      * How cursor blinker starting works is by registering a [Runnable] with the looper of
      * the main thread of the app which when run, toggles the cursor blinking state and re-registers
-     * itself to be called with the delay set by [mTerminalCursorBlinkerRate]. When cursor
+     * itself to be called with the delay set by [CursorBlinkController.blinkRate]. When cursor
      * blinking needs to be disabled, we just cancel any callbacks registered. We don't run our own
      * "thread" and let the thread for the main looper do the work for us, whose usage is also
      * required to update the UI, since it also handles other calls to update the UI as well based
@@ -1656,14 +1472,13 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         val emulator = mEmulator ?: return
 
         emulator.setCursorBlinkingEnabled(false)
-        mCursorBlinkRunning = false
 
         if (start) {
             // "Remove animations" is on: keep the cursor steady and fully opaque instead of fading it,
             // and never start the frame loop.
             if (!animationsEnabled()) return
             // If cursor blinker is not enabled or is not valid
-            if (mTerminalCursorBlinkerRate < TERMINAL_CURSOR_BLINK_RATE_MIN || mTerminalCursorBlinkerRate > TERMINAL_CURSOR_BLINK_RATE_MAX)
+            if (cursorBlink.blinkRate < TERMINAL_CURSOR_BLINK_RATE_MIN || cursorBlink.blinkRate > TERMINAL_CURSOR_BLINK_RATE_MAX)
                 return
             // If cursor blinder is to be started only if cursor is enabled
             else if (startOnlyIfCursorEnabled && !emulator.isCursorEnabled) {
@@ -1674,17 +1489,12 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
             // Start cursor blinker runnable
             if (TERMINAL_VIEW_KEY_LOGGING_ENABLED)
-                mClient.logVerbose(LOG_TAG, "Starting cursor blinker with the blink rate " + mTerminalCursorBlinkerRate)
-            if (mChoreographer == null)
-                mChoreographer = Choreographer.getInstance()
-            mTerminalCursorBlinkerRunnable = TerminalCursorBlinkerRunnable(mEmulator, mTerminalCursorBlinkerRate)
+                mClient.logVerbose(LOG_TAG, "Starting cursor blinker with the blink rate " + cursorBlink.blinkRate)
             emulator.setCursorBlinkingEnabled(true)
             // The fade replaces the hard on/off toggle: the blink state stays visible and the envelope owns the alpha.
             emulator.setCursorBlinkState(true)
-            mCursorAlpha = 1f
-            mCursorBlinkRunning = true
-            // Run on the main thread like every later frame, so the animation never touches the view off it.
-            mChoreographer!!.postFrameCallback(mTerminalCursorBlinkerRunnable)
+            cursorBlink.emulator = mEmulator
+            cursorBlink.startBlinking()
         }
     }
 
@@ -1692,23 +1502,11 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      * Cancel the terminal cursor blinker callbacks
      */
     private fun stopTerminalCursorBlinker() {
-        if (mChoreographer != null && mTerminalCursorBlinkerRunnable != null) {
-            if (TERMINAL_VIEW_KEY_LOGGING_ENABLED)
-                mClient.logVerbose(LOG_TAG, "Stopping cursor blinker")
-            // Everything here runs on the UI thread (the emulator is fed by TerminalSession's main-thread
-            // handler), so removeFrameCallback alone would suffice today. The flag is kept as defence for a
-            // future off-thread caller: a frame already executing then declines to re-post itself.
-            mTerminalCursorBlinkerRunnable!!.cancel()
-            mChoreographer!!.removeFrameCallback(mTerminalCursorBlinkerRunnable)
-        }
+        if (cursorBlink.blinkRunning && TERMINAL_VIEW_KEY_LOGGING_ENABLED)
+            mClient.logVerbose(LOG_TAG, "Stopping cursor blinker")
         // A faded or gliding cursor must be redrawn opaque at its true cell when the animation stops.
-        val wasAnimating = mCursorAlpha != 1f || mCursorEasing
-        mCursorBlinkRunning = false
-        mCursorAlpha = 1f
-        // Drop any glide in progress so the next draw snaps to the true cell instead of resuming mid-way.
-        mCursorEasing = false
-        mDisplayCursorRow = -1f
-        mDisplayCursorCol = -1f
+        val wasAnimating = cursorBlink.alpha != 1f || cursorBlink.easing
+        cursorBlink.stop()
         if (wasAnimating) postInvalidate()
     }
 
@@ -1726,10 +1524,10 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         val left = Math.min(oldCol, newCol) * mRenderer!!.mFontWidth - glow
         val right = (Math.max(oldCol, newCol) + 1f) * mRenderer!!.mFontWidth + glow
         val top = mRenderer!!.mFontLineSpacingAndAscent +
-            (Math.min(oldRow, newRow) - mTopRow) * mRenderer!!.mFontLineSpacing - glow
+            (Math.min(oldRow, newRow) - mViewport.topRow) * mRenderer!!.mFontLineSpacing - glow
         val bottom = mRenderer!!.mFontLineSpacingAndAscent +
-            (Math.max(oldRow, newRow) - mTopRow + 1f) * mRenderer!!.mFontLineSpacing + glow
-        mCursorOnlyFrame = true
+            (Math.max(oldRow, newRow) - mViewport.topRow + 1f) * mRenderer!!.mFontLineSpacing + glow
+        cursorBlink.markCursorOnlyFrame()
         // Only reached from the animation runnable, which always runs on the main thread.
         invalidate(
             Math.floor(left.toDouble()).toInt(), Math.floor(top.toDouble()).toInt(),
@@ -1737,197 +1535,48 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         )
     }
 
-    private inner class TerminalCursorBlinkerRunnable(emulator: TerminalEmulator?, private val mBlinkRate: Int) :
-        Choreographer.FrameCallback {
-
-        @Volatile
-        var mEmulator: TerminalEmulator? = emulator
-
-        /** Start of the blink envelope, so the cursor is fully visible on the first frame after starting. */
-        private var mBlinkStartUptimeMs = SystemClock.uptimeMillis()
-
-        /** The animator duration scale this runnable times its blink and glide with. */
-        private var mBlinkScale = mAnimatorDurationScale
-
-        /** Frame time of the previous callback, in nanos; negative until the first frame so its delta is 0. */
-        private var mLastFrameNanos = -1L
-
-        /**
-         * Set by [stopTerminalCursorBlinker]. The view and this runnable both run on the UI thread
-         * today, so this is defence for a future off-thread caller: a frame that is already executing then
-         * declines to draw again or re-post itself.
-         */
-        @Volatile
-        private var mCancelled = false
-
-        fun setEmulator(emulator: TerminalEmulator?) {
-            this.mEmulator = emulator
-        }
-
-        /** Stops this runnable from drawing again or re-posting itself. */
-        fun cancel() {
-            mCancelled = true
-        }
-
-        /** Whether [cancel] was called; a cancelled runnable is never posted again. */
-        fun isCancelled(): Boolean {
-            return mCancelled
-        }
-
-        /**
-         * Takes a new animator duration scale, keeping the cursor at the same point of the fade: the
-         * envelope start moves so the elapsed phase keeps its ratio to the new period. Without this a
-         * scale change mid-blink jumps the alpha to whatever the old start time says in the new period.
-         */
-        fun setBlinkScale(scale: Float) {
-            val now = SystemClock.uptimeMillis()
-            val oldPeriod = (2.0 * mBlinkRate * mBlinkScale).toLong().coerceAtLeast(1L)
-            val newPeriod = (2.0 * mBlinkRate * scale).toLong().coerceAtLeast(1L)
-            val phase = ((now - mBlinkStartUptimeMs) % oldPeriod + oldPeriod) % oldPeriod
-            mBlinkStartUptimeMs = now - (phase.toFloat() / oldPeriod * newPeriod).toLong()
-            mBlinkScale = scale
-        }
-
-        override fun doFrame(frameTimeNanos: Long) {
-            try {
-                if (mCancelled) return
-                // Elapsed time since the previous frame, so the glide speed does not depend on the frame
-                // cadence. The first frame has no previous time and holds still.
-                var dtMs = 0f
-                if (mLastFrameNanos >= 0L) dtMs = (frameTimeNanos - mLastFrameNanos) / 1_000_000f
-                mLastFrameNanos = frameTimeNanos
-                val emulator = mEmulator
-                if (emulator != null) {
-                    // Fade the cursor instead of toggling it on and off, and glide a bar or underline cursor to
-                    // the cell it just moved to. Either effect invalidates the cursor's own pixels so this
-                    // callback paints the next frame, which is what keeps the animation running.
-                    val oldRow = if (mDisplayCursorRow >= 0f) mDisplayCursorRow else emulator.cursorRow.toFloat()
-                    val oldCol = if (mDisplayCursorCol >= 0f) mDisplayCursorCol else emulator.cursorCol.toFloat()
-                    // Both effects follow the system animator duration scale: 0.5x halves their
-                    // duration, 2x doubles it, matching the Compose chrome.
-                    val durationScale = mBlinkScale
-                    val blinkPeriodMs = (2.0 * mBlinkRate * durationScale).toLong().coerceAtLeast(1L)
-                    mCursorAlpha =
-                        if (mCursorBlinkRunning) {
-                            CursorFx.blinkAlpha(SystemClock.uptimeMillis() - mBlinkStartUptimeMs, blinkPeriodMs)
-                        } else {
-                            1f
-                        }
-                    if (mCursorEasing) {
-                        val targetRow = emulator.cursorRow.toFloat()
-                        val targetCol = emulator.cursorCol.toFloat()
-                        val halfLifeMs = mCursorEasingHalfLifeMs * durationScale
-                        mDisplayCursorRow = CursorFx.easeTowards(mDisplayCursorRow, targetRow, dtMs, halfLifeMs)
-                        mDisplayCursorCol = CursorFx.easeTowards(mDisplayCursorCol, targetCol, dtMs, halfLifeMs)
-                        if (Math.abs(mDisplayCursorRow - targetRow) < 0.05f) mDisplayCursorRow = targetRow
-                        if (Math.abs(mDisplayCursorCol - targetCol) < 0.05f) mDisplayCursorCol = targetCol
-                        if (mDisplayCursorRow == targetRow && mDisplayCursorCol == targetCol) mCursorEasing = false
-                    }
-                    invalidateCursor(
-                        oldRow, oldCol,
-                        if (mDisplayCursorRow >= 0f) mDisplayCursorRow else emulator.cursorRow.toFloat(),
-                        if (mDisplayCursorCol >= 0f) mDisplayCursorCol else emulator.cursorCol.toFloat(),
-                    )
-                }
-            } finally {
-                // Keep the loop alive only while an effect is actually running and this callback was not cancelled.
-                if (!mCancelled && (mCursorBlinkRunning || mCursorEasing) && mChoreographer != null)
-                    mChoreographer!!.postFrameCallback(this)
-            }
-        }
-    }
-
     /**
      * Define functions required for text selection and its handles.
      */
-    fun getTextSelectionCursorController(): TextSelectionCursorController {
-        var controller = mTextSelectionCursorController
-        if (controller == null) {
-            controller = TextSelectionCursorController(this)
-            mTextSelectionCursorController = controller
-
-            val observer: ViewTreeObserver? = viewTreeObserver
-            if (observer != null) {
-                observer.addOnTouchModeChangeListener(controller)
-            }
-        }
-
-        return controller
-    }
-
-    private fun showTextSelectionCursors(event: MotionEvent) {
-        getTextSelectionCursorController().show(event)
-    }
-
-    private fun hideTextSelectionCursors(): Boolean {
-        return getTextSelectionCursorController().hide()
-    }
+    fun getTextSelectionCursorController(): TextSelectionCursorController = selection.controller()
 
     private fun renderTextSelection() {
-        mTextSelectionCursorController?.render()
+        selection.render()
     }
 
-    fun isSelectingText(): Boolean {
-        return mTextSelectionCursorController?.isActive() ?: false
-    }
+    fun isSelectingText(): Boolean = selection.isSelecting()
 
     /** Get the currently selected text if selecting. */
-    fun getSelectedText(): String? {
-        return if (isSelectingText() && mTextSelectionCursorController != null) {
-            mTextSelectionCursorController!!.selectedText
-        } else {
-            null
-        }
-    }
+    fun getSelectedText(): String? = selection.selectedText()
 
     /** Get the selected text stored before "MORE" button was pressed on the context menu. */
-    fun getStoredSelectedText(): String? {
-        return mTextSelectionCursorController?.storedSelectedText
-    }
+    fun getStoredSelectedText(): String? = selection.storedSelectedText()
 
     /** Unset the selected text stored before "MORE" button was pressed on the context menu. */
-    fun unsetStoredSelectedText() {
-        mTextSelectionCursorController?.unsetStoredSelectedText()
-    }
-
-    private fun getTextSelectionActionMode(): ActionMode? {
-        return mTextSelectionCursorController?.actionMode
-    }
+    fun unsetStoredSelectedText() = selection.unsetStoredSelectedText()
 
     fun startTextSelectionMode(event: MotionEvent) {
-        if (!requestFocus()) {
-            return
-        }
-
-        showTextSelectionCursors(event)
-        mClient.copyModeChanged(isSelectingText())
-
-        invalidate()
+        selection.start(event)
     }
 
     fun stopTextSelectionMode() {
-        if (hideTextSelectionCursors()) {
-            mClient.copyModeChanged(isSelectingText())
-            invalidate()
-        }
+        selection.stop()
     }
 
     private fun decrementYTextSelectionCursors(decrement: Int) {
-        mTextSelectionCursorController?.decrementYTextSelectionCursors(decrement)
+        selection.decrementCursors(decrement)
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         reconcileAnimations()
 
-        if (mTextSelectionCursorController != null) {
-            viewTreeObserver.addOnTouchModeChangeListener(mTextSelectionCursorController)
-        }
+        selection.onAttached()
 
         // Follow the "remove animations" setting while the view is on screen: toggling it stops or
         // resumes the cursor without the activity being recreated. Re-read the current scale now,
         // since the observer only reports later changes.
-        mAnimatorDurationScale = readAnimatorDurationScale()
+        cursorBlink.animatorScale = readAnimatorDurationScale()
         if (mAnimatorScaleObserver == null) {
             mAnimatorScaleObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
                 override fun onChange(selfChange: Boolean) {
@@ -1954,14 +1603,8 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             context.contentResolver.unregisterContentObserver(mAnimatorScaleObserver!!)
         }
 
-        if (mTextSelectionCursorController != null) {
-            // Might solve the following exception
-            // android.view.WindowLeaked: Activity com.termux.app.TermuxActivity has leaked window android.widget.PopupWindow
-            stopTextSelectionMode()
-
-            viewTreeObserver.removeOnTouchModeChangeListener(mTextSelectionCursorController)
-            mTextSelectionCursorController!!.onDetached()
-        }
+        selection.onDetached()
+        mGestureHandler.abortFling()
     }
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
@@ -1969,39 +1612,13 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         mEmulator?.sendFocusEvent(hasWindowFocus)
     }
 
-    /**
-     * Define functions required for long hold toolbar.
-     */
-    private val mShowFloatingToolbar: Runnable = Runnable {
-        getTextSelectionActionMode()?.hide(0) // hide off.
-    }
-
-    @RequiresApi(Build.VERSION_CODES.M)
-    private fun showFloatingToolbar() {
-        if (getTextSelectionActionMode() != null) {
-            val delay = ViewConfiguration.getDoubleTapTimeout()
-            postDelayed(mShowFloatingToolbar, delay.toLong())
-        }
-    }
-
     @RequiresApi(Build.VERSION_CODES.M)
     fun hideFloatingToolbar() {
-        if (getTextSelectionActionMode() != null) {
-            removeCallbacks(mShowFloatingToolbar)
-            getTextSelectionActionMode()!!.hide(-1)
-        }
+        selection.hideFloatingToolbar()
     }
 
     fun updateFloatingToolbarVisibility(event: MotionEvent) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && getTextSelectionActionMode() != null) {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_MOVE -> hideFloatingToolbar()
-
-                MotionEvent.ACTION_UP, // fall through
-                MotionEvent.ACTION_CANCEL,
-                -> showFloatingToolbar()
-            }
-        }
+        selection.updateFloatingToolbarVisibility(event)
     }
 
     companion object {

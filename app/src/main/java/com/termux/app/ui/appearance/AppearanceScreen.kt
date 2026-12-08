@@ -7,20 +7,24 @@ import com.termux.app.data.appearance.AppearanceWriteResult
 import com.termux.app.data.appearance.AppearanceStore
 
 import com.termux.app.domain.appearance.ANSI_COLOR_COUNT
-
 import com.termux.app.domain.appearance.CursorBlink
 import com.termux.app.domain.appearance.CursorStyle
+import com.termux.app.domain.appearance.DisplayPreferences
+import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.INDEXED_COLOR_COUNT
 import com.termux.app.domain.appearance.TerminalAppearance
+import com.termux.app.domain.appearance.TerminalBackgroundMode
 import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.appearance.colorLabel
 import com.termux.app.domain.appearance.colorToHex
 import com.termux.app.domain.appearance.parseColor
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,12 +63,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,9 +87,12 @@ import java.io.File
  * to `colors.properties`, `font.ttf` or the preferences until [apply]. [previewFontFile] is the file
  * the preview should render with the staged font.
  */
-class AppearanceController(private val store: AppearanceStore) {
+class AppearanceController(
+    private val store: AppearanceStore,
+    displayPreferences: DisplayPreferences? = null,
+) {
 
-    val state: AppearanceState = AppearanceState(store.read())
+    val state: AppearanceState = AppearanceState(store.read(), displayPreferences)
 
     /** The picked (but not yet installed) font, if any. */
     var pendingFontSource: File? by mutableStateOf(null)
@@ -173,6 +183,26 @@ private data class AnsiTarget(val index: Int) : ColorTarget {
     override fun stage(state: AppearanceState, color: Int) = state.setAnsiColor(index, color)
 }
 
+/** Test tags for the display controls; the XML screen this replaces exposed the same ranges. */
+object AppearanceTags {
+    const val BACKGROUND_MODE_SOLID = "background_mode_solid"
+    const val BACKGROUND_MODE_WALLPAPER = "background_mode_wallpaper"
+    const val BACKGROUND_MODE_IMAGE = "background_mode_image"
+    const val BACKGROUND_CHOOSE_IMAGE = "background_choose_image"
+    const val BACKGROUND_REMOVE_IMAGE = "background_remove_image"
+    const val BACKGROUND_PREVIEW = "background_preview"
+    const val BACKGROUND_DIM = "background_dim"
+    const val BACKGROUND_BLUR = "background_blur"
+    const val BACKGROUND_OPACITY = "background_opacity"
+    const val DISPLAY_MARGIN = "display_margin"
+    const val DISPLAY_LINK_ACTION_SHEET = "display_link_action_sheet"
+    const val DISPLAY_INTERFACE_TRANSPARENCY = "display_interface_transparency"
+}
+
+internal const val BACKGROUND_MODE_SOLID = TerminalBackgroundMode.SOLID
+internal const val BACKGROUND_MODE_WALLPAPER = TerminalBackgroundMode.WALLPAPER
+internal const val BACKGROUND_MODE_IMAGE = TerminalBackgroundMode.IMAGE
+
 /**
  * The full-screen appearance editor: colour scheme presets, the managed colours, cursor style and
  * blink, the font family and size, and a live preview of the staged result. Apply commits, Reset
@@ -186,6 +216,9 @@ fun AppearanceScreen(
     onPickFont: () -> Unit,
     onImport: () -> Unit,
     onExport: () -> Unit,
+    onPickBackgroundImage: () -> Unit,
+    onRemoveBackgroundImage: () -> Unit,
+    onDisplayChanged: (DisplaySettings) -> Unit,
     onApplied: (AppearanceWriteResult) -> Unit,
     onDiscard: () -> Unit,
 ) {
@@ -195,6 +228,16 @@ fun AppearanceScreen(
     var confirmDiscard by remember { mutableStateOf(false) }
     var extendedExpanded by remember { mutableStateOf(false) }
     var selectedColorIndex by remember { mutableStateOf<Int?>(null) }
+    // A stored `image` mode with no file is shown as solid; choosing image mode explicitly still
+    // has to reveal the picker, otherwise a fresh install could never select a picture.
+    var imageModeRequested by remember { mutableStateOf(false) }
+    val display = state.display
+    val backgroundMode = when {
+        imageModeRequested -> BACKGROUND_MODE_IMAGE
+        display.mode == BACKGROUND_MODE_IMAGE && display.imagePresent -> BACKGROUND_MODE_IMAGE
+        display.mode == BACKGROUND_MODE_IMAGE -> BACKGROUND_MODE_SOLID
+        else -> display.mode
+    }
 
     BackHandler(enabled = controller.hasUnsavedChanges) { confirmDiscard = true }
 
@@ -257,6 +300,70 @@ fun AppearanceScreen(
             )
             FontSizeRow(draft.fontSize, fontSizeRange) { state.setFontSize(it) }
             LigaturesRow(draft.ligatures) { state.setLigatures(it) }
+
+            SectionTitle(stringResource(R.string.termux_terminal_view_terminal_background_title))
+            Text(
+                text = stringResource(R.string.appearance_display_applies_immediately),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            BackgroundModeRow(backgroundMode) { mode ->
+                if (mode == BACKGROUND_MODE_IMAGE && !display.imagePresent) {
+                    // Do not persist image mode before a picture exists: the terminal would read the
+                    // stored mode, find no bitmap and draw no background at all. Reveal the picker;
+                    // the successful pick writes the mode.
+                    imageModeRequested = true
+                } else {
+                    imageModeRequested = false
+                    onDisplayChanged(state.display.copy(mode = mode))
+                }
+            }
+            if (backgroundMode == BACKGROUND_MODE_IMAGE) {
+                if (display.imagePath != null) BackgroundImagePreview(display.imagePath)
+                BackgroundImageRow(
+                    imagePresent = display.imagePresent,
+                    onPick = onPickBackgroundImage,
+                    onRemove = onRemoveBackgroundImage,
+                )
+            }
+            LabeledSlider(
+                tag = AppearanceTags.BACKGROUND_DIM,
+                title = R.string.termux_terminal_view_terminal_background_dim_title,
+                summary = R.string.termux_terminal_view_terminal_background_dim_summary,
+                value = display.dim,
+                range = DIM_RANGE,
+            ) { onDisplayChanged(state.display.copy(dim = it)) }
+            LabeledSlider(
+                tag = AppearanceTags.BACKGROUND_BLUR,
+                title = R.string.termux_terminal_view_terminal_background_blur_title,
+                summary = R.string.termux_terminal_view_terminal_background_blur_summary,
+                value = display.blur,
+                range = BLUR_RANGE,
+            ) { onDisplayChanged(state.display.copy(blur = it)) }
+            LabeledSlider(
+                tag = AppearanceTags.BACKGROUND_OPACITY,
+                title = R.string.termux_terminal_view_terminal_background_opacity_title,
+                summary = R.string.termux_terminal_view_terminal_background_opacity_summary,
+                value = display.opacity,
+                range = OPACITY_RANGE,
+            ) { onDisplayChanged(state.display.copy(opacity = it)) }
+
+            SectionTitle(stringResource(R.string.termux_display_preferences_title))
+            MarginRow(display.marginEnabled) { onDisplayChanged(state.display.copy(marginEnabled = it)) }
+            SectionTitle(stringResource(R.string.termux_display_layout_header))
+            ToggleRow(
+                title = R.string.termux_terminal_view_link_action_sheet_title,
+                summary = R.string.termux_terminal_view_link_action_sheet_summary,
+                checked = display.linkActionSheet,
+                tag = AppearanceTags.DISPLAY_LINK_ACTION_SHEET,
+            ) { onDisplayChanged(state.display.copy(linkActionSheet = it)) }
+            LabeledSlider(
+                tag = AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY,
+                title = R.string.termux_display_interface_transparency_title,
+                summary = R.string.termux_display_interface_transparency_summary,
+                value = display.interfaceTransparency,
+                range = TRANSPARENCY_RANGE,
+            ) { onDisplayChanged(state.display.copy(interfaceTransparency = it)) }
 
             Spacer(Modifier.height(16.dp))
         }
@@ -646,6 +753,189 @@ private fun LigaturesRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
+private fun BackgroundModeRow(mode: String, onSelect: (String) -> Unit) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        BackgroundModeChip(
+            label = R.string.termux_terminal_view_terminal_background_entry_solid,
+            tag = AppearanceTags.BACKGROUND_MODE_SOLID,
+            value = BACKGROUND_MODE_SOLID,
+            selected = mode,
+            onSelect = onSelect,
+        )
+        BackgroundModeChip(
+            label = R.string.termux_terminal_view_terminal_background_entry_wallpaper,
+            tag = AppearanceTags.BACKGROUND_MODE_WALLPAPER,
+            value = BACKGROUND_MODE_WALLPAPER,
+            selected = mode,
+            onSelect = onSelect,
+        )
+        BackgroundModeChip(
+            label = R.string.termux_terminal_view_terminal_background_entry_image,
+            tag = AppearanceTags.BACKGROUND_MODE_IMAGE,
+            value = BACKGROUND_MODE_IMAGE,
+            selected = mode,
+            onSelect = onSelect,
+        )
+    }
+}
+
+@Composable
+private fun BackgroundModeChip(
+    label: Int,
+    tag: String,
+    value: String,
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    FilterChip(
+        selected = selected == value,
+        onClick = { onSelect(value) },
+        label = { Text(stringResource(label)) },
+        modifier = Modifier.testTag(tag),
+    )
+}
+
+@Composable
+private fun BackgroundImagePreview(path: String) {
+    val bitmap = remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(120.dp)
+            .testTag(AppearanceTags.BACKGROUND_PREVIEW),
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = stringResource(R.string.termux_terminal_view_terminal_background_choose_image_title),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BackgroundImageRow(imagePresent: Boolean, onPick: () -> Unit, onRemove: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.termux_terminal_view_terminal_background_choose_image_summary),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onPick, modifier = Modifier.testTag(AppearanceTags.BACKGROUND_CHOOSE_IMAGE)) {
+            Text(stringResource(R.string.termux_terminal_view_terminal_background_choose_image_title))
+        }
+        TextButton(
+            onClick = onRemove,
+            enabled = imagePresent,
+            modifier = Modifier.testTag(AppearanceTags.BACKGROUND_REMOVE_IMAGE),
+        ) {
+            Text(stringResource(R.string.appearance_action_remove_font))
+        }
+    }
+}
+
+@Composable
+private fun LabeledSlider(
+    tag: String,
+    title: Int,
+    summary: Int? = null,
+    value: Int,
+    range: IntRange,
+    onChange: (Int) -> Unit,
+) {
+    val titleText = stringResource(title)
+    var sliderValue by remember(value) { mutableStateOf(value.toFloat()) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(titleText, modifier = Modifier.weight(1f))
+        Text(sliderValue.toInt().toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (summary != null) {
+        val summaryText = stringResource(summary)
+        Text(
+            text = if (summaryText.contains("%1\$s")) {
+                stringResource(summary, value.toString())
+            } else {
+                summaryText
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Slider(
+        value = sliderValue.coerceIn(range.first.toFloat(), range.last.toFloat()),
+        onValueChange = { sliderValue = it },
+        onValueChangeFinished = {
+            val chosen = sliderValue.toInt()
+            if (chosen != value) onChange(chosen)
+        },
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        modifier = Modifier
+            .testTag(tag)
+            .semantics { contentDescription = titleText },
+    )
+}
+
+@Composable
+private fun ToggleRow(title: Int, summary: Int, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(title))
+            Text(
+                text = stringResource(summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun MarginRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange)
+            .testTag(AppearanceTags.DISPLAY_MARGIN),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.termux_terminal_view_terminal_margin_adjustment_title))
+            Text(
+                text = stringResource(
+                    if (enabled) {
+                        R.string.termux_terminal_view_terminal_margin_adjustment_on
+                    } else {
+                        R.string.termux_terminal_view_terminal_margin_adjustment_off
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = enabled, onCheckedChange = null)
+    }
+}
+
+@Composable
 private fun ActionBar(onReset: () -> Unit, onApply: () -> Unit) {
     Row(
         modifier = Modifier
@@ -667,3 +957,7 @@ private fun cursorStyleLabel(style: CursorStyle): Int = when (style) {
 }
 
 private const val DEFAULT_BLINK_RATE = 500
+private val DIM_RANGE = 0..90
+private val BLUR_RANGE = 0..25
+private val OPACITY_RANGE = 10..100
+private val TRANSPARENCY_RANGE = 0..70

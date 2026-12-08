@@ -14,7 +14,8 @@ package com.termux.terminal
  * @property srcHeight source rectangle height in pixels, 0 = to the bottom edge
  * @property cellOffsetX sub-cell horizontal pixel offset within the anchor cell
  * @property cellOffsetY sub-cell vertical pixel offset within the anchor cell
- * @property zIndex stacking order; negative draws under text, non-negative over text
+ * @property zIndex stacking order; values below -2^30 draw under non-default cell backgrounds,
+ *   -2^30..-1 under text, non-negative over text
  * @property placementId kitty placement id; 0 when the payload carried none
  * @property isVirtual true for kitty unicode-placeholder placements, which describe the image span
  *   but are never drawn as a rectangle of their own

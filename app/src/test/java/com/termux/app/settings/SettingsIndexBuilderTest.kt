@@ -93,7 +93,7 @@ class SettingsIndexBuilderTest {
     }
 
     @Test
-    fun `the hub indexes its three navigation rows`() {
+    fun `the hub indexes its four navigation rows`() {
         val manager = manager()
         val root = manager.createPreferenceScreen(context)
         @Suppress("DEPRECATION")
@@ -102,8 +102,10 @@ class SettingsIndexBuilderTest {
         assertEquals(
             listOf(
                 SettingsEntry(
-                    "display", "Display", "Colours, font, background and layout",
-                    "com.termux.app.fragments.settings.termux.DisplayPreferencesFragment",
+                    "display", "Display", "Colours, font, background and layout", null,
+                ),
+                SettingsEntry(
+                    "snippets", "Snippets", "Save commands and insert them from the key bar", null,
                 ),
                 SettingsEntry(
                     "keyboard", "Keyboard", "On-screen keyboard and extra keys",

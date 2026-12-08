@@ -80,8 +80,8 @@ import com.termux.shared.termux.extrakeys.ExtraKeysView
  * still avoids a hard pop. Enter is slower than exit: showing a bar is the deliberate act, hiding is
  * a response.
  */
-private val ChromeFadeIn = tween<Float>(durationMillis = 150, easing = ShellEaseOut)
-private val ChromeFadeOut = tween<Float>(durationMillis = 120, easing = ShellEaseOut)
+internal val ChromeFadeIn = tween<Float>(durationMillis = 150, easing = ShellEaseOut)
+internal val ChromeFadeOut = tween<Float>(durationMillis = 120, easing = ShellEaseOut)
 
 /**
  * Callbacks from the Compose shell back to the hosting Java activity, so the Compose tree never has
@@ -241,244 +241,64 @@ private fun TerminalShellHost(
     // terminal grows down to the bottom edge, where the floating handle restores the keys.
     var extraKeysExpanded by rememberSaveable { mutableStateOf(true) }
 
-    // Reused across draws: the blur is recorded into this layer once per changed picture/size/
-    // crop/radius/opacity and drawn as one layer. Below API 31 the load-time downscale is the blur.
-    val blurLayer = remember { BlurLayer() }
-
     // Dark-first chrome: the terminal and the extra-keys grid are always dark, so the shell follows
     // them rather than the system light/dark setting. Material You (dark variant) on API 31+,
     // Termux palette fallback elsewhere; see the theme module.
     TermuxShellTheme {
-        // The terminal background picture (plus dim) covers the whole shell, not just the terminal
-        // area: the sessions tab bar above and the extra-keys bar below draw over it with a
-        // configurable alpha, so a transparent bar reveals the same picture the terminal shows.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val picture = terminalBackgroundState.bitmap
-                    val dstW = size.width.toInt()
-                    val dstH = size.height.toInt()
-                    if (picture != null && dstW > 0 && dstH > 0) {
-                        val srcW = picture.width
-                        val srcH = picture.height
-                        // Centre-crop the picture to fill the shell area. The crop is never empty,
-                        // so a 1x1 live-wallpaper fallback still fills the screen.
-                        val crop = BackgroundFx.centerCrop(srcW, srcH, dstW, dstH)
-                        val srcOffset = IntOffset(crop.left, crop.top)
-                        val cropW = crop.width
-                        val cropH = crop.height
-                        val opacity = terminalBackgroundState.pictureOpacity
-                        val blurRadius = terminalBackgroundState.blurRadius
-                        if (blurRadius > 0f) {
-                            // Blur is a cached RenderEffect layer (API 31+); below that the filtered
-                            // upscale of the already downscaled bitmap is the fallback blur.
-                            drawIntoCanvas { canvas ->
-                                blurLayer.draw(
-                                    canvas.nativeCanvas,
-                                    picture,
-                                    crop,
-                                    dstW,
-                                    dstH,
-                                    blurRadius,
-                                    opacity,
-                                )
-                            }
-                        } else {
-                            drawImage(
-                                image = picture.asImageBitmap(),
-                                srcOffset = srcOffset,
-                                srcSize = IntSize(cropW, cropH),
-                                dstOffset = IntOffset.Zero,
-                                dstSize = IntSize(dstW, dstH),
-                                alpha = opacity,
-                            )
-                        }
-
-                        val dim = terminalBackgroundState.dimPercent
-                        if (dim > 0) drawRect(Color.Black.copy(alpha = dim / 100f))
-                    }
-                },
-        ) {
+        ShellBackground(terminalBackgroundState) {
             Column(modifier = Modifier.fillMaxSize()) {
-                if (!firstRunOverlayVisible) {
-                    AnimatedVisibility(
-                        visible = sessionsBarExpanded,
-                        enter = if (animationsEnabled) fadeIn(ChromeFadeIn) else EnterTransition.None,
-                        exit = if (animationsEnabled) fadeOut(ChromeFadeOut) else ExitTransition.None,
-                    ) {
-                        SessionsBar(
-                            sessions = sessionsState.sessions,
-                            onSelect = callbacks::onSessionSelected,
-                            onRename = callbacks::onSessionRename,
-                            onClose = callbacks::onSessionClose,
-                            onMove = callbacks::onSessionMoved,
-                            onNewSession = callbacks::onNewSession,
-                            onNewFloatSession = callbacks::onNewFloatSession,
-                            onCollapse = { sessionsBarExpanded = false },
-                            onStarterCommand = callbacks::onStarterCommand,
-                            onOpenPalette = callbacks::onOpenPalette,
-                            backgroundAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
-                            unseen = sessionsState.unseen,
-                            starterCommands = sessionsState.starterCommands,
-                            bellFlash = shellChromeState.bellFlash,
-                        )
-                    }
-                }
-
-                // The terminal view is painted transparent (its default background is the window
-                // decor colour behind the Compose host), so the background picture drawn behind
-                // the whole shell shows through it.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        // Terminal margin, not shell margin: the bars stay flush with the screen
-                        // edges, and the decor background (the terminal background colour) is only
-                        // exposed around the terminal itself, where it belongs.
-                        .padding(
-                            horizontal = shellChromeState.terminalMarginHorizontalDp.dp,
-                            vertical = shellChromeState.terminalMarginVerticalDp.dp,
-                        ),
-                ) {
-                    AndroidView(factory = { terminalView })
-
-                    // The extra-keys collapse handle floats over the terminal at the bottom-end
-                    // corner instead of inside the bar, so it never covers the last key of the
-                    // grid; collapsed, it sits at the bottom edge like SessionsRestoreHandle.
-                    if (extraKeysState.visible) {
-                        ExtraKeysHandle(
-                            keysVisible = extraKeysExpanded,
-                            onToggle = { extraKeysExpanded = !extraKeysExpanded },
-                            backgroundAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(4.dp),
-                        )
-                    }
-
-                    // Inside the terminal area, not over the whole shell: a snackbar must not
-                    // cover the extra-keys bar (or the writing field) while the user is typing.
-                    SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = extraKeysState.visible,
-                    enter = if (animationsEnabled) fadeIn(ChromeFadeIn) else EnterTransition.None,
-                    exit = if (animationsEnabled) fadeOut(ChromeFadeOut) else ExitTransition.None,
-                ) {
-                    ExtraKeysBar(
-                        snippets = snippetChipsState.items,
-                        snippetsRowVisible = snippetChipsState.rowVisible,
-                        onInsertSnippet = callbacks::onInsertText,
-                        state = extraKeysState,
-                        keysVisible = extraKeysExpanded,
-                        initialText = savedTextInput,
-                        animationsEnabled = animationsEnabled,
-                        callbacks = callbacks,
-                        // The pager adopted a page change that is not the writing field (a swipe
-                        // or collapse, mirroring setExtraKeysTextInputVisible(false) in
-                        // TermuxActivity): the keyboard should now follow the terminal again.
-                        onLeaveWritingPage = { terminalView.requestFocus() },
-                        backgroundAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
-                    )
-                }
-            }
-
-            // While the sessions bar is collapsed, a small floating handle at the top corner
-            // restores it. Hidden with the bar under the first-run overlay. It fades in only after
-            // the bar has finished leaving, so a control does not pop into the corner while the bar
-            // is still on screen; expanding is immediate, since the user just asked for the bar.
-            AnimatedVisibility(
-                visible = !firstRunOverlayVisible && !sessionsBarExpanded,
-                enter = if (animationsEnabled) {
-                    fadeIn(tween(120, delayMillis = 120, easing = ShellEaseOut))
-                } else {
-                    EnterTransition.None
-                },
-                exit = if (animationsEnabled) fadeOut(tween(80, easing = ShellEaseOut)) else ExitTransition.None,
-                modifier = Modifier.align(Alignment.TopEnd),
-            ) {
-                SessionsRestoreHandle(
-                    // Ignore a click during the 80 ms exit: expanding then would put the bar
-                    // behind the first-run overlay.
-                    onExpand = { if (!firstRunOverlayVisible) sessionsBarExpanded = true },
-                    backgroundAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
+                ShellSessionsBar(
+                    expanded = sessionsBarExpanded,
+                    animationsEnabled = animationsEnabled,
+                    firstRunOverlayVisible = firstRunOverlayVisible,
+                    sessionsState = sessionsState,
+                    callbacks = callbacks,
+                    chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
                     bellFlash = shellChromeState.bellFlash,
-                    modifier = Modifier.padding(4.dp),
+                    onCollapse = { sessionsBarExpanded = false },
+                )
+
+                TerminalPane(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    terminalView = terminalView,
+                    extraKeysState = extraKeysState,
+                    extraKeysExpanded = extraKeysExpanded,
+                    onToggleKeys = { extraKeysExpanded = !extraKeysExpanded },
+                    snackbarHostState = snackbarHostState,
+                    chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
+                    shellChromeState = shellChromeState,
+                )
+
+                ShellExtraKeys(
+                    extraKeysState = extraKeysState,
+                    extraKeysExpanded = extraKeysExpanded,
+                    snippetChipsState = snippetChipsState,
+                    savedTextInput = savedTextInput,
+                    animationsEnabled = animationsEnabled,
+                    callbacks = callbacks,
+                    terminalView = terminalView,
+                    chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
                 )
             }
 
-            // First-run onboarding covers the whole shell until the first session exists.
-            if (firstRunOverlayVisible) {
-                FirstRunOverlay(
-                    installing = firstRunState.installing,
-                    stage = firstRunState.stage,
-                    failed = firstRunState.failed,
-                    onInstall = callbacks::onFirstRunInstall,
-                    onSkip = callbacks::onFirstRunSkip,
-                )
-            }
-
-            IntroSplash(
-                visible = shellChromeState.splashVisible,
-                onDone = shellChromeState::dismissSplash,
+            ShellRestoreHandle(
+                firstRunOverlayVisible = firstRunOverlayVisible,
+                sessionsBarExpanded = sessionsBarExpanded,
+                animationsEnabled = animationsEnabled,
+                onExpand = { sessionsBarExpanded = true },
+                chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
+                bellFlash = shellChromeState.bellFlash,
             )
 
-            if (searchSession != null && searchSession.state.visible) {
-                Dialog(
-                    onDismissRequest = {
-                        searchSession.close()
-                        terminalView.isFocusable = true
-                        terminalView.isFocusableInTouchMode = true
-                        terminalView.requestFocus()
-                    },
-                    properties = DialogProperties(usePlatformDefaultWidth = false),
-                ) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        SearchBar(
-                            state = searchSession.state,
-                            onQueryChange = searchSession::updateQuery,
-                            onToggleCase = { searchSession.setIgnoreCase(!searchSession.state.ignoreCase) },
-                            onToggleRegex = { searchSession.setUseRegex(!searchSession.state.useRegex) },
-                            onToggleWord = { searchSession.setWholeWord(!searchSession.state.wholeWord) },
-                            onPrevious = searchSession::previous,
-                            onNext = searchSession::next,
-                            onClose = {
-                                searchSession.close()
-                                terminalView.isFocusable = true
-                                terminalView.isFocusableInTouchMode = true
-                                terminalView.requestFocus()
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(8.dp),
-                        )
-                    }
-                }
-            }
-
-            CommandPalette(
-                state = paletteState,
-                onChoose = { entry: PaletteEntry ->
-                    paletteState.close()
-                    callbacks.onPaletteAction(entry.action, entry.payload)
-                },
-                onDismiss = paletteState::close,
-            )
-
-            LinkActionSheet(
-                state = linkActionState,
-                onAction = { action, url ->
-                    linkActionState.dismiss()
-                    callbacks.onLinkAction(action, url)
-                },
-                onDismiss = linkActionState::dismiss,
+            ShellOverlays(
+                firstRunOverlayVisible = firstRunOverlayVisible,
+                firstRunState = firstRunState,
+                shellChromeState = shellChromeState,
+                searchSession = searchSession,
+                terminalView = terminalView,
+                paletteState = paletteState,
+                linkActionState = linkActionState,
+                callbacks = callbacks,
             )
         }
     }

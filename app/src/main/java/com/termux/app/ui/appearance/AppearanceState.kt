@@ -6,8 +6,11 @@ import androidx.compose.runtime.setValue
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.CursorBlink
 import com.termux.app.domain.appearance.CursorStyle
+import com.termux.app.domain.appearance.DisplayPreferences
+import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.INDEXED_COLOR_COUNT
 import com.termux.app.domain.appearance.TerminalAppearance
+import com.termux.app.domain.appearance.TerminalBackgroundMode
 import com.termux.app.domain.appearance.TerminalColorSet
 
 /**
@@ -15,7 +18,14 @@ import com.termux.app.domain.appearance.TerminalColorSet
  * the store, [draft] is what the screen shows; [isDirty] is the difference the user must apply or
  * discard.
  */
-class AppearanceState(private val defaultAppearance: TerminalAppearance) {
+class AppearanceState(
+    private val defaultAppearance: TerminalAppearance,
+    private val displayPreferences: DisplayPreferences? = null,
+) {
+
+    /** Background and margin values; loaded from the display keys and applied immediately. */
+    var display: DisplaySettings by mutableStateOf(readDisplay())
+        private set
 
     var loaded: TerminalAppearance by mutableStateOf(defaultAppearance)
         private set
@@ -25,6 +35,43 @@ class AppearanceState(private val defaultAppearance: TerminalAppearance) {
 
     val isDirty: Boolean
         get() = draft != loaded
+
+    private fun readDisplay(): DisplaySettings {
+        val preferences = displayPreferences
+        val path = preferences?.getImagePath()
+        return DisplaySettings(
+            mode = preferences?.getMode() ?: TerminalBackgroundMode.SOLID,
+            // File existence is verified off the main thread; the terminal read site also treats a
+            // missing file as solid, so a stale path cannot blank the background.
+            imagePresent = path != null,
+            dim = preferences?.getDim() ?: 60,
+            blur = preferences?.getBlur() ?: 0,
+            opacity = preferences?.getOpacity() ?: 100,
+            marginEnabled = preferences?.isMarginEnabled() ?: false,
+            linkActionSheet = preferences?.isLinkActionSheetEnabled() ?: true,
+            interfaceTransparency = preferences?.getInterfaceTransparency() ?: 30,
+            imagePath = path,
+        )
+    }
+
+    /** Writes and shows new display values; these apply immediately, unlike the staged appearance. */
+    fun updateDisplay(settings: DisplaySettings) {
+        displayPreferences?.let { preferences ->
+            preferences.setMode(settings.mode)
+            preferences.setDim(settings.dim)
+            preferences.setBlur(settings.blur)
+            preferences.setOpacity(settings.opacity)
+            preferences.setMarginEnabled(settings.marginEnabled)
+            preferences.setLinkActionSheetEnabled(settings.linkActionSheet)
+            preferences.setInterfaceTransparency(settings.interfaceTransparency)
+        }
+        display = settings
+    }
+
+    /** Records the result of the off-main-thread file check for the stored picture. */
+    fun setImagePresent(present: Boolean) {
+        if (display.imagePresent != present) display = display.copy(imagePresent = present)
+    }
 
     /** Takes the appearance just read from the store as both the draft and the applied value. */
     fun load(appearance: TerminalAppearance) {

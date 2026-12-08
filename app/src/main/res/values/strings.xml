@@ -129,6 +129,8 @@
     <string name="appearance_section_font">Font</string>
     <string name="appearance_section_extended">256-colour palette</string>
     <string name="appearance_extended_hint">Tap a swatch to edit it</string>
+    <string name="appearance_display_applies_immediately">Background, margin and layout changes apply immediately</string>
+    <string name="appearance_background_image_error">Failed to read the selected image</string>
     <string name="appearance_group_dark">Dark</string>
     <string name="appearance_group_light">Light</string>
     <string name="appearance_low_contrast">Low contrast</string>
@@ -174,9 +176,6 @@
     <string name="appearance_font_error_invalid">The chosen file is not a font.</string>
     <string name="appearance_font_error_too_large">The font file is too large.</string>
     <string name="appearance_font_error_copy_failed">Could not install the font.</string>
-
-    <string name="termux_terminal_view_appearance_title">Appearance</string>
-    <string name="termux_terminal_view_appearance_summary">Colours, font and cursor</string>
 
 
 
@@ -289,17 +288,9 @@
         <string name="termux_display_preferences_title">Display</string>
         <string name="termux_display_preferences_summary">Colours, font, background and layout</string>
 
-            <!-- Style Category -->
-            <string name="termux_display_style_header">Style</string>
-
-            <!-- Background Category -->
-            <string name="termux_display_background_header">Background</string>
-
             <!-- Layout Category -->
             <string name="termux_display_layout_header">Layout</string>
 
-            <!-- Bars Category -->
-            <string name="termux_display_bars_header">Bars</string>
             <string name="termux_display_interface_transparency_title">Interface transparency</string>
             <string name="termux_display_interface_transparency_summary">Fade the session tabs and extra-keys bar over the terminal background. 0% is fully opaque; the maximum keeps the bar labels readable.</string>
 

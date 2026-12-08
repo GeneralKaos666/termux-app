@@ -19,7 +19,6 @@ class PreferenceDataStoresTest {
     @Before
     fun reset() {
         clearInstance(KeyboardPreferencesDataStore::class.java)
-        clearInstance(DisplayPreferencesDataStore::class.java)
         clearInstance(DebuggingPreferencesDataStore::class.java)
     }
 
@@ -49,24 +48,6 @@ class PreferenceDataStoresTest {
         assertEquals("vim", store.getString("extra_keys_preset", "default"))
         store.putString("extra_keys_page2_preset", "function")
         assertEquals("function", store.getString("extra_keys_page2_preset", "default"))
-    }
-
-    @Test
-    fun `display store round-trips its leaves and no longer owns the extra keys preset`() {
-        val store = DisplayPreferencesDataStore.getInstance(context)
-        store.putBoolean("terminal_margin_adjustment", false)
-        assertEquals(false, store.getBoolean("terminal_margin_adjustment", true))
-        store.putString("terminal_background", "wallpaper")
-        assertEquals("wallpaper", store.getString("terminal_background", "solid"))
-        store.putInt("terminal_background_dim", 42)
-        assertEquals(42, store.getInt("terminal_background_dim", 60))
-        store.putInt("terminal_background_blur", 12)
-        assertEquals(12, store.getInt("terminal_background_blur", 0))
-        store.putInt("terminal_background_opacity", 40)
-        assertEquals(40, store.getInt("terminal_background_opacity", 100))
-        store.putInt("interface_transparency", 55)
-        assertEquals(55, store.getInt("interface_transparency", 30))
-        assertEquals("fallback", store.getString("extra_keys_preset", "fallback"))
     }
 
     @Test

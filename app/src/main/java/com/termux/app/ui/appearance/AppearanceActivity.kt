@@ -4,6 +4,8 @@ import com.termux.app.data.appearance.AppearanceWriteResult
 
 import com.termux.app.domain.appearance.FontValidator
 import com.termux.app.domain.appearance.PendingFontFile
+import com.termux.app.domain.appearance.DisplayPreferences
+import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.exportItermColors
 import com.termux.app.domain.appearance.parseItermColors
 import com.termux.app.domain.appearance.readBounded
@@ -13,6 +15,9 @@ import com.termux.app.domain.appearance.FontError
 import com.termux.app.data.appearance.AndroidAppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.appearance.AppearanceStyling
+import com.termux.app.data.appearance.BackgroundImageStore
+import com.termux.app.data.appearance.TermuxDisplayPreferences
+import com.termux.app.data.ui.AndroidUiPreferences
 
 import android.content.Context
 import android.net.Uri
@@ -31,15 +36,52 @@ import java.io.InputStream
 /**
  * Hosts the Compose [AppearanceScreen]. Reached from the terminal's Style action and Settings; on
  * Apply it writes the appearance and bumps the styling revision, so the terminal reloads when it
- * next resumes (the reload broadcast is ignored while the terminal is not visible).
+ * next resumes (the reload broadcast is ignored while the terminal is not visible). Background,
+ * margin and layout values are written immediately instead of waiting for Apply.
  */
 class AppearanceActivity : ComponentActivity() {
 
     private lateinit var controller: AppearanceController
     private lateinit var preferences: AndroidAppearancePreferences
 
+    /** The display keys, kept separately so the image picker can write the stored path. */
+    private var displayPreferences: DisplayPreferences? = null
+
+    /** Owns the copied picture; a failed copy keeps the previous file. */
+    private val backgroundImageStore: BackgroundImageStore by lazy {
+        BackgroundImageStore(File(filesDir, BACKGROUND_DIRECTORY))
+    }
+
     /** The cache file staged for the last pick, deleted when a newer pick replaces it. */
     private val pendingFontCandidate = PendingFontFile()
+
+    /**
+     * Copies the picked image over the previous background on a worker thread. A failed or
+     * oversized read leaves the old image and the old mode untouched.
+     */
+    private val pickBackgroundImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+
+        Thread({
+            val path = runCatching {
+                contentResolver.openInputStream(uri)?.use(backgroundImageStore::copyFrom)
+            }.getOrNull()
+            runOnUiThread {
+                if (path == null) {
+                    Toast.makeText(this, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
+                } else {
+                    displayPreferences?.setImagePath(path)
+                    updateDisplay(
+                        controller.state.display.copy(
+                            mode = BACKGROUND_MODE_IMAGE,
+                            imagePresent = true,
+                            imagePath = path,
+                        ),
+                    )
+                }
+            }
+        }, "background-image-copy").start()
+    }
 
     private val pickFont = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -93,13 +135,19 @@ class AppearanceActivity : ComponentActivity() {
 
         val previewLines = intent.getStringArrayListExtra(EXTRA_PREVIEW_LINES).orEmpty()
         preferences = AndroidAppearancePreferences(this)
+        val display = TermuxAppSharedPreferences.build(this)?.let {
+            TermuxDisplayPreferences(it, AndroidUiPreferences(this))
+        }
+        displayPreferences = display
         controller = AppearanceController(
             AppearanceStore(
                 colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE,
                 fontFile = TermuxConstants.TERMUX_FONT_FILE,
                 preferences = preferences,
             ),
+            display,
         )
+        verifyBackgroundImage(display)
 
         setContent {
             TermuxShellTheme {
@@ -110,6 +158,9 @@ class AppearanceActivity : ComponentActivity() {
                     onPickFont = { pickFont.launch(FONT_MIME_TYPE) },
                     onImport = { importColors.launch("*/*") },
                     onExport = { exportColors.launch(EXPORT_FILE_NAME) },
+                    onPickBackgroundImage = { pickBackgroundImage.launch(arrayOf(BACKGROUND_IMAGE_MIME_TYPE)) },
+                    onRemoveBackgroundImage = ::removeBackgroundImage,
+                    onDisplayChanged = ::updateDisplay,
                     onApplied = ::onAppearanceApplied,
                     onDiscard = { finish() },
                 )
@@ -127,6 +178,36 @@ class AppearanceActivity : ComponentActivity() {
         // broadcast because the terminal is stopped while this screen is on top (see AppearanceStyling).
         AppearanceStyling.bumpRevision(this)
         finish()
+    }
+
+    /** Persists background and margin values immediately; these are not part of Apply/Discard. */
+    private fun updateDisplay(settings: DisplaySettings) {
+        if (settings == controller.state.display) return
+        controller.state.updateDisplay(settings)
+        AppearanceStyling.bumpRevision(this)
+    }
+
+    /** Checks the stored picture without touching the disk on the main thread. */
+    private fun verifyBackgroundImage(display: DisplayPreferences?) {
+        if (display == null) return
+        Thread({
+            val present = display.getImagePath()?.let(display::imageExists) == true
+            runOnUiThread { controller.state.setImagePresent(present) }
+        }, "background-image-check").start()
+    }
+
+    /** Deletes the stored picture and falls back to the solid background. */
+    private fun removeBackgroundImage() {
+        val path = displayPreferences?.getImagePath()
+        backgroundImageStore.remove(path)
+        displayPreferences?.setImagePath(null)
+        updateDisplay(
+            controller.state.display.copy(
+                mode = BACKGROUND_MODE_SOLID,
+                imagePresent = false,
+                imagePath = null,
+            ),
+        )
     }
 
     override fun onDestroy() {
@@ -202,5 +283,8 @@ class AppearanceActivity : ComponentActivity() {
         const val FONT_CANDIDATE_SUFFIX = ".ttf"
         const val FONT_MIME_TYPE = "*/*"
         const val EXPORT_FILE_NAME = "termux-colors.itermcolors"
+
+        const val BACKGROUND_DIRECTORY = "backgrounds"
+        const val BACKGROUND_IMAGE_MIME_TYPE = "image/*"
     }
 }

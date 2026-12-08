@@ -46,6 +46,8 @@ android {
         // TerminalBuffer (from :terminal-emulator) calls android.os.SystemClock and references
         // android.graphics.Bitmap/Rect, which are inert stubs in the unit-test runtime.
         unitTests.returnDefaultValues = true
+        // Robolectric tests need the module resources (and the Android framework shadows).
+        unitTests.includeAndroidResources = true
     }
 
     publishing {
@@ -59,6 +61,7 @@ android {
 
 dependencies {
     testImplementation libs.junit
+    testImplementation libs.robolectric
 }
 
 kotlin {
