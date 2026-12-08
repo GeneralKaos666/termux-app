@@ -467,11 +467,12 @@ public class ExecutionCommand {
     public static String getExecutionCommandMarkdownString(final ExecutionCommand executionCommand) {
         if (executionCommand == null) return "null";
 
-        if (executionCommand.commandLabel == null) executionCommand.commandLabel = "Execution Command";
+        String commandLabel = executionCommand.commandLabel;
+        if (commandLabel == null) commandLabel = "Execution Command";
 
         StringBuilder markdownString = new StringBuilder();
 
-        markdownString.append("## ").append(executionCommand.commandLabel).append("\n");
+        markdownString.append("## ").append(commandLabel).append("\n");
 
         if (executionCommand.mPid != -1)
             markdownString.append("\n").append(MarkdownUtils.getSingleLineMarkdownStringEntry("Pid", executionCommand.mPid, "-"));

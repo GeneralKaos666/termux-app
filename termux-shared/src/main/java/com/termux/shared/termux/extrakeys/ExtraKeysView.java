@@ -704,6 +704,13 @@ public final class ExtraKeysView extends GridLayout {
         if (mPopupWindow != null) dismissPopup();
     }
 
+    @Override
+    protected void onDetachedFromWindow() {
+        stopScheduledExecutors();
+        dismissPopupIfAny();
+        super.onDetachedFromWindow();
+    }
+
 
 
     /** Check whether a {@link ExtraKeyButton} is a {@link SpecialButton}. */
