@@ -275,16 +275,45 @@ public final class AppShell {
     }
 
     /**
-     * Kill this {@link AppShell} by sending a {@link OsConstants#SIGILL} to its {@link #mProcess}.
+     * Kill this {@link AppShell} by sending a {@link OsConstants#SIGKILL} to its {@link #mProcess}.
      */
     public void kill() {
-        int pid = ShellUtils.getPid(mProcess);
-        try {
-            // Send SIGKILL to process
-            Os.kill(pid, OsConstants.SIGKILL);
-        } catch (ErrnoException e) {
-            Logger.logWarn(LOG_TAG, "Failed to send SIGKILL to \"" + mExecutionCommand.getCommandIdAndLabelLogString() + "\" AppShell with pid " + pid + ": " + e.getMessage());
+        killPid(safePid(mProcess));
+    }
+
+    /**
+     * Send a {@link OsConstants#SIGKILL} to {@code pid}.
+     *
+     * A non-positive pid is never signaled, since {@link Os#kill} with a negative pid targets a
+     * process group and {@code -1} would signal every process the app uid may signal.
+     *
+     * @param pid The pid to signal.
+     * @return Returns {@code true} if the signal was sent, otherwise {@code false}.
+     */
+    static boolean killPid(int pid) {
+        if (pid <= 0) {
+            Logger.logWarn(LOG_TAG, "Ignoring SIGKILL since pid " + pid + " is not positive");
+            return false;
         }
+
+        try {
+            Os.kill(pid, OsConstants.SIGKILL);
+            return true;
+        } catch (ErrnoException e) {
+            Logger.logWarn(LOG_TAG, "Failed to send SIGKILL to pid " + pid + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Get the pid of {@code process}, or {@code -1} if it cannot be determined.
+     *
+     * @param process The {@link Process} to get the pid for.
+     * @return Returns the pid, or {@code -1} if it is unknown.
+     */
+    static int safePid(@Nullable Process process) {
+        if (process == null) return -1;
+        return ShellUtils.getPid(process);
     }
 
     /**
