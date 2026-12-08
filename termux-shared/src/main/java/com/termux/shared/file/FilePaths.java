@@ -53,6 +53,8 @@ final class FilePaths {
      * @return Returns the {@code canonical path}, or {@code null} if it could not be resolved.
      */
     static String getCanonicalPathOrNull(String path, final String prefixForNonAbsolutePath) {
+        if (path == null) return null;
+
         try {
             return new File(getAbsolutePath(path, prefixForNonAbsolutePath)).getCanonicalPath();
         } catch (Exception e) {
@@ -155,6 +157,8 @@ final class FilePaths {
         if (canonicalPath == null) return false;
 
         for (String dirPath : dirPaths) {
+            if (dirPath == null) continue;
+
             String canonicalDirPath = getCanonicalPathOrNull(dirPath, null);
             if (canonicalDirPath == null) continue;
 

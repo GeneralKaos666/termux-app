@@ -9,6 +9,7 @@ import org.junit.Test;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 
 /**
  * JVM tests for the path containment helpers. A path whose canonical form cannot be resolved must
@@ -71,5 +72,36 @@ public class PathContainmentTest {
         assertFalse(FileUtils.isPathInDirPath(unresolvable, DIR, true));
         assertFalse(FileUtils.isPathInDirPath(DIR + "/file", unresolvable, false));
         assertFalse(FileUtils.isDirectChildPath(unresolvable, DIR + "/file"));
+    }
+
+    @Test
+    public void nullDirPathIsNotContained() {
+        // A null directory used to canonicalize to "/", normalize to "" and then match every
+        // absolute path through startsWith(""). It must now be rejected.
+        assertFalse(FileUtils.isPathInDirPath("/etc/passwd", null, true));
+        assertFalse(FileUtils.isPathInDirPath("/etc/passwd", null, false));
+        assertFalse(FilePaths.isPathInDirPath("/etc/passwd", null, true));
+    }
+
+    @Test
+    public void nullPathIsNotContained() {
+        assertFalse(FileUtils.isPathInDirPath(null, "/a", true));
+        assertFalse(FileUtils.isPathInDirPath(null, "/a", false));
+        assertFalse(FilePaths.isPathInDirPath(null, "/a", true));
+    }
+
+    @Test
+    public void nullElementInDirPathsIsSkipped() {
+        // The non-null entry still matches.
+        assertTrue(FilePaths.isPathInDirPaths("/a/b", Arrays.asList(null, "/a"), true));
+        // Without a usable entry nothing is contained.
+        assertFalse(FilePaths.isPathInDirPaths("/etc/passwd", Arrays.asList((String) null), true));
+        assertFalse(FilePaths.isPathInDirPaths("/etc/passwd", Arrays.asList((String) null), false));
+    }
+
+    @Test
+    public void nullEntryInPublicDirPathsIsSkipped() {
+        assertTrue(FileUtils.isPathInDirPaths("/a/b", Arrays.asList(null, "/a"), true));
+        assertFalse(FileUtils.isPathInDirPaths("/etc/passwd", Arrays.asList((String) null), true));
     }
 }
