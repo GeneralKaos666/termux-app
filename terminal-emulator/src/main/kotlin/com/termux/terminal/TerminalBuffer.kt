@@ -469,23 +469,38 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         val row = rowAt(state, externalRow)
         val cols = state.cols.coerceAtLeast(1)
         var hash = 1125899906842597L
-        var spaceUsed = 0
+        var packedChars = 0
+        var coveredColumns = 0
         if (row != null) {
             val limit = minOf(cols, row.size)
             for (c in 0 until limit) {
                 val cell = row[c]
                 if (cell.isWideSpacer) continue
-                hash = hash * 31 + cell.char.code
+                // Hash the whole glyph, not the base char: two emoji share a leading surrogate and a
+                // combining mark only lives in the extra cluster, so `char` alone would miss both.
+                val isPlaceholder = cell.codepoint == KITTY_PLACEHOLDER_CODEPOINT
+                hash = hash * 31 + cell.codepoint
+                hash = hash * 31 + (cell.extraCluster?.hashCode() ?: 0)
                 hash = hash * 31 + encodeStyle(cell)
+                hash = hash * 31 + if (cell.overline) 1L else 0L
                 hash = hash * 31 + colorToInt(cell.underlineColor, false)
                 hash = hash * 31 + (cell.hyperlinkUrl?.hashCode() ?: 0)
-                if (cell.codepoint == KITTY_PLACEHOLDER_CODEPOINT) {
+                if (isPlaceholder) {
                     hash = hash * 31 + cell.kittyPlaceholderInfo
                 }
-                spaceUsed = c + 1
+                // Mirror snapshotRow's packed char count: a cluster keeps all its code points
+                // together and a wide glyph's spacer takes no slot.
+                val clusterChars = if (cell.codepoint > 0xFFFF) 2 else 1
+                packedChars += if (isPlaceholder) 1 else clusterChars + (cell.extraCluster?.length ?: 0)
+                coveredColumns += if (isPlaceholder) 1 else GraphemeClusters.baseWidth(cell.codepoint)
             }
         }
-        return hash * 31 + spaceUsed
+        // A short row pads by columns, the same way snapshotRow does.
+        while (coveredColumns < cols) {
+            packedChars++
+            coveredColumns++
+        }
+        return hash * 31 + packedChars
     }
 
     private fun colorToInt(tc: TerminalColor, isBg: Boolean): Int {
