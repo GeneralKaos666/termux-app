@@ -1,4 +1,5 @@
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <jni.h>
 #include <signal.h>
@@ -248,7 +249,11 @@ JNIEXPORT void JNICALL Java_com_termux_terminal_JNI_setPtyUTF8Mode(JNIEnv* TERMU
 JNIEXPORT jint JNICALL Java_com_termux_terminal_JNI_waitFor(JNIEnv* TERMUX_UNUSED(env), jclass TERMUX_UNUSED(clazz), jint pid)
 {
     int status;
-    if (waitpid(pid, &status, 0) == -1) return -1;
+    while (waitpid(pid, &status, 0) == -1) {
+        // A signal delivered to this thread interrupts the syscall; only a real failure is
+        // reported, and 0 is the "unknown" value the caller already handled.
+        if (errno != EINTR) return 0;
+    }
     if (WIFEXITED(status)) {
         return WEXITSTATUS(status);
     } else if (WIFSIGNALED(status)) {
