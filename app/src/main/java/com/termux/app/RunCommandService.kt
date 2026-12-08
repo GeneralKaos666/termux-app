@@ -33,7 +33,7 @@ import com.termux.shared.termux.plugins.TermuxPluginUtils
  *
  * Check https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent for more info.
  */
-class RunCommandService : Service() {
+open class RunCommandService : Service() {
 
     inner class LocalBinder : Binder() {
         @JvmField
@@ -70,7 +70,7 @@ class RunCommandService : Service() {
             val errmsg = getString(R.string.error_run_command_service_invalid_intent_action, intent.action)
             executionCommand.setStateFailed(Errno.ERRNO_FAILED.getCode(), errmsg)
             TermuxPluginUtils.processPluginExecutionCommandError(this, LOG_TAG, executionCommand, false)
-            return stopService()
+            return finish(startId)
         }
 
         var executableExtra: String? =
@@ -113,7 +113,7 @@ class RunCommandService : Service() {
             val errmsg = getString(R.string.error_run_command_service_invalid_execution_command_runner, executionCommand.runner)
             executionCommand.setStateFailed(Errno.ERRNO_FAILED.getCode(), errmsg)
             TermuxPluginUtils.processPluginExecutionCommandError(this, LOG_TAG, executionCommand, false)
-            return stopService()
+            return finish(startId)
         }
 
         executionCommand.backgroundCustomLogLevel =
@@ -140,7 +140,7 @@ class RunCommandService : Service() {
         if (allowExternalAppsViolation != null) {
             executionCommand.setStateFailed(Errno.ERRNO_FAILED.getCode(), allowExternalAppsViolation)
             TermuxPluginUtils.processPluginExecutionCommandError(this, LOG_TAG, executionCommand, true)
-            return stopService()
+            return finish(startId)
         }
 
         // Do not send result back to any file based result config before "allow-external-app"
@@ -177,7 +177,7 @@ class RunCommandService : Service() {
             val errmsg = getString(R.string.error_run_command_service_mandatory_extra_missing, RUN_COMMAND_SERVICE.EXTRA_COMMAND_PATH)
             executionCommand.setStateFailed(Errno.ERRNO_FAILED.getCode(), errmsg)
             TermuxPluginUtils.processPluginExecutionCommandError(this, LOG_TAG, executionCommand, false)
-            return stopService()
+            return finish(startId)
         }
 
         // Get canonical path of executable
@@ -193,7 +193,7 @@ class RunCommandService : Service() {
         if (executableError != null) {
             executionCommand.setStateFailed(executableError)
             TermuxPluginUtils.processPluginExecutionCommandError(this, LOG_TAG, executionCommand, false)
-            return stopService()
+            return finish(startId)
         }
 
 
@@ -216,7 +216,7 @@ class RunCommandService : Service() {
             if (workingDirectoryError != null) {
                 executionCommand.setStateFailed(workingDirectoryError)
                 TermuxPluginUtils.processPluginExecutionCommandError(this, LOG_TAG, executionCommand, false)
-                return stopService()
+                return finish(startId)
             }
         }
 
@@ -280,13 +280,16 @@ class RunCommandService : Service() {
             this.startService(execIntent)
         }
 
-        return stopService()
+        return finish(startId)
     }
 
-    private fun stopService(): Int {
+    private fun finish(startId: Int): Int {
         runStopForeground()
+        requestStopSelf(startId)
         return START_NOT_STICKY
     }
+
+    internal open fun requestStopSelf(startId: Int): Boolean = stopSelfResult(startId)
 
     private fun runStartForeground() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
