@@ -7,9 +7,15 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import com.termux.shared.file.filesystem.FileType;
+
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -84,5 +90,76 @@ public class FileUtilsTest {
         assertFalse("a file reached through a symlink must not be collected", collected.contains(victim));
         for (File file : collected)
             assertFalse(file.getAbsolutePath(), file.getAbsolutePath().startsWith(new File(root, "link").getAbsolutePath()));
+    }
+
+    /**
+     * {@link FileUtils.SymlinkOperations} backed by {@link Files}. The library main code cannot use
+     * {@code java.nio.file} because it is unavailable below Android 8, but a JVM test can.
+     */
+    private static final class JvmSymlinkOperations implements FileUtils.SymlinkOperations {
+
+        @Override
+        public FileType getFileType(String path) {
+            Path filePath = Paths.get(path);
+            if (Files.isSymbolicLink(filePath)) return FileType.SYMLINK;
+            if (Files.isDirectory(filePath, LinkOption.NOFOLLOW_LINKS)) return FileType.DIRECTORY;
+            if (Files.isRegularFile(filePath, LinkOption.NOFOLLOW_LINKS)) return FileType.REGULAR;
+            return FileType.NO_EXIST;
+        }
+
+        @Override
+        public String readlink(String path) throws IOException {
+            return Files.readSymbolicLink(Paths.get(path)).toString();
+        }
+
+        @Override
+        public void createSymlink(String target, String linkPath) throws IOException {
+            Files.createSymbolicLink(Paths.get(linkPath), Paths.get(target));
+        }
+    }
+
+    @Test
+    public void copyDirectoryDoesNotFollowSymlinkCycles() throws IOException {
+        File source = Files.createTempDirectory("copy-cycle-source").toFile();
+        File nested = new File(source, "nested");
+        assertTrue(nested.mkdir());
+        write(new File(nested, "file.txt"), "content");
+        // A link back to the directory that contains it: following it would never terminate.
+        Files.createSymbolicLink(new File(source, "loop").toPath(), Paths.get("."));
+
+        File destination = Files.createTempDirectory("copy-cycle-destination").toFile();
+        FileUtils.copyDirectory(source, destination, true, new JvmSymlinkOperations());
+
+        assertEquals("content", read(new File(destination, "nested/file.txt")));
+        Path copiedLoop = new File(destination, "loop").toPath();
+        assertTrue("the loop must be recreated as a link, not followed", Files.isSymbolicLink(copiedLoop));
+        assertEquals(Paths.get("."), Files.readSymbolicLink(copiedLoop));
+        // The link points at the destination itself, so `loop/nested` legitimately resolves through
+        // the copied directory; what must not happen is a second, followed copy of the tree.
+        String[] copied = destination.list();
+        assertEquals("only the directory and the recreated link are copied", 2, copied == null ? -1 : copied.length);
+    }
+
+    @Test
+    public void copyDirectoryRecreatesSymlinks() throws IOException {
+        File source = Files.createTempDirectory("copy-symlink-source").toFile();
+        write(new File(source, "real.txt"), "payload");
+        Files.createSymbolicLink(new File(source, "link.txt").toPath(), Paths.get("real.txt"));
+
+        File destination = Files.createTempDirectory("copy-symlink-destination").toFile();
+        FileUtils.copyDirectory(source, destination, true, new JvmSymlinkOperations());
+
+        Path copiedLink = new File(destination, "link.txt").toPath();
+        assertTrue("a link to a file must stay a link", Files.isSymbolicLink(copiedLink));
+        assertEquals(Paths.get("real.txt"), Files.readSymbolicLink(copiedLink));
+        assertEquals("payload", read(new File(destination, "real.txt")));
+    }
+
+    private static void write(File file, String data) throws IOException {
+        Files.write(file.toPath(), data.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String read(File file) throws IOException {
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 }
