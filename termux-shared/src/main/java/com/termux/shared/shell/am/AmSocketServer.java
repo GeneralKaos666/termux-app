@@ -116,12 +116,26 @@ public class AmSocketServer {
         StringBuilder stderr = new StringBuilder();
         error = runAmCommand(localSocketManager.getContext(), amCommandArray, stdout, stderr,
             amSocketServerRunConfig.shouldCheckDisplayOverAppsPermission());
-        if (error != null) {
-            sendResultToClient(localSocketManager, clientSocket, 1, stdout.toString(),
-                !stderr.toString().isEmpty() ? stderr + "\n\n" + error : error.toString());
-        }
+        sendOneResult(localSocketManager, clientSocket, error, stdout.toString(), stderr.toString());
+    }
 
-        sendResultToClient(localSocketManager, clientSocket, 0, stdout.toString(), stderr.toString());
+    /**
+     * Sends exactly one result frame: the failure frame when {@code error} is set, else success.
+     *
+     * @param localSocketManager The {@link LocalSocketManager} instance for the local socket.
+     * @param clientSocket The {@link LocalClientSocket} to which the result is to be sent.
+     * @param error The {@code error} returned by the am command run, or {@code null} on success.
+     * @param stdout The stdout value to send.
+     * @param stderr The stderr value to send.
+     */
+    static void sendOneResult(LocalSocketManager localSocketManager, LocalClientSocket clientSocket,
+                              Error error, String stdout, String stderr) {
+        if (error != null) {
+            sendResultToClient(localSocketManager, clientSocket, 1, stdout,
+                !stderr.isEmpty() ? stderr + "\n\n" + error : error.toString());
+            return;
+        }
+        sendResultToClient(localSocketManager, clientSocket, 0, stdout, stderr);
     }
 
     /**
