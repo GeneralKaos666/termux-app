@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
@@ -187,15 +186,20 @@ class BackupRunner(
     }
 
     /**
-     * Blocks until the started session ends and returns its transcript, or null on timeout or when
-     * no session was started.
+     * Suspends until the started session ends and returns its transcript, or null on timeout or
+     * when no session was started. Cancelling the caller abandons the wait, so a screen that goes
+     * away does not pin an IO thread for the whole timeout.
      */
-    override fun awaitResult(timeoutMs: Long): String? {
+    override suspend fun awaitResult(timeoutMs: Long): String? {
         val active = client ?: return null
-        return runBlocking {
-            withTimeoutOrNull(timeoutMs) { active.finished.await() }
-            active.transcript
-        }
+        withTimeoutOrNull(timeoutMs) { active.finished.await() }
+        return active.transcript
+    }
+
+    /** Stops the poll loop so a screen that goes away leaves no coroutine behind. */
+    fun close() {
+        pollJob?.cancel()
+        pollJob = null
     }
 
     private fun startPolling() {

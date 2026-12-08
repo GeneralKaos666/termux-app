@@ -431,7 +431,7 @@ class BackupViewModelTest {
             mutableState.value = mutableState.value.copy(state = BackupRunState.Interrupted)
         }
 
-        override fun awaitResult(timeoutMs: Long): String? {
+        override suspend fun awaitResult(timeoutMs: Long): String? {
             duringRun?.invoke()
             return pending
         }

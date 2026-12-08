@@ -153,6 +153,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
             bound = false
         }
         workScope.cancel()
+        runner.close()
         super.onDestroy()
     }
 
