@@ -177,9 +177,6 @@
     <string name="appearance_font_error_too_large">The font file is too large.</string>
     <string name="appearance_font_error_copy_failed">Could not install the font.</string>
 
-    <string name="termux_terminal_view_appearance_title">Appearance</string>
-    <string name="termux_terminal_view_appearance_summary">Colours, font and cursor</string>
-
 
 
     <!-- Termux Notifications -->
@@ -291,17 +288,9 @@
         <string name="termux_display_preferences_title">Display</string>
         <string name="termux_display_preferences_summary">Colours, font, background and layout</string>
 
-            <!-- Style Category -->
-            <string name="termux_display_style_header">Style</string>
-
-            <!-- Background Category -->
-            <string name="termux_display_background_header">Background</string>
-
             <!-- Layout Category -->
             <string name="termux_display_layout_header">Layout</string>
 
-            <!-- Bars Category -->
-            <string name="termux_display_bars_header">Bars</string>
             <string name="termux_display_interface_transparency_title">Interface transparency</string>
             <string name="termux_display_interface_transparency_summary">Fade the session tabs and extra-keys bar over the terminal background. 0% is fully opaque; the maximum keeps the bar labels readable.</string>
 

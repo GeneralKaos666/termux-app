@@ -301,7 +301,7 @@ fun AppearanceScreen(
             FontSizeRow(draft.fontSize, fontSizeRange) { state.setFontSize(it) }
             LigaturesRow(draft.ligatures) { state.setLigatures(it) }
 
-            SectionTitle(stringResource(R.string.termux_display_background_header))
+            SectionTitle(stringResource(R.string.termux_terminal_view_terminal_background_title))
             Text(
                 text = stringResource(R.string.appearance_display_applies_immediately),
                 style = MaterialTheme.typography.bodySmall,
