@@ -295,4 +295,17 @@ class AppearanceStateTest {
         state.markBusy(false)
         assertFalse(state.busy)
     }
+
+    @Test
+    fun `publishing an applied value keeps a draft edited during the write`() {
+        val state = AppearanceState(appearance())
+        val written = appearance(fontSize = 18)
+        state.setFontSize(24)
+
+        state.publishApplied(written, keepDraft = true)
+
+        assertEquals("the applied value follows the written files", written, state.loaded)
+        assertEquals("the edit made during the write survives", 24, state.draft.fontSize)
+        assertTrue("the screen stays dirty so the edit can be applied", state.isDirty)
+    }
 }
