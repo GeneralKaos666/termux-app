@@ -32,6 +32,18 @@ class JohNanFacadeBehaviorTest {
         override fun logStackTrace(tag: String, e: Exception) {}
     }
 
+    private class RecordingOutput : TerminalOutput() {
+        val titles = mutableListOf<Pair<String?, String?>>()
+        override fun write(data: ByteArray, offset: Int, count: Int) {}
+        override fun titleChanged(oldTitle: String?, newTitle: String?) {
+            titles.add(oldTitle to newTitle)
+        }
+        override fun onCopyTextToClipboard(text: String?) {}
+        override fun onPasteTextFromClipboard() {}
+        override fun onBell() {}
+        override fun onColorsChanged() {}
+    }
+
     private fun newEmulator(
         columns: Int = 20,
         rows: Int = 6,
@@ -166,6 +178,19 @@ class JohNanFacadeBehaviorTest {
         val emu = newEmulator(columns = 10, rows = 2)
         emu.feed("abc")
         assertEquals("abc", emu.screen.getSelectedText(0, 0, 3, 0))
+    }
+
+    @Test
+    fun oscTitleChangeNotifiesTheSessionClient() {
+        val output = RecordingOutput()
+        val emu = newEmulator(output = output)
+
+        emu.feed("\u001B]0;build\u0007")
+        assertEquals(listOf<Pair<String?, String?>>(null to "build"), output.titles)
+        assertEquals("build", emu.getTitle())
+
+        emu.feed("\u001B]0;build\u0007")
+        assertEquals("an unchanged title is not reported twice", 1, output.titles.size)
     }
 
     private fun rowText(emu: TerminalEmulator, row: Int): String =

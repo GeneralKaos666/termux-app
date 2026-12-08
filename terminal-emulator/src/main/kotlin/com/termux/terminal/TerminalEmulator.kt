@@ -88,6 +88,7 @@ class TerminalEmulator(
     private var lastEngineCursorShape: Int? = null
     private var lastScrollbackVersion: Long = 0
     private var lastGraphicsVersion: Long = 0
+    private var lastWindowTitle: String? = null
     private var autoScrollDisabled: Boolean = false
     private var cursorBlinkStateValue: Boolean = true
     private var topRowValue: Int = 0
@@ -151,6 +152,7 @@ class TerminalEmulator(
 
     fun append(buffer: ByteArray, length: Int) {
         johNan.processOutputSync(buffer, length)
+        syncWindowTitle()
         val state = johNan.screenState.value
         syncEngineCursorStyle(state.cursorShape, state.cursorShapeOverridden)
         if (syncColors(state)) {
@@ -159,6 +161,18 @@ class TerminalEmulator(
         }
         syncScrollCounters()
         syncGraphicsVersion()
+    }
+
+    /**
+     * Reports an OSC window title to the session so the tab and window can follow it. Only a real
+     * change is reported, and the field is updated first so a re-entrant [append] cannot repeat it.
+     */
+    private fun syncWindowTitle() {
+        val title = johNan.windowTitle.value
+        if (title == lastWindowTitle) return
+        val oldTitle = lastWindowTitle
+        lastWindowTitle = title
+        session.titleChanged(oldTitle, title)
     }
 
     /**
@@ -191,6 +205,7 @@ class TerminalEmulator(
         setCursorStyle()
         lastScrollbackVersion = johNan.getScreenBuffer().scrollbackVersion
         lastGraphicsVersion = johNan.getScreenBuffer().graphicsVersion
+        lastWindowTitle = null
         changeCounter++
     }
 
