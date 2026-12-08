@@ -1,4 +1,11 @@
 jdk:
-  - openjdk17
+  - openjdk21
 env:
-  JITPACK_NDK_VERSION: "29.0.14206865"
+  # Every module compiles with a Java 21 source/target plus a Java 21 toolchain in the
+  # root build.gradle, so the JitPack image must ship JDK 21 for a tagged build to run.
+  #
+  # Must equal `ndkVersion` in gradle.properties. The modules read this variable first and
+  # only fall back to the project property (`System.getenv("JITPACK_NDK_VERSION") ?:
+  # project.properties.ndkVersion`), so a value that differs from gradle.properties makes
+  # JitPack compile the native code with a different NDK than CI and developers use.
+  JITPACK_NDK_VERSION: "30.0.16248370"
