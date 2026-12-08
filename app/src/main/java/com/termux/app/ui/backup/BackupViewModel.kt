@@ -33,6 +33,8 @@ class BackupViewModel(
     private val startSession: (ExecutionCommand, BackupSessionClient) -> TerminalSession?,
     private val async: (suspend () -> Unit) -> Unit,
     private val strings: BackupStrings,
+    /** Releases the count a hidden session took, for one the runner had to abandon. */
+    private val releaseSession: (TerminalSession) -> Unit = {},
 ) {
 
     private val mutableState = MutableStateFlow(BackupUiState())
@@ -228,7 +230,7 @@ class BackupViewModel(
      */
     private fun execute(command: BackupCommand): Outcome {
         lastCommand = command
-        return when (val result = runner.start(command, startSession)) {
+        return when (val result = runner.start(command, releaseSession, startSession)) {
             StartResult.Started -> {
                 val transcript = runner.awaitResult()
                 lastTranscript = transcript
@@ -269,7 +271,7 @@ class BackupViewModel(
 
     /** Runs a read-only command and returns its transcript, ignoring results and failures. */
     private fun executeTranscript(command: BackupCommand): String? {
-        return when (runner.start(command, startSession)) {
+        return when (runner.start(command, releaseSession, startSession)) {
             StartResult.Started -> runner.awaitResult()
             else -> null
         }

@@ -120,10 +120,13 @@ class BackupRunner(
     /**
      * Starts [command] unless another run holds a live lock.
      *
+     * @param releaseSession called when the started session is abandoned, so the owner can drop the
+     *   count it took when creating it
      * @param startSession creates the hidden session; returns the terminal session or null on failure
      */
     override fun start(
         command: BackupCommand,
+        releaseSession: (TerminalSession) -> Unit,
         startSession: (ExecutionCommand, BackupSessionClient) -> TerminalSession?,
     ): StartResult {
         readLock()?.let { lock ->
@@ -150,7 +153,10 @@ class BackupRunner(
         val newSession = startSession(executionCommand, newClient)
             ?: return StartResult.Failed("Could not start the backup session")
         if (!awaitShellPid(newClient)) {
+            // The pty never started, so finishIfRunning() is a no-op and this session will never
+            // report its finish: hand it back so its owner does not stay pinned to it.
             newSession.finishIfRunning()
+            releaseSession(newSession)
             return StartResult.Failed("The backup session did not start")
         }
 
