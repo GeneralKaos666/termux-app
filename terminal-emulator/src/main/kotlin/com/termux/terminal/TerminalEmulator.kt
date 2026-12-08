@@ -135,7 +135,14 @@ class TerminalEmulator(
             CursorShape.UNDERLINE -> TERMINAL_CURSOR_STYLE_UNDERLINE
             CursorShape.BEAM -> TERMINAL_CURSOR_STYLE_BAR
         }
-        if (!overridden || style == lastEngineCursorShape) return
+        if (!overridden) {
+            if (lastEngineCursorShape != null) {
+                lastEngineCursorShape = null
+                setCursorStyle()
+            }
+            return
+        }
+        if (style == lastEngineCursorShape) return
         lastEngineCursorShape = style
         mCursorStyle = style
     }
