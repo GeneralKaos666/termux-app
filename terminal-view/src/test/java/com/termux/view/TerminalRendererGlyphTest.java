@@ -106,7 +106,13 @@ public class TerminalRendererGlyphTest {
 
         assertTrue("the row must start with the original glyph sequence, got: " + drawn,
                 drawn.startsWith(GLYPHS));
-        assertTrue("the ZWJ family cluster must stay contiguous in one drawn run, got: " + drawn,
-                drawn.contains(FAMILY));
+        boolean familyInOneRun = false;
+        for (String event : mCanvas.events) {
+            if (event.contains(FAMILY)) {
+                familyInOneRun = true;
+                break;
+            }
+        }
+        assertTrue("the ZWJ family must stay contiguous in one drawn run, got: " + drawn, familyInOneRun);
     }
 }
