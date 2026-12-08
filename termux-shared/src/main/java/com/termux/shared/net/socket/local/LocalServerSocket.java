@@ -127,7 +127,7 @@ public class LocalServerSocket implements Closeable {
             return logAndReturnListenerError(
                 LocalSocketErrno.ERRNO_CLIENT_SOCKET_LISTENER_FAILED_WITH_EXCEPTION.getError(
                     mLocalSocketRunConfig.getTitle(),
-                    "The client socket listener Thread has already been started for the server. Call stop() before starting it again."));
+                    "The client socket listener Thread has already been started for the server."));
         }
 
         String path = mLocalSocketRunConfig.getPath();
@@ -268,7 +268,8 @@ public class LocalServerSocket implements Closeable {
      * Delete server socket file if not an abstract namespace socket. This will cause any existing
      * running server to stop.
      */
-    private Error deleteServerSocketFile() {        if (!mLocalSocketRunConfig.isAbstractNamespaceSocket())
+    private Error deleteServerSocketFile() {
+        if (!mLocalSocketRunConfig.isAbstractNamespaceSocket())
             return FileUtils.deleteSocketFile(mLocalSocketRunConfig.getTitle() + " server socket file", mLocalSocketRunConfig.getPath(), true);
         else
             return null;
@@ -326,6 +327,8 @@ public class LocalServerSocket implements Closeable {
 
             JniResult result = LocalSocketManager.accept(mLocalSocketRunConfig.getLogTitle() + " (client)", fd);
             if (result == null || result.retval != 0) {
+                // stop() closed the fd under a blocked accept(); that is a normal shutdown, not a failure.
+                if (mLocalSocketRunConfig.getFD() < 0) return null;
                 Error error = LocalSocketErrno.ERRNO_ACCEPT_CLIENT_SOCKET_FAILED.getError(
                     mLocalSocketRunConfig.getTitle(), JniResult.getErrorString(result));
                 if (!shouldRetryAccept(error, result == null ? 0 : result.errno, ++consecutiveFailures)) return null;
@@ -360,8 +363,6 @@ public class LocalServerSocket implements Closeable {
                 continue;
             }
 
-            consecutiveFailures = 0;
-
             LocalClientSocket clientSocket = new LocalClientSocket(mLocalSocketManager, clientFD, peerCred);
             Logger.logVerbose(LOG_TAG, "Client socket accept for \"" + mLocalSocketRunConfig.getTitle() + "\" server\n" + clientSocket.getLogString());
 
@@ -374,6 +375,7 @@ public class LocalServerSocket implements Closeable {
                 continue;
             }
 
+            consecutiveFailures = 0;
             return clientSocket;
         }
     }
