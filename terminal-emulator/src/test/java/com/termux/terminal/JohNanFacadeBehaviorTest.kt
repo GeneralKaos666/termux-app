@@ -96,6 +96,21 @@ class JohNanFacadeBehaviorTest {
     }
 
     @Test
+    fun clientReloadDuringAnOverrideIsReapplied() {
+        val client = StubClient(TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK)
+        val emu = newEmulator(client = client)
+
+        emu.feed("\u001B[5 q")
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, emu.cursorStyle)
+
+        emu.setCursorStyle()
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK, emu.cursorStyle)
+
+        emu.feed("x")
+        assertEquals("an active override must win again after a client reload", TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, emu.cursorStyle)
+    }
+
+    @Test
     fun outputChunksDoNotCountAsScrolls() {
         val emu = newEmulator(columns = 10, rows = 4)
 
