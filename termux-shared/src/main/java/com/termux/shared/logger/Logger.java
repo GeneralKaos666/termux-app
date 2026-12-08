@@ -20,7 +20,7 @@ import java.util.List;
 
 public class Logger {
 
-    private static String DEFAULT_LOG_TAG = "Logger";
+    private static volatile String DEFAULT_LOG_TAG = "Logger";
 
     public static final int LOG_LEVEL_OFF = 0; // log nothing
     public static final int LOG_LEVEL_NORMAL = 1; // start logging error, warn and info messages and stacktraces
@@ -29,7 +29,7 @@ public class Logger {
 
     public static final int DEFAULT_LOG_LEVEL = LOG_LEVEL_NORMAL;
     public static final int MAX_LOG_LEVEL = LOG_LEVEL_VERBOSE;
-    private static int CURRENT_LOG_LEVEL = DEFAULT_LOG_LEVEL;
+    private static volatile int CURRENT_LOG_LEVEL = DEFAULT_LOG_LEVEL;
 
     /**
      * The maximum size of the log entry payload that can be written to the logger. An attempt to
@@ -451,7 +451,13 @@ public class Logger {
      * IllegalArgumentException will be thrown if tag.length() > 23 for Nougat (7.0) and prior releases.
      * https://developer.android.com/reference/android/util/Log#isLoggable(java.lang.String,%20int) */
     public static void setDefaultLogTag(@NonNull String defaultLogTag) {
-        DEFAULT_LOG_TAG = defaultLogTag.length() >= 23 ? defaultLogTag.substring(0, 22) : defaultLogTag;
+        if (defaultLogTag.length() >= 23) {
+            String truncatedDefaultLogTag = defaultLogTag.substring(0, 22);
+            logWarn("The default log tag \"" + defaultLogTag + "\" has been truncated to \"" + truncatedDefaultLogTag + "\" because it is longer than the maximum allowed 22 characters.");
+            DEFAULT_LOG_TAG = truncatedDefaultLogTag;
+        } else {
+            DEFAULT_LOG_TAG = defaultLogTag;
+        }
     }
 
 
