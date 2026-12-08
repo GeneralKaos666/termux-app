@@ -6,6 +6,7 @@ import android.content.DialogInterface
 import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import android.util.Patterns
 import androidx.appcompat.app.AppCompatActivity
@@ -207,7 +208,7 @@ class FileReceiverActivity : AppCompatActivity() {
                     val executeIntent = Intent(TERMUX_SERVICE.ACTION_SERVICE_EXECUTE, scriptUri)
                     executeIntent.setClass(this, TermuxService::class.java)
                     executeIntent.putExtra(TERMUX_SERVICE.EXTRA_ARGUMENTS, arrayOf(outFile.getAbsolutePath()))
-                    startService(executeIntent)
+                    startServiceCompat(executeIntent)
                     finish()
                 }
             },
@@ -219,7 +220,7 @@ class FileReceiverActivity : AppCompatActivity() {
                     val executeIntent = Intent(TERMUX_SERVICE.ACTION_SERVICE_EXECUTE)
                     executeIntent.putExtra(TERMUX_SERVICE.EXTRA_WORKDIR, TERMUX_RECEIVEDIR)
                     executeIntent.setClass(this, TermuxService::class.java)
-                    startService(executeIntent)
+                    startServiceCompat(executeIntent)
                     finish()
                 }
             },
@@ -292,7 +293,7 @@ class FileReceiverActivity : AppCompatActivity() {
                 return SaveResult.Failed("Cannot create directory: " + receiveDir.getAbsolutePath())
             }
 
-            val outFile = File(receiveDir, fileName)
+            val outFile = uniqueReceivedFile(receiveDir, fileName)
             if (!isDirectChildOf(receiveDir, outFile)) {
                 return SaveResult.Failed("File name cannot be empty or contain a path")
             }
@@ -333,8 +334,20 @@ class FileReceiverActivity : AppCompatActivity() {
         val executeIntent = Intent(TERMUX_SERVICE.ACTION_SERVICE_EXECUTE, urlOpenerProgramUri)
         executeIntent.setClass(this, TermuxService::class.java)
         executeIntent.putExtra(TERMUX_SERVICE.EXTRA_ARGUMENTS, arrayOf(url))
-        startService(executeIntent)
+        startServiceCompat(executeIntent)
         finish()
+    }
+
+    /**
+     * Starts [intent] as a foreground service on API 26+, where a background [startService] from
+     * this activity would be refused, and as an ordinary service on older releases.
+     */
+    private fun startServiceCompat(intent: Intent) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
     }
 
     companion object {

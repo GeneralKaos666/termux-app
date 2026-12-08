@@ -372,6 +372,25 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `a completed run publishes its result from the run itself`() {
+        // No external finished callback exists any more: the run's own return value must set it.
+        val runner = FakeRunner(
+            mapOf("status" to statusJson, "list" to listJson),
+            exit = 2,
+            fixedTranscript = "termux-backup: boom\n",
+        )
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+        viewModel.open()
+
+        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
+
+        val result = viewModel.state.value.result
+        assertTrue(result is RunResult.Failure)
+        assertEquals(2, (result as RunResult.Failure).exitCode)
+        assertFalse(viewModel.state.value.busy)
+    }
+
+    @Test
     fun `cancel during a run keeps the cancelled result`() {
         val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson, "backup" to createdJson))
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)

@@ -2,10 +2,14 @@ package com.termux.app.ui.sessions
 
 import com.termux.app.domain.sessions.SessionItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SessionsStateTest {
+
+    private fun item(id: Int, unseen: Boolean = false) =
+        SessionItem(id, "s$id", true, 0, false, unseenOutput = unseen)
 
     @Test
     fun `every session is listed as built`() {
@@ -17,24 +21,35 @@ class SessionsStateTest {
     @Test
     fun `selecting a session clears its unseen flag`() {
         val state = SessionsState()
-        state.unseen = setOf(3)
+        state.sessions = listOf(item(3, unseen = true))
         state.markSelected(3)
-        assertTrue(3 !in state.unseen)
+        assertFalse(state.sessions.single().unseenOutput)
     }
 
     @Test
-    fun `marking unseen adds the id once`() {
+    fun `marking unseen sets the flag on its item only`() {
         val state = SessionsState()
+        state.sessions = listOf(item(7), item(8))
         state.markUnseen(7)
         state.markUnseen(7)
-        assertEquals(setOf(7), state.unseen)
+        assertTrue(state.sessions.first { it.id == 7 }.unseenOutput)
+        assertFalse(state.sessions.first { it.id == 8 }.unseenOutput)
     }
 
     @Test
     fun `selecting an unrelated id keeps the mark`() {
         val state = SessionsState()
-        state.unseen = setOf(3)
+        state.sessions = listOf(item(3, unseen = true), item(4))
         state.markSelected(4)
-        assertEquals(setOf(3), state.unseen)
+        assertTrue(state.sessions.first { it.id == 3 }.unseenOutput)
+        assertFalse(state.sessions.first { it.id == 4 }.unseenOutput)
+    }
+
+    @Test
+    fun `marking an absent session changes nothing`() {
+        val state = SessionsState()
+        state.sessions = listOf(item(1))
+        state.markUnseen(2)
+        assertEquals(listOf(item(1)), state.sessions)
     }
 }

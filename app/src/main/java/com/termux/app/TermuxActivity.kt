@@ -937,7 +937,6 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             starterChips(true, TermuxInstaller.isBootstrapInstalled())
         else
             Collections.emptyList()
-        sessionsState.unseen = mSessionOutputTracker.unseen()
         sessionsState.sessions = sessionItems(
             snapshots, ids, activeIndex, contexts, mSessionOutputTracker.unseen(),
         )
