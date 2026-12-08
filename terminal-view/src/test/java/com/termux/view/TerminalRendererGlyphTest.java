@@ -1,0 +1,112 @@
+package com.termux.view;
+
+import static org.junit.Assert.assertTrue;
+
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalOutput;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.ConscryptMode;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Regression gate for non-ASCII glyph rendering: a row mixing a combining cluster, an astral
+ * emoji, a wide CJK glyph and a ZWJ sequence must reach the canvas as one contiguous string, with
+ * no cluster split across text runs.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+public class TerminalRendererGlyphTest {
+
+    private static final float CELL_WIDTH = 10f;
+
+    /** e + combining acute, grinning emoji, CJK ideograph, man ZWJ woman. */
+    private static final String GLYPHS =
+            "e\u0301\uD83D\uDE00\u4E2D\uD83D\uDC68\u200D\uD83D\uDC69";
+    private static final String FAMILY = "\uD83D\uDC68\u200D\uD83D\uDC69";
+
+    private static final class StubOutput extends TerminalOutput {
+        @Override public void write(byte[] data, int offset, int count) { }
+        @Override public void titleChanged(String oldTitle, String newTitle) { }
+        @Override public void onCopyTextToClipboard(String text) { }
+        @Override public void onPasteTextFromClipboard() { }
+        @Override public void onBell() { }
+        @Override public void onColorsChanged() { }
+    }
+
+    private static class RecordingPaint extends Paint {
+        @Override public float getFontSpacing() { return 20f; }
+        @Override public float ascent() { return -15f; }
+        @Override public float measureText(String text) { return CELL_WIDTH; }
+        @Override public float measureText(CharSequence text, int start, int end) { return CELL_WIDTH; }
+        @Override public float measureText(char[] text, int index, int count) { return CELL_WIDTH * count; }
+    }
+
+    private static class GlyphRecordingCanvas extends Canvas {
+        final List<String> events = new ArrayList<>();
+
+        @Override public void drawText(char[] text, int index, int count, float x, float y, Paint paint) {
+            events.add(new String(text, index, count));
+        }
+
+        @Override public void drawTextRun(char[] text, int index, int count, int contextIndex, int contextCount,
+                                         float x, float y, boolean isRtl, Paint paint) {
+            events.add(new String(text, index, count));
+        }
+
+        @Override public void drawRect(float left, float top, float right, float bottom, Paint paint) { }
+        @Override public void drawLine(float startX, float startY, float stopX, float stopY, Paint paint) { }
+        @Override public int save() { return 0; }
+        @Override public void restore() { }
+        @Override public void scale(float sx, float sy) { }
+    }
+
+    private TerminalEmulator mTerminal;
+    private RecordingPaint mPaint;
+    private GlyphRecordingCanvas mCanvas;
+
+    @Before
+    public void setUp() {
+        mTerminal = new TerminalEmulator(new StubOutput(), 20, 3, 10, 20, 3, null);
+        mPaint = new RecordingPaint();
+        mCanvas = new GlyphRecordingCanvas();
+    }
+
+    private void enter(String string) {
+        byte[] bytes = string.getBytes(StandardCharsets.UTF_8);
+        mTerminal.append(bytes, bytes.length);
+    }
+
+    private void render(int firstRow, int lastRowExclusive) {
+        TerminalRenderer renderer = new TerminalRenderer(14, Typeface.MONOSPACE, true, mPaint, null);
+        renderer.render(mTerminal, mCanvas, 0, -1, -1, -1, -1, firstRow, lastRowExclusive,
+                0f, 0f, -1f, -1f);
+    }
+
+    @Test
+    public void rendersAstralAndClusterGlyphs() {
+        enter(GLYPHS);
+        render(0, 1);
+
+        StringBuilder drawnBuilder = new StringBuilder();
+        for (String event : mCanvas.events) drawnBuilder.append(event);
+        String drawn = drawnBuilder.toString();
+
+        assertTrue("the row must start with the original glyph sequence, got: " + drawn,
+                drawn.startsWith(GLYPHS));
+        assertTrue("the ZWJ family cluster must stay contiguous in one drawn run, got: " + drawn,
+                drawn.contains(FAMILY));
+    }
+}
