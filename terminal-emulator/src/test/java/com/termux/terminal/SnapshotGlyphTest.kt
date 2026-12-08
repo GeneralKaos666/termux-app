@@ -1,6 +1,7 @@
 package com.termux.terminal
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -47,5 +48,27 @@ class SnapshotGlyphTest {
         assertEquals("x", emu.screen.getWordAtLocation(3, 0))
         assertEquals("y", emu.screen.getWordAtLocation(5, 0))
         assertEquals("中", emu.screen.getWordAtLocation(0, 0))
+    }
+
+    @Test
+    fun shortRowPadsByColumnsNotChars() {
+        val emu = emulator(columns = 5)
+        // Five columns in eight chars: two combining clusters take one column but two chars, and
+        // the ZWJ family takes two columns and three chars.
+        emu.feed("e\u0301 e\u0301\uD83D\uDC68\u200D\uD83D\uDC69")
+        // Push the line into the transcript, then widen: the stored row keeps its five cells while
+        // the screen has twenty columns, which is the short row `snapshotRow` must pad by columns.
+        emu.feed("\r\n\r\n\r\n\r\n\r\n")
+        emu.resize(20, 4, 10, 20)
+        val row = emu.screen.snapshotRow(-emu.screen.activeTranscriptRows)
+        // Walk like the renderer: a column per cluster width, a char index per cluster.
+        var column = 0
+        var index = 0
+        while (column < 20) {
+            assertTrue("column $column must read inside the packed text", index < row.spaceUsed)
+            column += GraphemeClusters.clusterWidth(row.text, index, row.spaceUsed).coerceAtLeast(1)
+            index = GraphemeClusters.clusterEnd(row.text, index, row.spaceUsed)
+        }
+        assertEquals("the packed row covers exactly the column count", 20, column)
     }
 }

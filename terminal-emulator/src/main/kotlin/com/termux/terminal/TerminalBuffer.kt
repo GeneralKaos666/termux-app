@@ -404,6 +404,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         val row = rowAt(state, externalRow)
         val cols = state.cols.coerceAtLeast(1)
         val packed = StringBuilder(cols)
+        var coveredColumns = 0
         val styles = LongArray(cols) { TextStyle.NORMAL }
         val linkIds = IntArray(cols)
         val underlineColors = IntArray(cols) { TextStyle.COLOR_INDEX_FOREGROUND }
@@ -419,14 +420,16 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
                     // cluster appends all its code points and a wide glyph's spacer takes no slot.
                     // A unicode placeholder draws from its image, never as text, and is one
                     // column wide, so a blank keeps the packed row aligned with the column arrays.
-                    packed.append(
-                        if (cell.codepoint == KITTY_PLACEHOLDER_CODEPOINT) ' ' else cell.glyphString(),
-                    )
+                    val isPlaceholder = cell.codepoint == KITTY_PLACEHOLDER_CODEPOINT
+                    packed.append(if (isPlaceholder) ' ' else cell.glyphString())
+                    // The renderer advances by the cluster width of the chars packed here, so the
+                    // covered columns come from the same rule, not from the char count.
+                    coveredColumns += if (isPlaceholder) 1 else GraphemeClusters.baseWidth(cell.codepoint)
                     styles[c] = encodeStyle(cell)
                     val url = cell.hyperlinkUrl
                     if (url != null) linkIds[c] = idForUrl(url)
                     underlineColors[c] = colorToInt(cell.underlineColor, false)
-                    if (cell.codepoint == KITTY_PLACEHOLDER_CODEPOINT) {
+                    if (isPlaceholder) {
                         placeholderImageId[c] =
                             resolvePlaceholderImageId(cell.foregroundColor, cell.kittyPlaceholderInfo)
                         placeholderPlacementId[c] = resolvePlaceholderId(cell.underlineColor)
@@ -435,9 +438,13 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
                 }
             }
         }
-        // A row read short of the column count still displays blank columns; one char per column
-        // keeps the renderer's cluster walk from reaching the end of the packed text early.
-        while (packed.length < cols) packed.append(' ')
+        // A row read short of the column count still displays blank columns. Pad until the packed
+        // text covers every column, not until it has that many chars: a cluster can use several
+        // chars for one column, and the renderer reads one char per column boundary.
+        while (coveredColumns < cols) {
+            packed.append(' ')
+            coveredColumns++
+        }
         val spaceUsed = packed.length
         val text = CharArray(maxOf(cols, spaceUsed)) { ' ' }
         packed.getChars(0, spaceUsed, text, 0)
