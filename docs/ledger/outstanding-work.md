@@ -613,6 +613,9 @@ accepted these gaps:
   integration.md`) still has to be run on the test device: launch, colors, cursor style, keyboard
   resize, scrollback and selection.
 
+Deleted the unused `com.termux.terminal.kitty` package (~700 lines and 5 tests): the 1.2.0 engine
+parses kitty payloads and `TerminalBuffer` decodes frames, so nothing referenced it.
+
 ## 3. Code and test gaps
 
 ### 3.1 Code gaps
