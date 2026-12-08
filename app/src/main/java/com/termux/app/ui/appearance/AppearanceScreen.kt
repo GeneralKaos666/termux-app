@@ -80,9 +80,12 @@ import java.io.File
  * to `colors.properties`, `font.ttf` or the preferences until [apply]. [previewFontFile] is the file
  * the preview should render with the staged font.
  */
-class AppearanceController(private val store: AppearanceStore) {
+class AppearanceController(
+    private val store: AppearanceStore,
+    displayPreferences: DisplayPreferences? = null,
+) {
 
-    val state: AppearanceState = AppearanceState(store.read())
+    val state: AppearanceState = AppearanceState(store.read(), displayPreferences)
 
     /** The picked (but not yet installed) font, if any. */
     var pendingFontSource: File? by mutableStateOf(null)

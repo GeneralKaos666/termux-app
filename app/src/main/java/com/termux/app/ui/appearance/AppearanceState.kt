@@ -15,7 +15,14 @@ import com.termux.app.domain.appearance.TerminalColorSet
  * the store, [draft] is what the screen shows; [isDirty] is the difference the user must apply or
  * discard.
  */
-class AppearanceState(private val defaultAppearance: TerminalAppearance) {
+class AppearanceState(
+    private val defaultAppearance: TerminalAppearance,
+    private val displayPreferences: DisplayPreferences? = null,
+) {
+
+    /** Background and margin values; loaded from the display keys and applied immediately. */
+    var display: DisplaySettings by mutableStateOf(readDisplay())
+        private set
 
     var loaded: TerminalAppearance by mutableStateOf(defaultAppearance)
         private set
@@ -25,6 +32,31 @@ class AppearanceState(private val defaultAppearance: TerminalAppearance) {
 
     val isDirty: Boolean
         get() = draft != loaded
+
+    private fun readDisplay(): DisplaySettings {
+        val preferences = displayPreferences
+        val path = preferences?.getImagePath()
+        return DisplaySettings(
+            mode = preferences?.getMode() ?: "solid",
+            imagePresent = path != null && preferences.imageExists(path),
+            dim = preferences?.getDim() ?: 60,
+            blur = preferences?.getBlur() ?: 0,
+            opacity = preferences?.getOpacity() ?: 100,
+            marginEnabled = preferences?.isMarginEnabled() ?: false,
+        )
+    }
+
+    /** Writes and shows new display values; these apply immediately, unlike the staged appearance. */
+    fun updateDisplay(settings: DisplaySettings) {
+        displayPreferences?.let { preferences ->
+            preferences.setMode(settings.mode)
+            preferences.setDim(settings.dim)
+            preferences.setBlur(settings.blur)
+            preferences.setOpacity(settings.opacity)
+            preferences.setMarginEnabled(settings.marginEnabled)
+        }
+        display = settings
+    }
 
     /** Takes the appearance just read from the store as both the draft and the applied value. */
     fun load(appearance: TerminalAppearance) {

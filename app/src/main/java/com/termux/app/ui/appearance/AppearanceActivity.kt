@@ -99,6 +99,7 @@ class AppearanceActivity : ComponentActivity() {
                 fontFile = TermuxConstants.TERMUX_FONT_FILE,
                 preferences = preferences,
             ),
+            TermuxAppSharedPreferences.build(this)?.let(::TermuxDisplayPreferences),
         )
 
         setContent {
