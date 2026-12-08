@@ -194,6 +194,8 @@ class TerminalEmulator(
         } else {
             mCursorStyle = style
         }
+        // Force the next append to re-derive the shape, so an active engine override wins again.
+        lastEngineCursorShape = null
     }
 
     /** Mirrors a DECSCUSR shape into the style the renderer draws. */

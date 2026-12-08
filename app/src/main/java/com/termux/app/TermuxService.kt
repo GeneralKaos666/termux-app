@@ -233,16 +233,17 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
     /** Process action to stop service. */
     @Synchronized
     private fun actionStopService() {
+        // Record the request first, so a stop deferred behind a hidden session is not dropped.
+        mWantsToStop = true
         // A hidden session is not killed here, so stopping would run onDestroy() and clear TMPDIR
         // under a script that is still running. Keep the service alive and say why in the log.
         if (hiddenSessionsRunning > 0) {
             Logger.logWarn(
                 LOG_TAG,
-                "Ignoring stop request: " + hiddenSessionsRunning + " hidden session(s) still running",
+                "Deferring stop request: " + hiddenSessionsRunning + " hidden session(s) still running",
             )
             return
         }
-        mWantsToStop = true
         stopFloatController()
         killAllTermuxExecutionCommands()
         requestStopService()
@@ -659,6 +660,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
         if (!hiddenSessions.remove(session)) return
         hiddenSessionsRunning -= 1
         updateNotification()
+        if (hiddenSessionsRunning == 0 && mWantsToStop) stopDeferred()
     }
 
     /** Releases the count for the hidden session that owns [session], if it is still tracked. */
@@ -679,6 +681,15 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
         if (!removed) return
         hiddenSessionsRunning -= 1
         updateNotification()
+        // Complete a stop that actionStopService deferred behind this session.
+        if (hiddenSessionsRunning == 0 && mWantsToStop) stopDeferred()
+    }
+
+    /** Finishes a stop request that waited for the last hidden session to exit. */
+    private fun stopDeferred() {
+        stopFloatController()
+        killAllTermuxExecutionCommands()
+        requestStopService()
     }
 
     /**
