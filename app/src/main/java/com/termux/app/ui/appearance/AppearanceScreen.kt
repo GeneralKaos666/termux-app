@@ -19,7 +19,6 @@ import com.termux.app.domain.appearance.colorLabel
 import com.termux.app.domain.appearance.colorToHex
 import com.termux.app.domain.appearance.parseColor
 
-import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,12 +55,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -77,7 +78,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.data.decodeSampledBitmap
 import com.termux.app.ui.keys.QuickActionIcons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -209,7 +213,7 @@ internal const val BACKGROUND_MODE_IMAGE = TerminalBackgroundMode.IMAGE
  * stages the Termux default scheme, and Back asks before discarding unsaved edits.
  */
 @Composable
-fun AppearanceScreen(
+internal fun AppearanceScreen(
     controller: AppearanceController,
     fontSizeRange: IntRange,
     previewLines: List<String> = emptyList(),
@@ -221,6 +225,7 @@ fun AppearanceScreen(
     onDisplayChanged: (DisplaySettings) -> Unit,
     onApplied: (AppearanceWriteResult) -> Unit,
     onDiscard: () -> Unit,
+    backgroundPreviewDecoder: BackgroundPreviewDecoder = DefaultBackgroundPreviewDecoder,
 ) {
     val state = controller.state
     val draft = state.draft
@@ -319,7 +324,7 @@ fun AppearanceScreen(
                 }
             }
             if (backgroundMode == BACKGROUND_MODE_IMAGE) {
-                if (display.imagePath != null) BackgroundImagePreview(display.imagePath)
+                if (display.imagePath != null) BackgroundImagePreview(display.imagePath, backgroundPreviewDecoder)
                 BackgroundImageRow(
                     imagePresent = display.imagePresent,
                     onPick = onPickBackgroundImage,
@@ -799,17 +804,22 @@ private fun BackgroundModeChip(
 }
 
 @Composable
-private fun BackgroundImagePreview(path: String) {
-    val bitmap = remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
+private fun BackgroundImagePreview(path: String, decoder: BackgroundPreviewDecoder) {
+    val density = LocalDensity.current
+    // The strip is 120dp tall, so sampling to that many pixels keeps a 32 MiB source small.
+    val targetWidthPx = with(density) { BACKGROUND_PREVIEW_EDGE.toPx() }.toInt().coerceAtLeast(1)
+    val bitmap by produceState<ImageBitmap?>(null, path, targetWidthPx) {
+        value = withContext(Dispatchers.IO) { decoder.decode(path, targetWidthPx) }
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(120.dp)
             .testTag(AppearanceTags.BACKGROUND_PREVIEW),
     ) {
-        if (bitmap != null) {
+        bitmap?.let { loaded ->
             Image(
-                bitmap = bitmap,
+                bitmap = loaded,
                 contentDescription = stringResource(R.string.termux_terminal_view_terminal_background_choose_image_title),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -955,6 +965,22 @@ private fun cursorStyleLabel(style: CursorStyle): Int = when (style) {
     CursorStyle.UNDERLINE -> R.string.appearance_cursor_style_underline
     CursorStyle.BAR -> R.string.appearance_cursor_style_bar
 }
+
+/**
+ * Decodes the background strip. A seam so a test can record the thread and target size the preview
+ * hands to the decoder; production uses [DefaultBackgroundPreviewDecoder].
+ */
+internal fun interface BackgroundPreviewDecoder {
+    fun decode(path: String, targetWidthPx: Int): ImageBitmap?
+}
+
+/** Samples the picture down to the preview size before allocating it, from an IO thread. */
+internal val DefaultBackgroundPreviewDecoder = BackgroundPreviewDecoder { path, targetWidthPx ->
+    decodeSampledBitmap(path, targetWidthPx, targetWidthPx)?.asImageBitmap()
+}
+
+/** Height of the background strip; also caps the decode, since the image is cropped to fill it. */
+private val BACKGROUND_PREVIEW_EDGE = 120.dp
 
 private const val DEFAULT_BLINK_RATE = 500
 private val DIM_RANGE = 0..90

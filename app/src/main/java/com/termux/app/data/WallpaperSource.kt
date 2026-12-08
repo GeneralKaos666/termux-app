@@ -85,12 +85,9 @@ class AndroidWallpaperSource @JvmOverloads constructor(
             BitmapFactory.decodeFile(path, options)
             val srcW = max(options.outWidth, 1)
             val srcH = max(options.outHeight, 1)
-            var inSampleSize = 1
-            while ((srcW / inSampleSize) > targetW * 2 || (srcH / inSampleSize) > targetH * 2)
-                inSampleSize *= 2
 
             options.inJustDecodeBounds = false
-            options.inSampleSize = inSampleSize
+            options.inSampleSize = calculateInSampleSize(srcW, srcH, targetW, targetH)
             options.inPreferredConfig = Bitmap.Config.ARGB_8888
             BitmapFactory.decodeFile(path, options)
         }
