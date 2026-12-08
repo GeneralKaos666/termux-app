@@ -228,7 +228,7 @@ class BackupViewModel(
      * Runs [command] and returns its transcript and exit code, reporting refusals and start
      * failures on the screen instead of throwing.
      */
-    private fun execute(command: BackupCommand): Outcome {
+    private suspend fun execute(command: BackupCommand): Outcome {
         lastCommand = command
         return when (val result = runner.start(command, releaseSession, startSession)) {
             StartResult.Started -> {
@@ -255,14 +255,14 @@ class BackupViewModel(
         else -> null
     }
 
-    private fun loadStatusNow() {
+    private suspend fun loadStatusNow() {
         val json = executeTranscript(BackupCommand.Status) ?: return
         val status: BackupStatus =
             runCatching { BackupJson.status(BackupJson.lastJsonLine(json)) }.getOrNull() ?: return
         mutableState.update { it.copy(status = status) }
     }
 
-    private fun loadListNow() {
+    private suspend fun loadListNow() {
         val json = executeTranscript(BackupCommand.ListBackups) ?: return
         val entries: List<BackupEntry> =
             runCatching { BackupJson.list(BackupJson.lastJsonLine(json)).entries }.getOrNull() ?: return
@@ -270,7 +270,7 @@ class BackupViewModel(
     }
 
     /** Runs a read-only command and returns its transcript, ignoring results and failures. */
-    private fun executeTranscript(command: BackupCommand): String? {
+    private suspend fun executeTranscript(command: BackupCommand): String? {
         return when (runner.start(command, releaseSession, startSession)) {
             StartResult.Started -> runner.awaitResult()
             else -> null

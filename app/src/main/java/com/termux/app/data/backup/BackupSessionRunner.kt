@@ -34,8 +34,8 @@ interface BackupSessionRunner {
     /** Stops the running command and releases the lock. */
     fun cancel()
 
-    /** Blocks until the started session ends and returns its transcript, or null. */
-    fun awaitResult(timeoutMs: Long = AWAIT_TIMEOUT_MS): String?
+    /** Suspends until the started session ends and returns its transcript, or null. */
+    suspend fun awaitResult(timeoutMs: Long = AWAIT_TIMEOUT_MS): String?
 
     /** Clears a lock left behind by a killed run. */
     fun sweepStaleLock()
