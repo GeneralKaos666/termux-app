@@ -45,6 +45,8 @@ class AppearanceState(
             blur = preferences?.getBlur() ?: 0,
             opacity = preferences?.getOpacity() ?: 100,
             marginEnabled = preferences?.isMarginEnabled() ?: false,
+            linkActionSheet = preferences?.isLinkActionSheetEnabled() ?: true,
+            interfaceTransparency = preferences?.getInterfaceTransparency() ?: 30,
         )
     }
 
@@ -56,6 +58,8 @@ class AppearanceState(
             preferences.setBlur(settings.blur)
             preferences.setOpacity(settings.opacity)
             preferences.setMarginEnabled(settings.marginEnabled)
+            preferences.setLinkActionSheetEnabled(settings.linkActionSheet)
+            preferences.setInterfaceTransparency(settings.interfaceTransparency)
         }
         display = settings
     }

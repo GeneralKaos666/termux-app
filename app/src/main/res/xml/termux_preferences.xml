@@ -4,8 +4,12 @@
         app:key="display"
         app:icon="@drawable/ic_settings_display"
         app:title="@string/termux_display_preferences_title"
-        app:summary="@string/termux_display_preferences_summary"
-        app:fragment="com.termux.app.fragments.settings.termux.DisplayPreferencesFragment"/>
+        app:summary="@string/termux_display_preferences_summary"/>
+
+    <Preference
+        app:key="snippets"
+        app:title="@string/termux_display_snippets_title"
+        app:summary="@string/termux_display_snippets_summary"/>
 
     <Preference
         app:key="keyboard"

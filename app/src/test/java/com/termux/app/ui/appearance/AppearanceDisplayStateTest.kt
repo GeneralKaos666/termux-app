@@ -17,6 +17,8 @@ private class FakeDisplayPreferences : DisplayPreferences {
     var opacityValue = 80
     var marginValue = true
     var imageValue = true
+    var linkActionSheetValue = false
+    var transparencyValue = 20
     override fun getMode() = modeValue
     override fun setMode(value: String) { modeValue = value }
     override fun getImagePath() = imagePathValue
@@ -29,6 +31,10 @@ private class FakeDisplayPreferences : DisplayPreferences {
     override fun setOpacity(value: Int) { opacityValue = value }
     override fun isMarginEnabled() = marginValue
     override fun setMarginEnabled(value: Boolean) { marginValue = value }
+    override fun isLinkActionSheetEnabled() = linkActionSheetValue
+    override fun setLinkActionSheetEnabled(value: Boolean) { linkActionSheetValue = value }
+    override fun getInterfaceTransparency() = transparencyValue
+    override fun setInterfaceTransparency(value: Int) { transparencyValue = value }
     override fun imageExists(path: String) = imageValue
 }
 
@@ -58,6 +64,8 @@ class AppearanceDisplayStateTest {
         assertEquals(80, state.display.opacity)
         assertTrue(state.display.marginEnabled)
         assertTrue(state.display.imagePresent)
+        assertFalse(state.display.linkActionSheet)
+        assertEquals(20, state.display.interfaceTransparency)
     }
 
     @Test
@@ -72,7 +80,10 @@ class AppearanceDisplayStateTest {
         val state = AppearanceState(appearance, preferences)
 
         state.updateDisplay(
-            DisplaySettings(mode = "solid", imagePresent = false, dim = 40, blur = 5, opacity = 90, marginEnabled = false),
+            DisplaySettings(
+                mode = "solid", imagePresent = false, dim = 40, blur = 5, opacity = 90,
+                marginEnabled = false, linkActionSheet = true, interfaceTransparency = 50,
+            ),
         )
 
         assertEquals("solid", preferences.modeValue)
@@ -80,6 +91,8 @@ class AppearanceDisplayStateTest {
         assertEquals(5, preferences.blurValue)
         assertEquals(90, preferences.opacityValue)
         assertFalse(preferences.marginValue)
+        assertTrue(preferences.linkActionSheetValue)
+        assertEquals(50, preferences.transparencyValue)
         assertEquals("solid", state.display.mode)
     }
 }

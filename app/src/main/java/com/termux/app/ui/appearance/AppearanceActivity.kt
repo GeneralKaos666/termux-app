@@ -16,6 +16,7 @@ import com.termux.app.data.appearance.AndroidAppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.appearance.AppearanceStyling
 import com.termux.app.data.appearance.TermuxDisplayPreferences
+import com.termux.app.data.ui.AndroidUiPreferences
 
 import android.content.Context
 import android.net.Uri
@@ -116,7 +117,9 @@ class AppearanceActivity : ComponentActivity() {
 
         val previewLines = intent.getStringArrayListExtra(EXTRA_PREVIEW_LINES).orEmpty()
         preferences = AndroidAppearancePreferences(this)
-        val display = TermuxAppSharedPreferences.build(this)?.let(::TermuxDisplayPreferences)
+        val display = TermuxAppSharedPreferences.build(this)?.let {
+            TermuxDisplayPreferences(it, AndroidUiPreferences(this))
+        }
         displayPreferences = display
         controller = AppearanceController(
             AppearanceStore(

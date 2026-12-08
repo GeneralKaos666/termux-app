@@ -55,40 +55,21 @@ class SettingsPreferencesXmlTest {
     }
 
     @Test
-    fun `display screen has exactly its expected leaves`() {
-        assertEquals(
-            setOf(
-                "appearance",
-                "terminal_background",
-                "terminal_background_choose_image",
-                "terminal_background_dim",
-                "terminal_background_blur",
-                "terminal_background_opacity",
-                "terminal_margin_adjustment",
-                "link_action_sheet",
-                "interface_transparency",
-                "snippets",
-            ),
-            leafKeysOf(R.xml.termux_display_preferences).toSet(),
-        )
-    }
-
-    @Test
-    fun `hub points the display entry at the display fragment`() {
-        val entries = parsePreferenceScreen(R.xml.termux_preferences).filter { it.tag == "Preference" }
-        assertTrue(
-            "no hub entry targets DisplayPreferencesFragment",
-            entries.any {
-                it.fragment == "com.termux.app.fragments.settings.termux.DisplayPreferencesFragment"
-            },
-        )
+    fun `hub points the display entry at the Compose appearance screen`() {
+        val entry = parsePreferenceScreen(R.xml.termux_preferences).single { it.key == "display" }
+        assertEquals("Display", resolveString(entry.title))
+        assertNull("the display entry opens an activity, so it carries no fragment", entry.fragment)
     }
 
     @Test
     fun `the superseded terminal screens are gone`() {
         val res = RuntimeEnvironment.getApplication().resources
         val pkg = RuntimeEnvironment.getApplication().packageName
-        for (name in listOf("termux_terminal_view_preferences", "termux_terminal_io_preferences")) {
+        for (name in listOf(
+            "termux_terminal_view_preferences",
+            "termux_terminal_io_preferences",
+            "termux_display_preferences",
+        )) {
             assertEquals("$name should have been deleted", 0, res.getIdentifier(name, "xml", pkg))
         }
     }
@@ -137,20 +118,29 @@ class SettingsPreferencesXmlTest {
     }
 
     @Test
-    fun `hub lists display, keyboard and advanced in that order`() {
+    fun `hub lists display, snippets, keyboard and advanced in that order`() {
         val entries = parsePreferenceScreen(R.xml.termux_preferences).filter { it.tag == "Preference" }
         assertEquals(
+            listOf("display", "snippets", "keyboard", "advanced"),
+            entries.mapNotNull { it.key },
+        )
+        assertEquals(
             listOf(
-                "com.termux.app.fragments.settings.termux.DisplayPreferencesFragment",
+                null,
+                null,
                 "com.termux.app.fragments.settings.termux.KeyboardPreferencesFragment",
                 "com.termux.app.fragments.settings.termux.DebuggingPreferencesFragment",
             ),
             entries.map { it.fragment },
         )
-        assertEquals(listOf("Display", "Keyboard", "Advanced"), entries.map { resolveString(it.title) })
+        assertEquals(
+            listOf("Display", "Snippets", "Keyboard", "Advanced"),
+            entries.map { resolveString(it.title) },
+        )
         assertEquals(
             listOf(
                 "Colours, font, background and layout",
+                "Save commands and insert them from the key bar",
                 "On-screen keyboard and extra keys",
                 "Logging, notifications and diagnostics",
             ),
@@ -161,17 +151,12 @@ class SettingsPreferencesXmlTest {
     @Test
     fun `every termux leaf key appears exactly once`() {
         val all = listOf(
-            R.xml.termux_display_preferences,
             R.xml.termux_keyboard_preferences,
             R.xml.termux_debugging_preferences,
         ).flatMap { leafKeysOf(it) }
         assertEquals(all.size, all.toSet().size)
         assertEquals(
             setOf(
-                "appearance", "terminal_background", "terminal_background_choose_image",
-                "terminal_background_dim", "terminal_background_blur",
-                "terminal_background_opacity", "terminal_margin_adjustment", "link_action_sheet", "interface_transparency",
-                "snippets",
                 "soft_keyboard_enabled",
                 "soft_keyboard_enabled_only_if_no_hardware", "extra_keys_preset",
                 "extra_keys_page2_preset", "extra_keys_preset_note", "key_layouts",
@@ -180,5 +165,22 @@ class SettingsPreferencesXmlTest {
             ),
             all.toSet(),
         )
+    }
+
+    @Test
+    fun `the display preference keys keep their names`() {
+        val constants = Class.forName(
+            "com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants\$TERMUX_APP",
+        )
+        val expected = mapOf(
+            "KEY_TERMINAL_BACKGROUND" to "terminal_background",
+            "KEY_TERMINAL_BACKGROUND_DIM" to "terminal_background_dim",
+            "KEY_TERMINAL_BACKGROUND_BLUR" to "terminal_background_blur",
+            "KEY_TERMINAL_BACKGROUND_OPACITY" to "terminal_background_opacity",
+            "KEY_TERMINAL_MARGIN_ADJUSTMENT" to "terminal_margin_adjustment",
+        )
+        for ((field, key) in expected) {
+            assertEquals(key, constants.getField(field).get(null))
+        }
     }
 }

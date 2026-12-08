@@ -190,6 +190,8 @@ object AppearanceTags {
     const val BACKGROUND_BLUR = "background_blur"
     const val BACKGROUND_OPACITY = "background_opacity"
     const val DISPLAY_MARGIN = "display_margin"
+    const val DISPLAY_LINK_ACTION_SHEET = "display_link_action_sheet"
+    const val DISPLAY_INTERFACE_TRANSPARENCY = "display_interface_transparency"
 }
 
 internal const val BACKGROUND_MODE_SOLID = "solid"
@@ -333,6 +335,18 @@ fun AppearanceScreen(
 
             SectionTitle(stringResource(R.string.termux_display_preferences_title))
             MarginRow(display.marginEnabled) { onDisplayChanged(display.copy(marginEnabled = it)) }
+            ToggleRow(
+                title = R.string.termux_terminal_view_link_action_sheet_title,
+                summary = R.string.termux_terminal_view_link_action_sheet_summary,
+                checked = display.linkActionSheet,
+                tag = AppearanceTags.DISPLAY_LINK_ACTION_SHEET,
+            ) { onDisplayChanged(display.copy(linkActionSheet = it)) }
+            LabeledSlider(
+                tag = AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY,
+                title = R.string.termux_display_interface_transparency_title,
+                value = display.interfaceTransparency,
+                range = TRANSPARENCY_RANGE,
+            ) { onDisplayChanged(display.copy(interfaceTransparency = it)) }
 
             Spacer(Modifier.height(16.dp))
         }
@@ -810,6 +824,27 @@ private fun LabeledSlider(tag: String, title: Int, value: Int, range: IntRange, 
 }
 
 @Composable
+private fun ToggleRow(title: Int, summary: Int, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(title))
+            Text(
+                text = stringResource(summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
 private fun MarginRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
@@ -861,3 +896,4 @@ private const val DEFAULT_BLINK_RATE = 500
 private val DIM_RANGE = 0..90
 private val BLUR_RANGE = 0..25
 private val OPACITY_RANGE = 10..100
+private val TRANSPARENCY_RANGE = 0..70

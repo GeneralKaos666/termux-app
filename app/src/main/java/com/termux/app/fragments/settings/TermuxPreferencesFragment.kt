@@ -2,6 +2,7 @@ package com.termux.app.fragments.settings
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuInflater
@@ -18,6 +19,8 @@ import com.termux.R
 import com.termux.app.domain.settings.SettingsEntry
 import com.termux.app.domain.settings.filterSettings
 import com.termux.app.settings.settingsIndex
+import com.termux.app.ui.appearance.AppearanceActivity
+import com.termux.app.ui.snippets.SnippetsActivity
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 
 @Keep
@@ -33,6 +36,7 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
         preferenceManager.setPreferenceDataStore(TermuxPreferencesDataStore.getInstance(context))
 
         setPreferencesFromResource(R.xml.termux_preferences, rootKey)
+        bindHubActions()
 
         setHasOptionsMenu(true)
         mAllEntries = settingsIndex(preferenceScreen ?: return)
@@ -42,7 +46,24 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
         // The search view is rebuilt with the view and starts collapsed and empty, so a filtered
         // screen must not survive a return from a result row; show the real screen again.
         setPreferencesFromResource(R.xml.termux_preferences, null)
+        bindHubActions()
         super.onViewCreated(view, savedInstanceState)
+    }
+
+    /** Rows that open an activity carry no `app:fragment`, so their click has to be bound here. */
+    private fun bindHubActions() {
+        findPreference<Preference>("display")?.setOnPreferenceClickListener {
+            openActivity(AppearanceActivity::class.java)
+            true
+        }
+        findPreference<Preference>("snippets")?.setOnPreferenceClickListener {
+            openActivity(SnippetsActivity::class.java)
+            true
+        }
+    }
+
+    private fun openActivity(type: Class<*>) {
+        startActivity(Intent(requireContext(), type))
     }
 
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
@@ -89,6 +110,7 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
 
         if (query.trim().isEmpty()) {
             setPreferencesFromResource(R.xml.termux_preferences, null)
+            bindHubActions()
             return
         }
 
@@ -107,6 +129,16 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
                 row.title = entry.title
                 row.summary = entry.summary
                 row.fragment = entry.fragment
+                when (entry.key) {
+                    "display" -> row.setOnPreferenceClickListener {
+                        openActivity(AppearanceActivity::class.java)
+                        true
+                    }
+                    "snippets" -> row.setOnPreferenceClickListener {
+                        openActivity(SnippetsActivity::class.java)
+                        true
+                    }
+                }
                 screen.addPreference(row)
             }
         }

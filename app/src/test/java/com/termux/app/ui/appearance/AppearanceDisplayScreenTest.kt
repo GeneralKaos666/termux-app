@@ -33,6 +33,8 @@ private class ScreenDisplayPreferences(
     var opacityValue: Int = 100,
     var marginValue: Boolean = false,
 ) : DisplayPreferences {
+    var linkActionSheetValue = true
+    var transparencyValue = 30
     override fun getMode() = modeValue
     override fun setMode(value: String) { modeValue = value }
     override fun getImagePath() = imagePathValue
@@ -45,6 +47,10 @@ private class ScreenDisplayPreferences(
     override fun setOpacity(value: Int) { opacityValue = value }
     override fun isMarginEnabled() = marginValue
     override fun setMarginEnabled(value: Boolean) { marginValue = value }
+    override fun isLinkActionSheetEnabled() = linkActionSheetValue
+    override fun setLinkActionSheetEnabled(value: Boolean) { linkActionSheetValue = value }
+    override fun getInterfaceTransparency() = transparencyValue
+    override fun setInterfaceTransparency(value: Int) { transparencyValue = value }
     override fun imageExists(path: String) = imageValue
 }
 
@@ -128,6 +134,8 @@ class AppearanceDisplayScreenTest {
             .assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..25f))
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_OPACITY)
             .assertRangeInfoEquals(ProgressBarRangeInfo(100f, 10f..100f))
+        compose.onNodeWithTag(AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY)
+            .assertRangeInfoEquals(ProgressBarRangeInfo(30f, 0f..70f))
     }
 
     @Test

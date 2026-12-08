@@ -150,28 +150,28 @@ git commit -S -m "Added(app): Render background and margin settings in Compose"
 - Modify: `app/src/test/java/com/termux/app/settings/SettingsPreferencesXmlTest.kt`
 - Modify: `docs/ledger/manual-checks.md` (D-52), `docs/ledger/outstanding-work.md` (§3.2)
 
-- [ ] **Step 1: Update tests first**
+- [x] **Step 1: Update tests first**
 
 Remove the Display XML assertions and add: the hub Display entry targets `AppearanceActivity`; the
 exactly-once key audit still contains the six display keys once (now owned by the Compose path);
 plugin XMLs still reference the shared strings.
 
-- [ ] **Step 2: Run and confirm failure**
+- [x] **Step 2: Run and confirm failure**
 
 Run: `./gradlew :app:testDebugUnitTest --tests "com.termux.app.settings.SettingsPreferencesXmlTest"`
 Expected: FAIL until the hub is rewired.
 
-- [ ] **Step 3: Rewire and delete**
+- [x] **Step 3: Rewire and delete**
 
 Point the hub entry at `AppearanceActivity`, delete the fragment and XML file, and remove dead
 references in `TermuxPreferencesFragment`. Do not delete any string resource.
 
-- [ ] **Step 4: Add D-52 and update the ledger**
+- [x] **Step 4: Add D-52 and update the ledger**
 
 Record: change mode, pick/remove image, adjust dim/blur/opacity, toggle margin, return to the
 terminal; the shell updates and values survive a restart; a failed pick keeps the old background.
 
-- [ ] **Step 5: Gate and commit**
+- [x] **Step 5: Gate and commit**
 
 Run: `./gradlew test lint assembleDebug`
 Expected: BUILD SUCCESSFUL.

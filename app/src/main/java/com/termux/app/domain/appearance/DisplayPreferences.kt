@@ -11,6 +11,8 @@ data class DisplaySettings(
     val blur: Int,
     val opacity: Int,
     val marginEnabled: Boolean,
+    val linkActionSheet: Boolean,
+    val interfaceTransparency: Int,
 )
 
 /** Seam over the display preference keys so the state is testable without the shared-prefs stack. */
@@ -27,5 +29,9 @@ interface DisplayPreferences {
     fun setOpacity(value: Int)
     fun isMarginEnabled(): Boolean
     fun setMarginEnabled(value: Boolean)
+    fun isLinkActionSheetEnabled(): Boolean
+    fun setLinkActionSheetEnabled(value: Boolean)
+    fun getInterfaceTransparency(): Int
+    fun setInterfaceTransparency(value: Int)
     fun imageExists(path: String): Boolean
 }

@@ -763,10 +763,16 @@ accepted these gaps:
     exists for both. The same applies to the `eventSource` gate
     around `KeyCodePoints.normalizeExternalKeyboard` and to the shift-then-control combination, which
     spans `ImeTextEncoder` and `inputCodePoint`: both are only reachable through a real `TerminalView`.
-- `[deferred]` two settings stacks: the legacy Java `PreferenceFragment` screens under
-  `app/src/main/java/com/termux/app/fragments/settings/` (13 files) and the Compose appearance
-  screen under `ui/appearance/`. Both write preferences, so the settings surface has two owners.
-  Consolidation is its own spec cycle; the direction is recorded in
+- `[done 2026-12-07]` **Display consolidated into Compose.** The XML `DisplayPreferencesFragment`
+  and `termux_display_preferences.xml` are retired; the hub's Display row (and settings search)
+  opens `AppearanceActivity`. Background, margin, link action sheet and interface transparency are
+  Compose controls over the unchanged keys, and snippets has its own hub row. Spec
+  `docs/specs/2026-12-07-compose-display-settings-design.md`, plan
+  `docs/plans/2026-12-07-compose-display-settings.md`; device check D-52 is open.
+- `[deferred]` two settings stacks remain: the XML `PreferenceFragment` screens under
+  `app/src/main/java/com/termux/app/fragments/settings/` (Keyboard, Advanced/Debugging and the
+  plugin screens) and the Compose appearance screen under `ui/appearance/`. Consolidation of the
+  remainder is its own spec cycle; the direction is recorded in
   `docs/plans/2026-10-16-settings-ia.md`. Excluded from the 2026-11-15 app-layering work.
 - `[non-goal]` `:termux-shared` depends on `:terminal-view`, and 7 files in `:termux-shared` import
   terminal internals. Inverted relative to a clean layering, but `:termux-shared` is published to

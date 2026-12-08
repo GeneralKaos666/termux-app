@@ -62,6 +62,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-49 | Kitty unicode placeholders: 4×2 `U+10EEEE` cells, scrolling, no tofu | **passed 2026-12-07** on NX769J (solid 4×2 slices, no glyph pixels, scroll round trip) | §35 below |
 | D-50 | Kitty z-order passes: under-background, under-text, over-text | **passed 2026-12-07** on NX769J for the static three-bucket order | §36 below |
 | D-51 | Relative kitty placement (`P=`/`Q=`/`H=`/`V=`) lands at the parent offset | **open** (device locked at check time; behavior pinned by `ImagePlacementTest.relativePlacementsAreResolvedToAbsoluteAnchors`) | §37 below |
+| D-52 | Compose display screen owns background, margin, layout and snippets | **open** | §38 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1268,3 +1269,24 @@ print(out, end="")
 - [ ] **Scroll.** Scroll both off-screen and back; the child keeps its offset.
 - [ ] **Missing parent.** Replay without the first placement; the engine answers `ENOENT` and draws
       nothing for the child.
+
+## 38. D-52 — Compose display screen (2026-12-07)
+
+Settings → Display now opens the Compose appearance screen directly; there is no XML Display
+screen. Background, margin, link action sheet, interface transparency and the snippets entry all
+live there (snippets also has its own hub row).
+
+- [ ] **Mode.** Switch solid → system wallpaper → custom image → solid. The terminal background
+      changes each time and the picture-only controls appear only for image mode.
+- [ ] **Pick.** Choose an image; the shell shows it after returning. Choose a second image; the
+      first is replaced.
+- [ ] **Remove.** Remove the image; the background returns to solid and the stored path is cleared.
+- [ ] **Sliders.** Adjust dim (0–90), blur (0–25) and opacity (10–100); each change is visible in the
+      terminal after returning.
+- [ ] **Margin.** Toggle terminal margin adjustment; the extra margin appears/disappears.
+- [ ] **Layout.** Toggle "Ask before opening links" and move interface transparency (0–70); both
+      survive a reopen.
+- [ ] **Snippets.** The hub Snippets row opens the snippet editor.
+- [ ] **Restart.** Kill and reopen the app; every value above survives.
+- [ ] **Failed pick.** Pick a file the picker cannot read (or revoke access mid-pick); the previous
+      background and mode stay in place and the error toast appears.
