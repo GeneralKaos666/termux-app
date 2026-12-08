@@ -84,6 +84,16 @@ public class PathContainmentTest {
     }
 
     @Test
+    public void emptyDirPathIsNotContained() {
+        // An empty directory canonicalizes to "/", normalizes to "" and then matches every absolute
+        // path through startsWith(""). It must now be rejected like a null directory.
+        assertFalse(FileUtils.isPathInDirPath("/etc/passwd", "", true));
+        assertFalse(FileUtils.isPathInDirPath("/etc/passwd", "", false));
+        assertFalse(FilePaths.isPathInDirPath("/etc/passwd", "", true));
+        assertFalse(FileUtils.isPathInDirPaths("/etc/passwd", Arrays.asList(""), true));
+    }
+
+    @Test
     public void nullPathIsNotContained() {
         assertFalse(FileUtils.isPathInDirPath(null, "/a", true));
         assertFalse(FileUtils.isPathInDirPath(null, "/a", false));

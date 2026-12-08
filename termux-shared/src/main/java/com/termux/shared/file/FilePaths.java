@@ -157,7 +157,9 @@ final class FilePaths {
         if (canonicalPath == null) return false;
 
         for (String dirPath : dirPaths) {
-            if (dirPath == null) continue;
+            // An empty directory path canonicalizes to "/", normalizes to "" and then matches every
+            // absolute path through startsWith(""), so it must be skipped like a null entry.
+            if (dirPath == null || dirPath.isEmpty()) continue;
 
             String canonicalDirPath = getCanonicalPathOrNull(dirPath, null);
             if (canonicalDirPath == null) continue;
