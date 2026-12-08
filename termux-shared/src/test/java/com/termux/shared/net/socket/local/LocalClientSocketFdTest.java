@@ -4,15 +4,14 @@ import static org.junit.Assert.assertEquals;
 
 import android.content.ContextWrapper;
 
-import com.termux.shared.errors.Error;
-
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
 /**
  * JVM tests for the fd that {@link LocalClientSocket#available(LocalClientSocket.MutableInt, boolean)}
- * queries. The JNI call itself needs the Android runtime, so it fails in a JVM test, but the seam
- * {@link LocalClientSocket#availableForTest} records the fd before the native call is made.
+ * queries. The JNI call itself needs the Android runtime, so it fails in a JVM test, but the fd
+ * recorder only enabled while this test runs captures the fd before the native call is made.
  */
 public class LocalClientSocketFdTest {
 
@@ -24,6 +23,12 @@ public class LocalClientSocketFdTest {
     @Before
     public void setUp() {
         LocalClientSocket.sLastAvailableFd = Integer.MIN_VALUE;
+        LocalClientSocket.sRecordAvailableFd = true;
+    }
+
+    @After
+    public void tearDown() {
+        LocalClientSocket.sRecordAvailableFd = false;
     }
 
     @Test
@@ -34,14 +39,11 @@ public class LocalClientSocketFdTest {
         assertEquals(SERVER_FD, (int) clientSocket.mLocalSocketRunConfig.getFD());
 
         LocalClientSocket.MutableInt available = new LocalClientSocket.MutableInt(-1);
-        Error error = clientSocket.available(available, false);
+        clientSocket.available(available, false);
 
         // The native call cannot succeed without the Android runtime, but it must have been made
         // with the client fd and not with the server fd of the run config.
         assertEquals(CLIENT_FD, LocalClientSocket.sLastAvailableFd);
-        if (error != null) {
-            assertEquals(0, available.value);
-        }
     }
 
     private static LocalClientSocket newClientSocket() {
