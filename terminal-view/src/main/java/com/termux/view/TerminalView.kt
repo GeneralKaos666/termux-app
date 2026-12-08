@@ -604,8 +604,15 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     private fun superOnKeyDown(keyCode: Int, event: KeyEvent): Boolean = super.onKeyDown(keyCode, event)
 
+    /** Called by termux-shared's TerminalExtraKeys; do not remove. */
     fun inputCodePoint(eventSource: Int, codePointIn: Int, controlDownFromEvent: Boolean, leftAltDownFromEvent: Boolean) =
         mKeyHandler.inputCodePoint(eventSource, codePointIn, controlDownFromEvent, leftAltDownFromEvent)
+
+    /** Routes a key code to the session; kept public for the published AAR surface. */
+    fun handleKeyCode(keyCode: Int, keyMod: Int): Boolean = mKeyHandler.handleKeyCode(keyCode, keyMod)
+
+    /** Runs the action a key code maps to; kept public for the published AAR surface. */
+    fun handleKeyCodeAction(keyCode: Int, keyMod: Int): Boolean = mKeyHandler.handleKeyCodeAction(keyCode, keyMod)
 
     /**
      * Called when a key is released in the view.
