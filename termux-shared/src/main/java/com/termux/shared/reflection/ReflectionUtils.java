@@ -149,12 +149,16 @@ public class ReflectionUtils {
      * Invoke a {@link Method} on the specified object with the specified arguments that returns
      * {@code void}.
      *
+     * If {@code method} is {@code null}, then this returns {@code false}.
+     *
      * @param method The {@link Method} to invoke.
      * @param obj The {@link Object} the method should be invoked from.
      * @param args The arguments to pass to the method.
      * @return Returns {@code true} if invoking the method was successful, otherwise {@code false}.
      */
     public static boolean invokeVoidMethod(@NonNull Method method, Object obj, Object... args) {
+        if (method == null) return false;
+
         try {
             method.setAccessible(true);
             method.invoke(obj, args);
@@ -189,6 +193,9 @@ public class ReflectionUtils {
     /**
      * Invoke a {@link Method} on the specified object with the specified arguments.
      *
+     * If {@code method} is {@code null}, then the returned
+     * {@link MethodInvokeResult#success} is {@code false}.
+     *
      * @param method The {@link Method} to invoke.
      * @param obj The {@link Object} the method should be invoked from.
      * @param args The arguments to pass to the method.
@@ -199,11 +206,13 @@ public class ReflectionUtils {
      */
     @NonNull
     public static MethodInvokeResult invokeMethod(@NonNull Method method, Object obj, Object... args) {
+        if (method == null) return new MethodInvokeResult(false, null);
+
         try {
             method.setAccessible(true);
             return new MethodInvokeResult(true, method.invoke(obj, args));
         } catch (Exception e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to invoke \"" + method.getName() + "\" method with object \"" + obj + "\" and args: " + Arrays.toString(args), e);
+            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to invoke \"" + (method == null ? "<null>" : method.getName()) + "\" method with object \"" + obj + "\" and args: " + Arrays.toString(args), e);
             return new MethodInvokeResult(false, null);
         }
     }
