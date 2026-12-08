@@ -15,6 +15,7 @@ import com.termux.app.domain.appearance.FontError
 import com.termux.app.data.appearance.AndroidAppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.appearance.AppearanceStyling
+import com.termux.app.data.appearance.BackgroundImageStore
 import com.termux.app.data.appearance.TermuxDisplayPreferences
 import com.termux.app.data.ui.AndroidUiPreferences
 
@@ -30,7 +31,6 @@ import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import java.io.File
-import java.io.FileOutputStream
 import java.io.InputStream
 
 /**
@@ -46,23 +46,40 @@ class AppearanceActivity : ComponentActivity() {
     /** The display keys, kept separately so the image picker can write the stored path. */
     private var displayPreferences: DisplayPreferences? = null
 
+    /** Owns the copied picture; a failed copy keeps the previous file. */
+    private val backgroundImageStore: BackgroundImageStore by lazy {
+        BackgroundImageStore(File(filesDir, BACKGROUND_DIRECTORY))
+    }
+
     /** The cache file staged for the last pick, deleted when a newer pick replaces it. */
     private val pendingFontCandidate = PendingFontFile()
 
     /**
-     * Copies the picked image over the previous background. The copy goes through a temp file, so a
-     * failed read leaves the old image and the old mode untouched.
+     * Copies the picked image over the previous background on a worker thread. A failed or
+     * oversized read leaves the old image and the old mode untouched.
      */
     private val pickBackgroundImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
 
-        val path = copyBackgroundImage(uri)
-        if (path == null) {
-            Toast.makeText(this, BACKGROUND_IMAGE_ERROR, Toast.LENGTH_LONG).show()
-            return@registerForActivityResult
-        }
-        displayPreferences?.setImagePath(path)
-        updateDisplay(controller.state.display.copy(mode = BACKGROUND_MODE_IMAGE, imagePresent = true))
+        Thread({
+            val path = runCatching {
+                contentResolver.openInputStream(uri)?.use(backgroundImageStore::copyFrom)
+            }.getOrNull()
+            runOnUiThread {
+                if (path == null) {
+                    Toast.makeText(this, BACKGROUND_IMAGE_ERROR, Toast.LENGTH_LONG).show()
+                } else {
+                    displayPreferences?.setImagePath(path)
+                    updateDisplay(
+                        controller.state.display.copy(
+                            mode = BACKGROUND_MODE_IMAGE,
+                            imagePresent = true,
+                            imagePath = path,
+                        ),
+                    )
+                }
+            }
+        }, "background-image-copy").start()
     }
 
     private val pickFont = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -169,36 +186,16 @@ class AppearanceActivity : ComponentActivity() {
 
     /** Deletes the stored picture and falls back to the solid background. */
     private fun removeBackgroundImage() {
-        displayPreferences?.let { display ->
-            display.getImagePath()?.let { File(it).delete() }
-            display.setImagePath(null)
-        }
-        updateDisplay(controller.state.display.copy(mode = BACKGROUND_MODE_SOLID, imagePresent = false))
-    }
-
-    /**
-     * Copies the picked image into app storage through a temp file; a failed copy returns `null`
-     * and leaves any previous background file in place.
-     */
-    private fun copyBackgroundImage(uri: Uri): String? {
-        val directory = File(filesDir, BACKGROUND_DIRECTORY)
-        if (!directory.exists() && !directory.mkdirs()) return null
-        val target = File(directory, BACKGROUND_FILE_NAME)
-        val temporary = File(directory, "$BACKGROUND_FILE_NAME.tmp")
-        return try {
-            contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(temporary).use { output -> input.copyTo(output) }
-            } ?: return null
-            if (temporary.renameTo(target)) {
-                target.absolutePath
-            } else {
-                temporary.delete()
-                null
-            }
-        } catch (t: Throwable) {
-            temporary.delete()
-            null
-        }
+        val path = displayPreferences?.getImagePath()
+        backgroundImageStore.remove(path)
+        displayPreferences?.setImagePath(null)
+        updateDisplay(
+            controller.state.display.copy(
+                mode = BACKGROUND_MODE_SOLID,
+                imagePresent = false,
+                imagePath = null,
+            ),
+        )
     }
 
     override fun onDestroy() {
@@ -276,7 +273,6 @@ class AppearanceActivity : ComponentActivity() {
         const val EXPORT_FILE_NAME = "termux-colors.itermcolors"
 
         const val BACKGROUND_DIRECTORY = "backgrounds"
-        const val BACKGROUND_FILE_NAME = "terminal_background.jpg"
         const val BACKGROUND_IMAGE_MIME_TYPE = "image/*"
         const val BACKGROUND_IMAGE_ERROR = "Failed to read the selected image"
     }

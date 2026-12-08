@@ -52,13 +52,11 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
 
     /** Rows that open an activity carry no `app:fragment`, so their click has to be bound here. */
     private fun bindHubActions() {
-        findPreference<Preference>("display")?.setOnPreferenceClickListener {
-            openActivity(AppearanceActivity::class.java)
-            true
-        }
-        findPreference<Preference>("snippets")?.setOnPreferenceClickListener {
-            openActivity(SnippetsActivity::class.java)
-            true
+        for ((key, type) in ACTIVITY_ROWS) {
+            findPreference<Preference>(key)?.setOnPreferenceClickListener {
+                openActivity(type)
+                true
+            }
         }
     }
 
@@ -129,13 +127,9 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
                 row.title = entry.title
                 row.summary = entry.summary
                 row.fragment = entry.fragment
-                when (entry.key) {
-                    "display" -> row.setOnPreferenceClickListener {
-                        openActivity(AppearanceActivity::class.java)
-                        true
-                    }
-                    "snippets" -> row.setOnPreferenceClickListener {
-                        openActivity(SnippetsActivity::class.java)
+                ACTIVITY_ROWS[entry.key]?.let { type ->
+                    row.setOnPreferenceClickListener {
+                        openActivity(type)
                         true
                     }
                 }
@@ -146,6 +140,13 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
         setPreferenceScreen(screen)
     }
 
+    private companion object {
+        /** The hub rows that open an activity directly instead of a preference fragment. */
+        val ACTIVITY_ROWS: Map<String, Class<*>> = mapOf(
+            "display" to AppearanceActivity::class.java,
+            "snippets" to SnippetsActivity::class.java,
+        )
+    }
 }
 
 @SuppressLint("StaticFieldLeak")

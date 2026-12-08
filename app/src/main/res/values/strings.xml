@@ -129,7 +129,7 @@
     <string name="appearance_section_font">Font</string>
     <string name="appearance_section_extended">256-colour palette</string>
     <string name="appearance_extended_hint">Tap a swatch to edit it</string>
-    <string name="appearance_display_applies_immediately">Background and margin changes apply immediately</string>
+    <string name="appearance_display_applies_immediately">Background, margin and layout changes apply immediately</string>
     <string name="appearance_group_dark">Dark</string>
     <string name="appearance_group_light">Light</string>
     <string name="appearance_low_contrast">Low contrast</string>

@@ -13,6 +13,7 @@ data class DisplaySettings(
     val marginEnabled: Boolean,
     val linkActionSheet: Boolean,
     val interfaceTransparency: Int,
+    val imagePath: String? = null,
 )
 
 /** Seam over the display preference keys so the state is testable without the shared-prefs stack. */

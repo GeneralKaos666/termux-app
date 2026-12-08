@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import com.termux.app.data.appearance.AppearancePreferences
@@ -15,6 +16,7 @@ import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.app.domain.appearance.DisplaySettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -76,7 +78,10 @@ class AppearanceDisplayScreenTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private fun showScreen(display: ScreenDisplayPreferences) {
+    private fun showScreen(
+        display: ScreenDisplayPreferences,
+        onDisplayChanged: (DisplaySettings) -> Unit = {},
+    ) {
         val store = AppearanceStore(
             colorsFile = File(temp.root, ".termux/colors.properties"),
             fontFile = File(temp.root, ".termux/font.ttf"),
@@ -92,7 +97,7 @@ class AppearanceDisplayScreenTest {
                 onExport = {},
                 onPickBackgroundImage = {},
                 onRemoveBackgroundImage = {},
-                onDisplayChanged = {},
+                onDisplayChanged = onDisplayChanged,
                 onApplied = {},
                 onDiscard = {},
             )
@@ -122,6 +127,43 @@ class AppearanceDisplayScreenTest {
 
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_CHOOSE_IMAGE).assertDoesNotExist()
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_REMOVE_IMAGE).assertDoesNotExist()
+    }
+
+    @Test
+    fun `selecting image mode without a file reveals the picker without persisting it`() {
+        var reported: DisplaySettings? = null
+        showScreen(ScreenDisplayPreferences(modeValue = "solid")) { reported = it }
+
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_MODE_IMAGE)
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        assertNull("image mode must not be stored before a picture exists", reported)
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_CHOOSE_IMAGE).assertExists()
+    }
+
+    @Test
+    fun `an image file shows its preview`() {
+        val image = File(temp.root, "background.jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        showScreen(
+            ScreenDisplayPreferences(
+                modeValue = "image",
+                imagePathValue = image.absolutePath,
+                imageValue = true,
+            ),
+        )
+
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_PREVIEW).assertExists()
+    }
+
+    @Test
+    fun `the picture sliders show the existing summaries`() {
+        showScreen(ScreenDisplayPreferences())
+
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_DIM)
+            .performScrollTo()
+        compose.onNodeWithText("Darkens the background picture to keep text readable. Percentage: 60")
+            .assertExists()
     }
 
     @Test

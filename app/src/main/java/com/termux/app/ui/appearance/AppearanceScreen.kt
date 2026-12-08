@@ -7,7 +7,6 @@ import com.termux.app.data.appearance.AppearanceWriteResult
 import com.termux.app.data.appearance.AppearanceStore
 
 import com.termux.app.domain.appearance.ANSI_COLOR_COUNT
-
 import com.termux.app.domain.appearance.CursorBlink
 import com.termux.app.domain.appearance.CursorStyle
 import com.termux.app.domain.appearance.DisplayPreferences
@@ -19,10 +18,12 @@ import com.termux.app.domain.appearance.colorLabel
 import com.termux.app.domain.appearance.colorToHex
 import com.termux.app.domain.appearance.parseColor
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -186,6 +189,7 @@ object AppearanceTags {
     const val BACKGROUND_MODE_IMAGE = "background_mode_image"
     const val BACKGROUND_CHOOSE_IMAGE = "background_choose_image"
     const val BACKGROUND_REMOVE_IMAGE = "background_remove_image"
+    const val BACKGROUND_PREVIEW = "background_preview"
     const val BACKGROUND_DIM = "background_dim"
     const val BACKGROUND_BLUR = "background_blur"
     const val BACKGROUND_OPACITY = "background_opacity"
@@ -227,12 +231,11 @@ fun AppearanceScreen(
     // has to reveal the picker, otherwise a fresh install could never select a picture.
     var imageModeRequested by remember { mutableStateOf(false) }
     val display = state.display
-    val backgroundMode = if (
-        display.mode == BACKGROUND_MODE_IMAGE && !display.imagePresent && !imageModeRequested
-    ) {
-        BACKGROUND_MODE_SOLID
-    } else {
-        display.mode
+    val backgroundMode = when {
+        imageModeRequested -> BACKGROUND_MODE_IMAGE
+        display.mode == BACKGROUND_MODE_IMAGE && display.imagePresent -> BACKGROUND_MODE_IMAGE
+        display.mode == BACKGROUND_MODE_IMAGE -> BACKGROUND_MODE_SOLID
+        else -> display.mode
     }
 
     BackHandler(enabled = controller.hasUnsavedChanges) { confirmDiscard = true }
@@ -304,10 +307,18 @@ fun AppearanceScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             BackgroundModeRow(backgroundMode) { mode ->
-                if (mode == BACKGROUND_MODE_IMAGE) imageModeRequested = true
-                onDisplayChanged(display.copy(mode = mode))
+                if (mode == BACKGROUND_MODE_IMAGE && !display.imagePresent) {
+                    // Do not persist image mode before a picture exists: the terminal would read the
+                    // stored mode, find no bitmap and draw no background at all. Reveal the picker;
+                    // the successful pick writes the mode.
+                    imageModeRequested = true
+                } else {
+                    imageModeRequested = false
+                    onDisplayChanged(state.display.copy(mode = mode))
+                }
             }
             if (backgroundMode == BACKGROUND_MODE_IMAGE) {
+                if (display.imagePath != null) BackgroundImagePreview(display.imagePath)
                 BackgroundImageRow(
                     imagePresent = display.imagePresent,
                     onPick = onPickBackgroundImage,
@@ -317,36 +328,39 @@ fun AppearanceScreen(
             LabeledSlider(
                 tag = AppearanceTags.BACKGROUND_DIM,
                 title = R.string.termux_terminal_view_terminal_background_dim_title,
+                summary = R.string.termux_terminal_view_terminal_background_dim_summary,
                 value = display.dim,
                 range = DIM_RANGE,
-            ) { onDisplayChanged(display.copy(dim = it)) }
+            ) { onDisplayChanged(state.display.copy(dim = it)) }
             LabeledSlider(
                 tag = AppearanceTags.BACKGROUND_BLUR,
                 title = R.string.termux_terminal_view_terminal_background_blur_title,
+                summary = R.string.termux_terminal_view_terminal_background_blur_summary,
                 value = display.blur,
                 range = BLUR_RANGE,
-            ) { onDisplayChanged(display.copy(blur = it)) }
+            ) { onDisplayChanged(state.display.copy(blur = it)) }
             LabeledSlider(
                 tag = AppearanceTags.BACKGROUND_OPACITY,
                 title = R.string.termux_terminal_view_terminal_background_opacity_title,
+                summary = R.string.termux_terminal_view_terminal_background_opacity_summary,
                 value = display.opacity,
                 range = OPACITY_RANGE,
-            ) { onDisplayChanged(display.copy(opacity = it)) }
+            ) { onDisplayChanged(state.display.copy(opacity = it)) }
 
             SectionTitle(stringResource(R.string.termux_display_preferences_title))
-            MarginRow(display.marginEnabled) { onDisplayChanged(display.copy(marginEnabled = it)) }
+            MarginRow(display.marginEnabled) { onDisplayChanged(state.display.copy(marginEnabled = it)) }
             ToggleRow(
                 title = R.string.termux_terminal_view_link_action_sheet_title,
                 summary = R.string.termux_terminal_view_link_action_sheet_summary,
                 checked = display.linkActionSheet,
                 tag = AppearanceTags.DISPLAY_LINK_ACTION_SHEET,
-            ) { onDisplayChanged(display.copy(linkActionSheet = it)) }
+            ) { onDisplayChanged(state.display.copy(linkActionSheet = it)) }
             LabeledSlider(
                 tag = AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY,
                 title = R.string.termux_display_interface_transparency_title,
                 value = display.interfaceTransparency,
                 range = TRANSPARENCY_RANGE,
-            ) { onDisplayChanged(display.copy(interfaceTransparency = it)) }
+            ) { onDisplayChanged(state.display.copy(interfaceTransparency = it)) }
 
             Spacer(Modifier.height(16.dp))
         }
@@ -782,6 +796,26 @@ private fun BackgroundModeChip(
 }
 
 @Composable
+private fun BackgroundImagePreview(path: String) {
+    val bitmap = remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(120.dp)
+            .testTag(AppearanceTags.BACKGROUND_PREVIEW),
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = stringResource(R.string.termux_terminal_view_terminal_background_choose_image_title),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
 private fun BackgroundImageRow(imagePresent: Boolean, onPick: () -> Unit, onRemove: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -807,13 +841,27 @@ private fun BackgroundImageRow(imagePresent: Boolean, onPick: () -> Unit, onRemo
 }
 
 @Composable
-private fun LabeledSlider(tag: String, title: Int, value: Int, range: IntRange, onChange: (Int) -> Unit) {
+private fun LabeledSlider(
+    tag: String,
+    title: Int,
+    summary: Int? = null,
+    value: Int,
+    range: IntRange,
+    onChange: (Int) -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(title), modifier = Modifier.weight(1f))
         Text(value.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (summary != null) {
+        Text(
+            text = stringResource(summary, value.toString()),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     Slider(
         value = value.toFloat().coerceIn(range.first.toFloat(), range.last.toFloat()),

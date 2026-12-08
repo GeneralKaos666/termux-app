@@ -8,6 +8,7 @@
 
     <Preference
         app:key="snippets"
+        app:icon="@drawable/ic_settings_snippets"
         app:title="@string/termux_display_snippets_title"
         app:summary="@string/termux_display_snippets_summary"/>
 

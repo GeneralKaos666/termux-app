@@ -47,6 +47,7 @@ class AppearanceState(
             marginEnabled = preferences?.isMarginEnabled() ?: false,
             linkActionSheet = preferences?.isLinkActionSheetEnabled() ?: true,
             interfaceTransparency = preferences?.getInterfaceTransparency() ?: 30,
+            imagePath = path,
         )
     }
 

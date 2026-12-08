@@ -40,6 +40,7 @@ import com.termux.app.data.appearance.AppearanceStyling
 import com.termux.app.data.snippets.SnippetStore
 import com.termux.app.data.ui.UiPreferenceKeys
 import com.termux.app.domain.appearance.buildPreviewLines
+import com.termux.app.domain.appearance.isUsableBackgroundImage
 import com.termux.app.domain.background.BackgroundFx
 import com.termux.app.domain.palette.PaletteAction
 import com.termux.app.domain.sessions.SessionIdAllocator
@@ -1040,7 +1041,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         if (!this::mPreferences.isInitialized) return
 
         val wallpaperMode = mPreferences.shouldUseWallpaperTerminalBackground()
-        val imageMode = mPreferences.shouldUseCustomImageTerminalBackground()
+        val imageMode = shouldUseCustomImageTerminalBackground()
         val dim = mPreferences.getTerminalBackgroundDim()
         val blur = BackgroundFx.clampBlurRadius(mPreferences.getTerminalBackgroundBlur())
         val opacity = BackgroundFx.clampOpacity(mPreferences.getTerminalBackgroundOpacity())
@@ -1101,9 +1102,11 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         return this::mPreferences.isInitialized && mPreferences.shouldUseWallpaperTerminalBackground()
     }
 
-    /** Whether a custom image is configured as the terminal background. */
+    /** Whether a custom image is configured and its file still exists. */
     fun shouldUseCustomImageTerminalBackground(): Boolean {
-        return this::mPreferences.isInitialized && mPreferences.shouldUseCustomImageTerminalBackground()
+        return this::mPreferences.isInitialized &&
+            mPreferences.shouldUseCustomImageTerminalBackground() &&
+            isUsableBackgroundImage(mPreferences.getTerminalBackgroundImagePath())
     }
 
     fun toggleTerminalToolbar() {

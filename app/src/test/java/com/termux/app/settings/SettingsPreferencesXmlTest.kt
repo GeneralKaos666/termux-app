@@ -1,6 +1,7 @@
 package com.termux.app.settings
 
 import com.termux.R
+import com.termux.app.data.ui.UiPreferenceKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -178,9 +179,11 @@ class SettingsPreferencesXmlTest {
             "KEY_TERMINAL_BACKGROUND_BLUR" to "terminal_background_blur",
             "KEY_TERMINAL_BACKGROUND_OPACITY" to "terminal_background_opacity",
             "KEY_TERMINAL_MARGIN_ADJUSTMENT" to "terminal_margin_adjustment",
+            "KEY_INTERFACE_TRANSPARENCY" to "interface_transparency",
         )
         for ((field, key) in expected) {
             assertEquals(key, constants.getField(field).get(null))
         }
+        assertEquals("link_action_sheet", UiPreferenceKeys.LINK_ACTION_SHEET)
     }
 }

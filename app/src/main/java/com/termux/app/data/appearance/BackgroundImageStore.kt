@@ -1,0 +1,56 @@
+package com.termux.app.data.appearance
+
+import java.io.File
+import java.io.InputStream
+
+/**
+ * Owns the copied terminal background picture. A copy goes through a temp file, so a failed or
+ * oversized read leaves the previous picture in place; the old XML screen wrote straight over it.
+ */
+class BackgroundImageStore(
+    private val directory: File,
+    private val fileName: String = DEFAULT_FILE_NAME,
+    private val maxBytes: Long = MAX_BYTES,
+) {
+
+    /** Copies [input] into the background file, returning its path or `null` when the copy failed. */
+    fun copyFrom(input: InputStream?): String? {
+        if (input == null) return null
+        if (!directory.exists() && !directory.mkdirs()) return null
+        val target = File(directory, fileName)
+        val temporary = File(directory, "$fileName.tmp")
+        temporary.delete()
+        return try {
+            temporary.outputStream().use { output ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                var total = 0L
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    if (total > maxBytes) {
+                        temporary.delete()
+                        return null
+                    }
+                    output.write(buffer, 0, read)
+                }
+            }
+            if (temporary.renameTo(target)) target.absolutePath else null
+        } catch (t: Throwable) {
+            temporary.delete()
+            null
+        } finally {
+            temporary.delete()
+        }
+    }
+
+    /** Deletes the stored picture, returning whether a file was removed. */
+    fun remove(path: String?): Boolean = path != null && File(path).delete()
+
+    companion object {
+        const val DEFAULT_FILE_NAME = "terminal_background.jpg"
+
+        /** 32 MiB is far above a phone screenshot and keeps a hostile provider from filling storage. */
+        const val MAX_BYTES = 32L * 1024 * 1024
+    }
+}
