@@ -205,7 +205,6 @@ class TerminalEmulator(
         setCursorStyle()
         lastScrollbackVersion = johNan.getScreenBuffer().scrollbackVersion
         lastGraphicsVersion = johNan.getScreenBuffer().graphicsVersion
-        lastWindowTitle = null
         changeCounter++
     }
 
