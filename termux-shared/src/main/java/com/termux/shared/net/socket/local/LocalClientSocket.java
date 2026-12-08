@@ -22,6 +22,12 @@ public class LocalClientSocket implements Closeable {
 
     public static final String LOG_TAG = "LocalClientSocket";
 
+    /**
+     * The maximum number of characters that will be read from the peer input stream before
+     * aborting. The peer can otherwise stream unbounded data into memory.
+     */
+    private static final int MAX_INPUT_READ_CHARS = 1024 * 1024;
+
     /** The {@link LocalSocketManager} instance for the local socket. */
     @NonNull protected final LocalSocketManager mLocalSocketManager;
 
@@ -189,8 +195,11 @@ public class LocalClientSocket implements Closeable {
         int c;
         InputStreamReader inputStreamReader = getInputStreamReader();
         try {
-            while ((c = inputStreamReader.read()) > 0) {
+            int total = 0;
+            while ((c = inputStreamReader.read()) != -1) {
+                if (total >= MAX_INPUT_READ_CHARS) break;
                 data.append((char) c);
+                total++;
             }
         } catch (IOException e) {
             // The SocketInputStream.read() throws the Error message in an IOException,

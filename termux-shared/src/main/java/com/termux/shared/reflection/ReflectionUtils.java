@@ -30,11 +30,10 @@ public class ReflectionUtils {
             Logger.logDebug(LOG_TAG, "Bypassing android hidden api reflection restrictions");
             try {
                 HiddenApiBypass.addHiddenApiExemptions("");
+                HIDDEN_API_REFLECTION_RESTRICTIONS_BYPASSED = true;
             } catch (Throwable t) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Failed to bypass hidden API reflection restrictions", t);
             }
-
-            HIDDEN_API_REFLECTION_RESTRICTIONS_BYPASSED = true;
         }
     }
 
