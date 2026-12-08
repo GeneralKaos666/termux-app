@@ -1308,3 +1308,17 @@ returns `-1` instead of an uninitialized status, and `tcgetattr` failures skip t
 - [ ] **Exit code.** Run `exit 7` in a shell; the session reports exit code 7.
 - [ ] **Unreachable path.** A forced `tcgetattr` failure is not reachable from the UI; that branch is
       verified by inspection only.
+
+## 40. D-54 — local socket accept and stop (2026-12-08)
+
+The accept loop now counts consecutive failures, backs off up to a cap and stops on a fatal errno or
+after the cap instead of retrying forever and reporting once per pass. `stop()` returns while the
+listener may still be blocked in `accept()`, and a second `start()` reports an error instead of
+silently doing nothing.
+
+- [ ] **Forced accept failure.** Force an `EMFILE`-like condition while a client connects; the accept
+      loop must stop after the cap without spawning unbounded client threads, and report one error.
+- [ ] **Stop while blocked.** Call `stop()` while the listener is blocked in `accept()`; `stop()` must
+      return, the listener must end, and the app must not leak a client thread.
+- [ ] **Second start.** Call `start()` a second time without a `stop()`; it must report an error
+      instead of succeeding silently.

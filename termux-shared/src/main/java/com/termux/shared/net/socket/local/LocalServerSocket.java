@@ -1,6 +1,7 @@
 package com.termux.shared.net.socket.local;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.shared.errors.Error;
 import com.termux.shared.file.FileUtils;
@@ -26,8 +27,12 @@ public class LocalServerSocket implements Closeable {
     /** The {@link ILocalSocketManager} client for the {@link LocalSocketManager}. */
     @NonNull protected final ILocalSocketManager mLocalSocketManagerClient;
 
-    /** The {@link ClientSocketListener} {@link Thread} for the {@link LocalServerSocket}. */
-    @NonNull protected final Thread mClientSocketListener;
+    /**
+     * The {@link ClientSocketListener} {@link Thread} for the {@link LocalServerSocket}, or
+     * {@code null} if it has not been created yet. A {@link Thread} is single-use, so it is created
+     * by {@link #start()} and cannot be started again after {@link #stop()}.
+     */
+    @Nullable protected Thread mClientSocketListener;
 
     /**
      * The required permissions for server socket file parent directory.
@@ -35,6 +40,20 @@ public class LocalServerSocket implements Closeable {
      * write and search (execute) permission on the directory in which the socket is created.
      */
     public static final String SERVER_SOCKET_PARENT_DIRECTORY_PERMISSIONS = "rwx"; // Default: "rwx"
+
+    /** The number of consecutive {@link #accept()} failures after which the accept loop gives up. */
+    static final int MAX_CONSECUTIVE_ACCEPT_FAILURES = 10;
+
+    /** The backoff, in milliseconds, applied after the first failed {@link #accept()}. */
+    static final int ACCEPT_BACKOFF_BASE_MILLIS = 50;
+
+    /** The maximum backoff, in milliseconds, applied after a failed {@link #accept()}. */
+    static final int ACCEPT_BACKOFF_MAX_MILLIS = 500;
+
+    // errno values for accept failures that will never succeed on a retry. The values are from bionic.
+    static final int ERRNO_EBADF = 9;
+    static final int ERRNO_EFAULT = 14;
+    static final int ERRNO_ENOTSOCK = 88;
 
     /**
      * Create an new instance of {@link LocalServerSocket}.
@@ -45,12 +64,71 @@ public class LocalServerSocket implements Closeable {
         mLocalSocketManager = localSocketManager;
         mLocalSocketRunConfig = localSocketManager.getLocalSocketRunConfig();
         mLocalSocketManagerClient = mLocalSocketRunConfig.getLocalSocketManagerClient();
-        mClientSocketListener = new Thread(new ClientSocketListener());
+    }
+
+    /**
+     * Whether {@code errno} is a fatal {@link #accept()} failure that must stop the accept loop
+     * instead of being retried. A bad, non-socket or unmapped file descriptor will not recover.
+     *
+     * @param errno The errno of the failed accept call, or 0 if it was not set.
+     * @return Returns {@code true} if the accept loop must stop.
+     */
+    static boolean isFatalAcceptErrno(int errno) {
+        return errno == ERRNO_EBADF || errno == ERRNO_EFAULT || errno == ERRNO_ENOTSOCK;
+    }
+
+    /**
+     * The backoff, in milliseconds, to wait before retrying a failed {@link #accept()}. The wait
+     * grows linearly with the consecutive failure count and is capped at
+     * {@link #ACCEPT_BACKOFF_MAX_MILLIS} so that a persistent transient failure does not spin.
+     *
+     * @param consecutiveFailures The number of consecutive failures, at least 1.
+     * @return Returns the backoff in milliseconds.
+     */
+    static int backoffMillis(int consecutiveFailures) {
+        int failures = Math.max(consecutiveFailures, 1);
+        long millis = (long) ACCEPT_BACKOFF_BASE_MILLIS * failures;
+        return (int) Math.min(millis, ACCEPT_BACKOFF_MAX_MILLIS);
+    }
+
+    /**
+     * Sleep for the accept backoff. An interrupt means the server is stopping, so the caller must
+     * return instead of retrying.
+     *
+     * @param consecutiveFailures The number of consecutive failures, at least 1.
+     * @return Returns {@code true} if the caller should retry, or {@code false} if it was
+     *         interrupted, in which case the interrupt flag has been restored.
+     */
+    private static boolean sleepBeforeAcceptRetry(int consecutiveFailures) {
+        try {
+            Thread.sleep(backoffMillis(consecutiveFailures));
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    /**
+     * Whether a {@link Throwable} is a normal way for the client socket listener to end. Only an
+     * interrupt is normal, since {@link #stop()} interrupts the listener.
+     */
+    static boolean isNormalListenerExit(@NonNull Throwable t) {
+        return t instanceof InterruptedException;
     }
 
     /** Start server by creating server socket. */
     public synchronized Error start() {
         Logger.logDebug(LOG_TAG, "start");
+
+        // A Thread is single-use, so a second start cannot be honoured. Report a real error instead
+        // of the null success that the swallowed listener start exception used to produce.
+        if (mClientSocketListener != null) {
+            return logAndReturnListenerError(
+                LocalSocketErrno.ERRNO_CLIENT_SOCKET_LISTENER_FAILED_WITH_EXCEPTION.getError(
+                    mLocalSocketRunConfig.getTitle(),
+                    "The client socket listener Thread has already been started for the server. Call stop() before starting it again."));
+        }
 
         String path = mLocalSocketRunConfig.getPath();
         if (path == null || path.isEmpty()) {
@@ -111,13 +189,19 @@ public class LocalServerSocket implements Closeable {
         // Update fd to signify that server socket has been created successfully
         mLocalSocketRunConfig.setFD(fd);
 
+        mClientSocketListener = new Thread(new ClientSocketListener());
         mClientSocketListener.setUncaughtExceptionHandler(mLocalSocketManager.getLocalSocketManagerClientThreadUEH());
 
         try {
             // Start listening to server clients
             mClientSocketListener.start();
-        } catch (Exception e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "mClientSocketListener start failed", e);
+        } catch (Throwable t) {
+            // A listener that never started must not leave the created server socket behind, and
+            // the failure must be reported as an Error instead of being swallowed.
+            mClientSocketListener = null;
+            closeServerSocket(false);
+            return logAndReturnListenerError(
+                LocalSocketErrno.ERRNO_CLIENT_SOCKET_LISTENER_FAILED_WITH_EXCEPTION.getError(t, mLocalSocketRunConfig.getTitle(), t.getMessage()));
         }
 
         return null;
@@ -127,10 +211,18 @@ public class LocalServerSocket implements Closeable {
     public synchronized Error stop() {
         Logger.logDebug(LOG_TAG, "stop");
 
-        try {
-            // Stop the LocalClientSocket listener.
-            mClientSocketListener.interrupt();
-        } catch (Exception ignored) {}
+        Thread clientSocketListener = mClientSocketListener;
+        if (clientSocketListener != null) {
+            try {
+                // Stop the LocalClientSocket listener. Note that neither the interrupt nor the
+                // close(fd) below reliably wakes a thread blocked in the native accept(), which is
+                // why this is covered by a manual check rather than a JVM test.
+                clientSocketListener.interrupt();
+            } catch (Throwable t) {
+                if (!isNormalListenerExit(t))
+                    logListenerError(t, "mClientSocketListener interrupt failed");
+            }
+        }
 
         Error error = closeServerSocket(false);
         if (error != null)
@@ -176,18 +268,55 @@ public class LocalServerSocket implements Closeable {
      * Delete server socket file if not an abstract namespace socket. This will cause any existing
      * running server to stop.
      */
-    private Error deleteServerSocketFile() {
-        if (!mLocalSocketRunConfig.isAbstractNamespaceSocket())
+    private Error deleteServerSocketFile() {        if (!mLocalSocketRunConfig.isAbstractNamespaceSocket())
             return FileUtils.deleteSocketFile(mLocalSocketRunConfig.getTitle() + " server socket file", mLocalSocketRunConfig.getPath(), true);
         else
             return null;
+    }
+
+    /** Log a listener failure through the logger and report it to the client once. */
+    private void logListenerError(@NonNull Throwable t, @NonNull String message) {
+        Error error = LocalSocketErrno.ERRNO_CLIENT_SOCKET_LISTENER_FAILED_WITH_EXCEPTION.getError(t,
+            mLocalSocketRunConfig.getTitle(), t.getMessage());
+        Logger.logStackTraceWithMessage(LOG_TAG, message, t);
+        Logger.logErrorExtended(LOG_TAG, error.getErrorLogString());
+        mLocalSocketManager.onError(error);
+    }
+
+    /** Log {@code error} and return it so that {@link #start()} can fail without swallowing it. */
+    @NonNull
+    private Error logAndReturnListenerError(@NonNull Error error) {
+        Logger.logErrorExtended(LOG_TAG, error.getErrorLogString());
+        return error;
+    }
+
+    /**
+     * Record a failed {@link #accept()} attempt.
+     *
+     * @param error The error to report if the loop must stop.
+     * @param errno The errno of the failed call, or 0 if it was not set.
+     * @param consecutiveFailures The number of consecutive failures including this one.
+     * @return Returns {@code true} if the caller should back off and retry, or {@code false} if it
+     *         must return {@code null}, in which case {@code error} has been reported once.
+     */
+    private boolean shouldRetryAccept(@NonNull Error error, int errno, int consecutiveFailures) {
+        if (isFatalAcceptErrno(errno) || consecutiveFailures >= MAX_CONSECUTIVE_ACCEPT_FAILURES) {
+            // Report once instead of once per pass, since each report starts a new client thread.
+            Logger.logErrorExtended(LOG_TAG, error.getErrorLogString());
+            mLocalSocketManager.onError(error);
+            return false;
+        }
+
+        Logger.logWarn(LOG_TAG, "Retrying " + mLocalSocketRunConfig.getTitle() + " server accept, attempt " +
+            consecutiveFailures + " of " + MAX_CONSECUTIVE_ACCEPT_FAILURES + ".\n" + error.getErrorLogString());
+        return true;
     }
 
     /** Listen and accept new {@link LocalClientSocket}. */
     public LocalClientSocket accept() {
         Logger.logVerbose(LOG_TAG, "accept");
 
-        int clientFD;
+        int consecutiveFailures = 0;
         while (true) {
             // If server socket closed
             int fd = mLocalSocketRunConfig.getFD();
@@ -197,36 +326,43 @@ public class LocalServerSocket implements Closeable {
 
             JniResult result = LocalSocketManager.accept(mLocalSocketRunConfig.getLogTitle() + " (client)", fd);
             if (result == null || result.retval != 0) {
-                mLocalSocketManager.onError(
-                    LocalSocketErrno.ERRNO_ACCEPT_CLIENT_SOCKET_FAILED.getError(mLocalSocketRunConfig.getTitle(), JniResult.getErrorString(result)));
+                Error error = LocalSocketErrno.ERRNO_ACCEPT_CLIENT_SOCKET_FAILED.getError(
+                    mLocalSocketRunConfig.getTitle(), JniResult.getErrorString(result));
+                if (!shouldRetryAccept(error, result == null ? 0 : result.errno, ++consecutiveFailures)) return null;
+                if (!sleepBeforeAcceptRetry(consecutiveFailures)) return null;
                 continue;
             }
 
-            clientFD = result.intData;
+            int clientFD = result.intData;
             if (clientFD < 0) {
-                mLocalSocketManager.onError(
-                    LocalSocketErrno.ERRNO_CLIENT_SOCKET_FD_INVALID.getError(clientFD, mLocalSocketRunConfig.getTitle()));
+                Error error = LocalSocketErrno.ERRNO_CLIENT_SOCKET_FD_INVALID.getError(clientFD, mLocalSocketRunConfig.getTitle());
+                if (!shouldRetryAccept(error, 0, ++consecutiveFailures)) return null;
+                if (!sleepBeforeAcceptRetry(consecutiveFailures)) return null;
                 continue;
             }
 
             PeerCred peerCred = new PeerCred();
             result = LocalSocketManager.getPeerCred(mLocalSocketRunConfig.getLogTitle() + " (client)", clientFD, peerCred);
             if (result == null || result.retval != 0) {
-                mLocalSocketManager.onError(
-                    LocalSocketErrno.ERRNO_GET_CLIENT_SOCKET_PEER_UID_FAILED.getError(mLocalSocketRunConfig.getTitle(), JniResult.getErrorString(result)));
-                LocalClientSocket.closeClientSocket(mLocalSocketManager, clientFD);
+                LocalSocketManager.closeSocket(mLocalSocketRunConfig.getLogTitle() + " (client)", clientFD);
+                Error error = LocalSocketErrno.ERRNO_GET_CLIENT_SOCKET_PEER_UID_FAILED.getError(mLocalSocketRunConfig.getTitle(), JniResult.getErrorString(result));
+                if (!shouldRetryAccept(error, result == null ? 0 : result.errno, ++consecutiveFailures)) return null;
+                if (!sleepBeforeAcceptRetry(consecutiveFailures)) return null;
                 continue;
             }
 
             int peerUid = peerCred.uid;
             if (peerUid < 0) {
-                mLocalSocketManager.onError(
-                    LocalSocketErrno.ERRNO_CLIENT_SOCKET_PEER_UID_INVALID.getError(peerUid, mLocalSocketRunConfig.getTitle()));
-                LocalClientSocket.closeClientSocket(mLocalSocketManager, clientFD);
+                LocalSocketManager.closeSocket(mLocalSocketRunConfig.getLogTitle() + " (client)", clientFD);
+                Error error = LocalSocketErrno.ERRNO_CLIENT_SOCKET_PEER_UID_INVALID.getError(peerUid, mLocalSocketRunConfig.getTitle());
+                if (!shouldRetryAccept(error, 0, ++consecutiveFailures)) return null;
+                if (!sleepBeforeAcceptRetry(consecutiveFailures)) return null;
                 continue;
             }
 
-            LocalClientSocket clientSocket =  new LocalClientSocket(mLocalSocketManager, clientFD, peerCred);
+            consecutiveFailures = 0;
+
+            LocalClientSocket clientSocket = new LocalClientSocket(mLocalSocketManager, clientFD, peerCred);
             Logger.logVerbose(LOG_TAG, "Client socket accept for \"" + mLocalSocketRunConfig.getTitle() + "\" server\n" + clientSocket.getLogString());
 
             // Only allow connection if the peer has the same uid as server app's user id or root user id
@@ -288,11 +424,18 @@ public class LocalServerSocket implements Closeable {
                             clientSocket.closeClientSocket(true);
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Throwable t) {
+                if (!isNormalListenerExit(t)) {
+                    logListenerError(t, "ClientSocketListener failed");
+                }
             } finally {
                 try {
                     close();
-                } catch (Exception ignored) {}
+                } catch (Throwable t) {
+                    if (!isNormalListenerExit(t)) {
+                        logListenerError(t, "ClientSocketListener close failed");
+                    }
+                }
             }
 
             Logger.logVerbose(LOG_TAG, "ClientSocketListener end");
