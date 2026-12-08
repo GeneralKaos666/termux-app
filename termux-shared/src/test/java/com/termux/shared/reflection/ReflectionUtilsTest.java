@@ -2,6 +2,7 @@ package com.termux.shared.reflection;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -46,10 +47,12 @@ public class ReflectionUtilsTest {
     }
 
     @Test
-    public void invokeMissingMethodReportsFailure() {
-        Method method = ReflectionUtils.getDeclaredMethod(Subject.class, "missing");
+    public void invokeNullMethodReportsFailure() {
+        ReflectionUtils.MethodInvokeResult result = ReflectionUtils.invokeMethod(null, new Subject(), "hi");
 
-        assertNull(method);
+        assertNotNull(result);
+        assertFalse(result.success);
+        assertNull(result.value);
     }
 
     @Test

@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.function.IntBinaryOperator;
 
 /**
  * A class that maintains info for background app shells run with {@link Runtime#exec(String[], String[], File)}.
@@ -41,6 +42,21 @@ public final class AppShell {
     private final AppShellClient mAppShellClient;
 
     private static final String LOG_TAG = "AppShell";
+
+    /**
+     * The function used to send signals, so that tests can record signals instead of sending them.
+     *
+     * This is the single place where {@link Os#kill} is called for a {@link AppShell}.
+     */
+    @NonNull
+    static IntBinaryOperator sSignal = (pid, sig) -> {
+        try {
+            Os.kill(pid, sig);
+            return 0;
+        } catch (ErrnoException e) {
+            throw new SignalException(e);
+        }
+    };
 
     private AppShell(@NonNull final Process process, @NonNull final ExecutionCommand executionCommand,
                      final AppShellClient appShellClient) {
@@ -276,9 +292,15 @@ public final class AppShell {
 
     /**
      * Kill this {@link AppShell} by sending a {@link OsConstants#SIGKILL} to its {@link #mProcess}.
+     *
+     * If the pid is unknown or the signal cannot be sent, then {@link Process#destroy()} is called
+     * as a fallback so that a runaway shell is not left running.
      */
     public void kill() {
-        killPid(safePid(mProcess));
+        if (!killPid(safePid(mProcess), mExecutionCommand.getCommandIdAndLabelLogString())) {
+            if (mProcess != null)
+                mProcess.destroy();
+        }
     }
 
     /**
@@ -288,20 +310,33 @@ public final class AppShell {
      * process group and {@code -1} would signal every process the app uid may signal.
      *
      * @param pid The pid to signal.
+     * @param label The command id and label used in log messages. This may be {@code null}.
      * @return Returns {@code true} if the signal was sent, otherwise {@code false}.
      */
-    static boolean killPid(int pid) {
+    static boolean killPid(int pid, @Nullable String label) {
         if (pid <= 0) {
-            Logger.logWarn(LOG_TAG, "Ignoring SIGKILL since pid " + pid + " is not positive");
+            Logger.logWarn(LOG_TAG, "Ignoring SIGKILL for \"" + label + "\" since pid " + pid + " is not positive");
             return false;
         }
 
         try {
-            Os.kill(pid, OsConstants.SIGKILL);
+            sSignal.applyAsInt(pid, OsConstants.SIGKILL);
             return true;
-        } catch (ErrnoException e) {
-            Logger.logWarn(LOG_TAG, "Failed to send SIGKILL to pid " + pid + ": " + e.getMessage());
+        } catch (SignalException e) {
+            Logger.logWarn(LOG_TAG, "Failed to send SIGKILL to \"" + label + "\" with pid " + pid + ": " + e.getErrnoException().getMessage());
             return false;
+        }
+    }
+
+    /** Wraps an {@link ErrnoException} since {@link IntBinaryOperator#applyAsInt} cannot throw it. */
+    static final class SignalException extends RuntimeException {
+        SignalException(@NonNull ErrnoException cause) {
+            super(cause);
+        }
+
+        @NonNull
+        ErrnoException getErrnoException() {
+            return (ErrnoException) getCause();
         }
     }
 

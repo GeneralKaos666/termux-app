@@ -2,9 +2,15 @@ package com.termux.shared.android;
 
 import android.app.PendingIntent;
 
-import androidx.annotation.NonNull;
-
-/** Helpers for creating intents that satisfy the platform's mutability requirement. */
+/**
+ * Helpers for creating intents that satisfy the platform's mutability requirement.
+ *
+ * The flags returned by {@link #immutableFlags(int)} are meant for intents that nothing else fills
+ * in. An intent that the system fills in on send, for example
+ * {@code PendingIntent.send(context, RESULT_OK, fillInIntent)} as done by
+ * {@code ResultSender.sendCommandResultDataWithPendingIntent}, must be created mutable, so this
+ * helper must not be used for it.
+ */
 public class PendingIntentUtils {
 
     /**
