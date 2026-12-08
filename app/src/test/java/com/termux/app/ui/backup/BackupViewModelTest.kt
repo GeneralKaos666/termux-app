@@ -310,6 +310,28 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `a terminal snapshot does not clear busy while the command is in flight`() {
+        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson, "backup" to createdJson))
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+        viewModel.open()
+        val busyDuringRun = mutableListOf<Boolean>()
+        runner.duringRun = {
+            // The poller publishes `Finished` as soon as the command's process exits, while the
+            // run's own status and list reloads are still holding the session.
+            viewModel.onProgress(
+                BackupProgress(BackupRunState.Finished("backup", 0, true), emptyList(), null),
+            )
+            busyDuringRun += viewModel.state.value.busy
+        }
+
+        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
+
+        assertTrue(busyDuringRun.isNotEmpty())
+        assertTrue(busyDuringRun.all { it })
+        assertFalse(viewModel.state.value.busy)
+    }
+
+    @Test
     fun `open reports a run whose process is gone as interrupted`() {
         val interrupted = BackupProgress(BackupRunState.Interrupted, emptyList(), "2026-01-01T00:00:00Z")
         val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson), attachState = interrupted)

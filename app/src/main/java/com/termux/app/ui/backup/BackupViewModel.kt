@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * State owner for the backup screen: provisions the script, loads `status` and the backup list,
@@ -42,6 +43,13 @@ class BackupViewModel(
 
     private var lastCommand: BackupCommand? = null
     private var lastTranscript: String? = null
+
+    /**
+     * Commands whose `start`/`awaitResult` follow-up work has not returned yet. Counted because the
+     * poller publishes a terminal snapshot before the run's own reloads finish, so `busy` may only
+     * be cleared once nothing is running.
+     */
+    private val inFlightCommands = AtomicInteger(0)
 
     /** Provisions the script, then loads the status and the backup list. */
     fun open() = async {
@@ -156,18 +164,26 @@ class BackupViewModel(
             is BackupRunState.Finished, BackupRunState.Interrupted -> true
             else -> false
         }
-        mutableState.update { it.copy(run = progress, busy = if (terminal) false else it.busy) }
+        // A terminal snapshot arrives while the run's own reloads still hold the session, so the
+        // controls must stay disabled until `runCommand` returns.
+        val idle = inFlightCommands.get() == 0
+        mutableState.update { it.copy(run = progress, busy = if (terminal && idle) false else it.busy) }
     }
 
     private fun runCommand(command: BackupCommand) = async {
-        mutableState.update { it.copy(busy = true, message = null, result = null) }
-        val outcome = execute(command)
-        if (outcome.exitCode != null) {
-            finish(command, outcome)
-            loadStatusNow()
-            loadListNow()
+        inFlightCommands.incrementAndGet()
+        try {
+            mutableState.update { it.copy(busy = true, message = null, result = null) }
+            val outcome = execute(command)
+            if (outcome.exitCode != null) {
+                finish(command, outcome)
+                loadStatusNow()
+                loadListNow()
+            }
+            mutableState.update { it.copy(busy = false) }
+        } finally {
+            inFlightCommands.decrementAndGet()
         }
-        mutableState.update { it.copy(busy = false) }
     }
 
     private fun finish(command: BackupCommand, outcome: Outcome) {
