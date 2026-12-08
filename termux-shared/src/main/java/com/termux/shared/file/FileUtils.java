@@ -1,6 +1,6 @@
 package com.termux.shared.file;
 
-import android.os.Build;
+import android.system.ErrnoException;
 import android.system.Os;
 
 import androidx.annotation.NonNull;
@@ -28,12 +28,12 @@ import java.io.ObjectOutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Serializable;
 import java.nio.charset.Charset;
-import java.nio.file.LinkOption;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 public class FileUtils {
@@ -1099,15 +1099,12 @@ public class FileUtils {
                 if (srcFileType == FileType.DIRECTORY) {
                     copyDirectory(srcFile, destFile, true);
                 } else if (srcFileType == FileType.SYMLINK) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        java.nio.file.Files.copy(srcFile.toPath(), destFile.toPath(), LinkOption.NOFOLLOW_LINKS, StandardCopyOption.REPLACE_EXISTING);
-                    } else {
-                        // read the target for the source file and create a symlink at dest
-                        // source file metadata will be lost
-                        error = createSymlinkFile(label + "dest", Os.readlink(srcFilePath), destFilePath);
-                        if (error != null)
-                            return error;
-                    }
+                    // Recreate the link instead of copying the file it points to, which may live
+                    // outside the source tree. The target is used verbatim, so a relative or a
+                    // dangling link keeps its meaning.
+                    error = createSymlinkFile(label + "dest", Os.readlink(srcFilePath), destFilePath);
+                    if (error != null)
+                        return error;
                 } else {
                     copyFile(srcFile, destFile, true);
                 }
@@ -1578,7 +1575,10 @@ public class FileUtils {
         label = (label == null || label.isEmpty() ? "" : label + " ");
         if (filePath == null || filePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "writeStringToFile");
 
-        Logger.logVerbose(LOG_TAG, Logger.getMultiLineLogStringEntry("Writing text to " + label + "file at path \"" + filePath + "\"", DataUtils.getTruncatedCommandOutput(dataString, Logger.LOGGER_ENTRY_MAX_SAFE_PAYLOAD, true, false, true), "-"));
+        // Only the size of the payload is logged, never the payload itself: this helper writes
+        // files that hold secrets, like "~/.ssh/authorized_keys" and properties files.
+        Logger.logVerbose(LOG_TAG, "Writing text to " + label + "file at path \"" + filePath + "\""
+            + " with length " + (dataString != null ? dataString.length() : 0));
 
         Error error;
 
@@ -1950,11 +1950,82 @@ public class FileUtils {
     }
 
     /**
+     * The platform calls the directory copy needs to classify and recreate symlinks.
+     *
+     * The production instance is {@link #SYSTEM_SYMLINK_OPERATIONS}, which uses {@link Os}. The copy
+     * logic takes the operations as a parameter so it can be exercised by JVM tests, where
+     * {@code android.system.Os} is only a stub. The interface is package-private on purpose: it is
+     * a seam for the tests, not part of the library API.
+     */
+    interface SymlinkOperations {
+
+        /**
+         * Get the type of the file at {@code path} without following it if it is a symlink.
+         *
+         * @param path The {@code path} to classify.
+         * @return Returns the {@link FileType} of the file at {@code path} itself.
+         */
+        @NonNull
+        FileType getFileType(@NonNull String path);
+
+        /**
+         * Read the target of the symlink at {@code path} without resolving it.
+         *
+         * @param path The {@code path} of the symlink.
+         * @return Returns the target of the symlink, which may be relative or dangling.
+         * @throws IOException If the target could not be read.
+         */
+        @Nullable
+        String readlink(@NonNull String path) throws IOException;
+
+        /**
+         * Create a symlink at {@code linkPath} that points to {@code target}.
+         *
+         * @param target The {@code path} the symlink will point to, stored verbatim.
+         * @param linkPath The {@code path} at which the symlink will be created.
+         * @throws IOException If the symlink could not be created.
+         */
+        void createSymlink(@NonNull String target, @NonNull String linkPath) throws IOException;
+
+    }
+
+    /** The {@link SymlinkOperations} backed by {@link Os}, used in production. */
+    private static final SymlinkOperations SYSTEM_SYMLINK_OPERATIONS = new SymlinkOperations() {
+        @NonNull
+        @Override
+        public FileType getFileType(@NonNull String path) {
+            return FileUtils.getFileType(path, false);
+        }
+
+        @Nullable
+        @Override
+        public String readlink(@NonNull String path) throws IOException {
+            try {
+                return Os.readlink(path);
+            } catch (ErrnoException e) {
+                throw new IOException("Failed to read the symbolic link at path \"" + path + "\": " + e.getMessage(), e);
+            }
+        }
+
+        @Override
+        public void createSymlink(@NonNull String target, @NonNull String linkPath) throws IOException {
+            try {
+                Os.symlink(target, linkPath);
+            } catch (ErrnoException e) {
+                throw new IOException("Failed to create the symbolic link at path \"" + linkPath + "\" to \"" + target + "\": " + e.getMessage(), e);
+            }
+        }
+    };
+
+    /**
      * Copy a directory tree to a new location, merging into an existing destination directory.
      *
      * This replaces commons-io {@code FileUtils.copyDirectory}, whose current releases reference
      * {@code java.nio.file} classes that are unavailable below Android 8. The Android flavor of the
      * app runs on API 23+, so the copy is implemented with {@link java.io} only.
+     *
+     * Symlinks are recreated and never followed, so a link back to an ancestor cannot recurse
+     * forever and a link to a file outside the tree is not dereferenced into a real copy.
      *
      * @param source The directory to copy.
      * @param destination The directory to copy to. If it is inside {@code source}, it is skipped so
@@ -1962,16 +2033,28 @@ public class FileUtils {
      * @param preserveFileDate Whether the source timestamps should be copied to the destination.
      * @throws IOException If a directory or file could not be read, created or written.
      */
-    private static void copyDirectory(@NonNull File source, @NonNull File destination, boolean preserveFileDate) throws IOException {
+    static void copyDirectory(@NonNull File source, @NonNull File destination, boolean preserveFileDate) throws IOException {
+        copyDirectory(source, destination, preserveFileDate, SYSTEM_SYMLINK_OPERATIONS);
+    }
+
+    /** Copy a directory tree with the given {@link SymlinkOperations}, used by the tests. */
+    static void copyDirectory(@NonNull File source, @NonNull File destination, boolean preserveFileDate,
+                              @NonNull SymlinkOperations symlinkOperations) throws IOException {
         File canonicalSource = source.getCanonicalFile();
         File canonicalDestination = destination.getCanonicalFile();
         if (canonicalSource.equals(canonicalDestination))
             throw new IOException("Source and destination directories are the same: \"" + source + "\"");
-        copyDirectoryRecursive(canonicalSource, canonicalDestination, canonicalDestination, preserveFileDate);
+
+        Set<String> visitedDirectoryPaths = new HashSet<>();
+        visitedDirectoryPaths.add(canonicalSource.getPath());
+        copyDirectoryRecursive(canonicalSource, canonicalDestination, canonicalDestination,
+            preserveFileDate, symlinkOperations, visitedDirectoryPaths);
     }
 
     private static void copyDirectoryRecursive(@NonNull File source, @NonNull File destination,
-                                               @NonNull File destinationRoot, boolean preserveFileDate) throws IOException {
+                                               @NonNull File destinationRoot, boolean preserveFileDate,
+                                               @NonNull SymlinkOperations symlinkOperations,
+                                               @NonNull Set<String> visitedDirectoryPaths) throws IOException {
         if (!destination.exists() && !destination.mkdirs() && !destination.isDirectory())
             throw new IOException("Failed to create directory \"" + destination + "\"");
 
@@ -1980,17 +2063,56 @@ public class FileUtils {
             throw new IOException("Failed to list directory \"" + source + "\"");
 
         for (File file : files) {
-            if (file.getCanonicalFile().equals(destinationRoot))
-                continue;
+            FileType fileType = symlinkOperations.getFileType(file.getPath());
             File destinationFile = new File(destination, file.getName());
-            if (file.isDirectory())
-                copyDirectoryRecursive(file, destinationFile, destinationRoot, preserveFileDate);
-            else
+
+            if (fileType == FileType.SYMLINK) {
+                // Recreate the link; following it would copy the target and a link back to an
+                // ancestor would recurse until the stack is exhausted.
+                if (file.getCanonicalFile().equals(destinationRoot))
+                    continue;
+                copySymlink(file, destinationFile, symlinkOperations);
+            } else if (fileType == FileType.DIRECTORY) {
+                File canonicalFile = file.getCanonicalFile();
+                if (canonicalFile.equals(destinationRoot))
+                    continue;
+                // Second guard for a cycle that the file type call does not expose, for example a
+                // symlinked directory on a filesystem that reports the type of the target.
+                if (!visitedDirectoryPaths.add(canonicalFile.getPath()))
+                    continue;
+                copyDirectoryRecursive(file, destinationFile, destinationRoot, preserveFileDate,
+                    symlinkOperations, visitedDirectoryPaths);
+            } else {
                 copyFile(file, destinationFile, preserveFileDate);
+            }
         }
 
         if (preserveFileDate)
             destination.setLastModified(source.lastModified());
+    }
+
+    /**
+     * Recreate {@code source} as a symlink at {@code destination} without dereferencing it.
+     *
+     * The target is stored verbatim, so a relative target keeps its meaning and a dangling target
+     * stays dangling, as it was in the source tree.
+     */
+    private static void copySymlink(@NonNull File source, @NonNull File destination,
+                                    @NonNull SymlinkOperations symlinkOperations) throws IOException {
+        String target = symlinkOperations.readlink(source.getPath());
+        if (target == null)
+            throw new IOException("Failed to read the target of the symbolic link \"" + source + "\"");
+
+        File parent = destination.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs())
+            throw new IOException("Failed to create directory \"" + parent + "\"");
+
+        // A link left by an earlier copy into the same destination must be replaced, since
+        // Os.symlink() fails if the path already exists.
+        if (!destination.delete() && destination.exists())
+            throw new IOException("Unable to replace \"" + destination + "\" with a symbolic link");
+
+        symlinkOperations.createSymlink(target, destination.getPath());
     }
 
     /**
