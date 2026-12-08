@@ -93,7 +93,7 @@ class BackgroundPreviewDecodeTest {
         val decodedOn = AtomicReference<Thread?>()
         val decodedTarget = AtomicInteger(-1)
         val decoded = CountDownLatch(1)
-        val decoder = BackgroundPreviewDecoder { _, targetWidthPx ->
+        val decoder = BackgroundPreviewDecoder { _, targetWidthPx, _ ->
             decodedOn.set(Thread.currentThread())
             decodedTarget.set(targetWidthPx)
             decoded.countDown()
