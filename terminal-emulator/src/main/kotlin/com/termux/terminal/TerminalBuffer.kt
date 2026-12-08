@@ -29,16 +29,26 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     }
 
     class RowSnapshot(
+        /**
+         * Packed row text: every grapheme cluster is contiguous with its continuation code points,
+         * and a wide glyph's spacer takes no slot. The renderer walks it with
+         * `GraphemeClusters.clusterEnd`/`clusterWidth`, so only the first [spaceUsed] chars are
+         * meaningful. May be longer than the column count.
+         */
         @JvmField val text: CharArray,
+        /** Style per column. */
         @JvmField val styles: LongArray,
+        /** Hyperlink id per column. */
         @JvmField val linkIds: IntArray,
+        /** Underline colour per column. */
         @JvmField val underlineColors: IntArray,
-        /** Resolved kitty image id per cell; 0 when the cell is not a unicode placeholder. */
+        /** Resolved kitty image id per column; 0 when the cell is not a unicode placeholder. */
         @JvmField val placeholderImageId: IntArray,
-        /** Resolved virtual placement id per cell; 0 when not a placeholder or unspecified. */
+        /** Resolved virtual placement id per column; 0 when not a placeholder or unspecified. */
         @JvmField val placeholderPlacementId: IntArray,
-        /** Raw kitty placeholder info per cell (row/col indexes and id MSB). */
+        /** Raw kitty placeholder info per column (row/col indexes and id MSB). */
         @JvmField val placeholderInfo: IntArray,
+        /** Chars of [text] the row uses, not the column count. */
         @JvmField val spaceUsed: Int,
     )
 
@@ -210,19 +220,40 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
 
     fun getWordAtLocation(column: Int, row: Int): String {
         val snap = snapshotRow(row)
-        if (column < 0 || column >= snap.text.size) return ""
+        val index = columnToCharIndex(snap, column)
+        if (index < 0) return ""
         val sb = StringBuilder()
-        var c = column
+        var c = index
         while (c >= 0 && isWordChar(snap.text[c])) {
             sb.insert(0, snap.text[c])
             c--
         }
-        c = column + 1
-        while (c < snap.text.size && isWordChar(snap.text[c])) {
+        c = index + 1
+        while (c < snap.spaceUsed && isWordChar(snap.text[c])) {
             sb.append(snap.text[c])
             c++
         }
         return sb.toString()
+    }
+
+    /**
+     * Maps a column to the index of the packed char that starts its cell, walking clusters the
+     * same way `:terminal-view` does. Returns -1 for a column past the row or inside the spacer of
+     * a wide glyph, which owns no char of its own.
+     */
+    private fun columnToCharIndex(snap: RowSnapshot, column: Int): Int {
+        if (column < 0) return -1
+        var index = 0
+        var col = 0
+        while (index < snap.spaceUsed) {
+            if (col == column) return index
+            if (col > column) return -1
+            col += GraphemeClusters.clusterWidth(snap.text, index, snap.spaceUsed).coerceAtLeast(1)
+            val next = GraphemeClusters.clusterEnd(snap.text, index, snap.spaceUsed)
+            if (next <= index) return -1
+            index = next
+        }
+        return -1
     }
 
     private fun isWordChar(ch: Char): Boolean =
@@ -372,20 +403,25 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         val state = emulator.johNan.screenState.value
         val row = rowAt(state, externalRow)
         val cols = state.cols.coerceAtLeast(1)
-        val text = CharArray(cols) { ' ' }
+        val packed = StringBuilder(cols)
         val styles = LongArray(cols) { TextStyle.NORMAL }
         val linkIds = IntArray(cols)
         val underlineColors = IntArray(cols) { TextStyle.COLOR_INDEX_FOREGROUND }
         val placeholderImageId = IntArray(cols)
         val placeholderPlacementId = IntArray(cols)
         val placeholderInfo = IntArray(cols)
-        var spaceUsed = 0
         if (row != null) {
             val limit = minOf(cols, row.size)
             for (c in 0 until limit) {
                 val cell = row[c]
                 if (!cell.isWideSpacer) {
-                    text[c] = cell.char
+                    // The renderer walks clusters, so every char of a cell stays together: a
+                    // cluster appends all its code points and a wide glyph's spacer takes no slot.
+                    // A unicode placeholder draws from its image, never as text, and is one
+                    // column wide, so a blank keeps the packed row aligned with the column arrays.
+                    packed.append(
+                        if (cell.codepoint == KITTY_PLACEHOLDER_CODEPOINT) ' ' else cell.glyphString(),
+                    )
                     styles[c] = encodeStyle(cell)
                     val url = cell.hyperlinkUrl
                     if (url != null) linkIds[c] = idForUrl(url)
@@ -396,10 +432,15 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
                         placeholderPlacementId[c] = resolvePlaceholderId(cell.underlineColor)
                         placeholderInfo[c] = cell.kittyPlaceholderInfo
                     }
-                    spaceUsed = c + 1
                 }
             }
         }
+        // A row read short of the column count still displays blank columns; one char per column
+        // keeps the renderer's cluster walk from reaching the end of the packed text early.
+        while (packed.length < cols) packed.append(' ')
+        val spaceUsed = packed.length
+        val text = CharArray(maxOf(cols, spaceUsed)) { ' ' }
+        packed.getChars(0, spaceUsed, text, 0)
         return RowSnapshot(
             text,
             styles,
