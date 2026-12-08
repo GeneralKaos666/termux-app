@@ -274,19 +274,40 @@ def downloadBootstrap(String arch, String expectedChecksum, String version) {
     logger.quiet("Downloading " + remoteUrl + " ...")
 
     file.parentFile.mkdirs()
-    def out = new BufferedOutputStream(new FileOutputStream(file))
 
-    def connection = new URL(remoteUrl).openConnection()
-    connection.setInstanceFollowRedirects(true)
-    def digestStream = new java.security.DigestInputStream(connection.inputStream, digest)
-    out << digestStream
-    out.close()
+    def maxAttempts = 3
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            // A failed attempt leaves partial bytes in the digest, so hash each attempt afresh.
+            def attemptDigest = java.security.MessageDigest.getInstance("SHA-256")
+            def connection = new URL(remoteUrl).openConnection()
+            connection.setInstanceFollowRedirects(true)
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 60_000
+            def out = new BufferedOutputStream(new FileOutputStream(file))
+            try {
+                out << new java.security.DigestInputStream(connection.inputStream, attemptDigest)
+            } finally {
+                out.close()
+            }
 
-    def checksum = new BigInteger(1, digest.digest()).toString(16)
-    while (checksum.length() < 64) { checksum = "0" + checksum }
-    if (checksum != expectedChecksum) {
-        file.delete()
-        throw new GradleException("Wrong checksum for " + remoteUrl + ": expected: " + expectedChecksum + ", actual: " + checksum)
+            def checksum = new BigInteger(1, attemptDigest.digest()).toString(16)
+            while (checksum.length() < 64) { checksum = "0" + checksum }
+            if (checksum != expectedChecksum) {
+                file.delete()
+                throw new GradleException("Wrong checksum for " + remoteUrl + ": expected: " + expectedChecksum + ", actual: " + checksum)
+            }
+            return
+        } catch (GradleException e) {
+            throw e
+        } catch (Exception e) {
+            file.delete()
+            if (attempt == maxAttempts) {
+                throw new GradleException("Failed to download " + remoteUrl + " to " + localUrl + " after " + maxAttempts + " attempts. Expected SHA-256: " + expectedChecksum + ". Last error: " + e.message, e)
+            }
+            logger.quiet("Download attempt " + attempt + "/" + maxAttempts + " failed for " + remoteUrl + ": " + e.message + ". Retrying in 2s ...")
+            Thread.sleep(2000)
+        }
     }
 }
 
