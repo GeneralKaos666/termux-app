@@ -57,11 +57,11 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-44 | Color parity: 16/256/truecolor, OSC set/reset, theme reload | **passed 2026-12-05** on NX769J (pixel-sampled; theme reload cleared active OSC 4/10 overrides) | §30 below |
 | D-45 | Static sixel and kitty images render, z-order, scroll/resize alignment | **passed 2026-12-05** on NX769J (sixel, kitty, z-order, transcript, IME resize; pixel-sampled) | §31 below |
 | D-46 | Find-in-terminal: query, highlights, next/prev, regex error, close | **passed 2026-12-05** on NX769J for the UI rows; the wrapped/scrollback row is unit-tested only (dialog covered the match on device) | §32 below |
-| D-47 | Selection copy: wrapped join, no trailing padding, transcript block, last column | **open** | §33 below |
+| D-47 | Selection copy: wrapped join, no trailing padding, transcript block, last column | **open** (wrapped token passed 2026-12-08; padding, transcript block and wide glyphs still open) | §33 below |
 | D-48 | Kitty animation: cycling, finite loop stop, pause/resume, two gaps | **passed 2026-12-07** on NX769J (cycle, finite stop, two gaps, Home/return resume; off-screen not re-measured) | §34 below |
 | D-49 | Kitty unicode placeholders: 4×2 `U+10EEEE` cells, scrolling, no tofu | **passed 2026-12-07** on NX769J (solid 4×2 slices, no glyph pixels, scroll round trip) | §35 below |
 | D-50 | Kitty z-order passes: under-background, under-text, over-text | **passed 2026-12-07** on NX769J for the static three-bucket order | §36 below |
-| D-51 | Relative kitty placement (`P=`/`Q=`/`H=`/`V=`) lands at the parent offset | **open** (device locked at check time; behavior pinned by `ImagePlacementTest.relativePlacementsAreResolvedToAbsoluteAnchors`) | §37 below |
+| D-51 | Relative kitty placement (`P=`/`Q=`/`H=`/`V=`) lands at the parent offset | **passed 2026-12-08** on NX769J / API 36 (offset, scroll round trip, missing parent ENOENT) | §37 below |
 | D-52 | Compose display screen owns background, margin, layout and snippets | **passed 2026-12-08** on NX769J / API 36 (mode, pick/remove, sliders, margin, layout, snippets, restart, invalid pick) | §38 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
@@ -1170,7 +1170,11 @@ verified headlessly. The copy result needs a manual pass.
 and Copy was tapped, but an unrelated `apt install hello` running in the session polluted the
 terminal and blocked a clean paste-back read. Still open; needs an idle device.
 
-- [ ] **Wrapped token.** Type a token longer than the row, select it across the soft wrap, copy, and
+2026-12-08: on NX769J / API 36 the wrapped token was selected across the soft wrap, copied and
+pasted back with no newline inside it. `termux-clipboard-get` hangs on this device, so the paste-back
+was verified in the terminal. The remaining rows still need a manual pass.
+
+- [x] **Wrapped token.** Type a token longer than the row, select it across the soft wrap, copy, and
       paste elsewhere: no newline inside the token.
 - [ ] **No padding.** Select a short line and paste: no trailing spaces.
 - [ ] **Transcript block.** Scroll into history, select several rows, copy: hard newlines remain,
@@ -1264,10 +1268,10 @@ out += f"{ESC}_Ga=p,i=2,P=1,H=3,V=1{ESC}\\"
 print(out, end="")
 ```
 
-- [ ] **Offset.** The red parent sits at row 0, columns 0–1; the green child sits one row down and
+- [x] **Offset.** The red parent sits at row 0, columns 0–1; the green child sits one row down and
       three columns right (row 1, columns 3–4).
-- [ ] **Scroll.** Scroll both off-screen and back; the child keeps its offset.
-- [ ] **Missing parent.** Replay without the first placement; the engine answers `ENOENT` and draws
+- [x] **Scroll.** Scroll both off-screen and back; the child keeps its offset.
+- [x] **Missing parent.** Replay without the first placement; the engine answers `ENOENT` and draws
       nothing for the child.
 
 ## 38. D-52 — Compose display screen (2026-12-07)
