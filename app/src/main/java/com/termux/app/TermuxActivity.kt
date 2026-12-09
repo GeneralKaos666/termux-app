@@ -47,6 +47,7 @@ import com.termux.app.domain.sessions.SessionSnapshot
 import com.termux.app.domain.sessions.ForegroundCommandCache
 import com.termux.app.domain.sessions.tabSubtitle
 import com.termux.app.domain.terminal.LinkAction
+import com.termux.app.terminal.FirstRunFlow
 import com.termux.app.terminal.ShellChromeController
 import com.termux.app.terminal.TerminalBackgroundController
 import com.termux.app.terminal.TerminalBackgroundPrefs
@@ -232,9 +233,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     private var mTerminalBackgroundController: TerminalBackgroundController? = null
 
     /**
-     * Compose-observable first-run onboarding state (overlay + install progress).
+     * Drives the first-run overlay (overlay visibility + install progress).
      */
-    private var mFirstRunState: FirstRunState? = null
+    private var mFirstRunFlow: FirstRunFlow? = null
 
     /** State of the command palette overlay; owned here so its shortcut can open it from a key event. */
     private var mPaletteState: PaletteState? = null
@@ -400,7 +401,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             // The explicit escape from the forced install: a failsafe session is the same recovery
             // path the launcher shortcut uses. Clear the overlay flag as well, so closing that
             // session later does not bring onboarding back.
-            mFirstRunState?.visible = false
+            mFirstRunFlow?.hide()
             mLaunchFailsafe = true
             addSessionAfterBootstrap()
         }
@@ -679,7 +680,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                     // First run: show the onboarding overlay instead of dropping straight into the
                     // bootstrap install dialog. The overlay's Install action calls
                     // startFirstRunBootstrapInstall().
-                    mFirstRunState?.visible = true
+                    mFirstRunFlow?.show()
                     requestStoragePermission(false)
                 }
             } else {
@@ -717,21 +718,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
     /** Starts the bootstrap install from the first-run overlay; the first session appears when done. */
     fun startFirstRunBootstrapInstall() {
-        mFirstRunState?.beginInstall()
-        TermuxInstaller.setupBootstrapIfNeeded(this, object : TermuxInstaller.BootstrapProgressListener {
-            override fun onStage(stage: BootstrapStage) {
-                runOnUiThread {
-                    mFirstRunState?.stage = stage
-                }
-            }
-
-            override fun onFailure() {
-                // Without this the overlay would keep showing progress after the installer gave up.
-                runOnUiThread {
-                    mFirstRunState?.installFailed()
-                }
-            }
-        }, Runnable { addSessionAfterBootstrap() })
+        mFirstRunFlow?.beginInstall()
     }
 
     override fun onServiceDisconnected(name: ComponentName?) {
@@ -848,7 +835,26 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         setMargins()
         syncInterfaceTransparency()
         val firstRunState = FirstRunState()
-        mFirstRunState = firstRunState
+        mFirstRunFlow = FirstRunFlow(
+            firstRunState,
+            { onStage, onDone, onFailed ->
+                TermuxInstaller.setupBootstrapIfNeeded(
+                    this,
+                    object : TermuxInstaller.BootstrapProgressListener {
+                        override fun onStage(stage: BootstrapStage) {
+                            runOnUiThread { onStage(stage) }
+                        }
+
+                        override fun onFailure() {
+                            // Without this the overlay would keep showing progress after the installer gave up.
+                            runOnUiThread { onFailed() }
+                        }
+                    },
+                    Runnable { onDone() },
+                )
+            },
+            ::addSessionAfterBootstrap,
+        )
         // Only a cold start shows the intro; rotation and process restore go straight to the shell.
         shellChromeState.splashVisible = savedInstanceState == null
         val paletteState = PaletteState()
