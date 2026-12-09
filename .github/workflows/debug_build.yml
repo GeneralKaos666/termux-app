@@ -101,6 +101,18 @@ jobs:
             exit_on_error "Generate sha25sums failed for '$APK_VERSION_TAG' release."
           fi
 
+      - name: Build library test APK
+        run: |
+          if ! ./gradlew :termux-shared:assembleDebugAndroidTest; then
+            exit_on_error "Build failed for the termux-shared androidTest APK."
+          fi
+
+      - name: Attach library test APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: termux-shared-androidTest
+          path: termux-shared/build/outputs/apk/androidTest/debug/*.apk
+
       - name: Attach universal APK file
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
