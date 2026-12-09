@@ -1,0 +1,264 @@
+package com.termux.app.ui.appearance
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.termux.R
+import com.termux.app.domain.appearance.ANSI_COLOR_COUNT
+import com.termux.app.domain.appearance.CursorBlink
+import com.termux.app.domain.appearance.CursorStyle
+import com.termux.app.domain.appearance.FontValidator
+import com.termux.app.domain.appearance.TerminalAppearance
+import java.io.File
+
+/** Builds the preview typeface, falling back to monospace for a missing or invalid font file. */
+@Composable
+internal fun previewFontFamily(file: File?): FontFamily = remember(file) {
+    if (file != null && FontValidator.validate(file) == null) {
+        try {
+            FontFamily(Font(file))
+        } catch (t: Throwable) {
+            FontFamily.Monospace
+        }
+    } else {
+        FontFamily.Monospace
+    }
+}
+
+/** Sample terminal output rendered with the staged colours, cursor and typeface. */
+@Composable
+internal fun PreviewPane(
+    appearance: TerminalAppearance,
+    cursorStyle: CursorStyle,
+    fontFamily: FontFamily,
+    previewLines: List<String>,
+) {
+    val colors = appearance.colors
+    val density = LocalDensity.current
+    // The engine's font size is in physical pixels; convert so the preview matches the terminal.
+    val textSize = with(density) { appearance.fontSize.toFloat().toSp() }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(colors.background))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        if (previewLines.isEmpty()) {
+            // No session handed us output (the screen was opened outside the terminal): keep the
+            // fixed sample, which also exercises the ANSI accents.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.appearance_preview_command),
+                    color = Color(colors.foreground),
+                    fontFamily = fontFamily,
+                    fontSize = textSize,
+                )
+                Cursor(style = cursorStyle, color = Color(colors.cursor), fontSize = appearance.fontSize)
+            }
+            Text(
+                text = stringResource(R.string.appearance_preview_output),
+                color = Color(colors.ansi[4]),
+                fontFamily = fontFamily,
+                fontSize = textSize,
+            )
+            Text(
+                text = stringResource(R.string.appearance_preview_error),
+                color = Color(colors.ansi[1]),
+                fontFamily = fontFamily,
+                fontSize = textSize,
+            )
+        } else {
+            previewLines.forEach { line ->
+                Text(
+                    text = line,
+                    color = Color(colors.foreground),
+                    fontFamily = fontFamily,
+                    fontSize = textSize,
+                    maxLines = 1,
+                    // A single line is all the pane has room for, so mark the truncation instead
+                    // of silently hiding the rest of the session output.
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            colors.ansi.take(ANSI_COLOR_COUNT).forEach { ansi ->
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .background(Color(ansi)),
+                )
+            }
+        }
+    }
+}
+
+/** A cursor glyph matching the staged shape, sized in dp from the engine's pixel font size. */
+@Composable
+internal fun Cursor(style: CursorStyle, color: Color, fontSize: Int) {
+    val density = LocalDensity.current
+    val lineHeight = with(density) { (fontSize + 4).toDp() }
+    val halfWidth = with(density) { (fontSize / 2).toDp() }
+    Spacer(Modifier.width(4.dp))
+    val modifier = when (style) {
+        CursorStyle.BLOCK -> Modifier.width(halfWidth).height(lineHeight)
+        CursorStyle.UNDERLINE -> Modifier.width(halfWidth).height(2.dp)
+        CursorStyle.BAR -> Modifier.width(2.dp).height(lineHeight)
+    }
+    Box(modifier.background(color))
+}
+
+@Composable
+internal fun CursorStyleRow(style: CursorStyle?, onSelect: (CursorStyle?) -> Unit) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(
+            selected = style == null,
+            onClick = { onSelect(null) },
+            label = { Text(stringResource(R.string.appearance_cursor_style_default)) },
+        )
+        CursorStyle.entries.forEach { candidate ->
+            FilterChip(
+                selected = candidate == style,
+                onClick = { onSelect(candidate) },
+                label = { Text(stringResource(cursorStyleLabel(candidate))) },
+            )
+        }
+    }
+}
+
+/**
+ * Blink controls. The chips are the three states the override can hold — follow `termux.properties`,
+ * steady, or blinking — and the rate slider only appears for the blinking state.
+ */
+@Composable
+internal fun BlinkRow(rate: Int?, onChange: (Int?) -> Unit) {
+    val blinking = rate != null && rate != 0
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(
+            selected = rate == null,
+            onClick = { onChange(null) },
+            label = { Text(stringResource(R.string.appearance_cursor_blink_default)) },
+        )
+        FilterChip(
+            selected = rate == 0,
+            onClick = { onChange(0) },
+            label = { Text(stringResource(R.string.appearance_cursor_blink_steady)) },
+        )
+        FilterChip(
+            selected = blinking,
+            onClick = { onChange(if (blinking) rate else DEFAULT_BLINK_RATE) },
+            label = { Text(stringResource(R.string.appearance_cursor_blink)) },
+        )
+    }
+    if (blinking) {
+        Slider(
+            value = rate.toFloat().coerceIn(CursorBlink.MIN_RATE.toFloat(), CursorBlink.MAX_RATE.toFloat()),
+            onValueChange = { onChange(it.toInt()) },
+            valueRange = CursorBlink.MIN_RATE.toFloat()..CursorBlink.MAX_RATE.toFloat(),
+        )
+    }
+}
+
+@Composable
+internal fun FontRow(
+    fontFile: File?,
+    onChooseFont: () -> Unit,
+    onRemoveFont: () -> Unit,
+    enabled: Boolean,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = fontFile?.name ?: stringResource(R.string.appearance_font_none),
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(
+            onClick = onChooseFont,
+            enabled = enabled,
+            modifier = Modifier.testTag(AppearanceTags.ACTION_CHOOSE_FONT),
+        ) {
+            Text(stringResource(R.string.appearance_action_choose_font))
+        }
+        TextButton(onClick = onRemoveFont, enabled = fontFile != null) {
+            Text(stringResource(R.string.appearance_action_remove_font))
+        }
+    }
+}
+
+@Composable
+internal fun FontSizeRow(size: Int, range: IntRange, onChange: (Int) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.appearance_font_size), modifier = Modifier.weight(1f))
+        Text(size.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Slider(
+        value = size.toFloat().coerceIn(range.first.toFloat(), range.last.toFloat()),
+        onValueChange = { onChange(it.toInt()) },
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        steps = (range.last - range.first - 1).coerceAtLeast(0),
+    )
+}
+
+@Composable
+internal fun LigaturesRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(stringResource(R.string.appearance_ligatures))
+        Switch(checked = enabled, onCheckedChange = null)
+    }
+}
+
+private fun cursorStyleLabel(style: CursorStyle): Int = when (style) {
+    CursorStyle.BLOCK -> R.string.appearance_cursor_style_block
+    CursorStyle.UNDERLINE -> R.string.appearance_cursor_style_underline
+    CursorStyle.BAR -> R.string.appearance_cursor_style_bar
+}
+
+private const val DEFAULT_BLINK_RATE = 500

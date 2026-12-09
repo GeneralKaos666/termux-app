@@ -1,0 +1,130 @@
+package com.termux.app.ui.appearance
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.termux.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+internal fun BackgroundModeRow(mode: String, onSelect: (String) -> Unit) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        BackgroundModeChip(
+            label = R.string.termux_terminal_view_terminal_background_entry_solid,
+            tag = AppearanceTags.BACKGROUND_MODE_SOLID,
+            value = BACKGROUND_MODE_SOLID,
+            selected = mode,
+            onSelect = onSelect,
+        )
+        BackgroundModeChip(
+            label = R.string.termux_terminal_view_terminal_background_entry_wallpaper,
+            tag = AppearanceTags.BACKGROUND_MODE_WALLPAPER,
+            value = BACKGROUND_MODE_WALLPAPER,
+            selected = mode,
+            onSelect = onSelect,
+        )
+        BackgroundModeChip(
+            label = R.string.termux_terminal_view_terminal_background_entry_image,
+            tag = AppearanceTags.BACKGROUND_MODE_IMAGE,
+            value = BACKGROUND_MODE_IMAGE,
+            selected = mode,
+            onSelect = onSelect,
+        )
+    }
+}
+
+@Composable
+internal fun BackgroundModeChip(
+    label: Int,
+    tag: String,
+    value: String,
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    FilterChip(
+        selected = selected == value,
+        onClick = { onSelect(value) },
+        label = { Text(stringResource(label)) },
+        modifier = Modifier.testTag(tag),
+    )
+}
+
+@Composable
+internal fun BackgroundImagePreview(path: String, decoder: BackgroundPreviewDecoder) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(120.dp)
+            .testTag(AppearanceTags.BACKGROUND_PREVIEW),
+    ) {
+        val density = LocalDensity.current
+        // The strip is cropped to fill its width, so the width axis must survive sampling too;
+        // otherwise a 32 MiB source is decoded small, then upscaled and visibly soft.
+        val targetWidthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
+        val targetHeightPx = with(density) { BACKGROUND_PREVIEW_EDGE.toPx() }.toInt().coerceAtLeast(1)
+        val bitmap by produceState<ImageBitmap?>(null, path, targetWidthPx, targetHeightPx) {
+            value = withContext(Dispatchers.IO) { decoder.decode(path, targetWidthPx, targetHeightPx) }
+        }
+        bitmap?.let { loaded ->
+            Image(
+                bitmap = loaded,
+                contentDescription = stringResource(R.string.termux_terminal_view_terminal_background_choose_image_title),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun BackgroundImageRow(imagePresent: Boolean, onPick: () -> Unit, onRemove: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.termux_terminal_view_terminal_background_choose_image_summary),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onPick, modifier = Modifier.testTag(AppearanceTags.BACKGROUND_CHOOSE_IMAGE)) {
+            Text(stringResource(R.string.termux_terminal_view_terminal_background_choose_image_title))
+        }
+        TextButton(
+            onClick = onRemove,
+            enabled = imagePresent,
+            modifier = Modifier.testTag(AppearanceTags.BACKGROUND_REMOVE_IMAGE),
+        ) {
+            Text(stringResource(R.string.appearance_action_remove_font))
+        }
+    }
+}
+
+/** Height of the background strip; the width comes from the layout constraints. */
+internal val BACKGROUND_PREVIEW_EDGE = 120.dp
