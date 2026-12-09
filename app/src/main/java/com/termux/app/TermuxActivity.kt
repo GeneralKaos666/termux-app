@@ -7,8 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import android.graphics.Bitmap
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -29,9 +27,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
 import com.termux.R
 import com.termux.app.activities.HelpActivity
@@ -45,7 +40,6 @@ import com.termux.app.data.snippets.SnippetStore
 import com.termux.app.data.ui.UiPreferenceKeys
 import com.termux.app.domain.appearance.buildPreviewLines
 import com.termux.app.domain.appearance.isUsableBackgroundImage
-import com.termux.app.domain.background.BackgroundFx
 import com.termux.app.domain.palette.PaletteAction
 import com.termux.app.domain.sessions.SessionIdAllocator
 import com.termux.app.domain.sessions.SessionOutputTracker
@@ -53,6 +47,8 @@ import com.termux.app.domain.sessions.SessionSnapshot
 import com.termux.app.domain.sessions.ForegroundCommandCache
 import com.termux.app.domain.sessions.tabSubtitle
 import com.termux.app.domain.terminal.LinkAction
+import com.termux.app.terminal.TerminalBackgroundController
+import com.termux.app.terminal.TerminalBackgroundPrefs
 import com.termux.app.terminal.TermuxActivityRootView
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient
 import com.termux.app.terminal.TermuxTerminalViewClient
@@ -233,15 +229,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     private lateinit var mWallpaperSource: WallpaperSource
 
     /**
-     * Whether a background wallpaper decode is currently running on the background thread.
+     * Loads the terminal background picture and owns the in-flight decode state.
      */
-    private var mTerminalBackgroundLoading = false
-
-    /**
-     * The blur radius the current picture was loaded with. Below API 31 the blur is baked into the
-     * bitmap as a load-time downscale, so a changed radius needs a reload to take effect.
-     */
-    private var mTerminalBackgroundLoadedBlur = 0f
+    private var mTerminalBackgroundController: TerminalBackgroundController? = null
 
     /**
      * Compose-observable first-run onboarding state (overlay + install progress).
@@ -840,6 +830,17 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val shellChromeState = ShellChromeState()
         mShellChromeState = shellChromeState
         mWallpaperSource = AndroidWallpaperSource(this)
+        mTerminalBackgroundController = TerminalBackgroundController(
+            scope = lifecycleScope,
+            state = terminalBackgroundState,
+            prefs = { terminalBackgroundPrefs() },
+            loader = { wallpaperMode, blur ->
+                mWallpaperSource.downscaleForBlur(
+                    if (wallpaperMode) mWallpaperSource.systemWallpaper() else mWallpaperSource.customImage(mPreferences.getTerminalBackgroundImagePath()), blur,
+                )
+            },
+            isDestroyed = { isDestroyed },
+        )
         // The shell chrome state now exists, so the terminal margins (read in setMargins()) can be
         // pushed into the Compose shell. The earlier setMargins() call in onCreate() only zeroed the
         // layout margins, because this state did not exist yet.
@@ -1036,58 +1037,18 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      * @param forceReload Reload the picture even if one is already showing (e.g. the wallpaper changed).
      */
     fun syncTerminalBackground(forceReload: Boolean) {
-        val terminalBackgroundState = mTerminalBackgroundState ?: return
         if (!this::mPreferences.isInitialized) return
-
-        val wallpaperMode = mPreferences.shouldUseWallpaperTerminalBackground()
-        val imageMode = shouldUseCustomImageTerminalBackground()
-        val dim = mPreferences.getTerminalBackgroundDim()
-        val blur = BackgroundFx.clampBlurRadius(mPreferences.getTerminalBackgroundBlur())
-        val opacity = BackgroundFx.clampOpacity(mPreferences.getTerminalBackgroundOpacity())
-
-        if (!wallpaperMode && !imageMode) {
-            mTerminalBackgroundLoading = false
-            mTerminalBackgroundLoadedBlur = 0f
-            if (terminalBackgroundState.bitmap != null)
-                terminalBackgroundState.update(null, dim)
-            return
-        }
-
-        // Below API 31 the blur is a load-time downscale of the bitmap, so a changed radius has to
-        // reload the picture; above it the RenderEffect is applied per draw, so only the state moves.
-        val blurChanged = terminalBackgroundState.bitmap != null &&
-            blur != mTerminalBackgroundLoadedBlur
-
-        if (forceReload || (blurChanged && Build.VERSION.SDK_INT < Build.VERSION_CODES.S))
-            terminalBackgroundState.update(null, dim)
-        else terminalBackgroundState.update(terminalBackgroundState.bitmap, dim, blur, opacity)
-
-        if (terminalBackgroundState.bitmap != null || mTerminalBackgroundLoading) return
-        mTerminalBackgroundLoading = true
-
-        // Lifecycle-scoped so a rotation cancels the decode instead of letting a stale thread post
-        // into the destroyed activity's state.
-        val preferencesInitialized = this::mPreferences.isInitialized
-        lifecycleScope.launch {
-            val backgroundBitmap: Bitmap? = withContext(Dispatchers.IO) {
-                mWallpaperSource.downscaleForBlur(
-                    if (wallpaperMode) mWallpaperSource.systemWallpaper() else mWallpaperSource.customImage(mPreferences.getTerminalBackgroundImagePath()), blur,
-                )
-            }
-            mTerminalBackgroundLoading = false
-            if (isDestroyed) return@launch
-            val currentState = mTerminalBackgroundState ?: return@launch
-            // The radius is baked into the bitmap by the load-time downscale, so the state keeps
-            // the request-time value; dim and opacity apply per draw, so read their current
-            // preferences in case the user moved a slider while the picture was loading.
-            val currentDim = if (!preferencesInitialized)
-                dim else mPreferences.getTerminalBackgroundDim()
-            val currentOpacity = if (!preferencesInitialized)
-                opacity else BackgroundFx.clampOpacity(mPreferences.getTerminalBackgroundOpacity())
-            mTerminalBackgroundLoadedBlur = blur
-            currentState.update(backgroundBitmap, currentDim, blur, currentOpacity)
-        }
+        mTerminalBackgroundController?.sync(forceReload)
     }
+
+    /** Snapshots the terminal background preferences for [TerminalBackgroundController]. */
+    private fun terminalBackgroundPrefs() = TerminalBackgroundPrefs(
+        wallpaperMode = mPreferences.shouldUseWallpaperTerminalBackground(),
+        imageMode = shouldUseCustomImageTerminalBackground(),
+        dim = mPreferences.getTerminalBackgroundDim(),
+        blur = mPreferences.getTerminalBackgroundBlur(),
+        opacity = mPreferences.getTerminalBackgroundOpacity(),
+    )
 
     /**
      * Applies the configured interface transparency (0-100) to the Compose shell chrome state, so
