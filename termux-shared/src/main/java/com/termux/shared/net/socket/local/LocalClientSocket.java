@@ -193,6 +193,12 @@ public class LocalClientSocket implements Closeable {
      * error {@link String}, otherwise {@code null}. An error is also returned when the peer sent
      * more than the maximum allowed number of characters.
      */
+    /**
+     * Reads the client's input into {@code data}.
+     *
+     * <p>On {@link LocalSocketErrno#ERRNO_INPUT_DATA_TOO_LARGE} the buffer holds the truncated
+     * prefix and must not be used: the caller is expected to drop it and report the failure.
+     */
     public Error readDataOnInputStream(@NonNull StringBuilder data, boolean closeStreamOnFinish) {
         InputStreamReader inputStreamReader = getInputStreamReader();
         try {

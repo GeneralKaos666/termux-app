@@ -462,7 +462,7 @@ public class Logger {
             }
             // Assign before logging so the warning is emitted under the new tag.
             DEFAULT_LOG_TAG = truncatedDefaultLogTag;
-            logWarn("The default log tag \"" + defaultLogTag + "\" is longer than the 23 characters Android allows and has been truncated to \"" + truncatedDefaultLogTag + "\" (22 characters, for headroom).");
+            logWarn("The default log tag \"" + defaultLogTag + "\" is cut to \"" + truncatedDefaultLogTag + "\" (22 characters) to stay below the 23-character limit Android allows.");
         } else {
             DEFAULT_LOG_TAG = defaultLogTag;
         }
