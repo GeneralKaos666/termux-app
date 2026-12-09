@@ -5,6 +5,7 @@ import com.termux.app.ui.ShellChromeState
 import com.termux.app.ui.keys.ExtraKeysState
 import com.termux.shared.termux.extrakeys.ExtraKeysView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -66,5 +67,16 @@ class ShellChromeControllerTest {
         controller.detach(ExtraKeysState.PAGE_KEYS)
         assertNull(controller.viewFor(ExtraKeysState.PAGE_KEYS))
         assertSame(second, controller.viewFor(ExtraKeysState.PAGE_KEYS_2))
+    }
+
+    @Test
+    fun presetChangeIsReportedOnceAndSeedingSuppressesTheFirstComparison() {
+        val controller = ShellChromeController(null) { 0 }
+        controller.markPresetsApplied("default", "default")
+
+        assertFalse(controller.presetChanged("default", "default"))
+        assertTrue(controller.presetChanged("vim", "default"))
+        assertFalse(controller.presetChanged("vim", "default"))
+        assertTrue(controller.presetChanged("vim", "arrows"))
     }
 }
