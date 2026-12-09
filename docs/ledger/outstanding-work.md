@@ -739,9 +739,10 @@ the `0.118.0` fallback in `terminal-emulator/build.gradle` before publishing thi
     (`getCanonicalPath`, `normalizePath`, `sanitizeFileName`, `isPathInDirPath(s)`,
     `getFileDirname`/`getFileBasename`/`getFileBasenameWithoutExtension`); `FileUtils` keeps the
     public methods as delegating shims. Covered by `FilePathsTest`.
-  - `[deferred]` rest of `FileUtils` (create/copy/move/delete/read-write/permissions, ~1,800 lines)
-    left in place — filesystem-side-effect-heavy and in the published `:termux-shared` surface;
-    split it only after those paths get unit coverage.
+  - `[done 2026-12-09]` rest of `FileUtils` split by responsibility — 2238 → 1005 lines across
+    `FilePermissions`, `FileContentIO`, `FileDelete` and `FileCopyMove`, with the original public
+    methods kept as delegates; behaviour fixes for symlink-cycle copies, payload logging and the
+    `java.nio.file` references landed with it.
   - `[non-goal]` `TermuxConstants` is a deliberately-centralized constants registry (the
     companion-app integration surface resolves against it, per `AGENTS.md`), not a behavior god
     class; splitting it fragments that surface for no behavior gain.
@@ -1130,28 +1131,25 @@ reset-colours call, or keep a parser-state guard before injecting. Behaviour tod
 
 ### 5.6 Review remediation — deferred items — `[deferred]`
 
-The 2026-12-08 whole-repo review shipped most of its findings on
-`fix/repo-review-remediation`. These were ruled out of that batch and need their own cycle:
+The 2026-12-08 whole-repo review has shipped (PR #21, merged). What remains of it:
 
-- **`FileUtils` split (2113 lines)** — extract `FilePermissions`, `FileContentIO`, `FileDelete` and
-  `FileCopyMove`, re-exported from `FileUtils`. The behaviour fixes from the review (symlink-cycle
-  copy, payload logging, `java.nio.file` removal) also wait on it.
-- **`TermuxActivity` split (1679 lines)** — four extractions: sessions-bar presenter (also moves the
-  `/proc` label reads off the frame path), terminal background controller, chrome/extra-keys
-  controller, first-run flow. The `TermuxActivityTest` gap closes with the presenter.
-- **`AppearanceScreen` split (963 lines)** and **`BackupScreen` split (664 lines)** — section/dialog
-  extraction; the appearance draft already survives recreation, so this is readability only.
+- **`TermuxActivity` remainder (1674 lines)** — the sessions-bar presenter is extracted and tested;
+  still inside the activity are the terminal-background controller, the chrome/extra-keys controller
+  and the first-run flow. The `/proc` subtitle reads still run on the session-bar path.
 - **`android.net.LocalSocket` migration** for `termux-shared` sockets — retires four review findings
-  and replaces the hand-rolled JNI fd state machine.
-- **Local socket `shutdown(fd, SHUT_RDWR)`** and the `SocketOps` seam with loop-level tests — needs a
-  new JNI export and a device run; the accept-loop cap and the interrupt path are the shipped
-  mitigation today.
+  and replaces the hand-rolled JNI fd state machine; needs a device to verify peer-uid enforcement
+  and fd semantics.
+- **Local socket `shutdown(fd, SHUT_RDWR)`** — needs a new JNI export and a device run; the accept
+  loop cap, the restartable listener and the `SocketOps` seam with four loop tests are shipped.
 - **`ExecutionCommand` field encapsulation** — private fields plus getters is a source break for the
   companion apps, so it needs a major-version note.
-- **Device checks** — `D-53` (pty error paths, `manual-checks.md` §39) and `D-55` (glyph clusters,
-  §41) were run on 2026-12-09 on NX769J / API 36 with build `v2.6.3+5a2a8b9` and pass. `D-54`
-  (socket accept/stop, §40) had its round-trip exercised — `am` returned one result frame with exit
-  1 — but its three fault-injection rows still need an instrumented run.
+- **`D-54` fault-injection rows** (EMFILE accept failure, stop-while-blocked, second start) — need an
+  instrumented run; the socket round-trip itself passed on device 2026-12-09.
+
+Done from this list on 2026-12-09: `FileUtils` split (2238 → 1005 lines across
+`FilePermissions`/`FileContentIO`/`FileDelete`/`FileCopyMove`, plus the symlink-cycle, payload-log
+and `java.nio.file` fixes), `AppearanceScreen` split (1046 → 444), `BackupScreen` split (664 → 349),
+sessions-bar presenter extraction, `SocketOps` seam and loop tests, and the device runs D-53/D-55.
 
 ### 5.7 termux-backup phase 2 (in-app UI) — `[done 2026-11-17]`
 
