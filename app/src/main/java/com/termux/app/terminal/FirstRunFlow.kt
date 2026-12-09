@@ -1,0 +1,50 @@
+package com.termux.app.terminal
+
+import com.termux.app.ui.firstrun.BootstrapStage
+import com.termux.app.ui.firstrun.FirstRunState
+
+/**
+ * Drives the first-run onboarding overlay: whether it is visible and the bootstrap install
+ * progress it reports.
+ *
+ * The activity keeps everything that needs a `Context` or the session list — it decides when a
+ * first run is due, calls `TermuxInstaller` and adds the first session through [onInstalled]. This
+ * class only owns the transitions of [FirstRunState].
+ */
+class FirstRunFlow(
+    private val state: FirstRunState,
+    private val install: (onStage: (BootstrapStage) -> Unit, onDone: () -> Unit, onFailed: () -> Unit) -> Unit,
+    private val onInstalled: () -> Unit = {},
+) {
+
+    /** Shows the overlay because a first run still needs the bootstrap prefix. */
+    fun show() {
+        state.visible = true
+    }
+
+    /** Hides the overlay and keeps it hidden, e.g. when the user skips the install. */
+    fun hide() {
+        state.visible = false
+    }
+
+    /** Starts the install once; a stage or error left over from a previous attempt is cleared. */
+    fun beginInstall() {
+        state.beginInstall()
+        install(::stage, ::done, ::fail)
+    }
+
+    /** The installer entered [stage]. */
+    fun stage(stage: BootstrapStage) {
+        state.stage = stage
+    }
+
+    /** The install finished; [onInstalled] adds the first session. */
+    fun done() {
+        onInstalled()
+    }
+
+    /** The install failed; the overlay returns to its install button and offers a retry. */
+    fun fail() {
+        state.installFailed()
+    }
+}
