@@ -43,12 +43,16 @@ class ShellChromeController(
 
     /** Tracks [view] as the live grid of [page], replacing a previous view of the same page only. */
     fun attach(page: Int, view: ExtraKeysView) {
+        if (page != ExtraKeysState.PAGE_KEYS && page != ExtraKeysState.PAGE_KEYS_2) return
         grids[page] = view
     }
 
     /** Forgets the grid of [page]; the shell host released it. */
     fun detach(page: Int) {
         grids.remove(page)
+        // The modifier states capture the view that created them, so a released grid must not keep
+        // them alive; the next grid recreates the map.
+        if (grids.isEmpty()) specialButtons = null
     }
 
     /** The live grid of [page], or `null` when the bar does not show that page. */

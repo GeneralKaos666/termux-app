@@ -800,10 +800,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             this, mTerminalView,
             viewClient, sessionActivityClient,
         )
-        mShellChromeController?.markPresetsApplied(
-            mPreferences.getExtraKeysPreset(),
-            mPreferences.getExtraKeysPage2Preset(),
-        )
+
         mAppliedAppearanceRevision = AppearanceStyling.revision(this)
 
         // Base height of a single extra-key row, in pixels. The total grid height scales with the
@@ -826,6 +823,12 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         mShellChromeState = shellChromeState
         mShellChromeController = ShellChromeController(shellChromeState) {
             if (this::mPreferences.isInitialized) mPreferences.getInterfaceTransparency() else 0
+        }.apply {
+            // Seed the presets before the first onResume comparison, or every start reloads the grids.
+            markPresetsApplied(
+                mPreferences.getExtraKeysPreset(),
+                mPreferences.getExtraKeysPage2Preset(),
+            )
         }
         mWallpaperSource = AndroidWallpaperSource(this)
         mTerminalBackgroundController = TerminalBackgroundController(
