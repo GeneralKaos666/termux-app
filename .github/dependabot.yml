@@ -13,3 +13,10 @@ updates:
     interval: daily
   commit-message:
     prefix: "Changed"
+  ignore:
+    # CodeQL 2.27 supports Kotlin below 2.4.30, so 2.5.0 is held back in
+    # build.gradle. Drop these entries once CodeQL supports Kotlin 2.5.
+    - dependency-name: org.jetbrains.kotlin:kotlin-gradle-plugin
+      versions: ["2.5.0"]
+    - dependency-name: org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin
+      versions: ["2.5.0"]
