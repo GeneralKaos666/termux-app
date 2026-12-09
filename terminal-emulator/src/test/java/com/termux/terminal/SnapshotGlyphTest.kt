@@ -40,6 +40,16 @@ class SnapshotGlyphTest {
     }
 
     @Test
+    fun wordSelectionKeepsTheClusterIntact() {
+        val emu = emulator()
+        emu.feed("e\u0301x")
+
+        // The combining mark continues the 'e' cluster, so a tap on 'x' (column 1) walks back over
+        // the whole cluster and returns it with the word, not a bare 'x'.
+        assertEquals("e\u0301x", emu.screen.getWordAtLocation(1, 0))
+    }
+
+    @Test
     fun wordSelectionUsesPackedCoordinates() {
         val emu = emulator()
         emu.feed("中 x y")

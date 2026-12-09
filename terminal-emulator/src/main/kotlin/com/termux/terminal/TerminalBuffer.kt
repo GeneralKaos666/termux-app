@@ -218,22 +218,47 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         return idForUrl(row[column].hyperlinkUrl)
     }
 
+    /**
+     * Returns the word around [column], walking whole grapheme clusters: a combining mark or a ZWJ
+     * member belongs to the cluster it extends, so it is selected with its base and never on its own.
+     * A column that resolves to no cluster, or to a cluster whose base is not a word char, yields "".
+     */
     fun getWordAtLocation(column: Int, row: Int): String {
         val snap = snapshotRow(row)
         val index = columnToCharIndex(snap, column)
-        if (index < 0) return ""
-        val sb = StringBuilder()
-        var c = index
-        while (c >= 0 && isWordChar(snap.text[c])) {
-            sb.insert(0, snap.text[c])
-            c--
+        if (index < 0 || !isWordCluster(snap.text, index, snap.spaceUsed)) return ""
+        var start = index
+        while (true) {
+            val previous = previousClusterStart(snap.text, start, snap.spaceUsed)
+            if (previous < 0 || !isWordCluster(snap.text, previous, snap.spaceUsed)) break
+            start = previous
         }
-        c = index + 1
-        while (c < snap.spaceUsed && isWordChar(snap.text[c])) {
-            sb.append(snap.text[c])
-            c++
+        var end = index
+        while (end < snap.spaceUsed) {
+            val next = GraphemeClusters.clusterEnd(snap.text, end, snap.spaceUsed)
+            if (next <= end || !isWordCluster(snap.text, next, snap.spaceUsed)) break
+            end = next
         }
-        return sb.toString()
+        end = GraphemeClusters.clusterEnd(snap.text, end, snap.spaceUsed)
+        return String(snap.text, start, end - start)
+    }
+
+    /** Start of the cluster before [index], or -1 when [index] does not begin a cluster. */
+    private fun previousClusterStart(text: CharArray, index: Int, spaceUsed: Int): Int {
+        var previous = -1
+        var c = 0
+        while (c < index) {
+            previous = c
+            val next = GraphemeClusters.clusterEnd(text, c, spaceUsed)
+            if (next <= c) return -1
+            c = next
+        }
+        return if (c == index) previous else -1
+    }
+
+    private fun isWordCluster(text: CharArray, index: Int, spaceUsed: Int): Boolean {
+        if (index < 0 || index >= spaceUsed) return false
+        return isWordChar(text[index])
     }
 
     /**
