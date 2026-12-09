@@ -1,6 +1,7 @@
 package com.termux.shared.shell.command;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
@@ -31,4 +32,24 @@ public class ExecutionCommandPayloadTest {
         assertNull(command.arguments);
     }
 
+    @Test
+    public void argumentsSetterCopiesTheArray() {
+        ExecutionCommand command = new ExecutionCommand(0, "/bin/sh", null, null, null, "terminal-session", false);
+        String[] caller = new String[]{"-c", "echo hi"};
+
+        command.setArguments(caller);
+        caller[0] = "-x";
+
+        assertEquals("-c", command.getArguments()[0]);
+    }
+
+    @Test
+    public void argumentsGetterReturnsACopy() {
+        ExecutionCommand command = new ExecutionCommand(0, "/bin/sh", null, null, null, "terminal-session", false);
+        command.setArguments(new String[]{"-c"});
+
+        command.getArguments()[0] = "-x";
+
+        assertEquals("-c", command.getArguments()[0]);
+    }
 }

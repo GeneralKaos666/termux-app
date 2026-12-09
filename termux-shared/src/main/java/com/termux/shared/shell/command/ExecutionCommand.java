@@ -161,11 +161,28 @@ public class ExecutionCommand {
     public String executable;
     /** The executable Uri for the {@link ExecutionCommand}. */
     public Uri executableUri;
-    /** The executable arguments array for the {@link ExecutionCommand}. */
+    /**
+     * The executable arguments array for the {@link ExecutionCommand}.
+     *
+     * @deprecated Use {@link #getArguments()} and {@link #setArguments(String[])}, which copy the
+     * array. The field stays public for one release so the companion apps keep compiling; it will be
+     * removed in the next major version.
+     */
+    @Deprecated
     public String[] arguments;
-    /** The stdin string for the {@link ExecutionCommand}. */
+    /**
+     * The stdin string for the {@link ExecutionCommand}.
+     *
+     * @deprecated Use {@link #getStdin()} and {@link #setStdin(String)}.
+     */
+    @Deprecated
     public String stdin;
-    /** The current working directory for the {@link ExecutionCommand}. */
+    /**
+     * The current working directory for the {@link ExecutionCommand}.
+     *
+     * @deprecated Use {@link #getWorkingDirectory()} and {@link #setWorkingDirectory(String)}.
+     */
+    @Deprecated
     public String workingDirectory;
 
 
@@ -238,6 +255,39 @@ public class ExecutionCommand {
 
     /** Defines if processing results already called for this {@link ExecutionCommand}. */
     public boolean processingResultsAlreadyCalled;
+
+    /** Returns a copy of the executable arguments, so a caller cannot mutate the command's payload. */
+    @Nullable
+    public String[] getArguments() {
+        return arguments == null ? null : arguments.clone();
+    }
+
+    /** Sets the executable arguments, copying the array so the caller cannot mutate it later. */
+    public void setArguments(@Nullable String[] arguments) {
+        this.arguments = arguments == null ? null : arguments.clone();
+    }
+
+    /** Returns the stdin string. */
+    @Nullable
+    public String getStdin() {
+        return stdin;
+    }
+
+    /** Sets the stdin string. */
+    public void setStdin(@Nullable String stdin) {
+        this.stdin = stdin;
+    }
+
+    /** Returns the working directory. */
+    @Nullable
+    public String getWorkingDirectory() {
+        return workingDirectory;
+    }
+
+    /** Sets the working directory. */
+    public void setWorkingDirectory(@Nullable String workingDirectory) {
+        this.workingDirectory = workingDirectory;
+    }
 
     private static final String LOG_TAG = "ExecutionCommand";
 
