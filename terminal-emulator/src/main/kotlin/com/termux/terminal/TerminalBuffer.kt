@@ -472,7 +472,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         }
         val spaceUsed = packed.length
         val text = CharArray(maxOf(cols, spaceUsed)) { ' ' }
-        packed.getChars(0, spaceUsed, text, 0)
+        for (i in 0 until spaceUsed) text[i] = packed[i]
         return RowSnapshot(
             text,
             styles,
