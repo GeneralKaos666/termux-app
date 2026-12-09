@@ -509,7 +509,8 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
                 hash = hash * 31 + encodeStyle(cell)
                 hash = hash * 31 + if (cell.overline) 1L else 0L
                 hash = hash * 31 + colorToInt(cell.underlineColor, false)
-                hash = hash * 31 + (cell.hyperlinkUrl?.hashCode() ?: 0)
+                // `snapshotRow` gives an empty URL its own link id, so it must not hash like "none".
+                hash = hash * 31 + (cell.hyperlinkUrl?.hashCode() ?: 0) + if (cell.hyperlinkUrl != null) 1 else 0
                 if (isPlaceholder) {
                     hash = hash * 31 + cell.kittyPlaceholderInfo
                 }
