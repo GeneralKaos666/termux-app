@@ -214,6 +214,14 @@ class BackupRunner(
             while (isActive) {
                 val progress = refresh()
                 val finished = active?.finished?.isCompleted == true
+                if (active != null && finished) {
+                    // The script writes its final `run_end` just before the session exits, so a poll
+                    // that lands first still sees `Running`. Read once more before publishing the
+                    // final state, otherwise the last chunk is lost with the lock.
+                    if (progress.state is BackupRunState.Running) refresh()
+                    lockFile.delete()
+                    return@launch
+                }
                 if (!keepsPolling(ownsRun = active != null, runFinished = finished, state = progress.state)) {
                     lockFile.delete()
                     return@launch
