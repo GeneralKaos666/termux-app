@@ -1304,7 +1304,8 @@ The pty master fd is closed on every failure path after `open("/dev/ptmx")`, `wa
 returns `-1` instead of an uninitialized status, and `tcgetattr` failures skip the `tcsetattr` write.
 
 - [ ] **Fd growth.** Open and close 20 terminal sessions; the app's `/proc/<pid>/fd` count must not
-      grow monotonically across them.
+      grow monotonically across them. Measure each session's count with
+      `ls /proc/$(pidof com.termux)/fd | wc -l`.
 - [ ] **Exit code.** Run `exit 7` in a shell; the session reports exit code 7.
 - [ ] **Unreachable path.** A forced `tcgetattr` failure is not reachable from the UI; that branch is
       verified by inspection only.
