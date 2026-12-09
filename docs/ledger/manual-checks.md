@@ -1326,7 +1326,8 @@ silently doing nothing.
 - [ ] **Forced accept failure.** Force an `EMFILE`-like condition while a client connects; the accept
       loop must stop after the cap without spawning unbounded client threads, and report one error.
 - [ ] **Stop while blocked.** Call `stop()` while the listener is blocked in `accept()`; `stop()` must
-      return, the listener must end, and the app must not leak a client thread.
+      return, the listener must end, and the app must not leak a client thread. `stop()` now calls
+      `shutdown(fd, SHUT_RDWR)` before closing, which is what is supposed to wake the blocked call.
 - [ ] **Second start.** Call `start()` a second time without a `stop()`; it must report an error
       instead of succeeding silently.
 

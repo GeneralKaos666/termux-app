@@ -332,6 +332,23 @@ Java_com_termux_shared_net_socket_local_LocalSocketManager_closeSocketNative(JNI
 
 extern "C"
 JNIEXPORT jobject JNICALL
+Java_com_termux_shared_net_socket_local_LocalSocketManager_shutdownNative(JNIEnv *env, jclass clazz,
+                                                                          jstring logTitle, jint fd) {
+    if (fd < 0) {
+        return getJniResult(env, logTitle, -1, "shutdownNative(): Invalid fd \"" + to_string(fd) + "\" passed");
+    }
+
+    // SHUT_RDWR wakes a thread blocked in accept()/recv() on this fd on Linux; close() alone does not
+    // reliably do so, which is why the listener stop path calls this first.
+    if (shutdown(fd, SHUT_RDWR) == -1) {
+        return getJniResult(env, logTitle, -1, errno, "shutdownNative(): Failed to shut down socket fd " + to_string(fd));
+    }
+
+    return getJniResult(env, logTitle);
+}
+
+extern "C"
+JNIEXPORT jobject JNICALL
 Java_com_termux_shared_net_socket_local_LocalSocketManager_acceptNative(JNIEnv *env, jclass clazz,
                                                                         jstring logTitle, jint fd) {
     if (fd < 0) {

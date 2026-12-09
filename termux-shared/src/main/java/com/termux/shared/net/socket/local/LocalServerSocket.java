@@ -40,6 +40,7 @@ public class LocalServerSocket implements Closeable {
         @Nullable JniResult accept(String logTitle, int fd);
         @Nullable JniResult getPeerCred(String logTitle, int clientFD, PeerCred peerCred);
         @Nullable JniResult closeSocket(String logTitle, int fd);
+        @Nullable JniResult shutdown(String logTitle, int fd);
     }
 
     /** The production {@link SocketOps} that delegates to {@link LocalSocketManager}. */
@@ -66,6 +67,12 @@ public class LocalServerSocket implements Closeable {
         @Override
         public JniResult closeSocket(String logTitle, int fd) {
             return LocalSocketManager.closeSocket(logTitle, fd);
+        }
+
+        @Nullable
+        @Override
+        public JniResult shutdown(String logTitle, int fd) {
+            return LocalSocketManager.shutdown(logTitle, fd);
         }
     };
 
@@ -271,9 +278,11 @@ public class LocalServerSocket implements Closeable {
         Thread clientSocketListener = mClientSocketListener;
         if (clientSocketListener != null) {
             try {
-                // Stop the LocalClientSocket listener. Note that neither the interrupt nor the
-                // close(fd) below reliably wakes a thread blocked in the native accept(), which is
-                // why this is covered by a manual check rather than a JVM test.
+                // Shut the fd down before interrupting: interrupt() cannot break a native accept(),
+                // and close() does not reliably wake it either, but shutdown(SHUT_RDWR) does.
+                int fd = mLocalSocketRunConfig.getFD();
+                if (fd >= 0)
+                    mSocketOps.shutdown(mLocalSocketRunConfig.getLogTitle() + " (server)", fd);
                 clientSocketListener.interrupt();
             } catch (Throwable t) {
                 if (!isNormalListenerExit(t))
