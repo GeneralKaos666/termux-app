@@ -28,6 +28,10 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
 import com.termux.R
 import com.termux.app.activities.HelpActivity
@@ -1061,24 +1065,28 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         if (terminalBackgroundState.bitmap != null || mTerminalBackgroundLoading) return
         mTerminalBackgroundLoading = true
 
-        Thread({
-            val backgroundBitmap: Bitmap? = mWallpaperSource.downscaleForBlur(
-                if (wallpaperMode) mWallpaperSource.systemWallpaper() else mWallpaperSource.customImage(mPreferences.getTerminalBackgroundImagePath()), blur,
-            )
-            runOnUiThread {
-                mTerminalBackgroundLoading = false
-                val currentState = mTerminalBackgroundState ?: return@runOnUiThread
-                // The radius is baked into the bitmap by the load-time downscale, so the state keeps
-                // the request-time value; dim and opacity apply per draw, so read their current
-                // preferences in case the user moved a slider while the picture was loading.
-                val currentDim = if (!this::mPreferences.isInitialized)
-                    dim else mPreferences.getTerminalBackgroundDim()
-                val currentOpacity = if (!this::mPreferences.isInitialized)
-                    opacity else BackgroundFx.clampOpacity(mPreferences.getTerminalBackgroundOpacity())
-                mTerminalBackgroundLoadedBlur = blur
-                currentState.update(backgroundBitmap, currentDim, blur, currentOpacity)
+        // Lifecycle-scoped so a rotation cancels the decode instead of letting a stale thread post
+        // into the destroyed activity's state.
+        val preferencesInitialized = this::mPreferences.isInitialized
+        lifecycleScope.launch {
+            val backgroundBitmap: Bitmap? = withContext(Dispatchers.IO) {
+                mWallpaperSource.downscaleForBlur(
+                    if (wallpaperMode) mWallpaperSource.systemWallpaper() else mWallpaperSource.customImage(mPreferences.getTerminalBackgroundImagePath()), blur,
+                )
             }
-        }, "terminal-background-loader").start()
+            mTerminalBackgroundLoading = false
+            if (isDestroyed) return@launch
+            val currentState = mTerminalBackgroundState ?: return@launch
+            // The radius is baked into the bitmap by the load-time downscale, so the state keeps
+            // the request-time value; dim and opacity apply per draw, so read their current
+            // preferences in case the user moved a slider while the picture was loading.
+            val currentDim = if (!preferencesInitialized)
+                dim else mPreferences.getTerminalBackgroundDim()
+            val currentOpacity = if (!preferencesInitialized)
+                opacity else BackgroundFx.clampOpacity(mPreferences.getTerminalBackgroundOpacity())
+            mTerminalBackgroundLoadedBlur = blur
+            currentState.update(backgroundBitmap, currentDim, blur, currentOpacity)
+        }
     }
 
     /**
