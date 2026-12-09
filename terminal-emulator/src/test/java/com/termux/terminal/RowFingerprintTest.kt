@@ -1,5 +1,6 @@
 package com.termux.terminal
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,6 +34,15 @@ class RowFingerprintTest {
         emu.drawRowZero()
         emu.feed("\r😁")
         assertTrue("a different emoji in the same cell must dirty row 0", emu.screen.isRowDirty(0))
+    }
+
+    @Test
+    fun anUnchangedRowStaysClean() {
+        val emu = emulator()
+        emu.feed("😀")
+        emu.drawRowZero()
+        emu.feed("\r😀")
+        assertFalse("re-drawing the same cluster must keep row 0 clean", emu.screen.isRowDirty(0))
     }
 
     @Test

@@ -370,8 +370,9 @@ class TerminalEmulator(
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun captureBuffer(screen: com.johnan.terminal.core.ScreenBuffer): Array<Any?>? =
-        try {
+    private fun captureBuffer(screen: com.johnan.terminal.core.ScreenBuffer): Array<Any?>? {
+        if (!reflectionReanchorSupported) return null
+        return try {
             ScreenBufferFields.forScreenClass(screen.javaClass)?.buffer?.get(screen) as Array<Any?>?
         } catch (t: Throwable) {
             warnReflectionOnce(
@@ -380,6 +381,7 @@ class TerminalEmulator(
             )
             null
         }
+    }
 
     /**
      * JohNan's `ScreenBuffer.resize` is top-anchored: it keeps the top rows and discards or blanks
