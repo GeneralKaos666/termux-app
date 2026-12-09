@@ -1,0 +1,70 @@
+package com.termux.app.terminal
+
+import android.content.Context
+import com.termux.app.ui.ShellChromeState
+import com.termux.app.ui.keys.ExtraKeysState
+import com.termux.shared.termux.extrakeys.ExtraKeysView
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+
+/**
+ * The chrome wiring rules: the transparency preference lands in the Compose state, and the two
+ * key grids are tracked per page so replacing one never drops the other.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+@ConscryptMode(ConscryptMode.Mode.OFF)
+class ShellChromeControllerTest {
+
+    @Test
+    fun transparencySyncsTheChromeState() {
+        val chrome = ShellChromeState()
+        var transparency = 42
+        val controller = ShellChromeController(chrome, { transparency })
+
+        controller.syncTransparency()
+        assertEquals(42, chrome.barTransparencyPercent)
+
+        transparency = 0
+        controller.syncTransparency()
+        assertEquals(0, chrome.barTransparencyPercent)
+    }
+
+    @Test
+    fun secondPageReplacesOnlyItsOwnView() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val first = ExtraKeysView(context, null)
+        val second = ExtraKeysView(context, null)
+        val replacement = ExtraKeysView(context, null)
+        val controller = ShellChromeController(null, { 0 })
+
+        controller.attach(ExtraKeysState.PAGE_KEYS, first)
+        controller.attach(ExtraKeysState.PAGE_KEYS_2, second)
+        controller.attach(ExtraKeysState.PAGE_KEYS, replacement)
+
+        assertSame(replacement, controller.viewFor(ExtraKeysState.PAGE_KEYS))
+        assertSame(second, controller.viewFor(ExtraKeysState.PAGE_KEYS_2))
+        assertEquals(2, controller.views().size)
+        assertTrue(controller.views().contains(second))
+        assertTrue(controller.views().contains(replacement))
+
+        // Both grids must read one modifier map, or a modifier toggled on one page would not apply
+        // on the other.
+        assertSame(
+            controller.specialButtonsFor(replacement),
+            controller.specialButtonsFor(second),
+        )
+
+        controller.detach(ExtraKeysState.PAGE_KEYS)
+        assertNull(controller.viewFor(ExtraKeysState.PAGE_KEYS))
+        assertSame(second, controller.viewFor(ExtraKeysState.PAGE_KEYS_2))
+    }
+}

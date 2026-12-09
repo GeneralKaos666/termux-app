@@ -47,6 +47,7 @@ import com.termux.app.domain.sessions.SessionSnapshot
 import com.termux.app.domain.sessions.ForegroundCommandCache
 import com.termux.app.domain.sessions.tabSubtitle
 import com.termux.app.domain.terminal.LinkAction
+import com.termux.app.terminal.ShellChromeController
 import com.termux.app.terminal.TerminalBackgroundController
 import com.termux.app.terminal.TerminalBackgroundPrefs
 import com.termux.app.terminal.TermuxActivityRootView
@@ -161,15 +162,14 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     /**
      * The terminal extra keys view: the first key grid, and the primary one for the rest of the
      * activity ([TermuxTerminalViewClient.readExtraKeysSpecialButton] reads
-     * modifier state through it; both grids share one state map, see [.mExtraKeysSpecialButtons]).
+     * modifier state through it; both grids share one state map, see [ShellChromeController]).
      */
-    private var mExtraKeysView: ExtraKeysView? = null
+    private var mShellChromeController: ShellChromeController? = null
 
     /**
      * The second key grid, which renders its own `extra-keys-page2` layout. It stays composed next
-     * to [.mExtraKeysView] while the bar is up, so both views are alive at the same time.
+     * to the page-one grid while the bar is up, so both views are alive at the same time.
      */
-    private var mExtraKeysView2: ExtraKeysView? = null
 
     /**
      * The modifier (CTRL/ALT/SHIFT/FN) state map shared by both key grids, so a modifier toggled on
@@ -177,7 +177,6 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      * grid after that; `ExtraKeysView.reload()` only clears the buttons of the instance it
      * runs on, so the two grids can share it.
      */
-    private var mExtraKeysSpecialButtons: Map<SpecialButton, SpecialButtonState>? = null
 
     /**
      * The client for the [.mExtraKeysView].
@@ -257,13 +256,11 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      * The extra-keys preset last applied to the first key grid, used to detect Settings changes on
      * resume.
      */
-    private var mAppliedExtraKeysPreset = ""
 
     /**
      * The second extra-keys page's preset last applied to the second key grid, used to detect
      * Settings changes on resume.
      */
-    private var mAppliedExtraKeysPage2Preset = ""
 
     /**
      * The appearance revision last applied to the terminal, used to detect an appearance change made
@@ -363,7 +360,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             view.setExtraKeysViewClient(extraKeys)
             view.setButtonTextAllCaps(mProperties.shouldExtraKeysTextBeAllCaps())
             view.setKeycapVisuals(mProperties.shouldKeycapVisualsBeEnabled())
-            view.setSpecialButtons(getSharedExtraKeysSpecialButtons(view))
+            view.setSpecialButtons(mShellChromeController?.specialButtonsFor(view) ?: view.getDefaultSpecialButtons(view))
             view.reload(extraKeysInfoForPage(page), mTerminalToolbarDefaultHeight)
 
             // Applied once, only while the bar is shown, matching the old toolbar behaviour.
@@ -582,9 +579,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         // (see TermuxTerminalExtraKeys.setExtraKeys()).
         val extraKeysPreset = mPreferences.getExtraKeysPreset()
         val extraKeysPage2Preset = mPreferences.getExtraKeysPage2Preset()
-        if (extraKeysPreset != mAppliedExtraKeysPreset || extraKeysPage2Preset != mAppliedExtraKeysPage2Preset) {
-            mAppliedExtraKeysPreset = extraKeysPreset
-            mAppliedExtraKeysPage2Preset = extraKeysPage2Preset
+        if (mShellChromeController?.presetChanged(extraKeysPreset, extraKeysPage2Preset) == true) {
             reloadProperties()
             mTermuxTerminalExtraKeys?.let {
                 it.reloadExtraKeys()
@@ -805,8 +800,10 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             this, mTerminalView,
             viewClient, sessionActivityClient,
         )
-        mAppliedExtraKeysPreset = mPreferences.getExtraKeysPreset()
-        mAppliedExtraKeysPage2Preset = mPreferences.getExtraKeysPage2Preset()
+        mShellChromeController?.markPresetsApplied(
+            mPreferences.getExtraKeysPreset(),
+            mPreferences.getExtraKeysPage2Preset(),
+        )
         mAppliedAppearanceRevision = AppearanceStyling.revision(this)
 
         // Base height of a single extra-key row, in pixels. The total grid height scales with the
@@ -827,6 +824,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val terminalBackgroundState = TerminalBackgroundState()
         val shellChromeState = ShellChromeState()
         mShellChromeState = shellChromeState
+        mShellChromeController = ShellChromeController(shellChromeState) {
+            if (this::mPreferences.isInitialized) mPreferences.getInterfaceTransparency() else 0
+        }
         mWallpaperSource = AndroidWallpaperSource(this)
         mTerminalBackgroundController = TerminalBackgroundController(
             scope = lifecycleScope,
@@ -1053,9 +1053,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      * the sessions tab bar and the extra-keys bar fade over the terminal background.
      */
     fun syncInterfaceTransparency() {
-        val shellChromeState = mShellChromeState ?: return
-        if (!this::mPreferences.isInitialized) return
-        shellChromeState.update(mPreferences.getInterfaceTransparency())
+        mShellChromeController?.syncTransparency()
     }
 
 
@@ -1389,7 +1387,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     }
 
     fun getExtraKeysView(): ExtraKeysView? {
-        return mExtraKeysView
+        return mShellChromeController?.viewFor(ExtraKeysState.PAGE_KEYS)
     }
 
     fun getTermuxTerminalExtraKeys(): TermuxTerminalExtraKeys? {
@@ -1397,15 +1395,21 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     }
 
     fun setExtraKeysView(extraKeysView: ExtraKeysView?) {
-        mExtraKeysView = extraKeysView
+        if (extraKeysView == null)
+            mShellChromeController?.detach(ExtraKeysState.PAGE_KEYS)
+        else
+            mShellChromeController?.attach(ExtraKeysState.PAGE_KEYS, extraKeysView)
     }
 
     fun getExtraKeysView2(): ExtraKeysView? {
-        return mExtraKeysView2
+        return mShellChromeController?.viewFor(ExtraKeysState.PAGE_KEYS_2)
     }
 
     fun setExtraKeysView2(extraKeysView: ExtraKeysView?) {
-        mExtraKeysView2 = extraKeysView
+        if (extraKeysView == null)
+            mShellChromeController?.detach(ExtraKeysState.PAGE_KEYS_2)
+        else
+            mShellChromeController?.attach(ExtraKeysState.PAGE_KEYS_2, extraKeysView)
     }
 
     /**
@@ -1419,28 +1423,15 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         return extraKeys.getExtraKeysInfo()
     }
 
-    /**
-     * Returns the modifier state map shared by both key grids. The first grid to be inflated
-     * creates it, so its own states (which read the pressed/unpressed tint from a view of the same
-     * theme) are reused by the second grid; passing the same map to both means a modifier toggled
-     * on one page applies on the other.
-     */
-    private fun getSharedExtraKeysSpecialButtons(extraKeysView: ExtraKeysView): Map<SpecialButton, SpecialButtonState> {
-        var specialButtons = mExtraKeysSpecialButtons
-        if (specialButtons == null) {
-            specialButtons = extraKeysView.getDefaultSpecialButtons(extraKeysView)
-            mExtraKeysSpecialButtons = specialButtons
-        }
-        return specialButtons
-    }
 
     /** Reloads every live key grid with the layout of its own page. */
     private fun reloadExtraKeysViews() {
         val extraKeys = mTermuxTerminalExtraKeys
-        if (mExtraKeysView != null)
-            mExtraKeysView?.reload(extraKeys?.getExtraKeysInfo(), mTerminalToolbarDefaultHeight)
-        if (mExtraKeysView2 != null)
-            mExtraKeysView2?.reload(extraKeys?.getExtraKeysInfoPage2(), mTerminalToolbarDefaultHeight)
+        mShellChromeController?.reload(
+            extraKeys?.getExtraKeysInfo(),
+            extraKeys?.getExtraKeysInfoPage2(),
+            mTerminalToolbarDefaultHeight,
+        )
     }
 
     fun getTerminalToolbarDefaultHeight(): Float {
@@ -1569,11 +1560,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             reloadProperties()
 
             val allCaps = mProperties.shouldExtraKeysTextBeAllCaps()
-            mExtraKeysView?.setButtonTextAllCaps(allCaps)
-            mExtraKeysView2?.setButtonTextAllCaps(allCaps)
             val keycapVisuals = mProperties.shouldKeycapVisualsBeEnabled()
-            mExtraKeysView?.setKeycapVisuals(keycapVisuals)
-            mExtraKeysView2?.setKeycapVisuals(keycapVisuals)
+            mShellChromeController?.applyStyling(allCaps, keycapVisuals)
             reloadExtraKeysViews()
 
             // Update NightMode.APP_NIGHT_MODE
