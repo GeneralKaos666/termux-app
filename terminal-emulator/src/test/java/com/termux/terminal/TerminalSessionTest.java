@@ -129,6 +129,7 @@ public class TerminalSessionTest extends TestCase {
 
         session.write(new byte[0], 0, 0);
         session.write(new byte[]{1}, 0, 0);
+        session.write("");
 
         assertEquals("a zero-length write must not reach the process", 0, takeWritten(session).length);
     }

@@ -111,6 +111,28 @@ class JohNanFacadeBehaviorTest {
     }
 
     @Test
+    fun sameShapeIsReappliedAfterReset() {
+        val client = StubClient(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE)
+        val emu = newEmulator(client = client)
+
+        emu.feed("\u001B[5 q")
+        emu.feed("\u001B[0 q")
+        emu.feed("\u001B[5 q")
+
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, emu.cursorStyle)
+    }
+
+    @Test
+    fun resetWithoutOverrideKeepsTheClientStyle() {
+        val client = StubClient(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE)
+        val emu = newEmulator(client = client)
+
+        emu.feed("\u001B[0 q")
+
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE, emu.cursorStyle)
+    }
+
+    @Test
     fun outputChunksDoNotCountAsScrolls() {
         val emu = newEmulator(columns = 10, rows = 4)
 

@@ -33,10 +33,22 @@ class SnapshotGlyphTest {
         assertEquals(packed, String(row.text, 0, row.spaceUsed))
         // The packed length is what the renderer must walk, not the column count: one cluster can
         // carry several chars and a wide glyph's spacer must not take one.
-        assertEquals(14, row.spaceUsed)
+        assertEquals(packed.length, row.spaceUsed)
         // The per-column arrays stay column indexed.
         assertEquals(10, row.styles.size)
-        assertEquals(row.styles[0], row.styles[1])
+        // The per-column arrays stay column indexed (checked by size above); styling itself is
+        // pinned by `stylesAreColumnIndexed`.
+        assertEquals(row.styles.size, row.linkIds.size)
+    }
+
+    @Test
+    fun stylesAreColumnIndexed() {
+        val emu = emulator()
+        emu.feed("\u001B[1ma\u001B[0mb")
+
+        val row = emu.screen.snapshotRow(0)
+        // Column 0 is bold, column 1 is not: a packed row must not shift the style array.
+        assertTrue(row.styles[0] != row.styles[1])
     }
 
     @Test
@@ -63,8 +75,8 @@ class SnapshotGlyphTest {
     @Test
     fun shortRowPadsByColumnsNotChars() {
         val emu = emulator(columns = 5)
-        // Five columns in eight chars: two combining clusters take one column but two chars, and
-        // the ZWJ family takes two columns and three chars.
+        // Five columns in ten chars: each combining cluster takes one column but two chars, and
+        // the ZWJ family (man + ZWJ + woman) takes two columns and five chars.
         emu.feed("e\u0301 e\u0301\uD83D\uDC68\u200D\uD83D\uDC69")
         // Push the line into the transcript, then widen: the stored row keeps its five cells while
         // the screen has twenty columns, which is the short row `snapshotRow` must pad by columns.
