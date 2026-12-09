@@ -124,6 +124,8 @@ public class LocalServerSocketLoopTest {
 
         assertNull(harness.server.start());
         assertNull(harness.server.stop());
+        // shutdown(SHUT_RDWR) must run before the fd is closed, or a blocked accept() can outlive it.
+        assertEquals("stop() must shut the socket down once", 1, harness.ops.shutdownCalls);
         // Without clearing the listener in stop(), this returns "Thread has already been started".
         assertNull(harness.server.start());
         assertNull(harness.server.stop());
@@ -246,6 +248,7 @@ public class LocalServerSocketLoopTest {
         /** The monitor a blocking {@link #accept} waits on; {@code notifyAll} releases it. */
         private final Object mAcceptLock = new Object();
         int acceptCalls;
+        int shutdownCalls;
         int createServerSocketCalls;
         int getPeerCredCalls;
         /** The fd the run config held when {@link #closeSocket} was called. */
@@ -288,6 +291,12 @@ public class LocalServerSocketLoopTest {
             calls.add("getPeerCred:" + clientFD);
             getPeerCredCalls++;
             peerCred.uid = PEER_UID;
+            return new JniResult(0, 0, null);
+        }
+
+        @Override
+        public JniResult shutdown(String logTitle, int fd) {
+            shutdownCalls++;
             return new JniResult(0, 0, null);
         }
 
