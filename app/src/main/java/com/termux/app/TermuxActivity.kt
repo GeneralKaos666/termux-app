@@ -216,7 +216,6 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     /**
      * Compose-observable terminal background picture (null = solid background colour).
      */
-    private var mTerminalBackgroundState: TerminalBackgroundState? = null
 
     /**
      * Compose-observable transparency of the shell chrome bars (sessions tab bar, extra-keys bar).
@@ -826,7 +825,6 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val snackbarState = SnackbarState()
         mSnackbarState = snackbarState
         val terminalBackgroundState = TerminalBackgroundState()
-        mTerminalBackgroundState = terminalBackgroundState
         val shellChromeState = ShellChromeState()
         mShellChromeState = shellChromeState
         mWallpaperSource = AndroidWallpaperSource(this)
