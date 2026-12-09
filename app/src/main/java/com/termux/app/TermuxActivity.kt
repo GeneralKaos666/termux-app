@@ -27,6 +27,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
 import androidx.core.content.ContextCompat
 import com.termux.R
 import com.termux.app.activities.HelpActivity
@@ -199,6 +203,14 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
     /** Stable-id marks for sessions that produced output while they were not the active tab. */
     private val mSessionOutputTracker = SessionOutputTracker()
+
+    /**
+     * The foreground-command label last computed for a session, keyed by its stable id and the pid it
+     * was computed for. The `/proc` read runs off the main thread, so the bar renders from this cache
+     * and re-renders when a label arrives.
+     */
+    private val mSessionLabels: MutableMap<Int, Pair<Int, String?>> = HashMap()
+    private val mSessionLabelRequests: MutableSet<Int> = HashSet()
 
     /** Last foreground-command read per process; the tab bar refreshes faster than `/proc` changes. */
     private val mForegroundCommands = ForegroundCommandCache(clock = { SystemClock.elapsedRealtime() })
@@ -924,6 +936,20 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             mSessionsById[stableId] = termuxSession
             val isActive = terminalSession === currentSession
 
+            val activePid = if (isActive) terminalSession.getPid() else 0
+            val cached = mSessionLabels[stableId]
+            val subtitle = if (cached != null && cached.first == activePid) cached.second else null
+            if (isActive && activePid > 0 && cached?.first != activePid && mSessionLabelRequests.add(stableId)) {
+                // `/proc/<pid>/stat` is file I/O; never read it on the frame path.
+                lifecycleScope.launch {
+                    val label = withContext(Dispatchers.IO) { mForegroundCommands.command(activePid) }
+                    mSessionLabelRequests.remove(stableId)
+                    if (isDestroyed) return@launch
+                    mSessionLabels[stableId] = activePid to label
+                    if (label != null) refreshSessionsBar()
+                }
+            }
+
             rows.add(
                 SessionRow(
                     snapshot = SessionSnapshot(
@@ -937,7 +963,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                     subtitle = tabSubtitle(
                         terminalSession.getCwd(),
                         TermuxConstants.TERMUX_HOME_DIR_PATH,
-                        if (isActive) mForegroundCommands.command(terminalSession.getPid()) else null,
+                        subtitle,
                     ),
                 ),
             )
