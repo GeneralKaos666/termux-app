@@ -29,13 +29,14 @@ public class LocalServerSocket implements Closeable {
 
     /**
      * The {@link ClientSocketListener} {@link Thread} for the {@link LocalServerSocket}, or
-     * {@code null} if it has not been created yet. A {@link Thread} is single-use, so it is created
-     * by {@link #start()} and cannot be started again after {@link #stop()}.
+     * {@code null} if no listener is running. A {@link Thread} is single-use, so {@link #stop()}
+     * drops it once it has been signalled and the next {@link #start()} creates a fresh one.
      */
     @Nullable protected Thread mClientSocketListener;
 
-    /** The native socket calls the accept loop makes; a test replaces them. */
+    /** The native socket calls this class makes; a test replaces them. */
     interface SocketOps {
+        @Nullable JniResult createServerSocket(String logTitle, byte[] path, int backlog);
         @Nullable JniResult accept(String logTitle, int fd);
         @Nullable JniResult getPeerCred(String logTitle, int clientFD, PeerCred peerCred);
         @Nullable JniResult closeSocket(String logTitle, int fd);
@@ -43,6 +44,12 @@ public class LocalServerSocket implements Closeable {
 
     /** The production {@link SocketOps} that delegates to {@link LocalSocketManager}. */
     static final SocketOps DEFAULT_SOCKET_OPS = new SocketOps() {
+        @Nullable
+        @Override
+        public JniResult createServerSocket(String logTitle, byte[] path, int backlog) {
+            return LocalSocketManager.createServerSocket(logTitle, path, backlog);
+        }
+
         @Nullable
         @Override
         public JniResult accept(String logTitle, int fd) {
@@ -225,7 +232,7 @@ public class LocalServerSocket implements Closeable {
         }
 
         // Create the server socket
-        JniResult result = LocalSocketManager.createServerSocket(mLocalSocketRunConfig.getLogTitle() + " (server)",
+        JniResult result = mSocketOps.createServerSocket(mLocalSocketRunConfig.getLogTitle() + " (server)",
             path.getBytes(StandardCharsets.UTF_8), backlog);
         if (result == null || result.retval != 0) {
             return LocalSocketErrno.ERRNO_CREATE_SERVER_SOCKET_FAILED.getError(mLocalSocketRunConfig.getTitle(), JniResult.getErrorString(result));
@@ -275,6 +282,11 @@ public class LocalServerSocket implements Closeable {
         }
 
         Error error = closeServerSocket(false);
+
+        // The listener Thread is single-use, so drop the reference once it has been signalled. A
+        // later start() then creates a fresh listener instead of failing with "already started".
+        mClientSocketListener = null;
+
         if (error != null)
             return error;
 
@@ -305,12 +317,16 @@ public class LocalServerSocket implements Closeable {
         int fd = mLocalSocketRunConfig.getFD();
 
         if (fd >= 0) {
-            JniResult result = LocalSocketManager.closeSocket(mLocalSocketRunConfig.getLogTitle() + " (server)", fd);
+            // Clear the fd before the native close. A listener blocked in accept() then sees the
+            // server as stopped even if the close makes accept() surface EBADF, so that normal
+            // shutdown does not log or report a bogus accept failure.
+            mLocalSocketRunConfig.setFD(-1);
+            JniResult result = mSocketOps.closeSocket(mLocalSocketRunConfig.getLogTitle() + " (server)", fd);
             if (result == null || result.retval != 0) {
+                // Restore the fd so that the caller can see which socket failed to close.
+                mLocalSocketRunConfig.setFD(fd);
                 throw new IOException(JniResult.getErrorString(result));
             }
-            // Update fd to signify that server socket has been closed
-            mLocalSocketRunConfig.setFD(-1);
         }
     }
 
