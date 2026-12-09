@@ -47,8 +47,6 @@ import com.termux.app.domain.sessions.SessionIdAllocator
 import com.termux.app.domain.sessions.SessionOutputTracker
 import com.termux.app.domain.sessions.SessionSnapshot
 import com.termux.app.domain.sessions.ForegroundCommandCache
-import com.termux.app.domain.sessions.sessionItems
-import com.termux.app.domain.sessions.starterChips
 import com.termux.app.domain.sessions.tabSubtitle
 import com.termux.app.domain.terminal.LinkAction
 import com.termux.app.terminal.TermuxActivityRootView
@@ -70,7 +68,9 @@ import com.termux.app.ui.palette.PaletteState
 import com.termux.app.ui.palette.isPaletteShortcut
 import com.termux.app.ui.search.SearchController
 import com.termux.app.ui.search.SearchSession
+import com.termux.app.ui.sessions.SessionRow
 import com.termux.app.ui.sessions.SessionsState
+import com.termux.app.ui.sessions.presentSessionsBar
 import com.termux.app.ui.snippets.SnippetChipsState
 import com.termux.app.ui.terminal.LinkActionState
 import com.termux.shared.activities.ReportActivity
@@ -99,7 +99,6 @@ import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
 import java.util.ArrayList
 import java.util.Arrays
-import java.util.Collections
 import java.util.HashMap
 
 /**
@@ -894,15 +893,15 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
         mSessionsById.clear()
         if (sessions == null) {
-            sessionsState.starterCommands = starterChips(true, TermuxInstaller.isBootstrapInstalled())
-            sessionsState.sessions = ArrayList()
+            val model = presentSessionsBar(
+                emptyList(), TermuxInstaller.isBootstrapInstalled(), mSessionOutputTracker.unseen(),
+            )
+            sessionsState.starterCommands = model.starterCommands
+            sessionsState.sessions = model.items
             return
         }
 
-        val snapshots = ArrayList<SessionSnapshot>()
-        val ids = ArrayList<Int>()
-        val contexts = HashMap<Int, String>()
-        var activeIndex = -1
+        val rows = ArrayList<SessionRow>()
 
         for (i in sessions.indices) {
             val termuxSession = sessions[i]
@@ -911,35 +910,32 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
             val stableId = mSessionIds.idFor(terminalSession)
             mSessionsById[stableId] = termuxSession
-            snapshots.add(
-                SessionSnapshot(
-                    terminalSession.mSessionName,
-                    terminalSession.getTitle(),
-                    terminalSession.isRunning(),
-                    terminalSession.getExitStatus(),
+            val isActive = terminalSession === currentSession
+
+            rows.add(
+                SessionRow(
+                    snapshot = SessionSnapshot(
+                        terminalSession.mSessionName,
+                        terminalSession.getTitle(),
+                        terminalSession.isRunning(),
+                        terminalSession.getExitStatus(),
+                    ),
+                    stableId = stableId,
+                    active = isActive,
+                    subtitle = tabSubtitle(
+                        terminalSession.getCwd(),
+                        TermuxConstants.TERMUX_HOME_DIR_PATH,
+                        if (isActive) mForegroundCommands.command(terminalSession.getPid()) else null,
+                    ),
                 ),
             )
-            ids.add(stableId)
-            val isActive = terminalSession === currentSession
-            if (isActive) {
-                activeIndex = snapshots.size - 1
-            }
-
-            val subtitle = tabSubtitle(
-                terminalSession.getCwd(),
-                TermuxConstants.TERMUX_HOME_DIR_PATH,
-                if (isActive) mForegroundCommands.command(terminalSession.getPid()) else null,
-            )
-            if (subtitle != null) contexts[stableId] = subtitle
         }
 
-        sessionsState.starterCommands = if (snapshots.isEmpty())
-            starterChips(true, TermuxInstaller.isBootstrapInstalled())
-        else
-            Collections.emptyList()
-        sessionsState.sessions = sessionItems(
-            snapshots, ids, activeIndex, contexts, mSessionOutputTracker.unseen(),
+        val model = presentSessionsBar(
+            rows, TermuxInstaller.isBootstrapInstalled(), mSessionOutputTracker.unseen(),
         )
+        sessionsState.starterCommands = model.starterCommands
+        sessionsState.sessions = model.items
     }
 
     /** Returns the session with the given stable bar id, or `null` if it was closed. */
