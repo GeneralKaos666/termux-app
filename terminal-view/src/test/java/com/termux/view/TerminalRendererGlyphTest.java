@@ -115,4 +115,14 @@ public class TerminalRendererGlyphTest {
         }
         assertTrue("the ZWJ family must stay contiguous in one drawn run, got: " + drawn, familyInOneRun);
     }
+
+    /**
+     * Same gate on API 34, where `Paint.getTextRunAdvances` exists and the renderer takes the
+     * API 29+ shaped-run path instead of drawing each span whole.
+     */
+    @RunWith(RobolectricTestRunner.class)
+    @Config(sdk = 34)
+    @ConscryptMode(ConscryptMode.Mode.OFF)
+    public static class TerminalRendererGlyphApi34Test extends TerminalRendererGlyphTest {
+    }
 }
