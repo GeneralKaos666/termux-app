@@ -1,0 +1,313 @@
+package com.termux.shared.file;
+
+import androidx.annotation.NonNull;
+
+import com.termux.shared.data.DataUtils;
+import com.termux.shared.errors.Error;
+import com.termux.shared.errors.FunctionErrno;
+import com.termux.shared.file.filesystem.FileType;
+import com.termux.shared.logger.Logger;
+
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.Closeable;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Serializable;
+import java.nio.charset.Charset;
+
+/**
+ * Reading and writing of file contents.
+ *
+ * The {@code LOG_TAG} intentionally keeps the value used by {@link FileUtils}, so the output of an
+ * IO operation is unchanged now that the implementation lives here.
+ */
+public class FileContentIO {
+
+    private static final String LOG_TAG = "FileUtils";
+
+    /**
+     * Read a text {@link String} from file at path with a specific {@link Charset} into {@code dataString}.
+     *
+     * @param label The optional label for file to read. This can optionally be {@code null}.
+     * @param filePath The {@code path} for file to read.
+     * @param charset The {@link Charset} of the file. If this is {@code null},
+     *                then default {@link Charset} will be used.
+     * @param dataStringBuilder The {@code StringBuilder} to read data into.
+     * @param ignoreNonExistentFile The {@code boolean} that decides if it should be considered an
+     *                              error if file to read doesn't exist.
+     * @return Returns the {@code error} if reading was not successful, otherwise {@code null}.
+     */
+    public static Error readTextFromFile(String label, final String filePath, Charset charset, @NonNull final StringBuilder dataStringBuilder, final boolean ignoreNonExistentFile) {
+        label = (label == null || label.isEmpty() ? "" : label + " ");
+        if (filePath == null || filePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "readStringFromFile");
+
+        Logger.logVerbose(LOG_TAG, "Reading text from " + label + "file at path \"" + filePath + "\"");
+
+        Error error;
+
+        FileType fileType = FileUtils.getFileType(filePath, false);
+
+        // If file exists but not a regular file
+        if (fileType != FileType.NO_EXIST && fileType != FileType.REGULAR) {
+            return FileUtilsErrno.ERRNO_NON_REGULAR_FILE_FOUND.getError(label + "file", filePath).setLabel(label + "file");
+        }
+
+        // If file does not exist
+        if (fileType == FileType.NO_EXIST) {
+            // If reading is to be ignored if file does not exist
+            if (ignoreNonExistentFile)
+                return null;
+                // Else return with error
+            else {
+                label += "file meant to be read";
+                return FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError(label, filePath).setLabel(label);
+            }
+        }
+
+        if (charset == null) charset = Charset.defaultCharset();
+
+        // Check if charset is supported
+        error = isCharsetSupported(charset);
+        if (error != null)
+            return error;
+
+        FileInputStream fileInputStream = null;
+        BufferedReader bufferedReader = null;
+        try {
+            // Read text from file
+            fileInputStream = new FileInputStream(filePath);
+            bufferedReader = new BufferedReader(new InputStreamReader(fileInputStream, charset));
+
+            String receiveString;
+
+            boolean firstLine = true;
+            while ((receiveString = bufferedReader.readLine()) != null ) {
+                if (!firstLine) dataStringBuilder.append("\n"); else firstLine = false;
+                dataStringBuilder.append(receiveString);
+            }
+
+            Logger.logVerbose(LOG_TAG, Logger.getMultiLineLogStringEntry("String", DataUtils.getTruncatedCommandOutput(dataStringBuilder.toString(), Logger.LOGGER_ENTRY_MAX_SAFE_PAYLOAD, true, false, true), "-"));
+        } catch (Exception e) {
+            return FileUtilsErrno.ERRNO_READING_TEXT_FROM_FILE_FAILED_WITH_EXCEPTION.getError(e, label + "file", filePath, e.getMessage());
+        } finally {
+            closeCloseable(fileInputStream);
+            closeCloseable(bufferedReader);
+        }
+
+        return null;
+    }
+
+    /**
+     * Read a {@link Serializable} object from file at path.
+     *
+     * @param label The optional label for file to read. This can optionally be {@code null}.
+     * @param filePath The {@code path} for file to read.
+     * @param readObjectType The {@link Class} of the object.
+     * @param ignoreNonExistentFile The {@code boolean} that decides if it should be considered an
+     *                              error if file to read doesn't exist.
+     * @return Returns the {@code error} if reading was not successful, otherwise {@code null}.
+     */
+    @NonNull
+    public static <T extends Serializable> FileUtils.ReadSerializableObjectResult readSerializableObjectFromFile(String label, final String filePath, Class<T> readObjectType, final boolean ignoreNonExistentFile) {
+        label = (label == null || label.isEmpty() ? "" : label + " ");
+        if (filePath == null || filePath.isEmpty()) return new FileUtils.ReadSerializableObjectResult(FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "readSerializableObjectFromFile"), null);
+
+        Logger.logVerbose(LOG_TAG, "Reading serializable object from " + label + "file at path \"" + filePath + "\"");
+
+        T serializableObject;
+
+        FileType fileType = FileUtils.getFileType(filePath, false);
+
+        // If file exists but not a regular file
+        if (fileType != FileType.NO_EXIST && fileType != FileType.REGULAR) {
+            return new FileUtils.ReadSerializableObjectResult(FileUtilsErrno.ERRNO_NON_REGULAR_FILE_FOUND.getError(label + "file", filePath).setLabel(label + "file"), null);
+        }
+
+        // If file does not exist
+        if (fileType == FileType.NO_EXIST) {
+            // If reading is to be ignored if file does not exist
+            if (ignoreNonExistentFile)
+                return new FileUtils.ReadSerializableObjectResult(null, null);
+                // Else return with error
+            else {
+                label += "file meant to be read";
+                return new FileUtils.ReadSerializableObjectResult(FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError(label, filePath).setLabel(label), null);
+            }
+        }
+
+        FileInputStream fileInputStream = null;
+        ObjectInputStream objectInputStream = null;
+        try {
+            // Read serializable object from file
+            fileInputStream = new FileInputStream(filePath);
+            objectInputStream = new ObjectInputStream(fileInputStream);
+            //serializableObject = (T) objectInputStream.readObject();
+            serializableObject = readObjectType.cast(objectInputStream.readObject());
+
+            //Logger.logVerbose(LOG_TAG, Logger.getMultiLineLogStringEntry("String", DataUtils.getTruncatedCommandOutput(dataStringBuilder.toString(), Logger.LOGGER_ENTRY_MAX_SAFE_PAYLOAD, true, false, true), "-"));
+        } catch (Exception e) {
+            return new FileUtils.ReadSerializableObjectResult(FileUtilsErrno.ERRNO_READING_SERIALIZABLE_OBJECT_TO_FILE_FAILED_WITH_EXCEPTION.getError(e, label + "file", filePath, e.getMessage()), null);
+        } finally {
+            closeCloseable(fileInputStream);
+            closeCloseable(objectInputStream);
+        }
+
+        return new FileUtils.ReadSerializableObjectResult(null, serializableObject);
+    }
+
+    /**
+     * Write text {@code dataString} with a specific {@link Charset} to file at path.
+     *
+     * @param label The optional label for file to write. This can optionally be {@code null}.
+     * @param filePath The {@code path} for file to write.
+     * @param charset The {@link Charset} of the {@code dataString}. If this is {@code null},
+     *                then default {@link Charset} will be used.
+     * @param dataString The data to write to file.
+     * @param append The {@code boolean} that decides if file should be appended to or not.
+     * @return Returns the {@code error} if writing was not successful, otherwise {@code null}.
+     */
+    public static Error writeTextToFile(String label, final String filePath, Charset charset, final String dataString, final boolean append) {
+        label = (label == null || label.isEmpty() ? "" : label + " ");
+        if (filePath == null || filePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "writeStringToFile");
+
+        // Only the size of the payload is logged, never the payload itself: this helper writes
+        // files that hold secrets, like "~/.ssh/authorized_keys" and properties files.
+        Logger.logVerbose(LOG_TAG, "Writing text to " + label + "file at path \"" + filePath + "\""
+            + " with length " + (dataString != null ? dataString.length() : 0));
+
+        Error error;
+
+        error = preWriteToFile(label, filePath);
+        if (error != null)
+            return error;
+
+        if (charset == null) charset = Charset.defaultCharset();
+
+        // Check if charset is supported
+        error = isCharsetSupported(charset);
+        if (error != null)
+            return error;
+
+        FileOutputStream fileOutputStream = null;
+        BufferedWriter bufferedWriter = null;
+        try {
+            // Write text to file
+            fileOutputStream = new FileOutputStream(filePath, append);
+            bufferedWriter = new BufferedWriter(new OutputStreamWriter(fileOutputStream, charset));
+
+            bufferedWriter.write(dataString);
+            bufferedWriter.flush();
+        } catch (Exception e) {
+            return FileUtilsErrno.ERRNO_WRITING_TEXT_TO_FILE_FAILED_WITH_EXCEPTION.getError(e, label + "file", filePath, e.getMessage());
+        } finally {
+            closeCloseable(fileOutputStream);
+            closeCloseable(bufferedWriter);
+        }
+
+        return null;
+    }
+
+    /**
+     * Write the {@link Serializable} {@code serializableObject} to file at path.
+     *
+     * @param label The optional label for file to write. This can optionally be {@code null}.
+     * @param filePath The {@code path} for file to write.
+     * @param serializableObject The object to write to file.
+     * @return Returns the {@code error} if writing was not successful, otherwise {@code null}.
+     */
+    public static <T extends Serializable> Error writeSerializableObjectToFile(String label, final String filePath, final T serializableObject) {
+        label = (label == null || label.isEmpty() ? "" : label + " ");
+        if (filePath == null || filePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "writeSerializableObjectToFile");
+
+        Logger.logVerbose(LOG_TAG, "Writing serializable object to " + label + "file at path \"" + filePath + "\"");
+
+        Error error;
+
+        error = preWriteToFile(label, filePath);
+        if (error != null)
+            return error;
+
+        FileOutputStream fileOutputStream = null;
+        ObjectOutputStream objectOutputStream = null;
+        try {
+            // Write serializable object to file
+            fileOutputStream = new FileOutputStream(filePath);
+            objectOutputStream = new ObjectOutputStream(fileOutputStream);
+
+            objectOutputStream.writeObject(serializableObject);
+            objectOutputStream.flush();
+        } catch (Exception e) {
+            return FileUtilsErrno.ERRNO_WRITING_SERIALIZABLE_OBJECT_TO_FILE_FAILED_WITH_EXCEPTION.getError(e, label + "file", filePath, e.getMessage());
+        } finally {
+            closeCloseable(fileOutputStream);
+            closeCloseable(objectOutputStream);
+        }
+
+        return null;
+    }
+
+    private static Error preWriteToFile(String label, String filePath) {
+        Error error;
+
+        FileType fileType = FileUtils.getFileType(filePath, false);
+
+        // If file exists but not a regular file
+        if (fileType != FileType.NO_EXIST && fileType != FileType.REGULAR) {
+            return FileUtilsErrno.ERRNO_NON_REGULAR_FILE_FOUND.getError(label + "file", filePath).setLabel(label + "file");
+        }
+
+        // Create the file parent directory
+        error = FileUtils.createParentDirectoryFile(label + "file parent", filePath);
+        if (error != null)
+            return error;
+
+        return null;
+    }
+
+
+
+    /**
+     * Check if a specific {@link Charset} is supported.
+     *
+     * @param charset The {@link Charset} to check.
+     * @return Returns the {@code error} if charset is not supported or failed to check it, otherwise {@code null}.
+     */
+    public static Error isCharsetSupported(final Charset charset) {
+        if (charset == null) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError("charset", "isCharsetSupported");
+
+        try {
+            if (!Charset.isSupported(charset.name())) {
+                return FileUtilsErrno.ERRNO_UNSUPPORTED_CHARSET.getError(charset.name());
+            }
+        } catch (Exception e) {
+            return FileUtilsErrno.ERRNO_CHECKING_IF_CHARSET_SUPPORTED_FAILED.getError(e, charset.name(), e.getMessage());
+        }
+
+        return null;
+    }
+
+
+
+    /**
+     * Close a {@link Closeable} object if not {@code null} and ignore any exceptions raised.
+     *
+     * @param closeable The {@link Closeable} object to close.
+     */
+    public static void closeCloseable(final Closeable closeable) {
+        if (closeable != null) {
+            try {
+                closeable.close();
+            }
+            catch (IOException e) {
+                // ignore
+            }
+        }
+    }
+
+}
