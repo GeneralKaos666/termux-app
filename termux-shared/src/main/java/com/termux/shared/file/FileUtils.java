@@ -1,6 +1,5 @@
 package com.termux.shared.file;
 
-import android.system.ErrnoException;
 import android.system.Os;
 
 import androidx.annotation.NonNull;
@@ -14,27 +13,13 @@ import com.termux.shared.errors.Errno;
 import com.termux.shared.errors.Error;
 import com.termux.shared.errors.FunctionErrno;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.Closeable;
 import java.io.File;
 import java.io.FileFilter;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.io.OutputStreamWriter;
 import java.io.Serializable;
 import java.nio.charset.Charset;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Calendar;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.regex.Pattern;
 
 public class FileUtils {
 
@@ -793,703 +778,168 @@ public class FileUtils {
         return null;
     }
 
-
-
-    /**
-     * Copy a regular file from {@code sourceFilePath} to {@code destFilePath}.
-     *
-     * This function is a wrapper for
-     * {@link #copyOrMoveFile(String, String, String, boolean, boolean, int, boolean, boolean)}.
-     *
-     * If destination file already exists, then it will be overwritten, but only if its a regular
-     * file, otherwise an error will be returned.
-     *
-     * @param label The optional label for file to copy. This can optionally be {@code null}.
-     * @param srcFilePath The {@code source path} for file to copy.
-     * @param destFilePath The {@code destination path} for file to copy.
-     * @param ignoreNonExistentSrcFile The {@code boolean} that decides if it should be considered an
-     *                              error if source file to copied doesn't exist.
-     * @return Returns the {@code error} if copy was not successful, otherwise {@code null}.
+    /*
+     * The implementations below were split into focused classes to keep this file readable. The
+     * public API is unchanged: each method forwards to the class that now owns its behaviour.
      */
+
+    /* File permissions */
+
+    public static void setFilePermissions(final String filePath, final String permissionsToSet) {
+        FilePermissions.setFilePermissions(filePath, permissionsToSet);
+    }
+
+    public static void setFilePermissions(String label, final String filePath, final String permissionsToSet) {
+        FilePermissions.setFilePermissions(label, filePath, permissionsToSet);
+    }
+
+    public static void setMissingFilePermissions(final String filePath, final String permissionsToSet) {
+        FilePermissions.setMissingFilePermissions(filePath, permissionsToSet);
+    }
+
+    public static void setMissingFilePermissions(String label, final String filePath, final String permissionsToSet) {
+        FilePermissions.setMissingFilePermissions(label, filePath, permissionsToSet);
+    }
+
+    public static Error checkMissingFilePermissions(final String filePath, final String permissionsToCheck, final boolean ignoreIfNotExecutable) {
+        return FilePermissions.checkMissingFilePermissions(filePath, permissionsToCheck, ignoreIfNotExecutable);
+    }
+
+    public static Error checkMissingFilePermissions(String label, final String filePath, final String permissionsToCheck, final boolean ignoreIfNotExecutable) {
+        return FilePermissions.checkMissingFilePermissions(label, filePath, permissionsToCheck, ignoreIfNotExecutable);
+    }
+
+    public static boolean isValidPermissionString(final String string) {
+        return FilePermissions.isValidPermissionString(string);
+    }
+
+    /* File contents */
+
+    public static Error readTextFromFile(String label, final String filePath, Charset charset, @NonNull final StringBuilder dataStringBuilder, final boolean ignoreNonExistentFile) {
+        return FileContentIO.readTextFromFile(label, filePath, charset, dataStringBuilder, ignoreNonExistentFile);
+    }
+
+    public static <T extends Serializable> ReadSerializableObjectResult readSerializableObjectFromFile(String label, final String filePath, Class<T> readObjectType, final boolean ignoreNonExistentFile) {
+        return FileContentIO.readSerializableObjectFromFile(label, filePath, readObjectType, ignoreNonExistentFile);
+    }
+
+    public static Error writeTextToFile(String label, final String filePath, Charset charset, final String dataString, final boolean append) {
+        return FileContentIO.writeTextToFile(label, filePath, charset, dataString, append);
+    }
+
+    public static <T extends Serializable> Error writeSerializableObjectToFile(String label, final String filePath, final T serializableObject) {
+        return FileContentIO.writeSerializableObjectToFile(label, filePath, serializableObject);
+    }
+
+    public static Error isCharsetSupported(final Charset charset) {
+        return FileContentIO.isCharsetSupported(charset);
+    }
+
+    public static void closeCloseable(final Closeable closeable) {
+        FileContentIO.closeCloseable(closeable);
+    }
+
+    /* File deletion */
+
+    public static Error deleteRegularFile(String label, final String filePath, final boolean ignoreNonExistentFile) {
+        return FileDelete.deleteRegularFile(label, filePath, ignoreNonExistentFile);
+    }
+
+    public static Error deleteDirectoryFile(String label, final String filePath, final boolean ignoreNonExistentFile) {
+        return FileDelete.deleteDirectoryFile(label, filePath, ignoreNonExistentFile);
+    }
+
+    public static Error deleteSymlinkFile(String label, final String filePath, final boolean ignoreNonExistentFile) {
+        return FileDelete.deleteSymlinkFile(label, filePath, ignoreNonExistentFile);
+    }
+
+    public static Error deleteSocketFile(String label, final String filePath, final boolean ignoreNonExistentFile) {
+        return FileDelete.deleteSocketFile(label, filePath, ignoreNonExistentFile);
+    }
+
+    public static Error deleteFile(String label, final String filePath, final boolean ignoreNonExistentFile) {
+        return FileDelete.deleteFile(label, filePath, ignoreNonExistentFile);
+    }
+
+    public static Error deleteFile(String label, final String filePath, final boolean ignoreNonExistentFile, final boolean ignoreWrongFileType, int allowedFileTypeFlags) {
+        return FileDelete.deleteFile(label, filePath, ignoreNonExistentFile, ignoreWrongFileType, allowedFileTypeFlags);
+    }
+
+    public static Error clearDirectory(String filePath) {
+        return FileDelete.clearDirectory(filePath);
+    }
+
+    public static Error clearDirectory(String label, final String filePath) {
+        return FileDelete.clearDirectory(label, filePath);
+    }
+
+    public static Error deleteFilesOlderThanXDays(String label, final String filePath, final FileFilter dirFilter, int days, final boolean ignoreNonExistentFile, int allowedFileTypeFlags) {
+        return FileDelete.deleteFilesOlderThanXDays(label, filePath, dirFilter, days, ignoreNonExistentFile, allowedFileTypeFlags);
+    }
+
+    /* File copy and move */
+
     public static Error copyRegularFile(final String label, final String srcFilePath, final String destFilePath, final boolean ignoreNonExistentSrcFile) {
-        return copyOrMoveFile(label, srcFilePath, destFilePath,
-            false, ignoreNonExistentSrcFile, FileType.REGULAR.getValue(),
-            true, true);
+        return FileCopyMove.copyRegularFile(label, srcFilePath, destFilePath, ignoreNonExistentSrcFile);
     }
 
-    /**
-     * Move a regular file from {@code sourceFilePath} to {@code destFilePath}.
-     *
-     * This function is a wrapper for
-     * {@link #copyOrMoveFile(String, String, String, boolean, boolean, int, boolean, boolean)}.
-     *
-     * If destination file already exists, then it will be overwritten, but only if its a regular
-     * file, otherwise an error will be returned.
-     *
-     * @param label The optional label for file to move. This can optionally be {@code null}.
-     * @param srcFilePath The {@code source path} for file to move.
-     * @param destFilePath The {@code destination path} for file to move.
-     * @param ignoreNonExistentSrcFile The {@code boolean} that decides if it should be considered an
-     *                              error if source file to moved doesn't exist.
-     * @return Returns the {@code error} if move was not successful, otherwise {@code null}.
-     */
     public static Error moveRegularFile(final String label, final String srcFilePath, final String destFilePath, final boolean ignoreNonExistentSrcFile) {
-        return copyOrMoveFile(label, srcFilePath, destFilePath,
-            true, ignoreNonExistentSrcFile, FileType.REGULAR.getValue(),
-            true, true);
+        return FileCopyMove.moveRegularFile(label, srcFilePath, destFilePath, ignoreNonExistentSrcFile);
     }
 
-    /**
-     * Copy a directory file from {@code sourceFilePath} to {@code destFilePath}.
-     *
-     * This function is a wrapper for
-     * {@link #copyOrMoveFile(String, String, String, boolean, boolean, int, boolean, boolean)}.
-     *
-     * If destination file already exists, then it will be overwritten, but only if its a directory
-     * file, otherwise an error will be returned.
-     *
-     * @param label The optional label for file to copy. This can optionally be {@code null}.
-     * @param srcFilePath The {@code source path} for file to copy.
-     * @param destFilePath The {@code destination path} for file to copy.
-     * @param ignoreNonExistentSrcFile The {@code boolean} that decides if it should be considered an
-     *                              error if source file to copied doesn't exist.
-     * @return Returns the {@code error} if copy was not successful, otherwise {@code null}.
-     */
     public static Error copyDirectoryFile(final String label, final String srcFilePath, final String destFilePath, final boolean ignoreNonExistentSrcFile) {
-        return copyOrMoveFile(label, srcFilePath, destFilePath,
-            false, ignoreNonExistentSrcFile, FileType.DIRECTORY.getValue(),
-            true, true);
+        return FileCopyMove.copyDirectoryFile(label, srcFilePath, destFilePath, ignoreNonExistentSrcFile);
     }
 
-    /**
-     * Move a directory file from {@code sourceFilePath} to {@code destFilePath}.
-     *
-     * This function is a wrapper for
-     * {@link #copyOrMoveFile(String, String, String, boolean, boolean, int, boolean, boolean)}.
-     *
-     * If destination file already exists, then it will be overwritten, but only if its a directory
-     * file, otherwise an error will be returned.
-     *
-     * @param label The optional label for file to move. This can optionally be {@code null}.
-     * @param srcFilePath The {@code source path} for file to move.
-     * @param destFilePath The {@code destination path} for file to move.
-     * @param ignoreNonExistentSrcFile The {@code boolean} that decides if it should be considered an
-     *                              error if source file to moved doesn't exist.
-     * @return Returns the {@code error} if move was not successful, otherwise {@code null}.
-     */
     public static Error moveDirectoryFile(final String label, final String srcFilePath, final String destFilePath, final boolean ignoreNonExistentSrcFile) {
-        return copyOrMoveFile(label, srcFilePath, destFilePath,
-            true, ignoreNonExistentSrcFile, FileType.DIRECTORY.getValue(),
-            true, true);
+        return FileCopyMove.moveDirectoryFile(label, srcFilePath, destFilePath, ignoreNonExistentSrcFile);
     }
 
-    /**
-     * Copy a symlink file from {@code sourceFilePath} to {@code destFilePath}.
-     *
-     * This function is a wrapper for
-     * {@link #copyOrMoveFile(String, String, String, boolean, boolean, int, boolean, boolean)}.
-     *
-     * If destination file already exists, then it will be overwritten, but only if its a symlink
-     * file, otherwise an error will be returned.
-     *
-     * @param label The optional label for file to copy. This can optionally be {@code null}.
-     * @param srcFilePath The {@code source path} for file to copy.
-     * @param destFilePath The {@code destination path} for file to copy.
-     * @param ignoreNonExistentSrcFile The {@code boolean} that decides if it should be considered an
-     *                              error if source file to copied doesn't exist.
-     * @return Returns the {@code error} if copy was not successful, otherwise {@code null}.
-     */
     public static Error copySymlinkFile(final String label, final String srcFilePath, final String destFilePath, final boolean ignoreNonExistentSrcFile) {
-        return copyOrMoveFile(label, srcFilePath, destFilePath,
-            false, ignoreNonExistentSrcFile, FileType.SYMLINK.getValue(),
-            true, true);
+        return FileCopyMove.copySymlinkFile(label, srcFilePath, destFilePath, ignoreNonExistentSrcFile);
     }
 
-    /**
-     * Move a symlink file from {@code sourceFilePath} to {@code destFilePath}.
-     *
-     * This function is a wrapper for
-     * {@link #copyOrMoveFile(String, String, String, boolean, boolean, int, boolean, boolean)}.
-     *
-     * If destination file already exists, then it will be overwritten, but only if its a symlink
-     * file, otherwise an error will be returned.
-     *
-     * @param label The optional label for file to move. This can optionally be {@code null}.
-     * @param srcFilePath The {@code source path} for file to move.
-     * @param destFilePath The {@code destination path} for file to move.
-     * @param ignoreNonExistentSrcFile The {@code boolean} that decides if it should be considered an
-     *                              error if source file to moved doesn't exist.
-     * @return Returns the {@code error} if move was not successful, otherwise {@code null}.
-     */
     public static Error moveSymlinkFile(final String label, final String srcFilePath, final String destFilePath, final boolean ignoreNonExistentSrcFile) {
-        return copyOrMoveFile(label, srcFilePath, destFilePath,
-            true, ignoreNonExistentSrcFile, FileType.SYMLINK.getValue(),
-            true, true);
+        return FileCopyMove.moveSymlinkFile(label, srcFilePath, destFilePath, ignoreNonExistentSrcFile);
     }
 
-    /**
-     * Copy a file from {@code sourceFilePath} to {@code destFilePath}.
-     *
-     * This function is a wrapper for
-     * {@link #copyOrMoveFile(String, String, String, boolean, boolean, int, boolean, boolean)}.
-     *
-     * If destination file already exists, then it will be overwritten, but only if its the same file
-     * type as the source, otherwise an error will be returned.
-     *
-     * @param label The optional label for file to copy. This can optionally be {@code null}.
-     * @param srcFilePath The {@code source path} for file to copy.
-     * @param destFilePath The {@code destination path} for file to copy.
-     * @param ignoreNonExistentSrcFile The {@code boolean} that decides if it should be considered an
-     *                              error if source file to copied doesn't exist.
-     * @return Returns the {@code error} if copy was not successful, otherwise {@code null}.
-     */
     public static Error copyFile(final String label, final String srcFilePath, final String destFilePath, final boolean ignoreNonExistentSrcFile) {
-        return copyOrMoveFile(label, srcFilePath, destFilePath,
-            false, ignoreNonExistentSrcFile, FileTypes.FILE_TYPE_NORMAL_FLAGS,
-            true, true);
+        return FileCopyMove.copyFile(label, srcFilePath, destFilePath, ignoreNonExistentSrcFile);
     }
 
-    /**
-     * Move a file from {@code sourceFilePath} to {@code destFilePath}.
-     *
-     * This function is a wrapper for
-     * {@link #copyOrMoveFile(String, String, String, boolean, boolean, int, boolean, boolean)}.
-     *
-     * If destination file already exists, then it will be overwritten, but only if its the same file
-     * type as the source, otherwise an error will be returned.
-     *
-     * @param label The optional label for file to move. This can optionally be {@code null}.
-     * @param srcFilePath The {@code source path} for file to move.
-     * @param destFilePath The {@code destination path} for file to move.
-     * @param ignoreNonExistentSrcFile The {@code boolean} that decides if it should be considered an
-     *                              error if source file to moved doesn't exist.
-     * @return Returns the {@code error} if move was not successful, otherwise {@code null}.
-     */
     public static Error moveFile(final String label, final String srcFilePath, final String destFilePath, final boolean ignoreNonExistentSrcFile) {
-        return copyOrMoveFile(label, srcFilePath, destFilePath,
-            true, ignoreNonExistentSrcFile, FileTypes.FILE_TYPE_NORMAL_FLAGS,
-            true, true);
+        return FileCopyMove.moveFile(label, srcFilePath, destFilePath, ignoreNonExistentSrcFile);
     }
 
-    /**
-     * Copy or move a file from {@code sourceFilePath} to {@code destFilePath}.
-     *
-     * The {@code sourceFilePath} and {@code destFilePath} must be the canonical path to the source
-     * and destination since symlinks will not be followed.
-     *
-     * If the {@code sourceFilePath} or {@code destFilePath} is a canonical path to a directory,
-     * then any symlink files found under the directory will be deleted, but not their targets when
-     * deleting source after move and deleting destination before copy/move.
-     *
-     * @param label The optional label for file to copy or move. This can optionally be {@code null}.
-     * @param srcFilePath The {@code source path} for file to copy or move.
-     * @param destFilePath The {@code destination path} for file to copy or move.
-     * @param moveFile The {@code boolean} that decides if source file needs to be copied or moved.
-     *                 If set to {@code true}, then source file will be moved, otherwise it will be
-     *                 copied.
-     * @param ignoreNonExistentSrcFile The {@code boolean} that decides if it should be considered an
-     *                              error if source file to copied or moved doesn't exist.
-     * @param allowedFileTypeFlags The flags that are matched against the source file's {@link FileType}
-     *                             to see if it should be copied/moved or not. This is a safety measure
-     *                             to prevent accidental copy/move/delete of the wrong type of file,
-     *                             like a directory instead of a regular file. You can pass
-     *                             {@link FileTypes#FILE_TYPE_ANY_FLAGS} to allow copy/move of any file type.
-     * @param overwrite The {@code boolean} that decides if destination file should be overwritten if
-     *                  it already exists. If set to {@code true}, then destination file will be
-     *                  deleted before source is copied or moved.
-     * @param overwriteOnlyIfDestSameFileTypeAsSrc The {@code boolean} that decides if overwrite should
-     *                                         only be done if destination file is also the same file
-     *                                          type as the source file.
-     * @return Returns the {@code error} if copy or move was not successful, otherwise {@code null}.
-     */
     public static Error copyOrMoveFile(String label, final String srcFilePath, final String destFilePath,
                                        final boolean moveFile, final boolean ignoreNonExistentSrcFile, int allowedFileTypeFlags,
                                        final boolean overwrite, final boolean overwriteOnlyIfDestSameFileTypeAsSrc) {
-        label = (label == null || label.isEmpty() ? "" : label + " ");
-        if (srcFilePath == null || srcFilePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "source file path", "copyOrMoveFile");
-        if (destFilePath == null || destFilePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "destination file path", "copyOrMoveFile");
-
-        String mode = (moveFile ? "Moving" : "Copying");
-        String modePast = (moveFile ? "moved" : "copied");
-
-        Error error;
-
-        try {
-            Logger.logVerbose(LOG_TAG, mode + " " + label + "source file from \"" + srcFilePath + "\" to destination \"" + destFilePath + "\"");
-
-            File srcFile = new File(srcFilePath);
-            File destFile = new File(destFilePath);
-
-            FileType srcFileType = getFileType(srcFilePath, false);
-            FileType destFileType = getFileType(destFilePath, false);
-
-            String srcFileCanonicalPath = srcFile.getCanonicalPath();
-            String destFileCanonicalPath = destFile.getCanonicalPath();
-
-            // If source file does not exist
-            if (srcFileType == FileType.NO_EXIST) {
-                // If copy or move is to be ignored if source file is not found
-                if (ignoreNonExistentSrcFile)
-                    return null;
-                    // Else return with error
-                else {
-                    label += "source file";
-                    return FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError(label, srcFilePath).setLabel(label);
-                }
-            }
-
-            // If the file type of the source file does not exist in the allowedFileTypeFlags, then return with error
-            if ((allowedFileTypeFlags & srcFileType.getValue()) <= 0)
-                return FileUtilsErrno.ERRNO_FILE_NOT_AN_ALLOWED_FILE_TYPE.getError(label + "source file meant to be " + modePast, srcFilePath, FileTypes.convertFileTypeFlagsToNamesString(allowedFileTypeFlags));
-
-            // If source and destination file path are the same
-            if (srcFileCanonicalPath.equals(destFileCanonicalPath))
-                return FileUtilsErrno.ERRNO_COPYING_OR_MOVING_FILE_TO_SAME_PATH.getError(mode + " " + label + "source file", srcFilePath, destFilePath);
-
-            // If destination exists
-            if (destFileType != FileType.NO_EXIST) {
-                // If destination must not be overwritten
-                if (!overwrite) {
-                    return null;
-                }
-
-                // If overwriteOnlyIfDestSameFileTypeAsSrc is enabled but destination file does not match source file type
-                if (overwriteOnlyIfDestSameFileTypeAsSrc && destFileType != srcFileType)
-                    return FileUtilsErrno.ERRNO_CANNOT_OVERWRITE_A_DIFFERENT_FILE_TYPE.getError(label + "source file", mode.toLowerCase(), srcFilePath, destFilePath, destFileType.getName(), srcFileType.getName());
-
-                // Delete the destination file
-                error = deleteFile(label + "destination", destFilePath, true);
-                if (error != null)
-                    return error;
-            }
-
-
-            // Copy or move source file to dest
-            boolean copyFile = !moveFile;
-
-            // If moveFile is true
-            if (moveFile) {
-                // We first try to rename source file to destination file to save a copy operation in case both source and destination are on the same filesystem
-                Logger.logVerbose(LOG_TAG, "Attempting to rename source to destination.");
-
-                // https://cs.android.com/android/platform/superproject/+/android-11.0.0_r3:libcore/ojluni/src/main/java/java/io/UnixFileSystem.java;l=358
-                // https://cs.android.com/android/platform/superproject/+/android-11.0.0_r3:libcore/luni/src/main/java/android/system/Os.java;l=512
-                // Uses File.getPath() to get the path of source and destination and not the canonical path
-                if (!srcFile.renameTo(destFile)) {
-                    // If destination directory is a subdirectory of the source directory
-                    // Copying is still allowed by copyDirectory() by excluding destination directory files
-                    if (srcFileType == FileType.DIRECTORY && destFileCanonicalPath.startsWith(srcFileCanonicalPath + File.separator))
-                        return FileUtilsErrno.ERRNO_CANNOT_MOVE_DIRECTORY_TO_SUB_DIRECTORY_OF_ITSELF.getError(label + "source directory", srcFilePath, destFilePath);
-
-                    // If rename failed, then we copy
-                    Logger.logVerbose(LOG_TAG, "Renaming " + label + "source file to destination failed, attempting to copy.");
-                    copyFile = true;
-                }
-            }
-
-            // If moveFile is false or renameTo failed while moving
-            if (copyFile) {
-                Logger.logVerbose(LOG_TAG, "Attempting to copy source to destination.");
-
-                // Create the dest file parent directory
-                error = createParentDirectoryFile(label + "dest file parent", destFilePath);
-                if (error != null)
-                    return error;
-
-                if (srcFileType == FileType.DIRECTORY) {
-                    copyDirectory(srcFile, destFile, true);
-                } else if (srcFileType == FileType.SYMLINK) {
-                    // Recreate the link instead of copying the file it points to, which may live
-                    // outside the source tree. The target is used verbatim, so a relative or a
-                    // dangling link keeps its meaning.
-                    error = createSymlinkFile(label + "dest", Os.readlink(srcFilePath), destFilePath);
-                    if (error != null)
-                        return error;
-                } else {
-                    copyFile(srcFile, destFile, true);
-                }
-            }
-
-            // If source file had to be moved
-            if (moveFile) {
-                // Delete the source file since copying would have succeeded
-                error = deleteFile(label + "source", srcFilePath, true);
-                if (error != null)
-                    return error;
-            }
-
-            Logger.logVerbose(LOG_TAG, mode + " successful.");
-        }
-        catch (Exception e) {
-            return FileUtilsErrno.ERRNO_COPYING_OR_MOVING_FILE_FAILED_WITH_EXCEPTION.getError(e, mode + " " + label + "file", srcFilePath, destFilePath, e.getMessage());
-        }
-
-        return null;
+        return FileCopyMove.copyOrMoveFile(label, srcFilePath, destFilePath,
+            moveFile, ignoreNonExistentSrcFile, allowedFileTypeFlags,
+            overwrite, overwriteOnlyIfDestSameFileTypeAsSrc);
     }
 
-
+    /* Compatibility shims for the directory tree helpers */
 
     /**
-     * Delete regular file at path.
+     * The copy seam used by the tests.
      *
-     * This function is a wrapper for {@link #deleteFile(String, String, boolean, boolean, int)}.
-     *
-     * @param label The optional label for file to delete. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to delete.
-     * @param ignoreNonExistentFile The {@code boolean} that decides if it should be considered an
-     *                              error if file to deleted doesn't exist.
-     * @return Returns the {@code error} if deletion was not successful, otherwise {@code null}.
+     * @see FileCopyMove.SymlinkOperations
      */
-    public static Error deleteRegularFile(String label, final String filePath, final boolean ignoreNonExistentFile) {
-        return deleteFile(label, filePath, ignoreNonExistentFile, false, FileType.REGULAR.getValue());
+    interface SymlinkOperations extends FileCopyMove.SymlinkOperations {}
+
+    static void copyDirectory(@NonNull File source, @NonNull File destination, boolean preserveFileDate) throws IOException {
+        FileCopyMove.copyDirectory(source, destination, preserveFileDate);
     }
 
-    /**
-     * Delete directory file at path.
-     *
-     * This function is a wrapper for {@link #deleteFile(String, String, boolean, boolean, int)}.
-     *
-     * @param label The optional label for file to delete. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to delete.
-     * @param ignoreNonExistentFile The {@code boolean} that decides if it should be considered an
-     *                              error if file to deleted doesn't exist.
-     * @return Returns the {@code error} if deletion was not successful, otherwise {@code null}.
-     */
-    public static Error deleteDirectoryFile(String label, final String filePath, final boolean ignoreNonExistentFile) {
-        return deleteFile(label, filePath, ignoreNonExistentFile, false, FileType.DIRECTORY.getValue());
+    static void copyDirectory(@NonNull File source, @NonNull File destination, boolean preserveFileDate,
+                              @NonNull SymlinkOperations symlinkOperations) throws IOException {
+        FileCopyMove.copyDirectory(source, destination, preserveFileDate, symlinkOperations);
     }
 
-    /**
-     * Delete symlink file at path.
-     *
-     * This function is a wrapper for {@link #deleteFile(String, String, boolean, boolean, int)}.
-     *
-     * @param label The optional label for file to delete. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to delete.
-     * @param ignoreNonExistentFile The {@code boolean} that decides if it should be considered an
-     *                              error if file to deleted doesn't exist.
-     * @return Returns the {@code error} if deletion was not successful, otherwise {@code null}.
-     */
-    public static Error deleteSymlinkFile(String label, final String filePath, final boolean ignoreNonExistentFile) {
-        return deleteFile(label, filePath, ignoreNonExistentFile, false, FileType.SYMLINK.getValue());
-    }
-
-    /**
-     * Delete socket file at path.
-     *
-     * This function is a wrapper for {@link #deleteFile(String, String, boolean, boolean, int)}.
-     *
-     * @param label The optional label for file to delete. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to delete.
-     * @param ignoreNonExistentFile The {@code boolean} that decides if it should be considered an
-     *                              error if file to deleted doesn't exist.
-     * @return Returns the {@code error} if deletion was not successful, otherwise {@code null}.
-     */
-    public static Error deleteSocketFile(String label, final String filePath, final boolean ignoreNonExistentFile) {
-        return deleteFile(label, filePath, ignoreNonExistentFile, false, FileType.SOCKET.getValue());
-    }
-
-    /**
-     * Delete regular, directory or symlink file at path.
-     *
-     * This function is a wrapper for {@link #deleteFile(String, String, boolean, boolean, int)}.
-     *
-     * @param label The optional label for file to delete. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to delete.
-     * @param ignoreNonExistentFile The {@code boolean} that decides if it should be considered an
-     *                              error if file to deleted doesn't exist.
-     * @return Returns the {@code error} if deletion was not successful, otherwise {@code null}.
-     */
-    public static Error deleteFile(String label, final String filePath, final boolean ignoreNonExistentFile) {
-        return deleteFile(label, filePath, ignoreNonExistentFile, false, FileTypes.FILE_TYPE_NORMAL_FLAGS);
-    }
-
-    /**
-     * Delete file at path.
-     *
-     * The {@code filePath} must be the canonical path to the file to be deleted since symlinks will
-     * not be followed.
-     * If the {@code filePath} is a canonical path to a directory, then any symlink files found under
-     * the directory will be deleted, but not their targets.
-     *
-     * @param label The optional label for file to delete. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to delete.
-     * @param ignoreNonExistentFile The {@code boolean} that decides if it should be considered an
-     *                              error if file to deleted doesn't exist.
-     * @param ignoreWrongFileType The {@code boolean} that decides if it should be considered an
-     *                              error if file type is not one from {@code allowedFileTypeFlags}.
-     * @param allowedFileTypeFlags The flags that are matched against the file's {@link FileType} to
-     *                             see if it should be deleted or not. This is a safety measure to
-     *                             prevent accidental deletion of the wrong type of file, like a
-     *                             directory instead of a regular file. You can pass
-     *                             {@link FileTypes#FILE_TYPE_ANY_FLAGS} to allow deletion of any file type.
-     * @return Returns the {@code error} if deletion was not successful, otherwise {@code null}.
-     */
-    public static Error deleteFile(String label, final String filePath, final boolean ignoreNonExistentFile, final boolean ignoreWrongFileType, int allowedFileTypeFlags) {
-        label = (label == null || label.isEmpty() ? "" : label + " ");
-        if (filePath == null || filePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "deleteFile");
-
-        try {
-            File file = new File(filePath);
-            FileType fileType = getFileType(filePath, false);
-
-            Logger.logVerbose(LOG_TAG, "Processing delete of " + label + "file at path \"" + filePath + "\" of type \"" + fileType.getName() + "\"");
-
-            // If file does not exist
-            if (fileType == FileType.NO_EXIST) {
-                // If delete is to be ignored if file does not exist
-                if (ignoreNonExistentFile)
-                    return null;
-                    // Else return with error
-                else {
-                    label += "file meant to be deleted";
-                    return FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError(label, filePath).setLabel(label);
-                }
-            }
-
-            // If the file type of the file does not exist in the allowedFileTypeFlags
-            if ((allowedFileTypeFlags & fileType.getValue()) <= 0) {
-                // If wrong file type is to be ignored
-                if (ignoreWrongFileType) {
-                    Logger.logVerbose(LOG_TAG, "Ignoring deletion of " + label + "file at path \"" + filePath + "\" of type \"" + fileType.getName() + "\" not matching allowed file types: " + FileTypes.convertFileTypeFlagsToNamesString(allowedFileTypeFlags));
-                    return null;
-                }
-
-                // Else return with error
-                return FileUtilsErrno.ERRNO_FILE_NOT_AN_ALLOWED_FILE_TYPE.getError(label + "file meant to be deleted", filePath, fileType.getName(), FileTypes.convertFileTypeFlagsToNamesString(allowedFileTypeFlags));
-            }
-
-            Logger.logVerbose(LOG_TAG, "Deleting " + label + "file at path \"" + filePath + "\"");
-
-            if (fileType == FileType.DIRECTORY) {
-                // deleteDirectory() instead of forceDelete() gets the files list first instead of walking directory tree, so seems safer
-                deleteDirectory(file);
-            } else {
-                forceDelete(file);
-            }
-
-            // If file still exists after deleting it
-            fileType = getFileType(filePath, false);
-            if (fileType != FileType.NO_EXIST)
-                return FileUtilsErrno.ERRNO_FILE_STILL_EXISTS_AFTER_DELETING.getError(label + "file meant to be deleted", filePath);
-        }
-        catch (Exception e) {
-            return FileUtilsErrno.ERRNO_DELETING_FILE_FAILED_WITH_EXCEPTION.getError(e, label + "file", filePath, e.getMessage());
-        }
-
-        return null;
-    }
-
-
-
-    /**
-     * Clear contents of directory at path without deleting the directory. If directory does not exist
-     * it will be created automatically.
-     *
-     * This function is a wrapper for
-     * {@link #clearDirectory(String, String)}.
-     *
-     * @param filePath The {@code path} for directory to clear.
-     * @return Returns the {@code error} if clearing was not successful, otherwise {@code null}.
-     */
-    public static Error clearDirectory(String filePath) {
-        return clearDirectory(null, filePath);
-    }
-
-    /**
-     * Clear contents of directory at path without deleting the directory. If directory does not exist
-     * it will be created automatically.
-     *
-     * The {@code filePath} must be the canonical path to a directory since symlinks will not be followed.
-     * Any symlink files found under the directory will be deleted, but not their targets.
-     *
-     * @param label The optional label for directory to clear. This can optionally be {@code null}.
-     * @param filePath The {@code path} for directory to clear.
-     * @return Returns the {@code error} if clearing was not successful, otherwise {@code null}.
-     */
-    public static Error clearDirectory(String label, final String filePath) {
-        label = (label == null || label.isEmpty() ? "" : label + " ");
-        if (filePath == null || filePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "clearDirectory");
-
-        Error error;
-
-        try {
-            Logger.logVerbose(LOG_TAG, "Clearing " + label + "directory at path \"" + filePath + "\"");
-
-            File file = new File(filePath);
-            FileType fileType = getFileType(filePath, false);
-
-            // If file exists but not a directory file
-            if (fileType != FileType.NO_EXIST && fileType != FileType.DIRECTORY) {
-                return FileUtilsErrno.ERRNO_NON_DIRECTORY_FILE_FOUND.getError(label + "directory", filePath).setLabel(label + "directory");
-            }
-
-            // If directory exists, clear its contents
-            if (fileType == FileType.DIRECTORY) {
-                cleanDirectory(new File(filePath));
-            }
-            // Else create it
-            else {
-                error = createDirectoryFile(label, filePath);
-                if (error != null)
-                    return error;
-            }
-        } catch (Exception e) {
-            return FileUtilsErrno.ERRNO_CLEARING_DIRECTORY_FAILED_WITH_EXCEPTION.getError(e, label + "directory", filePath, e.getMessage());
-        }
-
-        return null;
-    }
-
-    /**
-     * Delete files under a directory older than x days.
-     *
-     * The {@code filePath} must be the canonical path to a directory since symlinks will not be followed.
-     * Any symlink files found under the directory will be deleted, but not their targets.
-     *
-     * @param label The optional label for directory to clear. This can optionally be {@code null}.
-     * @param filePath The {@code path} for directory to clear.
-     * @param dirFilter  The optional filter to apply when finding subdirectories.
-     *                   If this parameter is {@code null}, subdirectories will not be included in the
-     *                   search. Use a filter that accepts every directory to match all directories.
-     * @param days The x amount of days before which files should be deleted. This must be `>=0`.
-     * @param ignoreNonExistentFile The {@code boolean} that decides if it should be considered an
-     *                              error if file to deleted doesn't exist.
-     * @param allowedFileTypeFlags The flags that are matched against the file's {@link FileType} to
-     *                             see if it should be deleted or not. This is a safety measure to
-     *                             prevent accidental deletion of the wrong type of file, like a
-     *                             directory instead of a regular file. You can pass
-     *                             {@link FileTypes#FILE_TYPE_ANY_FLAGS} to allow deletion of any file type.
-     * @return Returns the {@code error} if deleting was not successful, otherwise {@code null}.
-     */
-    public static Error deleteFilesOlderThanXDays(String label, final String filePath, final FileFilter dirFilter, int days, final boolean ignoreNonExistentFile, int allowedFileTypeFlags) {
-        label = (label == null || label.isEmpty() ? "" : label + " ");
-        if (filePath == null || filePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "deleteFilesOlderThanXDays");
-        if (days < 0) return FunctionErrno.ERRNO_INVALID_PARAMETER.getError(label + "days", "deleteFilesOlderThanXDays", " It must be >= 0.");
-
-        Error error;
-
-        try {
-            Logger.logVerbose(LOG_TAG, "Deleting files under " + label + "directory at path \"" + filePath + "\" older than " + days + " days");
-
-            File file = new File(filePath);
-            FileType fileType = getFileType(filePath, false);
-
-            // If file exists but not a directory file
-            if (fileType != FileType.NO_EXIST && fileType != FileType.DIRECTORY) {
-                return FileUtilsErrno.ERRNO_NON_DIRECTORY_FILE_FOUND.getError(label + "directory", filePath).setLabel(label + "directory");
-            }
-
-            // If file does not exist
-            if (fileType == FileType.NO_EXIST) {
-                // If delete is to be ignored if file does not exist
-                if (ignoreNonExistentFile)
-                    return null;
-                    // Else return with error
-                else {
-                    label += "directory under which files had to be deleted";
-                    return FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError(label, filePath).setLabel(label);
-                }
-            }
-
-            // TODO: Use FileAttributes with support for atime (default), mtime, ctime. Add regex for ignoring file and dir absolute paths.
-            // FIXME: iterateFiles() does not return subdirectories even with TrueFileFilter for file and dir.
-            // FIXME: Empty directories remain
-
-            // If directory exists, delete its contents
-            Calendar calendar = Calendar.getInstance();
-            calendar.add(Calendar.DATE, -(days));
-            // The last-modified time of a symlink follows its destination; the age filter therefore
-            // compares the timestamp of the file the entry resolves to, not the symlink itself.
-            List<File> filesToDelete = new ArrayList<>();
-            collectFilesOlderThan(file, calendar.getTimeInMillis(), dirFilter, filesToDelete);
-            for (File subFile : filesToDelete) {
-                error = deleteFile(label + " directory sub", subFile.getAbsolutePath(), true, true, allowedFileTypeFlags);
-                if (error != null)
-                    return error;
-            }
-        } catch (Exception e) {
-            return FileUtilsErrno.ERRNO_DELETING_FILES_OLDER_THAN_X_DAYS_FAILED_WITH_EXCEPTION.getError(e, label + "directory", filePath, days, e.getMessage());
-        }
-
-        return null;
-
-    }
-
-
-
-
-
-    /**
-     * Read a text {@link String} from file at path with a specific {@link Charset} into {@code dataString}.
-     *
-     * @param label The optional label for file to read. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to read.
-     * @param charset The {@link Charset} of the file. If this is {@code null},
-     *                then default {@link Charset} will be used.
-     * @param dataStringBuilder The {@code StringBuilder} to read data into.
-     * @param ignoreNonExistentFile The {@code boolean} that decides if it should be considered an
-     *                              error if file to read doesn't exist.
-     * @return Returns the {@code error} if reading was not successful, otherwise {@code null}.
-     */
-    public static Error readTextFromFile(String label, final String filePath, Charset charset, @NonNull final StringBuilder dataStringBuilder, final boolean ignoreNonExistentFile) {
-        label = (label == null || label.isEmpty() ? "" : label + " ");
-        if (filePath == null || filePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "readStringFromFile");
-
-        Logger.logVerbose(LOG_TAG, "Reading text from " + label + "file at path \"" + filePath + "\"");
-
-        Error error;
-
-        FileType fileType = getFileType(filePath, false);
-
-        // If file exists but not a regular file
-        if (fileType != FileType.NO_EXIST && fileType != FileType.REGULAR) {
-            return FileUtilsErrno.ERRNO_NON_REGULAR_FILE_FOUND.getError(label + "file", filePath).setLabel(label + "file");
-        }
-
-        // If file does not exist
-        if (fileType == FileType.NO_EXIST) {
-            // If reading is to be ignored if file does not exist
-            if (ignoreNonExistentFile)
-                return null;
-                // Else return with error
-            else {
-                label += "file meant to be read";
-                return FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError(label, filePath).setLabel(label);
-            }
-        }
-
-        if (charset == null) charset = Charset.defaultCharset();
-
-        // Check if charset is supported
-        error = isCharsetSupported(charset);
-        if (error != null)
-            return error;
-
-        FileInputStream fileInputStream = null;
-        BufferedReader bufferedReader = null;
-        try {
-            // Read text from file
-            fileInputStream = new FileInputStream(filePath);
-            bufferedReader = new BufferedReader(new InputStreamReader(fileInputStream, charset));
-
-            String receiveString;
-
-            boolean firstLine = true;
-            while ((receiveString = bufferedReader.readLine()) != null ) {
-                if (!firstLine) dataStringBuilder.append("\n"); else firstLine = false;
-                dataStringBuilder.append(receiveString);
-            }
-
-            Logger.logVerbose(LOG_TAG, Logger.getMultiLineLogStringEntry("String", DataUtils.getTruncatedCommandOutput(dataStringBuilder.toString(), Logger.LOGGER_ENTRY_MAX_SAFE_PAYLOAD, true, false, true), "-"));
-        } catch (Exception e) {
-            return FileUtilsErrno.ERRNO_READING_TEXT_FROM_FILE_FAILED_WITH_EXCEPTION.getError(e, label + "file", filePath, e.getMessage());
-        } finally {
-            closeCloseable(fileInputStream);
-            closeCloseable(bufferedReader);
-        }
-
-        return null;
+    static void collectFilesOlderThan(@NonNull File directory, long cutoffTime,
+                                      @Nullable FileFilter dirFilter, @NonNull List<File> filesToDelete) {
+        FileDelete.collectFilesOlderThan(directory, cutoffTime, dirFilter, filesToDelete);
     }
 
     public static class ReadSerializableObjectResult {
@@ -1501,402 +951,6 @@ public class FileUtils {
             this.serializableObject = serializableObject;
         }
     }
-
-    /**
-     * Read a {@link Serializable} object from file at path.
-     *
-     * @param label The optional label for file to read. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to read.
-     * @param readObjectType The {@link Class} of the object.
-     * @param ignoreNonExistentFile The {@code boolean} that decides if it should be considered an
-     *                              error if file to read doesn't exist.
-     * @return Returns the {@code error} if reading was not successful, otherwise {@code null}.
-     */
-    @NonNull
-    public static <T extends Serializable> ReadSerializableObjectResult readSerializableObjectFromFile(String label, final String filePath, Class<T> readObjectType, final boolean ignoreNonExistentFile) {
-        label = (label == null || label.isEmpty() ? "" : label + " ");
-        if (filePath == null || filePath.isEmpty()) return new ReadSerializableObjectResult(FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "readSerializableObjectFromFile"), null);
-
-        Logger.logVerbose(LOG_TAG, "Reading serializable object from " + label + "file at path \"" + filePath + "\"");
-
-        T serializableObject;
-
-        FileType fileType = getFileType(filePath, false);
-
-        // If file exists but not a regular file
-        if (fileType != FileType.NO_EXIST && fileType != FileType.REGULAR) {
-            return new ReadSerializableObjectResult(FileUtilsErrno.ERRNO_NON_REGULAR_FILE_FOUND.getError(label + "file", filePath).setLabel(label + "file"), null);
-        }
-
-        // If file does not exist
-        if (fileType == FileType.NO_EXIST) {
-            // If reading is to be ignored if file does not exist
-            if (ignoreNonExistentFile)
-                return new ReadSerializableObjectResult(null, null);
-                // Else return with error
-            else {
-                label += "file meant to be read";
-                return new ReadSerializableObjectResult(FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError(label, filePath).setLabel(label), null);
-            }
-        }
-
-        FileInputStream fileInputStream = null;
-        ObjectInputStream objectInputStream = null;
-        try {
-            // Read serializable object from file
-            fileInputStream = new FileInputStream(filePath);
-            objectInputStream = new ObjectInputStream(fileInputStream);
-            //serializableObject = (T) objectInputStream.readObject();
-            serializableObject = readObjectType.cast(objectInputStream.readObject());
-
-            //Logger.logVerbose(LOG_TAG, Logger.getMultiLineLogStringEntry("String", DataUtils.getTruncatedCommandOutput(dataStringBuilder.toString(), Logger.LOGGER_ENTRY_MAX_SAFE_PAYLOAD, true, false, true), "-"));
-        } catch (Exception e) {
-            return new ReadSerializableObjectResult(FileUtilsErrno.ERRNO_READING_SERIALIZABLE_OBJECT_TO_FILE_FAILED_WITH_EXCEPTION.getError(e, label + "file", filePath, e.getMessage()), null);
-        } finally {
-            closeCloseable(fileInputStream);
-            closeCloseable(objectInputStream);
-        }
-
-        return new ReadSerializableObjectResult(null, serializableObject);
-    }
-
-    /**
-     * Write text {@code dataString} with a specific {@link Charset} to file at path.
-     *
-     * @param label The optional label for file to write. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to write.
-     * @param charset The {@link Charset} of the {@code dataString}. If this is {@code null},
-     *                then default {@link Charset} will be used.
-     * @param dataString The data to write to file.
-     * @param append The {@code boolean} that decides if file should be appended to or not.
-     * @return Returns the {@code error} if writing was not successful, otherwise {@code null}.
-     */
-    public static Error writeTextToFile(String label, final String filePath, Charset charset, final String dataString, final boolean append) {
-        label = (label == null || label.isEmpty() ? "" : label + " ");
-        if (filePath == null || filePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "writeStringToFile");
-
-        // Only the size of the payload is logged, never the payload itself: this helper writes
-        // files that hold secrets, like "~/.ssh/authorized_keys" and properties files.
-        Logger.logVerbose(LOG_TAG, "Writing text to " + label + "file at path \"" + filePath + "\""
-            + " with length " + (dataString != null ? dataString.length() : 0));
-
-        Error error;
-
-        error = preWriteToFile(label, filePath);
-        if (error != null)
-            return error;
-
-        if (charset == null) charset = Charset.defaultCharset();
-
-        // Check if charset is supported
-        error = isCharsetSupported(charset);
-        if (error != null)
-            return error;
-
-        FileOutputStream fileOutputStream = null;
-        BufferedWriter bufferedWriter = null;
-        try {
-            // Write text to file
-            fileOutputStream = new FileOutputStream(filePath, append);
-            bufferedWriter = new BufferedWriter(new OutputStreamWriter(fileOutputStream, charset));
-
-            bufferedWriter.write(dataString);
-            bufferedWriter.flush();
-        } catch (Exception e) {
-            return FileUtilsErrno.ERRNO_WRITING_TEXT_TO_FILE_FAILED_WITH_EXCEPTION.getError(e, label + "file", filePath, e.getMessage());
-        } finally {
-            closeCloseable(fileOutputStream);
-            closeCloseable(bufferedWriter);
-        }
-
-        return null;
-    }
-
-    /**
-     * Write the {@link Serializable} {@code serializableObject} to file at path.
-     *
-     * @param label The optional label for file to write. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to write.
-     * @param serializableObject The object to write to file.
-     * @return Returns the {@code error} if writing was not successful, otherwise {@code null}.
-     */
-    public static <T extends Serializable> Error writeSerializableObjectToFile(String label, final String filePath, final T serializableObject) {
-        label = (label == null || label.isEmpty() ? "" : label + " ");
-        if (filePath == null || filePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "writeSerializableObjectToFile");
-
-        Logger.logVerbose(LOG_TAG, "Writing serializable object to " + label + "file at path \"" + filePath + "\"");
-
-        Error error;
-
-        error = preWriteToFile(label, filePath);
-        if (error != null)
-            return error;
-
-        FileOutputStream fileOutputStream = null;
-        ObjectOutputStream objectOutputStream = null;
-        try {
-            // Write serializable object to file
-            fileOutputStream = new FileOutputStream(filePath);
-            objectOutputStream = new ObjectOutputStream(fileOutputStream);
-
-            objectOutputStream.writeObject(serializableObject);
-            objectOutputStream.flush();
-        } catch (Exception e) {
-            return FileUtilsErrno.ERRNO_WRITING_SERIALIZABLE_OBJECT_TO_FILE_FAILED_WITH_EXCEPTION.getError(e, label + "file", filePath, e.getMessage());
-        } finally {
-            closeCloseable(fileOutputStream);
-            closeCloseable(objectOutputStream);
-        }
-
-        return null;
-    }
-
-    private static Error preWriteToFile(String label, String filePath) {
-        Error error;
-
-        FileType fileType = getFileType(filePath, false);
-
-        // If file exists but not a regular file
-        if (fileType != FileType.NO_EXIST && fileType != FileType.REGULAR) {
-            return FileUtilsErrno.ERRNO_NON_REGULAR_FILE_FOUND.getError(label + "file", filePath).setLabel(label + "file");
-        }
-
-        // Create the file parent directory
-        error = createParentDirectoryFile(label + "file parent", filePath);
-        if (error != null)
-            return error;
-
-        return null;
-    }
-
-
-
-    /**
-     * Check if a specific {@link Charset} is supported.
-     *
-     * @param charset The {@link Charset} to check.
-     * @return Returns the {@code error} if charset is not supported or failed to check it, otherwise {@code null}.
-     */
-    public static Error isCharsetSupported(final Charset charset) {
-        if (charset == null) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError("charset", "isCharsetSupported");
-
-        try {
-            if (!Charset.isSupported(charset.name())) {
-                return FileUtilsErrno.ERRNO_UNSUPPORTED_CHARSET.getError(charset.name());
-            }
-        } catch (Exception e) {
-            return FileUtilsErrno.ERRNO_CHECKING_IF_CHARSET_SUPPORTED_FAILED.getError(e, charset.name(), e.getMessage());
-        }
-
-        return null;
-    }
-
-
-
-    /**
-     * Close a {@link Closeable} object if not {@code null} and ignore any exceptions raised.
-     *
-     * @param closeable The {@link Closeable} object to close.
-     */
-    public static void closeCloseable(final Closeable closeable) {
-        if (closeable != null) {
-            try {
-                closeable.close();
-            }
-            catch (IOException e) {
-                // ignore
-            }
-        }
-    }
-
-
-
-    /**
-     * Set permissions for file at path. Existing permission outside the {@code permissionsToSet}
-     * will be removed.
-     *
-     * @param filePath The {@code path} for file to set permissions to.
-     * @param permissionsToSet The 3 character string that contains the "r", "w", "x" or "-" in-order.
-     */
-    public static void setFilePermissions(final String filePath, final String permissionsToSet) {
-        setFilePermissions(null, filePath, permissionsToSet);
-    }
-
-    /**
-     * Set permissions for file at path. Existing permission outside the {@code permissionsToSet}
-     * will be removed.
-     *
-     * @param label The optional label for the file. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to set permissions to.
-     * @param permissionsToSet The 3 character string that contains the "r", "w", "x" or "-" in-order.
-     */
-    public static void setFilePermissions(String label, final String filePath, final String permissionsToSet) {
-        label = (label == null || label.isEmpty() ? "" : label + " ");
-        if (filePath == null || filePath.isEmpty()) return;
-
-        if (!isValidPermissionString(permissionsToSet)) {
-            Logger.logError(LOG_TAG, "Invalid permissionsToSet passed to setFilePermissions: \"" + permissionsToSet + "\"");
-            return;
-        }
-
-        File file = new File(filePath);
-
-        if (permissionsToSet.contains("r")) {
-            if (!file.canRead()) {
-                Logger.logVerbose(LOG_TAG, "Setting read permissions for " + label + "file at path \"" + filePath + "\"");
-                file.setReadable(true);
-            }
-        } else {
-            if (file.canRead()) {
-                Logger.logVerbose(LOG_TAG, "Removing read permissions for " + label + "file at path \"" + filePath + "\"");
-                file.setReadable(false);
-            }
-        }
-
-
-        if (permissionsToSet.contains("w")) {
-            if (!file.canWrite()) {
-                Logger.logVerbose(LOG_TAG, "Setting write permissions for " + label + "file at path \"" + filePath + "\"");
-                file.setWritable(true);
-            }
-        } else {
-            if (file.canWrite()) {
-                Logger.logVerbose(LOG_TAG, "Removing write permissions for " + label + "file at path \"" + filePath + "\"");
-                file.setWritable(false);
-            }
-        }
-
-
-        if (permissionsToSet.contains("x")) {
-            if (!file.canExecute()) {
-                Logger.logVerbose(LOG_TAG, "Setting execute permissions for " + label + "file at path \"" + filePath + "\"");
-                file.setExecutable(true);
-            }
-        } else {
-            if (file.canExecute()) {
-                Logger.logVerbose(LOG_TAG, "Removing execute permissions for " + label + "file at path \"" + filePath + "\"");
-                file.setExecutable(false);
-            }
-        }
-    }
-
-
-
-    /**
-     * Set missing permissions for file at path. Existing permission outside the {@code permissionsToSet}
-     * will not be removed.
-     *
-     * @param filePath The {@code path} for file to set permissions to.
-     * @param permissionsToSet The 3 character string that contains the "r", "w", "x" or "-" in-order.
-     */
-    public static void setMissingFilePermissions(final String filePath, final String permissionsToSet) {
-        setMissingFilePermissions(null, filePath, permissionsToSet);
-    }
-
-    /**
-     * Set missing permissions for file at path. Existing permission outside the {@code permissionsToSet}
-     * will not be removed.
-     *
-     * @param label The optional label for the file. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to set permissions to.
-     * @param permissionsToSet The 3 character string that contains the "r", "w", "x" or "-" in-order.
-     */
-    public static void setMissingFilePermissions(String label, final String filePath, final String permissionsToSet) {
-        label = (label == null || label.isEmpty() ? "" : label + " ");
-        if (filePath == null || filePath.isEmpty()) return;
-
-        if (!isValidPermissionString(permissionsToSet)) {
-            Logger.logError(LOG_TAG, "Invalid permissionsToSet passed to setMissingFilePermissions: \"" + permissionsToSet + "\"");
-            return;
-        }
-
-        File file = new File(filePath);
-
-        if (permissionsToSet.contains("r") && !file.canRead()) {
-            Logger.logVerbose(LOG_TAG, "Setting missing read permissions for " + label + "file at path \"" + filePath + "\"");
-            file.setReadable(true);
-        }
-
-        if (permissionsToSet.contains("w") && !file.canWrite()) {
-            Logger.logVerbose(LOG_TAG, "Setting missing write permissions for " + label + "file at path \"" + filePath + "\"");
-            file.setWritable(true);
-        }
-
-        if (permissionsToSet.contains("x") && !file.canExecute()) {
-            Logger.logVerbose(LOG_TAG, "Setting missing execute permissions for " + label + "file at path \"" + filePath + "\"");
-            file.setExecutable(true);
-        }
-    }
-
-
-
-    /**
-     * Checking missing permissions for file at path.
-     *
-     * @param filePath The {@code path} for file to check permissions for.
-     * @param permissionsToCheck The 3 character string that contains the "r", "w", "x" or "-" in-order.
-     * @param ignoreIfNotExecutable The {@code boolean} that decides if missing executable permission
-     *                              error is to be ignored.
-     * @return Returns the {@code error} if validating permissions failed, otherwise {@code null}.
-     */
-    public static Error checkMissingFilePermissions(final String filePath, final String permissionsToCheck, final boolean ignoreIfNotExecutable) {
-        return checkMissingFilePermissions(null, filePath, permissionsToCheck, ignoreIfNotExecutable);
-    }
-
-    /**
-     * Checking missing permissions for file at path.
-     *
-     * @param label The optional label for the file. This can optionally be {@code null}.
-     * @param filePath The {@code path} for file to check permissions for.
-     * @param permissionsToCheck The 3 character string that contains the "r", "w", "x" or "-" in-order.
-     * @param ignoreIfNotExecutable The {@code boolean} that decides if missing executable permission
-     *                              error is to be ignored.
-     * @return Returns the {@code error} if validating permissions failed, otherwise {@code null}.
-     */
-    public static Error checkMissingFilePermissions(String label, final String filePath, final String permissionsToCheck, final boolean ignoreIfNotExecutable) {
-        label = (label == null || label.isEmpty() ? "" : label + " ");
-        if (filePath == null || filePath.isEmpty()) return FunctionErrno.ERRNO_NULL_OR_EMPTY_PARAMETER.getError(label + "file path", "checkMissingFilePermissions");
-
-        if (!isValidPermissionString(permissionsToCheck)) {
-            Logger.logError(LOG_TAG, "Invalid permissionsToCheck passed to checkMissingFilePermissions: \"" + permissionsToCheck + "\"");
-            return FileUtilsErrno.ERRNO_INVALID_FILE_PERMISSIONS_STRING_TO_CHECK.getError();
-        }
-
-        File file = new File(filePath);
-
-        // If file is not readable
-        if (permissionsToCheck.contains("r") && !file.canRead()) {
-            return FileUtilsErrno.ERRNO_FILE_NOT_READABLE.getError(label + "file", filePath).setLabel(label + "file");
-        }
-
-        // If file is not writable
-        if (permissionsToCheck.contains("w") && !file.canWrite()) {
-            return FileUtilsErrno.ERRNO_FILE_NOT_WRITABLE.getError(label + "file", filePath).setLabel(label + "file");
-        }
-        // If file is not executable
-        // This canExecute() will give "avc: granted { execute }" warnings for target sdk 29
-        else if (permissionsToCheck.contains("x") && !file.canExecute() && !ignoreIfNotExecutable) {
-            return FileUtilsErrno.ERRNO_FILE_NOT_EXECUTABLE.getError(label + "file", filePath).setLabel(label + "file");
-        }
-
-        return null;
-    }
-
-
-
-    /**
-     * Checks whether string exactly matches the 3 character permission string that
-     * contains the "r", "w", "x" or "-" in-order.
-     *
-     * @param string The {@link String} to check.
-     * @return Returns {@code true} if string exactly matches a permission string, otherwise {@code false}.
-     */
-    public static boolean isValidPermissionString(final String string) {
-        if (string == null || string.isEmpty()) return false;
-        return Pattern.compile("^([r-])[w-][x-]$", 0).matcher(string).matches();
-    }
-
-
 
     /**
      * Get a {@link Error} that contains a shorter version of {@link Errno} message.
@@ -1948,291 +1002,4 @@ public class FileUtils {
     public static String getFileBasenameWithoutExtension(String filePath) {
         return FilePaths.getFileBasenameWithoutExtension(filePath);
     }
-
-    /**
-     * The platform calls the directory copy needs to classify and recreate symlinks.
-     *
-     * The production instance is {@link #SYSTEM_SYMLINK_OPERATIONS}, which uses {@link Os}. The copy
-     * logic takes the operations as a parameter so it can be exercised by JVM tests, where
-     * {@code android.system.Os} is only a stub. The interface is package-private on purpose: it is
-     * a seam for the tests, not part of the library API.
-     */
-    interface SymlinkOperations {
-
-        /**
-         * Get the type of the file at {@code path} without following it if it is a symlink.
-         *
-         * @param path The {@code path} to classify.
-         * @return Returns the {@link FileType} of the file at {@code path} itself.
-         */
-        @NonNull
-        FileType getFileType(@NonNull String path);
-
-        /**
-         * Read the target of the symlink at {@code path} without resolving it.
-         *
-         * @param path The {@code path} of the symlink.
-         * @return Returns the target of the symlink, which may be relative or dangling.
-         * @throws IOException If the target could not be read.
-         */
-        @Nullable
-        String readlink(@NonNull String path) throws IOException;
-
-        /**
-         * Create a symlink at {@code linkPath} that points to {@code target}.
-         *
-         * @param target The {@code path} the symlink will point to, stored verbatim.
-         * @param linkPath The {@code path} at which the symlink will be created.
-         * @throws IOException If the symlink could not be created.
-         */
-        void createSymlink(@NonNull String target, @NonNull String linkPath) throws IOException;
-
-    }
-
-    /** The {@link SymlinkOperations} backed by {@link Os}, used in production. */
-    private static final SymlinkOperations SYSTEM_SYMLINK_OPERATIONS = new SymlinkOperations() {
-        @NonNull
-        @Override
-        public FileType getFileType(@NonNull String path) {
-            return FileUtils.getFileType(path, false);
-        }
-
-        @Nullable
-        @Override
-        public String readlink(@NonNull String path) throws IOException {
-            try {
-                return Os.readlink(path);
-            } catch (ErrnoException e) {
-                throw new IOException("Failed to read the symbolic link at path \"" + path + "\": " + e.getMessage(), e);
-            }
-        }
-
-        @Override
-        public void createSymlink(@NonNull String target, @NonNull String linkPath) throws IOException {
-            try {
-                Os.symlink(target, linkPath);
-            } catch (ErrnoException e) {
-                throw new IOException("Failed to create the symbolic link at path \"" + linkPath + "\" to \"" + target + "\": " + e.getMessage(), e);
-            }
-        }
-    };
-
-    /**
-     * Copy a directory tree to a new location, merging into an existing destination directory.
-     *
-     * This replaces commons-io {@code FileUtils.copyDirectory}, whose current releases reference
-     * {@code java.nio.file} classes that are unavailable below Android 8. The Android flavor of the
-     * app runs on API 23+, so the copy is implemented with {@link java.io} only.
-     *
-     * Symlinks are recreated and never followed, so a link back to an ancestor cannot recurse
-     * forever and a link to a file outside the tree is not dereferenced into a real copy.
-     *
-     * @param source The directory to copy.
-     * @param destination The directory to copy to. If it is inside {@code source}, it is skipped so
-     *                    the copy cannot recurse into itself.
-     * @param preserveFileDate Whether the source timestamps should be copied to the destination.
-     * @throws IOException If a directory or file could not be read, created or written.
-     */
-    static void copyDirectory(@NonNull File source, @NonNull File destination, boolean preserveFileDate) throws IOException {
-        copyDirectory(source, destination, preserveFileDate, SYSTEM_SYMLINK_OPERATIONS);
-    }
-
-    /** Copy a directory tree with the given {@link SymlinkOperations}, used by the tests. */
-    static void copyDirectory(@NonNull File source, @NonNull File destination, boolean preserveFileDate,
-                              @NonNull SymlinkOperations symlinkOperations) throws IOException {
-        File canonicalSource = source.getCanonicalFile();
-        File canonicalDestination = destination.getCanonicalFile();
-        if (canonicalSource.equals(canonicalDestination))
-            throw new IOException("Source and destination directories are the same: \"" + source + "\"");
-
-        Set<String> visitedDirectoryPaths = new HashSet<>();
-        visitedDirectoryPaths.add(canonicalSource.getPath());
-        copyDirectoryRecursive(canonicalSource, canonicalDestination, canonicalDestination,
-            preserveFileDate, symlinkOperations, visitedDirectoryPaths);
-    }
-
-    private static void copyDirectoryRecursive(@NonNull File source, @NonNull File destination,
-                                               @NonNull File destinationRoot, boolean preserveFileDate,
-                                               @NonNull SymlinkOperations symlinkOperations,
-                                               @NonNull Set<String> visitedDirectoryPaths) throws IOException {
-        if (!destination.exists() && !destination.mkdirs() && !destination.isDirectory())
-            throw new IOException("Failed to create directory \"" + destination + "\"");
-
-        File[] files = source.listFiles();
-        if (files == null)
-            throw new IOException("Failed to list directory \"" + source + "\"");
-
-        for (File file : files) {
-            FileType fileType = symlinkOperations.getFileType(file.getPath());
-            File destinationFile = new File(destination, file.getName());
-
-            if (fileType == FileType.SYMLINK) {
-                // Recreate the link; following it would copy the target and a link back to an
-                // ancestor would recurse until the stack is exhausted.
-                if (file.getCanonicalFile().equals(destinationRoot))
-                    continue;
-                copySymlink(file, destinationFile, symlinkOperations);
-            } else if (fileType == FileType.DIRECTORY) {
-                File canonicalFile = file.getCanonicalFile();
-                if (canonicalFile.equals(destinationRoot))
-                    continue;
-                // Second guard for a cycle that the file type call does not expose, for example a
-                // symlinked directory on a filesystem that reports the type of the target.
-                if (!visitedDirectoryPaths.add(canonicalFile.getPath()))
-                    continue;
-                copyDirectoryRecursive(file, destinationFile, destinationRoot, preserveFileDate,
-                    symlinkOperations, visitedDirectoryPaths);
-            } else {
-                copyFile(file, destinationFile, preserveFileDate);
-            }
-        }
-
-        if (preserveFileDate)
-            destination.setLastModified(source.lastModified());
-    }
-
-    /**
-     * Recreate {@code source} as a symlink at {@code destination} without dereferencing it.
-     *
-     * The target is stored verbatim, so a relative target keeps its meaning and a dangling target
-     * stays dangling, as it was in the source tree.
-     */
-    private static void copySymlink(@NonNull File source, @NonNull File destination,
-                                    @NonNull SymlinkOperations symlinkOperations) throws IOException {
-        String target = symlinkOperations.readlink(source.getPath());
-        if (target == null)
-            throw new IOException("Failed to read the target of the symbolic link \"" + source + "\"");
-
-        File parent = destination.getParentFile();
-        if (parent != null && !parent.exists() && !parent.mkdirs())
-            throw new IOException("Failed to create directory \"" + parent + "\"");
-
-        // A link left by an earlier copy into the same destination must be replaced, since
-        // Os.symlink() fails if the path already exists.
-        if (!destination.delete() && destination.exists())
-            throw new IOException("Unable to replace \"" + destination + "\" with a symbolic link");
-
-        symlinkOperations.createSymlink(target, destination.getPath());
-    }
-
-    /**
-     * Copy a regular file, optionally preserving its last-modified time.
-     *
-     * This replaces commons-io {@code FileUtils.copyFile} for the same Android compatibility reason
-     * as {@link #copyDirectory(File, File, boolean)}.
-     */
-    private static void copyFile(@NonNull File source, @NonNull File destination, boolean preserveFileDate) throws IOException {
-        if (source.isDirectory())
-            throw new IOException("Source \"" + source + "\" is a directory");
-        if (source.getCanonicalFile().equals(destination.getCanonicalFile()))
-            return;
-
-        File parent = destination.getParentFile();
-        if (parent != null && !parent.exists() && !parent.mkdirs())
-            throw new IOException("Failed to create directory \"" + parent + "\"");
-
-        try (FileInputStream inputStream = new FileInputStream(source);
-             FileOutputStream outputStream = new FileOutputStream(destination)) {
-            byte[] buffer = new byte[8192];
-            int length;
-            while ((length = inputStream.read(buffer)) != -1)
-                outputStream.write(buffer, 0, length);
-        }
-
-        if (preserveFileDate)
-            destination.setLastModified(source.lastModified());
-    }
-
-    /**
-     * Recursively delete a directory without following symlinks.
-     *
-     * This replaces commons-io {@code FileUtils.deleteDirectory} for the same Android compatibility
-     * reason as {@link #copyDirectory(File, File, boolean)}.
-     */
-    private static void deleteDirectory(@NonNull File directory) throws IOException {
-        File[] files = directory.listFiles();
-        if (files != null) {
-            for (File file : files) {
-                if (getFileType(file.getPath(), false) == FileType.DIRECTORY)
-                    deleteDirectory(file);
-                else if (!file.delete() && file.exists())
-                    throw new IOException("Unable to delete file \"" + file + "\"");
-            }
-        }
-
-        if (!directory.delete() && directory.exists())
-            throw new IOException("Unable to delete directory \"" + directory + "\"");
-    }
-
-    /**
-     * Delete a file or directory without following symlinks, failing if it cannot be removed.
-     *
-     * This replaces commons-io {@code FileUtils.forceDelete} for the same Android compatibility
-     * reason as {@link #copyDirectory(File, File, boolean)}.
-     */
-    private static void forceDelete(@NonNull File file) throws IOException {
-        if (getFileType(file.getPath(), false) == FileType.DIRECTORY) {
-            deleteDirectory(file);
-        } else if (!file.delete() && file.exists()) {
-            throw new IOException("Unable to delete file \"" + file + "\"");
-        }
-    }
-
-    /**
-     * Delete the contents of a directory without deleting the directory itself.
-     *
-     * This replaces commons-io {@code FileUtils.cleanDirectory} for the same Android compatibility
-     * reason as {@link #copyDirectory(File, File, boolean)}.
-     */
-    private static void cleanDirectory(@NonNull File directory) throws IOException {
-        File[] files = directory.listFiles();
-        if (files == null)
-            throw new IOException("Failed to list contents of \"" + directory + "\"");
-
-        for (File file : files) {
-            if (getFileType(file.getPath(), false) == FileType.DIRECTORY)
-                deleteDirectory(file);
-            else if (!file.delete() && file.exists())
-                throw new IOException("Unable to delete file \"" + file + "\"");
-        }
-    }
-
-    /**
-     * Collect the files under {@code directory} whose last-modified time is not newer than
-     * {@code cutoffTime}, optionally descending into subdirectories accepted by {@code dirFilter}.
-     *
-     * This replaces commons-io {@code FileUtils.iterateFiles} with an {@code AgeFileFilter}.
-     */
-    static void collectFilesOlderThan(@NonNull File directory, long cutoffTime,
-                                      @Nullable FileFilter dirFilter, @NonNull List<File> filesToDelete) {
-        File[] files = directory.listFiles();
-        if (files == null)
-            return;
-
-        String canonicalDirectory;
-        try {
-            canonicalDirectory = directory.getCanonicalPath();
-        } catch (IOException e) {
-            return; // An unresolvable directory cannot be proven to be the one that was listed.
-        }
-
-        for (File file : files) {
-            try {
-                // A symlinked directory's canonical parent is its target's parent, so it is skipped;
-                // the same comparison keeps a real entry inside the directory. Comparing by canonical
-                // path also means the walk never leaves the tree it was given.
-                String canonicalEntry = file.getCanonicalPath();
-                if (!canonicalDirectory.equals(new File(canonicalEntry).getParent())) continue;
-            } catch (IOException e) {
-                continue;
-            }
-            if (file.isDirectory()) {
-                if (dirFilter != null && dirFilter.accept(file))
-                    collectFilesOlderThan(file, cutoffTime, dirFilter, filesToDelete);
-            } else if (file.lastModified() <= cutoffTime) {
-                filesToDelete.add(file);
-            }
-        }
-    }
-
 }
