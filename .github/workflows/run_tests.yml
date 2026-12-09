@@ -33,16 +33,11 @@ jobs:
           ~/.gradle/wrapper
         # Scoped to the branch so one ref's cache is never reused as another's starting point.
         key: gradle-${{ runner.os }}-${{ github.head_ref || github.ref_name }}-${{ hashFiles('**/*.gradle*', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+        # Legacy platform-wide key as a final fallback, so a cold master run does
+        # not re-download the full dependency set after the key format changes.
         restore-keys: |
           gradle-${{ runner.os }}-${{ github.head_ref || github.ref_name }}-
-    - name: Save Gradle cache
-      if: ${{ github.ref == 'refs/heads/master' }}
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: |
-          ~/.gradle/caches
-          ~/.gradle/wrapper
-        key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+          gradle-${{ runner.os }}-
     - name: Cache Robolectric android-all jars
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -57,6 +52,16 @@ jobs:
     - name: Execute tests
       run: |
         ./gradlew test
+    - name: Save Gradle cache
+      # After the tests so the cache holds the downloaded dependencies, and even
+      # when they fail so a transient download error does not keep the cache cold.
+      if: ${{ always() && github.ref == 'refs/heads/master' && steps.gradle-cache.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
     - name: Run lint
       run: |
         ./gradlew lint
