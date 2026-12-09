@@ -1,12 +1,15 @@
 package com.termux.shared.net.socket.local;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+
+import androidx.annotation.Nullable;
 
 import com.termux.shared.errors.Error;
 import com.termux.shared.jni.models.JniResult;
@@ -112,6 +115,55 @@ public class LocalServerSocketLoopTest {
         assertEquals(0, harness.client.errors.get());
     }
 
+    @Test
+    public void stopAllowsARestart() {
+        Harness harness = new Harness();
+        harness.runConfig.setFD(-1);
+        // The fake accept() blocks like the native one, so only stop() ends the first listener.
+        harness.ops.blockAccept = true;
+
+        assertNull(harness.server.start());
+        assertNull(harness.server.stop());
+        // Without clearing the listener in stop(), this returns "Thread has already been started".
+        assertNull(harness.server.start());
+        assertNull(harness.server.stop());
+
+        assertEquals(2, harness.ops.createServerSocketCalls);
+        sleep(50);
+        assertEquals(0, harness.client.errors.get());
+    }
+
+    @Test
+    public void stopDoesNotReportAnAcceptFailure() {
+        Harness harness = new Harness();
+        // A listener blocked in accept() when stop() closes the fd gets EBADF from the native call.
+        harness.ops.acceptResults.add(failure(ERRNO_EBADF));
+
+        harness.server.closeServerSocket(false);
+
+        // The fd must already be cleared when the native close runs, or accept() cannot tell a
+        // normal shutdown from a real failure.
+        assertEquals(-1L, (long) harness.ops.fdAtCloseSocket);
+        assertEquals(-1L, (long) harness.runConfig.getFD());
+
+        assertNull(harness.server.accept());
+
+        assertEquals(0, harness.ops.acceptCalls);
+        sleep(50);
+        assertEquals(0, harness.client.errors.get());
+    }
+
+    @Test
+    public void failedCloseKeepsTheFd() {
+        Harness harness = new Harness();
+        harness.ops.closeResult = failure(ERRNO_EBADF);
+
+        assertNotNull(harness.server.closeServerSocket(false));
+
+        // A close that failed must stay visible, so the fd is put back.
+        assertEquals((long) SERVER_FD, (long) harness.runConfig.getFD());
+    }
+
     /** The run config, manager, server and fake used by a test. */
     private static final class Harness {
         final StubClient client = new StubClient();
@@ -126,6 +178,7 @@ public class LocalServerSocketLoopTest {
             runConfig.setFD(SERVER_FD);
             manager = new LocalSocketManager(new TestContext(), runConfig);
             server = manager.getServerSocket();
+            ops.runConfig = runConfig;
             server.setSocketOps(ops);
             // The backoff must not slow the suite down; the policy itself is tested elsewhere.
             server.mBackoffBaseMillis = 0;
@@ -184,18 +237,47 @@ public class LocalServerSocketLoopTest {
         }
     }
 
-    /** Replaces the native calls and records the order in which the loop makes them. */
+    /** Replaces the native calls and records the order in which they are made. */
     private static final class FakeSocketOps implements LocalServerSocket.SocketOps {
         /** The results to return from {@link #accept}, consumed in order. */
         final List<JniResult> acceptResults = new ArrayList<>();
-        /** Every call made by the loop, in order, as {@code name:fd}. */
+        /** Every call made, in order, as {@code name:fd}. */
         final List<String> calls = Collections.synchronizedList(new ArrayList<>());
+        /** The monitor a blocking {@link #accept} waits on; {@code notifyAll} releases it. */
+        private final Object mAcceptLock = new Object();
         int acceptCalls;
+        int createServerSocketCalls;
         int getPeerCredCalls;
+        /** The fd the run config held when {@link #closeSocket} was called. */
+        int fdAtCloseSocket = Integer.MIN_VALUE;
+        /** Whether {@link #accept} blocks like a real one until the listener is interrupted. */
+        volatile boolean blockAccept;
+        /** The result to return from {@link #closeSocket}, or {@code null} for success. */
+        @Nullable JniResult closeResult;
+        /** The run config whose fd is recorded, set by {@link Harness}. */
+        LocalSocketRunConfig runConfig;
+
+        @Override
+        public JniResult createServerSocket(String logTitle, byte[] path, int backlog) {
+            calls.add("createServerSocket:" + backlog);
+            createServerSocketCalls++;
+            return new JniResult(0, 0, null, SERVER_FD);
+        }
 
         @Override
         public JniResult accept(String logTitle, int fd) {
             calls.add("accept:" + fd);
+            if (blockAccept) {
+                // A blocking accept() is only released by the interrupt that stop() sends.
+                synchronized (mAcceptLock) {
+                    try {
+                        mAcceptLock.wait();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                return null;
+            }
             int index = acceptCalls++;
             // A script that runs out must stop the loop instead of spinning forever.
             return index < acceptResults.size() ? acceptResults.get(index) : failure(ERRNO_EBADF);
@@ -212,7 +294,8 @@ public class LocalServerSocketLoopTest {
         @Override
         public JniResult closeSocket(String logTitle, int fd) {
             calls.add("closeSocket:" + fd);
-            return new JniResult(0, 0, null);
+            fdAtCloseSocket = runConfig != null ? runConfig.getFD() : Integer.MIN_VALUE;
+            return closeResult != null ? closeResult : new JniResult(0, 0, null);
         }
     }
 
