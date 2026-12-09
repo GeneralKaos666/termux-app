@@ -42,6 +42,10 @@ verification attempted on device, with the outcome recorded · `[limitation]` ac
 
 ### 1.1 Session durability / restore — `[needs spec]`
 
+Re-assessed 2026-12-09: restore of a backup is shipped (§5.7), so what remains is live-session
+restore, which still needs a persisted snapshot and respawn policy. Not scheduled; keep deferred.
+The original assessment follows.
+
 A running shell cannot outlive the app process. Sessions live in
 `TermuxShellManager.mTermuxSessions` in memory and the PTY is in-process, so
 `TermuxService.onStartCommand` returning `START_NOT_STICKY` means process death ends them. Realistic
