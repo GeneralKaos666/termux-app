@@ -1301,13 +1301,19 @@ second-copy replacement is covered by `BackgroundImageStoreTest`.
 ## 39. D-53 — pty JNI error paths (2026-12-08)
 
 The pty master fd is closed on every failure path after `open("/dev/ptmx")`, `waitpid` failure now
-returns `-1` instead of an uninitialized status, and `tcgetattr` failures skip the `tcsetattr` write.
+returns `-1000` (outside both the exit-code and `-WTERMSIG` ranges) instead of an uninitialized
+status, and `tcgetattr` failures skip the `tcsetattr` write.
 
-- [ ] **Fd growth.** Open and close 20 terminal sessions; the app's `/proc/<pid>/fd` count must not
+Measured 2026-12-09 on NX769J / API 36, debug build `v2.6.3+5a2a8b9` (arm64-v8a, CI artifact).
+
+- [x] **Fd growth.** Open and close 20 terminal sessions; the app's `/proc/<pid>/fd` count must not
       grow monotonically across them. Measure each session's count with
       `ls /proc/$(pidof com.termux)/fd | wc -l`.
-- [ ] **Exit code.** Run `exit 7` in a shell; the session reports exit code 7.
-- [ ] **Unreachable path.** A forced `tcgetattr` failure is not reachable from the UI; that branch is
+      Measured 7 before the cycles and 7 after 20 `am start` + `exit` cycles (same pid 7706
+      throughout), so no fd accumulates per session.
+- [x] **Exit code.** Run `exit 7` in a shell; the session reports exit code 7.
+      The session printed `[Process completed (code 7)]`, not a signal or an unknown status.
+- [x] **Unreachable path.** A forced `tcgetattr` failure is not reachable from the UI; that branch is
       verified by inspection only.
 
 ## 40. D-54 — local socket accept and stop (2026-12-08)
@@ -1323,3 +1329,18 @@ silently doing nothing.
       return, the listener must end, and the app must not leak a client thread.
 - [ ] **Second start.** Call `start()` a second time without a `stop()`; it must report an error
       instead of succeeding silently.
+
+Exercised 2026-12-09 on the same build: a real socket round-trip (`am force-stop
+com.example.nonexistent`) returned the command's help text and `Error: unknown command` with exit
+`✗ 1` as a single result frame, so the accept loop and the one-frame result path work end to end. The
+three fault-injection rows above still need an instrumented run.
+
+## 41. D-55 — glyph cluster rendering (2026-12-09)
+
+Rows are packed as whole grapheme clusters, so a combining mark, an emoji and a ZWJ family must each
+occupy their cells instead of rendering blank.
+
+- [x] **Clusters and astral glyphs.** Print `e`+U+0301, U+1F600, U+4E2D and a man-ZWJ-woman family;
+      every glyph must be visible. Measured on NX769J / API 36 with build `v2.6.3+5a2a8b9`:
+      `é 😀 中 👨‍👩` rendered, the combining mark inside one cell and the family as one two-column
+      glyph.

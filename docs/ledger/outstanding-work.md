@@ -1148,9 +1148,10 @@ The 2026-12-08 whole-repo review shipped most of its findings on
   mitigation today.
 - **`ExecutionCommand` field encapsulation** — private fields plus getters is a source break for the
   companion apps, so it needs a major-version note.
-- **Device checks** — `[check]` `D-53` (pty error paths, `manual-checks.md` §39), `[check]` `D-54`
-  (socket accept/stop, `manual-checks.md` §40) and the emoji/cluster rendering rows are recorded in
-  `manual-checks.md` and are not yet run.
+- **Device checks** — `D-53` (pty error paths, `manual-checks.md` §39) and `D-55` (glyph clusters,
+  §41) were run on 2026-12-09 on NX769J / API 36 with build `v2.6.3+5a2a8b9` and pass. `D-54`
+  (socket accept/stop, §40) had its round-trip exercised — `am` returned one result frame with exit
+  1 — but its three fault-injection rows still need an instrumented run.
 
 ### 5.7 termux-backup phase 2 (in-app UI) — `[done 2026-11-17]`
 
