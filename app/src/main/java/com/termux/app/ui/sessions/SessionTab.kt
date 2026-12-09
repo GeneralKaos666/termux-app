@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
@@ -45,7 +46,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.termux.R
@@ -234,14 +234,15 @@ internal fun SessionTab(
             SessionStateDot(state, unseen)
             Spacer(Modifier.width(6.dp))
             // A fixed maximum keeps a command that changes the terminal title from reflowing the
-            // whole strip; the live title is ellipsized instead.
+            // whole strip; a title longer than that scrolls (marquee) instead of being ellipsized,
+            // so the full session name stays readable without widening the tab.
             Column(modifier = Modifier.widthIn(max = 160.dp)) {
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall,
                     color = contentColor,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee(),
                 )
                 if (item.subtitle != null) {
                     Text(
@@ -249,7 +250,7 @@ internal fun SessionTab(
                         style = MaterialTheme.typography.labelSmall,
                         color = contentColor.copy(alpha = 0.72f),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee(),
                     )
                 }
             }
