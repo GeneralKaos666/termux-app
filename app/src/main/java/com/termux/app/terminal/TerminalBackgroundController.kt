@@ -5,6 +5,7 @@ import android.os.Build
 import com.termux.app.domain.background.BackgroundFx
 import com.termux.app.ui.background.TerminalBackgroundState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -27,7 +28,8 @@ data class TerminalBackgroundPrefs(
  * thread and pushed in when ready. The dim, blur and opacity are applied immediately.
  *
  * The decode runs in [scope] (the activity's `lifecycleScope`), so a rotation cancels it instead of
- * letting a stale thread post into the destroyed activity's state.
+ * letting a stale thread post into the destroyed activity's state. [scope] must be main-confined:
+ * the request generation and [loadedBlur] are plain fields.
  */
 class TerminalBackgroundController(
     private val scope: CoroutineScope,
@@ -37,11 +39,14 @@ class TerminalBackgroundController(
     private val isDestroyed: () -> Boolean = { false },
 ) {
 
-    private var loading = false
-    private var loadedBlur = 0f
+    /** The in-flight decode, cancelled when the request it serves is superseded. */
+    /** Dim and opacity are re-read after the decode; the rest of the snapshot is stale by then. */
+    private fun currentPrefsDim(): Int = prefs().dim
+    private fun currentPrefsOpacity(): Float = BackgroundFx.clampOpacity(prefs().opacity)
 
-    /** Whether a picture is currently shown. */
-    fun isLoaded(): Boolean = state.bitmap != null
+    private var loadJob: Job? = null
+    private var loadedBlur = 0f
+    private var generation = 0
 
     /**
      * Applies the configured terminal background to the Compose state.
@@ -55,7 +60,11 @@ class TerminalBackgroundController(
         val opacity = BackgroundFx.clampOpacity(snapshot.opacity)
 
         if (!snapshot.wallpaperMode && !snapshot.imageMode) {
-            loading = false
+            // A decode that was already running must not resurrect the picture after the user
+            // switched back to solid mode.
+            generation++
+            loadJob?.cancel()
+            loadJob = null
             loadedBlur = 0f
             if (state.bitmap != null)
                 state.update(null, dim)
@@ -70,23 +79,32 @@ class TerminalBackgroundController(
             state.update(null, dim)
         else state.update(state.bitmap, dim, blur, opacity)
 
-        if (state.bitmap != null || loading) return
-        loading = true
+        if (state.bitmap != null) return
 
-        scope.launch {
-            val backgroundBitmap: Bitmap? = withContext(Dispatchers.IO) {
-                loader(snapshot.wallpaperMode, blur)
+        // A newer request supersedes the one in flight: cancel it so its result cannot land, and
+        // let the newer blur/wallpaper win without waiting for the older decode.
+        val request = ++generation
+        loadJob?.cancel()
+
+        loadJob = scope.launch {
+            try {
+                // A decode failure (for example an OOM in the bitmap scaling) must not crash the
+                // activity or leave the controller unable to reload later.
+                val backgroundBitmap: Bitmap? = withContext(Dispatchers.IO) {
+                    runCatching { loader(snapshot.wallpaperMode, blur) }.getOrNull()
+                }
+                if (isDestroyed() || request != generation) return@launch
+                // The radius is baked into the bitmap by the load-time downscale, so the state keeps
+                // the request-time value; dim and opacity apply per draw, so read their current
+                // preferences in case the user moved a slider while the picture was loading.
+                val currentDim = currentPrefsDim()
+                val currentOpacity = currentPrefsOpacity()
+                loadedBlur = blur
+                state.update(backgroundBitmap, currentDim, blur, currentOpacity)
+            } finally {
+                // A cancelled or failed decode must never leave the controller unable to reload.
+                if (request == generation) loadJob = null
             }
-            loading = false
-            if (isDestroyed()) return@launch
-            // The radius is baked into the bitmap by the load-time downscale, so the state keeps
-            // the request-time value; dim and opacity apply per draw, so read their current
-            // preferences in case the user moved a slider while the picture was loading.
-            val currentPrefs = prefs()
-            val currentDim = currentPrefs.dim
-            val currentOpacity = BackgroundFx.clampOpacity(currentPrefs.opacity)
-            loadedBlur = blur
-            state.update(backgroundBitmap, currentDim, blur, currentOpacity)
         }
     }
 }

@@ -5,6 +5,7 @@ import com.termux.app.ui.background.TerminalBackgroundState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -83,13 +84,89 @@ class TerminalBackgroundControllerTest {
         assertEquals(1, calls)
     }
 
-    private fun prefs(blur: Int) = TerminalBackgroundPrefs(
-        wallpaperMode = true,
-        imageMode = false,
+    private fun prefs(blur: Int, wallpaper: Boolean = true, image: Boolean = false) = TerminalBackgroundPrefs(
+        wallpaperMode = wallpaper,
+        imageMode = image,
         dim = 60,
         blur = blur,
         opacity = 80,
     )
 
     private fun bitmap(): Bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+
+    @Test
+    fun switchingToSolidModeCancelsTheDecode() = runBlocking {
+        val state = TerminalBackgroundState()
+        val release = CompletableDeferred<Unit>()
+        var solid = false
+        var calls = 0
+        val controller = TerminalBackgroundController(
+            scope = this,
+            state = state,
+            prefs = { prefs(blur = 0, wallpaper = !solid, image = false) },
+            loader = { _, _ ->
+                calls++
+                val bmp = bitmap()
+                release.await()
+                bmp
+            },
+        )
+
+        controller.sync(forceReload = true)
+        assertNull(state.bitmap)
+        yield() // let the decode start and park on `release`
+
+        // Switch back to solid while the decode is still running.
+        solid = true
+        controller.sync(forceReload = false)
+        release.complete(Unit)
+        yield()
+        delay(50)
+
+        assertEquals(1, calls)
+        assertNull("a decode that was superseded must not resurrect the picture", state.bitmap)
+    }
+
+    @Test
+    fun aFailingDecodeDoesNotBlockLaterReloads() = runBlocking {
+        var fail = true
+        var calls = 0
+        val state = TerminalBackgroundState()
+        val controller = TerminalBackgroundController(
+            scope = this,
+            state = state,
+            prefs = { prefs(blur = 0) },
+            loader = { _, _ ->
+                calls++
+                if (fail) throw IllegalStateException("decode failed")
+                bitmap()
+            },
+        )
+
+        controller.sync(forceReload = true)
+        yield()
+        fail = false
+        controller.sync(forceReload = true)
+        withTimeout(5_000) { while (state.bitmap == null) delay(10) }
+
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun aDestroyedActivityDoesNotPublish() = runBlocking {
+        val state = TerminalBackgroundState()
+        val controller = TerminalBackgroundController(
+            scope = this,
+            state = state,
+            prefs = { prefs(blur = 0) },
+            loader = { _, _ -> bitmap() },
+            isDestroyed = { true },
+        )
+
+        controller.sync(forceReload = true)
+        yield()
+        delay(50)
+
+        assertNull(state.bitmap)
+    }
 }
