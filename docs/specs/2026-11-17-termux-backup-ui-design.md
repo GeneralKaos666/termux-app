@@ -7,7 +7,7 @@
   export/import of backup directories. Scheduled backups remain out of scope.
 - **Builds on:** `docs/specs/2026-11-15-termux-backup-restore-design.md` (phase 1, script) and
   `docs/plans/2026-11-15-termux-backup-restore.md`.
-- **Ledger entry:** `docs/ledger/outstanding-work.md` §5.5.
+- **Ledger entry:** `docs/ledger/outstanding-work.md` §5.7.
 
 ## 1. Context
 
@@ -420,7 +420,7 @@ No new job. `./gradlew test` covers §14.1–14.2; the existing `shell` job cove
 
 ## 16. Documentation and ledger
 
-- `docs/ledger/outstanding-work.md` §5.5: phase 2 recorded as shipped, with SAF export/import landed
+- `docs/ledger/outstanding-work.md` §5.7: phase 2 recorded as shipped, with SAF export/import landed
   and scheduling still deferred.
 - `scripts/termux-backup/README.md`: document `--progress-file` as an automation flag, note that the
   app uses it, and that the in-app screen exists.

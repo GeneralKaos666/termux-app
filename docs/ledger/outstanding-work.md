@@ -29,7 +29,8 @@ verification attempted on device, with the outcome recorded · `[limitation]` ac
 3. **Code and test gaps (§3)** — god-class splits and the missing test surface.
 4. **Build and platform (§4)** — R8/release hardening, Java 17, CI, bootstrap caching, JitPack.
 5. **Epics that need a spec cycle (§5)** — session restore, Termux:Float, 256-colour palette,
-   palette-version signal.
+   palette-version signal; still open: engine colour-reset API (§5.5), review remediation deferrals
+   (§5.6).
 6. **Dependency refresh (§4.3)** — one commit per dependency, ascending blast radius,
    `compose-bom` last and separate.
 7. **Device and manual checks** — `manual-checks.md`; **closed 2026-11-19** (all rows passed, the
@@ -1116,7 +1117,7 @@ blanket `invalidate()`, so a palette-only change still repaints but a no-op colo
 re-applying the same 256-colour palette every prompt) does not. The counter behaviour is unit-tested
 in `TerminalColorsTest`.
 
-### 5.4a Engine colour-reset API — `[needs spec]`
+### 5.5 Engine colour-reset API — `[needs spec]`
 
 `TerminalEmulator.reloadColorScheme()` has no engine entry point to clear dynamic colours: the
 1.2.0 facade exposes `TerminalScreenState.dynamicPaletteOverrides` / `dynamicForegroundRgb` /
@@ -1127,7 +1128,31 @@ could absorb the injected bytes and lose the reset. Options: ask the engine for 
 reset-colours call, or keep a parser-state guard before injecting. Behaviour today is pinned by
 `ColorParityTest.reloadColorSchemeDropsEngineOverrides`; the CLI/mid-sequence case is not covered.
 
-### 5.5 termux-backup phase 2 (in-app UI) — `[done 2026-11-17]`
+### 5.6 Review remediation — deferred items — `[deferred]`
+
+The 2026-12-08 whole-repo review shipped most of its findings on
+`fix/repo-review-remediation`. These were ruled out of that batch and need their own cycle:
+
+- **`FileUtils` split (2113 lines)** — extract `FilePermissions`, `FileContentIO`, `FileDelete` and
+  `FileCopyMove`, re-exported from `FileUtils`. The behaviour fixes from the review (symlink-cycle
+  copy, payload logging, `java.nio.file` removal) also wait on it.
+- **`TermuxActivity` split (1679 lines)** — four extractions: sessions-bar presenter (also moves the
+  `/proc` label reads off the frame path), terminal background controller, chrome/extra-keys
+  controller, first-run flow. The `TermuxActivityTest` gap closes with the presenter.
+- **`AppearanceScreen` split (963 lines)** and **`BackupScreen` split (664 lines)** — section/dialog
+  extraction; the appearance draft already survives recreation, so this is readability only.
+- **`android.net.LocalSocket` migration** for `termux-shared` sockets — retires four review findings
+  and replaces the hand-rolled JNI fd state machine.
+- **Local socket `shutdown(fd, SHUT_RDWR)`** and the `SocketOps` seam with loop-level tests — needs a
+  new JNI export and a device run; the accept-loop cap and the interrupt path are the shipped
+  mitigation today.
+- **`ExecutionCommand` field encapsulation** — private fields plus getters is a source break for the
+  companion apps, so it needs a major-version note.
+- **Device checks** — `[check]` `D-53` (pty error paths, `manual-checks.md` §39), `[check]` `D-54`
+  (socket accept/stop, `manual-checks.md` §40) and the emoji/cluster rendering rows are recorded in
+  `manual-checks.md` and are not yet run.
+
+### 5.7 termux-backup phase 2 (in-app UI) — `[done 2026-11-17]`
 
 Phase 1 shipped the environment backup/restore tool as a script only (`scripts/termux-backup`, spec
 `docs/specs/2026-11-15-termux-backup-restore-design.md`, plan
@@ -1277,29 +1302,6 @@ scheduled after them; when the code work above settles, run that file end to end
 work; the maintainer reported the rest (D-1's legacy path, D-5, D-10, D-13 remainder, D-14, D-15,
 D-18, D-21, D-22, D-23, D-34) complete and they are recorded as maintainer verdicts, not
 machine-measured.
-
-### 5.4b Review remediation — deferred items — `[deferred]`
-
-The 2026-12-08 whole-repo review shipped most of its findings on
-`fix/repo-review-remediation`. These were ruled out of that batch and need their own cycle:
-
-- **`FileUtils` split (2113 lines)** — extract `FilePermissions`, `FileContentIO`, `FileDelete` and
-  `FileCopyMove`, re-exported from `FileUtils`. The behaviour fixes from the review (symlink-cycle
-  copy, payload logging, `java.nio.file` removal) also wait on it.
-- **`TermuxActivity` split (1679 lines)** — four extractions: sessions-bar presenter (also moves the
-  `/proc` label reads off the frame path), terminal background controller, chrome/extra-keys
-  controller, first-run flow. The `TermuxActivityTest` gap closes with the presenter.
-- **`AppearanceScreen` split (963 lines)** and **`BackupScreen` split (664 lines)** — section/dialog
-  extraction; the appearance draft already survives recreation, so this is readability only.
-- **`android.net.LocalSocket` migration** for `termux-shared` sockets — retires four review findings
-  and replaces the hand-rolled JNI fd state machine.
-- **Local socket `shutdown(fd, SHUT_RDWR)`** and the `SocketOps` seam with loop-level tests — needs a
-  new JNI export and a device run; the accept-loop cap and the interrupt path are the shipped
-  mitigation today.
-- **`ExecutionCommand` field encapsulation** — private fields plus getters is a source break for the
-  companion apps, so it needs a major-version note.
-- **Device checks** — `D-53` (pty error paths), `D-54` (socket accept/stop) and the emoji/cluster
-  rendering rows are recorded in `manual-checks.md` and are not yet run.
 
 Known environment limits, not code defects: `:app:assembleDebug` and
 `:terminal-emulator:externalNativeBuildDebug` fail on this aarch64 host with
