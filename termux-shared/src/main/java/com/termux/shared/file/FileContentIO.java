@@ -92,7 +92,9 @@ public class FileContentIO {
                 dataStringBuilder.append(receiveString);
             }
 
-            Logger.logVerbose(LOG_TAG, Logger.getMultiLineLogStringEntry("String", DataUtils.getTruncatedCommandOutput(dataStringBuilder.toString(), Logger.LOGGER_ENTRY_MAX_SAFE_PAYLOAD, true, false, true), "-"));
+            // Only the size: this helper reads key material and property files, which must not
+            // reach logcat.
+            Logger.logVerbose(LOG_TAG, Logger.getMultiLineLogStringEntry("String length", String.valueOf(dataStringBuilder.length()), "-"));
         } catch (Exception e) {
             return FileUtilsErrno.ERRNO_READING_TEXT_FROM_FILE_FAILED_WITH_EXCEPTION.getError(e, label + "file", filePath, e.getMessage());
         } finally {
