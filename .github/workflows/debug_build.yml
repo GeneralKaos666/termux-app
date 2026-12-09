@@ -103,7 +103,6 @@ jobs:
 
       - name: Build library test APK
         run: |
-          exit_on_error() { echo "$1"; exit 1; }
           if ! ./gradlew :termux-shared:assembleDebugAndroidTest; then
             exit_on_error "Build failed for the termux-shared androidTest APK."
           fi
