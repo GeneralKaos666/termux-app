@@ -76,7 +76,7 @@ open class RunCommandService : Service() {
         var executableExtra: String? =
             IntentUtils.getStringExtraIfSet(intent, RUN_COMMAND_SERVICE.EXTRA_COMMAND_PATH, null)
         executionCommand.executable = executableExtra
-        executionCommand.arguments = IntentUtils.getStringArrayExtraIfSet(intent, RUN_COMMAND_SERVICE.EXTRA_ARGUMENTS, null)
+        executionCommand.setArguments(IntentUtils.getStringArrayExtraIfSet(intent, RUN_COMMAND_SERVICE.EXTRA_ARGUMENTS, null))
 
         /*
         * If intent was sent with `am` command, then normal comma characters may have been replaced
@@ -95,14 +95,17 @@ open class RunCommandService : Service() {
                 IntentUtils.getStringExtraIfSet(intent, RUN_COMMAND_SERVICE.EXTRA_COMMA_ALTERNATIVE_CHARS_IN_ARGUMENTS, null)
             if (commaAlternativeCharsInArguments == null)
                 commaAlternativeCharsInArguments = TermuxConstants.COMMA_ALTERNATIVE
-            // Replace any commaAlternativeCharsInArguments characters with normal commas
+            // Replace any commaAlternativeCharsInArguments characters with normal commas. The
+            // accessor copies the array, so the rewritten copy has to be set back.
+            val rewrittenArguments = executionCommand.getArguments()
             DataUtils.replaceSubStringsInStringArrayItems(
-                executionCommand.arguments, commaAlternativeCharsInArguments, TermuxConstants.COMMA_NORMAL,
+                rewrittenArguments, commaAlternativeCharsInArguments, TermuxConstants.COMMA_NORMAL,
             )
+            executionCommand.setArguments(rewrittenArguments)
         }
 
-        executionCommand.stdin = IntentUtils.getStringExtraIfSet(intent, RUN_COMMAND_SERVICE.EXTRA_STDIN, null)
-        executionCommand.workingDirectory = IntentUtils.getStringExtraIfSet(intent, RUN_COMMAND_SERVICE.EXTRA_WORKDIR, null)
+        executionCommand.setStdin(IntentUtils.getStringExtraIfSet(intent, RUN_COMMAND_SERVICE.EXTRA_STDIN, null))
+        executionCommand.setWorkingDirectory(IntentUtils.getStringExtraIfSet(intent, RUN_COMMAND_SERVICE.EXTRA_WORKDIR, null))
 
         // If EXTRA_RUNNER is passed, use that, otherwise check EXTRA_BACKGROUND and default to Runner.TERMINAL_SESSION
         executionCommand.runner = IntentUtils.getStringExtraIfSet(
@@ -199,9 +202,10 @@ open class RunCommandService : Service() {
 
 
         // If workingDirectory is not null or empty
-        if (executionCommand.workingDirectory != null && !executionCommand.workingDirectory.isEmpty()) {
+        val workingDirectory = executionCommand.getWorkingDirectory()
+        if (workingDirectory != null && workingDirectory.isNotEmpty()) {
             // Get canonical path of workingDirectory
-            executionCommand.workingDirectory = TermuxFileUtils.getCanonicalPath(executionCommand.workingDirectory, null, true)
+            executionCommand.setWorkingDirectory(TermuxFileUtils.getCanonicalPath(workingDirectory, null, true))
 
             // If workingDirectory is not a directory, or is not readable or writable, then just return
             // Creation of missing directory and setting of read, write and execute permissions are only done if workingDirectory is
@@ -209,7 +213,7 @@ open class RunCommandService : Service() {
             // We try to set execute permissions, but ignore if they are missing, since only read and write permissions are required
             // for working directories.
             val workingDirectoryError: Error? = TermuxFileUtils.validateDirectoryFileExistenceAndPermissions(
-                "working", executionCommand.workingDirectory,
+                "working", executionCommand.getWorkingDirectory(),
                 true, true, true,
                 false, true,
             )
@@ -241,10 +245,11 @@ open class RunCommandService : Service() {
         // Create execution intent with the action TERMUX_SERVICE#ACTION_SERVICE_EXECUTE to be sent to the TERMUX_SERVICE
         val execIntent = Intent(TERMUX_SERVICE.ACTION_SERVICE_EXECUTE, executionCommand.executableUri)
         execIntent.setClass(this, TermuxService::class.java)
-        execIntent.putExtra(TERMUX_SERVICE.EXTRA_ARGUMENTS, executionCommand.arguments)
-        execIntent.putExtra(TERMUX_SERVICE.EXTRA_STDIN, executionCommand.stdin)
-        if (executionCommand.workingDirectory != null && !executionCommand.workingDirectory.isEmpty())
-            execIntent.putExtra(TERMUX_SERVICE.EXTRA_WORKDIR, executionCommand.workingDirectory)
+        execIntent.putExtra(TERMUX_SERVICE.EXTRA_ARGUMENTS, executionCommand.getArguments())
+        execIntent.putExtra(TERMUX_SERVICE.EXTRA_STDIN, executionCommand.getStdin())
+        val workingDirExtra = executionCommand.getWorkingDirectory()
+        if (workingDirExtra != null && workingDirExtra.isNotEmpty())
+            execIntent.putExtra(TERMUX_SERVICE.EXTRA_WORKDIR, workingDirExtra)
         execIntent.putExtra(TERMUX_SERVICE.EXTRA_RUNNER, executionCommand.runner)
         execIntent.putExtra(
             TERMUX_SERVICE.EXTRA_BACKGROUND_CUSTOM_LOG_LEVEL,
