@@ -34,6 +34,43 @@ public class LocalServerSocket implements Closeable {
      */
     @Nullable protected Thread mClientSocketListener;
 
+    /** The native socket calls the accept loop makes; a test replaces them. */
+    interface SocketOps {
+        @Nullable JniResult accept(String logTitle, int fd);
+        @Nullable JniResult getPeerCred(String logTitle, int clientFD, PeerCred peerCred);
+        @Nullable JniResult closeSocket(String logTitle, int fd);
+    }
+
+    /** The production {@link SocketOps} that delegates to {@link LocalSocketManager}. */
+    static final SocketOps DEFAULT_SOCKET_OPS = new SocketOps() {
+        @Nullable
+        @Override
+        public JniResult accept(String logTitle, int fd) {
+            return LocalSocketManager.accept(logTitle, fd);
+        }
+
+        @Nullable
+        @Override
+        public JniResult getPeerCred(String logTitle, int clientFD, PeerCred peerCred) {
+            return LocalSocketManager.getPeerCred(logTitle, clientFD, peerCred);
+        }
+
+        @Nullable
+        @Override
+        public JniResult closeSocket(String logTitle, int fd) {
+            return LocalSocketManager.closeSocket(logTitle, fd);
+        }
+    };
+
+    /** The {@link SocketOps} used by {@link #accept()}. */
+    @NonNull SocketOps mSocketOps = DEFAULT_SOCKET_OPS;
+
+    /**
+     * The backoff base, in milliseconds, applied after the first failed {@link #accept()}. A test
+     * sets it to 0 so that the retry loop does not slow the suite down.
+     */
+    long mBackoffBaseMillis = ACCEPT_BACKOFF_BASE_MILLIS;
+
     /**
      * The required permissions for server socket file parent directory.
      * Creation of a new socket will fail if the server starter app process does not have
@@ -66,6 +103,11 @@ public class LocalServerSocket implements Closeable {
         mLocalSocketManagerClient = mLocalSocketRunConfig.getLocalSocketManagerClient();
     }
 
+    /** Replace the native socket calls used by {@link #accept()}. Package-private for tests. */
+    void setSocketOps(@NonNull SocketOps socketOps) {
+        mSocketOps = socketOps;
+    }
+
     /**
      * Whether {@code errno} is a fatal {@link #accept()} failure that must stop the accept loop
      * instead of being retried. A bad, non-socket or unmapped file descriptor will not recover.
@@ -86,8 +128,16 @@ public class LocalServerSocket implements Closeable {
      * @return Returns the backoff in milliseconds.
      */
     static int backoffMillis(int consecutiveFailures) {
+        return backoffMillis(ACCEPT_BACKOFF_BASE_MILLIS, consecutiveFailures);
+    }
+
+    /**
+     * The backoff for a given base. The base is an instance field so a test can set it to 0 while
+     * the production default stays {@link #ACCEPT_BACKOFF_BASE_MILLIS}.
+     */
+    static int backoffMillis(long baseMillis, int consecutiveFailures) {
         int failures = Math.max(consecutiveFailures, 1);
-        long millis = (long) ACCEPT_BACKOFF_BASE_MILLIS * failures;
+        long millis = baseMillis * failures;
         return (int) Math.min(millis, ACCEPT_BACKOFF_MAX_MILLIS);
     }
 
@@ -99,9 +149,9 @@ public class LocalServerSocket implements Closeable {
      * @return Returns {@code true} if the caller should retry, or {@code false} if it was
      *         interrupted, in which case the interrupt flag has been restored.
      */
-    private static boolean sleepBeforeAcceptRetry(int consecutiveFailures) {
+    private boolean sleepBeforeAcceptRetry(int consecutiveFailures) {
         try {
-            Thread.sleep(backoffMillis(consecutiveFailures));
+            Thread.sleep(backoffMillis(mBackoffBaseMillis, consecutiveFailures));
             return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -325,7 +375,7 @@ public class LocalServerSocket implements Closeable {
                 return null;
             }
 
-            JniResult result = LocalSocketManager.accept(mLocalSocketRunConfig.getLogTitle() + " (client)", fd);
+            JniResult result = mSocketOps.accept(mLocalSocketRunConfig.getLogTitle() + " (client)", fd);
             if (result == null || result.retval != 0) {
                 // stop() closed the fd under a blocked accept(); that is a normal shutdown, not a failure.
                 if (mLocalSocketRunConfig.getFD() < 0) return null;
@@ -344,10 +394,14 @@ public class LocalServerSocket implements Closeable {
                 continue;
             }
 
+            // The server fd is healthy, so earlier transient failures no longer count. The reset
+            // happens before the peer checks so that a rejected peer does not consume the budget.
+            consecutiveFailures = 0;
+
             PeerCred peerCred = new PeerCred();
-            result = LocalSocketManager.getPeerCred(mLocalSocketRunConfig.getLogTitle() + " (client)", clientFD, peerCred);
+            result = mSocketOps.getPeerCred(mLocalSocketRunConfig.getLogTitle() + " (client)", clientFD, peerCred);
             if (result == null || result.retval != 0) {
-                LocalSocketManager.closeSocket(mLocalSocketRunConfig.getLogTitle() + " (client)", clientFD);
+                mSocketOps.closeSocket(mLocalSocketRunConfig.getLogTitle() + " (client)", clientFD);
                 Error error = LocalSocketErrno.ERRNO_GET_CLIENT_SOCKET_PEER_UID_FAILED.getError(mLocalSocketRunConfig.getTitle(), JniResult.getErrorString(result));
                 if (!shouldRetryAccept(error, result == null ? 0 : result.errno, ++consecutiveFailures)) return null;
                 if (!sleepBeforeAcceptRetry(consecutiveFailures)) return null;
@@ -356,7 +410,7 @@ public class LocalServerSocket implements Closeable {
 
             int peerUid = peerCred.uid;
             if (peerUid < 0) {
-                LocalSocketManager.closeSocket(mLocalSocketRunConfig.getLogTitle() + " (client)", clientFD);
+                mSocketOps.closeSocket(mLocalSocketRunConfig.getLogTitle() + " (client)", clientFD);
                 Error error = LocalSocketErrno.ERRNO_CLIENT_SOCKET_PEER_UID_INVALID.getError(peerUid, mLocalSocketRunConfig.getTitle());
                 if (!shouldRetryAccept(error, 0, ++consecutiveFailures)) return null;
                 if (!sleepBeforeAcceptRetry(consecutiveFailures)) return null;
@@ -375,7 +429,6 @@ public class LocalServerSocket implements Closeable {
                 continue;
             }
 
-            consecutiveFailures = 0;
             return clientSocket;
         }
     }
