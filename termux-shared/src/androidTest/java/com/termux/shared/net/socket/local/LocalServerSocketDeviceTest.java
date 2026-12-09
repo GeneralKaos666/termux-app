@@ -4,8 +4,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-
-import com.termux.shared.errors.Error;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 
