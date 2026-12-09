@@ -114,14 +114,14 @@ class TerminalBackgroundControllerTest {
 
         controller.sync(forceReload = true)
         assertNull(state.bitmap)
-        yield() // let the decode start and park on `release`
+        // Let the decode start and park on `release`; polling keeps this deterministic under load.
+        withTimeout(5_000) { while (calls < 1) delay(10) }
 
         // Switch back to solid while the decode is still running.
         solid = true
         controller.sync(forceReload = false)
         release.complete(Unit)
-        yield()
-        delay(50)
+        delay(100)
 
         assertEquals(1, calls)
         assertNull("a decode that was superseded must not resurrect the picture", state.bitmap)
@@ -144,7 +144,7 @@ class TerminalBackgroundControllerTest {
         )
 
         controller.sync(forceReload = true)
-        yield()
+        withTimeout(5_000) { while (calls < 1) delay(10) }
         fail = false
         controller.sync(forceReload = true)
         withTimeout(5_000) { while (state.bitmap == null) delay(10) }
@@ -164,8 +164,7 @@ class TerminalBackgroundControllerTest {
         )
 
         controller.sync(forceReload = true)
-        yield()
-        delay(50)
+        delay(100)
 
         assertNull(state.bitmap)
     }
