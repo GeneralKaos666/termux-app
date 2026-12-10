@@ -20,6 +20,8 @@ import com.termux.app.activities.AdvancedActivity
 import com.termux.app.activities.KeyboardActivity
 import com.termux.app.domain.settings.SettingsEntry
 import com.termux.app.domain.settings.filterSettings
+import com.termux.app.domain.settings.SettingsTarget
+import com.termux.app.settings.leafSettings
 import com.termux.app.settings.settingsIndex
 import com.termux.app.ui.appearance.AppearanceActivity
 import com.termux.app.ui.snippets.SnippetsActivity
@@ -41,7 +43,10 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
         bindHubActions()
 
         setHasOptionsMenu(true)
-        mAllEntries = settingsIndex(preferenceScreen ?: return)
+        // The hub rows plus every leaf control, so a query like "font size" finds the Display
+        // control instead of reporting no match.
+        mAllEntries = settingsIndex(preferenceScreen ?: return) +
+            leafSettings { stringId -> getString(stringId) }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -129,7 +134,13 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
                 row.title = entry.title
                 row.summary = entry.summary
                 row.fragment = entry.fragment
-                ACTIVITY_ROWS[entry.key]?.let { type ->
+                val target = entry.target
+                if (target is SettingsTarget.Activity) {
+                    row.setOnPreferenceClickListener {
+                        openActivity(target.type)
+                        true
+                    }
+                } else ACTIVITY_ROWS[entry.key]?.let { type ->
                     row.setOnPreferenceClickListener {
                         openActivity(type)
                         true

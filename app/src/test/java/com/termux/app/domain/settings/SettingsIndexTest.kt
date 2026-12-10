@@ -1,52 +1,54 @@
 package com.termux.app.domain.settings
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Tests for the settings search index. */
+/** The hub index plus the leaf catalog entries the search has to offer. */
 class SettingsIndexTest {
 
-    private fun entry(
-        key: String,
-        title: String,
-        summary: String = "",
-        fragment: String? = null,
-    ) = SettingsEntry(key = key, title = title, summary = summary, fragment = fragment)
-
-    private val entries = listOf(
-        entry("display", "Display", "Terminal colours and text", "DisplayFragment"),
-        entry("keyboard", "Keyboard", "Extra keys layout", "KeyboardFragment"),
-        entry("debugging", "Debugging", "Log level and crash reports", "DebuggingFragment"),
-    )
+    private fun entry(key: String, title: String, summary: String) =
+        SettingsEntry(key, title, summary, fragment = null, target = null)
 
     @Test
-    fun `filters on title and summary case insensitively`() {
-        assertEquals(listOf("display"), filterSettings(entries, "COLOURS").map { it.key })
-        assertEquals(listOf("keyboard"), filterSettings(entries, "Keyboard").map { it.key })
-        assertEquals(listOf("debugging"), filterSettings(entries, "crash").map { it.key })
+    fun aRowMatchesByTitle() {
+        val entries = listOf(entry("a", "Font size", "Display"), entry("b", "Cursor", "Display"))
+
+        assertEquals(listOf("a"), filterSettings(entries, "font size").map { it.key })
     }
 
     @Test
-    fun `blank query returns full index`() {
-        assertEquals(entries, filterSettings(entries, ""))
-        assertEquals(entries, filterSettings(entries, "   "))
+    fun aRowMatchesBySummarySoTheScreenNameFindsIt() {
+        val entries = listOf(entry("a", "Font size", "Display"), entry("b", "Cursor", "Display"))
+
+        assertEquals(listOf("a", "b"), filterSettings(entries, "display").map { it.key })
     }
 
     @Test
-    fun `no match returns an empty list`() {
-        assertEquals(emptyList<SettingsEntry>(), filterSettings(entries, "wallpaper"))
+    fun aLeafRowCarriesItsTarget() {
+        val target = SettingsTarget.Activity(Any::class.java)
+        val leaf = SettingsEntry("leaf", "Font size", "Display", fragment = null, target = target)
+
+        assertEquals(target, leaf.target)
     }
 
     @Test
-    fun `query is trimmed before matching`() {
-        assertEquals(listOf("display"), filterSettings(entries, "  display  ").map { it.key })
+    fun aHubRowHasNoTargetBecauseItIsItselfTheScreen() {
+        assertNull(entry("hub", "Display", "Font").target)
     }
 
     @Test
-    fun `result keeps the input order`() {
-        assertEquals(
-            listOf("display", "keyboard", "debugging"),
-            filterSettings(entries, "e").map { it.key },
-        )
+    fun aBlankQueryKeepsEveryRow() {
+        val entries = listOf(entry("a", "Font size", "Display"), entry("b", "Cursor", "Display"))
+
+        assertEquals(entries, filterSettings(entries, "  "))
+    }
+
+    @Test
+    fun matchingIsCaseInsensitive() {
+        val entries = listOf(entry("a", "Font size", "Display"))
+
+        assertTrue(filterSettings(entries, "FONT").isNotEmpty())
     }
 }

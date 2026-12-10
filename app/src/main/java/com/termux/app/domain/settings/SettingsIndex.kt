@@ -1,5 +1,11 @@
 package com.termux.app.domain.settings
 
+/** Where a settings row leads when it is opened. */
+sealed interface SettingsTarget {
+    /** An activity that owns the setting, such as the Display screen. */
+    data class Activity(val type: Class<*>) : SettingsTarget
+}
+
 /**
  * One searchable settings row.
  *
@@ -7,12 +13,14 @@ package com.termux.app.domain.settings
  * @property title the row's title, as shown in the settings list.
  * @property summary the row's summary, or an empty string when it has none.
  * @property fragment the settings fragment the row navigates to, or `null` for a leaf row.
+ * @property target the activity a leaf row opens, or `null` for a row that is itself a screen.
  */
 data class SettingsEntry(
     val key: String,
     val title: String,
     val summary: String,
     val fragment: String?,
+    val target: SettingsTarget? = null,
 )
 
 /**
