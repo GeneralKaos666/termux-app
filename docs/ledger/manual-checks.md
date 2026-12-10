@@ -1431,12 +1431,12 @@ artifact), serial `10.0.0.169:40819`.
 - [x] **Every catalog leaf opens its screen.** Static: `LeafSettingsTest` asserts each entry has a
       title and a screen name and targets an activity; the device pass covered two of the four
       targets (appearance and backup).
-- [ ] **Share as one file.** Not run: the backup screen on this device reports status `unknown` and
-      lists "No backups yet" even with a directory placed in `/storage/emulated/0/termux-backup`, so
-      there was no entry to share from. The CLI's `status` prints nothing under `run-as`, so the
-      screen cannot open. Archive writing, the `.tar.gz` layout and the source directory being left
-      in place are unit-tested (`BackupArchiveTest`); the `FileProvider` is declared once in both
-      merged manifests. Re-run this row when the backup screen reports a real status on a device.
+- [x] **Share as one file.** Re-ran 2026-12-10 on NX769J / API 36, build `2.6.3+5334786`. The entry
+      overflow listed *Share as one file*; tapping it opened the system share sheet with
+      `termux_backup_20261210_070004.tar.gz`. The archive landed in
+      `cache/backup-archives/` (240,459,219 bytes), `tar -tzf` listed the entry directory with
+      `SHA256SUMS`, `home.tar.gz`, `manifest.json` and `packages.txt`, and the source directory in
+      `/sdcard/termux-backups` was untouched. The archive was deleted afterwards.
 
 ## 44. terminal-view autofill and grid extraction (2026-12-09)
 
@@ -1476,7 +1476,13 @@ verified immediately, the screen has a hub row, and a restore offers an undo.
       in `verified`, and a failed create is not verified at all.
 - [x] **Undo restores the safety archive.** The action issues `Restore(safety, safety = false)`, so a
       second undo is possible.
-- [ ] **Device pass.** Blocked: the test device is on its keyguard (PIN/fingerprint, not reachable
-      over adb), so the new APK (`2.6.3+5334786`) could not be driven. Re-run when the device can be
-      unlocked: open Settings → Termux → *Backup & restore* and confirm the header lists
-      `/sdcard/termux-backups` with the three backups present on disk, then share one entry.
+- [x] **Device pass.** 2026-12-10 on NX769J / API 36, build `2.6.3+5334786`. Settings → Termux shows
+      the new *Backup & restore* row; it opened the screen with a real header: directory
+      `/sdcard/termux-backups`, **Backups 3**, free space 426.1 GiB, writable and shared storage both
+      "Yes". The list showed all three backups with the timestamp, size and package count read from
+      disk (`termux_backup_20261208_071716` 30.6 MiB / 270 packages, `…_20261210_070004` and
+      `…_20261210_070144` 229.9 MiB / 369 packages each). No session was started to read them, and
+      no "unknown" state appeared.
+- [ ] **Create, auto-verify and undo.** Not run: each create writes ~230 MiB and a restore overwrites
+      `$HOME`, so those three rows stay unit-covered (`BackupViewModelTest`) until a disposable device
+      or a throwaway `$HOME` is available.
