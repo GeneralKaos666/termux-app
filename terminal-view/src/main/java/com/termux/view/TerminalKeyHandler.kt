@@ -311,19 +311,9 @@ internal class TerminalKeyHandler(private val host: Host) {
 
         if (host.client.onCodePoint(codePoint, controlDown, host.session!!)) return
 
-        if (controlDown) {
-            codePoint = KeyCodePoints.applyControl(codePoint)
-        }
-
-        if (codePoint > -1) {
-            // If not virtual or soft keyboard.
-            if (eventSource > TerminalView.KEY_EVENT_SOURCE_SOFT_KEYBOARD) {
-                codePoint = KeyCodePoints.normalizeExternalKeyboard(codePoint)
-            }
-
-            // If left alt, send escape before the code point to make e.g. Alt+B and Alt+F work in readline:
-            host.session!!.writeCodePoint(altDown, codePoint)
-        }
+        // If left alt, send escape before the code point to make e.g. Alt+B and Alt+F work in readline:
+        val resolved = KeyEventPolicy.resolve(codePoint, controlDown, eventSource)
+        if (resolved > -1) host.session!!.writeCodePoint(altDown, resolved)
     }
 
     /** Input the specified keyCode if applicable and return if the input was consumed. */
