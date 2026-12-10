@@ -64,10 +64,10 @@ class SettingsPreferencesXmlTest {
     }
 
     @Test
-    fun `hub lists display, snippets, keyboard and advanced in that order`() {
+    fun `hub lists display, snippets, keyboard, backup and advanced in that order`() {
         val entries = parsePreferenceScreen(R.xml.termux_preferences).filter { it.tag == "Preference" }
         assertEquals(
-            listOf("display", "snippets", "keyboard", "advanced"),
+            listOf("display", "snippets", "keyboard", "backup", "advanced"),
             entries.mapNotNull { it.key },
         )
         assertEquals(
@@ -76,11 +76,12 @@ class SettingsPreferencesXmlTest {
                 null,
                 null,
                 null,
+                null,
             ),
             entries.map { it.fragment },
         )
         assertEquals(
-            listOf("Display", "Snippets", "Keyboard", "Advanced"),
+            listOf("Display", "Snippets", "Keyboard", "Backup & restore", "Advanced"),
             entries.map { resolveString(it.title) },
         )
         assertEquals(
@@ -88,6 +89,7 @@ class SettingsPreferencesXmlTest {
                 "Colours, font, background and layout",
                 "Save commands and insert them from the key bar",
                 "On-screen keyboard and extra keys",
+                "Create, restore and export backups of this Termux environment",
                 "Logging, notifications and diagnostics",
             ),
             entries.map { resolveString(it.summary) },

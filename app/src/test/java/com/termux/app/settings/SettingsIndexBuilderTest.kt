@@ -91,7 +91,7 @@ class SettingsIndexBuilderTest {
     }
 
     @Test
-    fun `the hub indexes its four navigation rows`() {
+    fun `the hub indexes its five navigation rows`() {
         val manager = manager()
         val root = manager.createPreferenceScreen(context)
         @Suppress("DEPRECATION")
@@ -107,6 +107,10 @@ class SettingsIndexBuilderTest {
                 ),
                 SettingsEntry(
                     "keyboard", "Keyboard", "On-screen keyboard and extra keys", null,
+                ),
+                SettingsEntry(
+                    "backup", "Backup & restore",
+                    "Create, restore and export backups of this Termux environment", null,
                 ),
                 SettingsEntry(
                     "advanced", "Advanced", "Logging, notifications and diagnostics", null,

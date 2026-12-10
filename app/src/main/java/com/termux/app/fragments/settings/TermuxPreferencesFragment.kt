@@ -160,6 +160,7 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
             "advanced" to AdvancedActivity::class.java,
             "keyboard" to KeyboardActivity::class.java,
             "snippets" to SnippetsActivity::class.java,
+            "backup" to com.termux.app.ui.backup.BackupActivity::class.java,
         )
     }
 }

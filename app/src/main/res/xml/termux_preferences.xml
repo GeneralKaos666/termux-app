@@ -19,6 +19,12 @@
         app:summary="@string/termux_keyboard_preferences_summary"/>
 
     <Preference
+        app:key="backup"
+        app:icon="@drawable/ic_settings_advanced"
+        app:title="@string/termux_backup_preferences_title"
+        app:summary="@string/termux_backup_preferences_summary"/>
+
+    <Preference
         app:key="advanced"
         app:icon="@drawable/ic_settings_advanced"
         app:title="@string/termux_advanced_preferences_title"
