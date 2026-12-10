@@ -1281,6 +1281,11 @@ Final state: 12 alerts fixed, 24 dismissed, 0 open. Quirk worth remembering: Cod
 blocklist), so the file-provider check only sanitizes when the allowed root is resolved at runtime
 (`File(...).getCanonicalPath()`).
 
+**Re-dismissed 2026-12-10.** After `FileUtils` was split into `FilePermissions` and
+`TermuxOpenReceiver` was re-analysed, CodeQL re-raised the same 22 false positives
+(alerts 36–57, 21 in `FilePermissions.java` and 1 in `TermuxOpenReceiver.kt`). They were
+dismissed again with the same rationale; 0 open.
+
 Dismissed as false positives:
 - 22 `java/path-injection` in `FileUtils`' permission helpers. They are generic library functions that
   must accept a caller-chosen path; CodeQL only accepts a sanitizer when the path is proven under a
