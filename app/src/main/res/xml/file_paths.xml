@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Paths the backup Share action may hand out. Only the archive cache directory is exported, so a
+  granted URI cannot read the terminal's private files.
+-->
+<paths>
+    <cache-path
+        name="backup_archives"
+        path="backup-archives/" />
+</paths>

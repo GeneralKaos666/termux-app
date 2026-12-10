@@ -483,6 +483,8 @@
     <string name="backup_restore_action">Restore</string>
     <string name="backup_delete_action">Delete</string>
     <string name="backup_export_action">Export…</string>
+    <string name="backup_share_action">Share as one file</string>
+    <string name="backup_share_failed">Could not pack the backup into one file.</string>
     <string name="backup_import_action">Import backup…</string>
     <string name="backup_cancel_action">Cancel</string>
     <string name="backup_reinstall_action">Reinstall script</string>

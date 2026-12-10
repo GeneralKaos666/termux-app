@@ -49,6 +49,7 @@ data class BackupActions(
     val onPrune: (Int) -> Unit,
     val onRestore: (BackupEntry) -> Unit,
     val onExport: (BackupEntry) -> Unit,
+    val onShare: (BackupEntry) -> Unit,
     val onConfirmRestore: (BackupEntry, Boolean, Boolean) -> Unit,
     val onConfirmDelete: (BackupEntry) -> Unit,
     val onDismissDialog: () -> Unit,
@@ -331,6 +332,14 @@ private fun EntryCard(entry: BackupEntry, enabled: Boolean, actions: BackupActio
                             onClick = {
                                 overflowExpanded = false
                                 actions.onExport(entry)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.backup_share_action)) },
+                            enabled = enabled,
+                            onClick = {
+                                overflowExpanded = false
+                                actions.onShare(entry)
                             },
                         )
                         DropdownMenuItem(

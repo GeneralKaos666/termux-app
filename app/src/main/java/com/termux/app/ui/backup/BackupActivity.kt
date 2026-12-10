@@ -8,12 +8,14 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.lifecycleScope
+import com.termux.R
 import com.termux.app.TermuxInstaller
 import com.termux.app.TermuxService
 import com.termux.app.data.backup.ApkAssetSource
@@ -123,6 +125,33 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
      * for its screen updates, and a handler cannot be created on a dispatcher thread with no
      * `Looper`, which is where the runner calls this from.
      */
+    /**
+     * Packs [entry] into a single archive in the cache and opens a share sheet.
+     *
+     * The backup directory is left untouched; the archive is rewritten on every share so a stale
+     * one can never be sent by mistake.
+     */
+    private fun shareBackup(entry: BackupEntry) {
+        val root = viewModel.state.value.status?.root ?: return
+        val source = File(root, entry.name)
+
+        workScope.launch {
+            try {
+                val target = File(BackupArchive.cacheDir(this@BackupActivity), BackupArchive.archiveName(entry.name))
+                BackupArchive.write(source, target)
+                launch(Dispatchers.Main) {
+                    startActivity(BackupArchive.shareIntent(this@BackupActivity, target))
+                }
+            } catch (e: Exception) {
+                launch(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@BackupActivity, R.string.backup_share_failed, Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        }
+    }
+
     private fun createBackupSession(
         command: com.termux.shared.shell.command.ExecutionCommand,
         client: com.termux.app.data.backup.BackupSessionClient,
@@ -177,6 +206,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
             pendingExport = entry
             exportPicker.launch(null)
         },
+        onShare = { entry -> shareBackup(entry) },
         onImport = { importPicker.launch(null) },
         onCancel = { viewModel.cancel() },
         onRetry = { viewModel.open() },
