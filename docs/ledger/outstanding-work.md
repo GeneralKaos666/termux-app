@@ -780,11 +780,13 @@ the `0.118.0` fallback in `terminal-emulator/build.gradle` before publishing thi
   - `[done 2026-12-07]` gesture dispatch (including the fling loop) moved to
     `TerminalGestureHandler`; the public `mScroller`/`mScrollRemainder` fields stay view-owned and
     are shared through the host. The selection lifecycle moved to `TextSelectionDelegate`
-    (`TerminalGestureHandlerTest`, `TextSelectionDelegateTest`). `[open]` The View-bound remainder is now autofill/`InputConnection`
-    and session binding (`attachSession`/`updateSize`); the Robolectric infrastructure above now
-    exists for both. The same applies to the `eventSource` gate
-    around `KeyCodePoints.normalizeExternalKeyboard` and to the shift-then-control combination, which
-    spans `ImeTextEncoder` and `inputCodePoint`: both are only reachable through a real `TerminalView`.
+    (`TerminalGestureHandlerTest`, `TextSelectionDelegateTest`).
+  - `[done 2026-12-09]` the autofill state machine moved to `TerminalAutofill` (request/cancel/reset
+    and the applied-text write), so the `TerminalView` overrides only forward to it
+    (`TerminalAutofillTest`, 9 tests). `[open]` The View-bound remainder is now `InputConnection`
+    creation, session binding (`attachSession`/`updateSize`) and the `eventSource` gate around
+    `KeyCodePoints.normalizeExternalKeyboard`, whose shift-then-control combination spans
+    `ImeTextEncoder` and `inputCodePoint`: those are only reachable through a real `TerminalView`.
 - `[done 2026-12-07]` **Display consolidated into Compose.** The XML `DisplayPreferencesFragment`
   and `termux_display_preferences.xml` are retired; the hub's Display row (and settings search)
   opens `AppearanceActivity`. Background, margin, link action sheet and interface transparency are

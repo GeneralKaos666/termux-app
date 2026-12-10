@@ -203,40 +203,15 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     private val mClipBounds = Rect()
 
     /**
-     * The current AutoFill type returned for [View.getAutofillType] by [getAutofillType].
-     *
-     * The default is [View.AUTOFILL_TYPE_NONE] so that AutoFill UI, like toolbar above keyboard
-     * is not shown automatically, like on Activity starts/View create. This value should be updated
-     * to required value, like [View.AUTOFILL_TYPE_TEXT] before calling
-     * [AutofillManager.requestAutofill] so that AutoFill UI shows. The updated value
-     * set will automatically be restored to [View.AUTOFILL_TYPE_NONE] in
-     * [autofill] so that AutoFill UI isn't shown anymore by calling [resetAutoFill].
+     * The autofill state behind the `View` autofill overrides. The defaults hide the autofill UI
+     * until a request marks the view, and every applied value restores them again.
      */
-    @RequiresApi(Build.VERSION_CODES.O)
-    private var mAutoFillType = View.AUTOFILL_TYPE_NONE
-
-    /**
-     * The current AutoFill type returned for [View.getImportantForAutofill] by
-     * [getImportantForAutofill].
-     *
-     * The default is [View.IMPORTANT_FOR_AUTOFILL_NO] so that view is not considered important
-     * for AutoFill. This value should be updated to required value, like
-     * [View.IMPORTANT_FOR_AUTOFILL_YES] before calling [AutofillManager.requestAutofill]
-     * so that Android and apps consider the view as important for AutoFill to process the request.
-     * The updated value set will automatically be restored to [View.IMPORTANT_FOR_AUTOFILL_NO] in
-     * [autofill] by calling [resetAutoFill].
-     */
-    @RequiresApi(Build.VERSION_CODES.O)
-    private var mAutoFillImportance = View.IMPORTANT_FOR_AUTOFILL_NO
-
-    /**
-     * The current AutoFill hints returned for [View.getAutofillHints] by [getAutofillHints].
-     *
-     * The default is an empty `string[]`. This value should be updated to required value. The
-     * updated value set will automatically be restored an empty `string[]` in
-     * [autofill] by calling [resetAutoFill].
-     */
-    private var mAutoFillHints = emptyArray<String>()
+    private val mAutoFill = TerminalAutofill(
+        isEnabled = { isAutoFillEnabled() },
+        requestOnView = { getAutoFillManagerService()?.requestAutofill(this) },
+        cancelOnView = { getAutoFillManagerService()?.cancel() },
+        writeText = { text -> mTermSession?.write(text) },
+    )
 
     private val mAccessibilityEnabled: Boolean
 
@@ -868,21 +843,17 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      */
     @RequiresApi(Build.VERSION_CODES.O)
     override fun autofill(value: AutofillValue) {
-        if (value.isText) {
-            mTermSession!!.write(value.textValue.toString())
-        }
-
-        resetAutoFill()
+        mAutoFill.autofill(if (value.isText) value.textValue.toString() else null)
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
     override fun getAutofillType(): Int {
-        return mAutoFillType
+        return mAutoFill.type
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
     override fun getAutofillHints(): Array<String> {
-        return mAutoFillHints
+        return mAutoFill.hints
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -892,16 +863,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     @RequiresApi(Build.VERSION_CODES.O)
     override fun getImportantForAutofill(): Int {
-        return mAutoFillImportance
-    }
-
-    @RequiresApi(Build.VERSION_CODES.O)
-    @Synchronized
-    private fun resetAutoFill() {
-        // Restore none type so that AutoFill UI isn't shown anymore.
-        mAutoFillType = View.AUTOFILL_TYPE_NONE
-        mAutoFillImportance = View.IMPORTANT_FOR_AUTOFILL_NO
-        mAutoFillHints = emptyArray()
+        return mAutoFill.importance
     }
 
     fun getAutoFillManagerService(): AutofillManager? {
@@ -945,20 +907,9 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     @Synchronized
     fun requestAutoFill(autoFillHints: Array<String>?) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        if (autoFillHints == null || autoFillHints.size < 1) return
 
         try {
-            val autofillManager = getAutoFillManagerService()
-            if (autofillManager != null && autofillManager.isEnabled) {
-                // Update type that will be returned by `getAutofillType()` so that AutoFill UI is shown.
-                mAutoFillType = View.AUTOFILL_TYPE_TEXT
-                // Update importance that will be returned by `getImportantForAutofill()` so that
-                // AutoFill considers the view as important.
-                mAutoFillImportance = View.IMPORTANT_FOR_AUTOFILL_YES
-                // Update hints that will be returned by `getAutofillHints()` for which to show AutoFill UI.
-                mAutoFillHints = autoFillHints
-                autofillManager.requestAutofill(this)
-            }
+            mAutoFill.request(autoFillHints)
         } catch (e: Exception) {
             mClient.logStackTraceWithMessage(LOG_TAG, "Failed to request Autofill", e)
         }
@@ -967,14 +918,9 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     @Synchronized
     fun cancelRequestAutoFill() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        if (mAutoFillType == View.AUTOFILL_TYPE_NONE) return
 
         try {
-            val autofillManager = getAutoFillManagerService()
-            if (autofillManager != null && autofillManager.isEnabled) {
-                resetAutoFill()
-                autofillManager.cancel()
-            }
+            mAutoFill.cancel()
         } catch (e: Exception) {
             mClient.logStackTraceWithMessage(LOG_TAG, "Failed to cancel Autofill request", e)
         }
