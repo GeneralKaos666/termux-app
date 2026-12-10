@@ -12,6 +12,8 @@ import com.termux.shared.termux.shell.am.TermuxAmSocketServer
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicBoolean
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -130,6 +132,7 @@ class D54FaultReceiver : BroadcastReceiver() {
         var connected = false
         var listenerEnded = false
         var elapsedMillis = 0L
+        var refillCount = 0
 
         try {
             // One fd is kept in reserve for the client connection below, so accept() sees a full
@@ -153,6 +156,22 @@ class D54FaultReceiver : BroadcastReceiver() {
             )
             connected = true
 
+            // Other app threads free fds all the time, and the accept loop retries for about 2.3 s
+            // between attempts. A refill thread re-consumes any freed fd immediately, so every
+            // retry keeps seeing a full table instead of winning the race and accepting.
+            val stopRefill = AtomicBoolean(false)
+            val refillFds = Collections.synchronizedList(ArrayList<FileInputStream>())
+            val refiller = Thread({
+                while (!stopRefill.get()) {
+                    try {
+                        refillFds.add(FileInputStream("/dev/null"))
+                    } catch (e: IOException) {
+                        Thread.sleep(1)
+                    }
+                }
+            }, "d54-fd-refill")
+            refiller.start()
+
             val startedAt = System.nanoTime()
             val deadline = startedAt + ACCEPT_CAP_WAIT_MILLIS * 1_000_000
             while (listener != null && listener.isAlive && System.nanoTime() < deadline) {
@@ -161,6 +180,11 @@ class D54FaultReceiver : BroadcastReceiver() {
             elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000
             listenerEnded = listener != null && !listener.isAlive
 
+            stopRefill.set(true)
+            refiller.join(ACCEPT_CAP_WAIT_MILLIS)
+            refillCount = refillFds.size
+            refillFds.forEach { runCatching { it.close() } }
+
             runCatching { client.close() }
         } finally {
             held.forEach { runCatching { it.close() } }
@@ -168,15 +192,17 @@ class D54FaultReceiver : BroadcastReceiver() {
 
         TermuxAmSocketServer.start(context)
         val restartedListening = waitForAcceptListeners(1, 2_000)
+        val threadsAfter = threadCount()
 
         return buildString {
             append("fileLimit=").append(fileLimit)
             append(" heldFds=").append(held.size)
+            append(" refilledFds=").append(refillCount)
             append(" clientConnected=").append(connected)
             append(" listenerEndedMillis=").append(elapsedMillis)
             append(" allAcceptThreadsEnded=").append(listenerEnded)
             append(" threadsBefore=").append(threadsBefore)
-            append(" threadsAfter=").append(threadCount())
+            append(" threadsAfter=").append(threadsAfter)
             append(" restartedRunning=")
                 .append(TermuxAmSocketServer.getTermuxAmSocketServer()?.isRunning)
             append(" restartedAcceptThread=").append(restartedListening)
