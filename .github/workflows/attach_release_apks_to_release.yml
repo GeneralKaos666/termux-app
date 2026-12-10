@@ -143,7 +143,8 @@ jobs:
             fi
             echo "$certs"
             actual_cert_sha256="$(printf '%s\n' "$certs" \
-              | sed -n 's/^Signer #1 certificate SHA-256 digest:[[:space:]]*//p' \
+              | grep -m 1 'certificate SHA-256 digest:' \
+              | sed -E 's/^.*certificate SHA-256 digest:[[:space:]]*//' \
               | head -1 | normalize_sha256)"
             if [ -z "$actual_cert_sha256" ]; then
               exit_on_error "Failed to read the signing certificate SHA-256 digest from the '$abi' APK."
