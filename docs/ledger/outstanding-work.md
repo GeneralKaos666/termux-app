@@ -83,7 +83,7 @@ drag-to-reorder, rename and close have all since shipped.
   needed. The **Keyboard** and **Advanced** halves moved to Compose on 2026-12-09
   (`activities/KeyboardActivity`, `activities/AdvancedActivity`, `ui/settings/*`); their stored keys
   are pinned by `KeyboardPreferenceKeysTest` and
-  `AdvancedPreferenceKeysTest`. Manual re-checks are D-57 and D-58. The 2026-10-16 IA rework is
+  `AdvancedPreferenceKeysTest`. D-57 and D-58 passed on device 2026-12-09. The 2026-10-16 IA rework is
   commits `de9ed98b`..`9077b5f6`; its final review was clean. The 2026-12-09 consolidation
   supersedes its Keyboard/Advanced fragments. The top-level root Settings screen, the hub fragment
   and the plugin screens stay XML.

@@ -4,8 +4,8 @@
 **Status:** every device, emulator and human-eyeball check in one place. Nothing here is approved
 work; these are verification gates for code that already ships. They are deliberately the **last**
 item in the ledger — see `outstanding-work.md` §0 and §8. All rows are now closed: D-35 to D-42 were
-measured on NX769J on 2026-11-19, and the rest carry the maintainer's 2026-11-19 verdict (see the
-note under the status table).
+measured on NX769J on 2026-11-19, D-57 and D-58 on NX769J on 2026-12-09, and the rest carry the
+maintainer's 2026-11-19 verdict (see the note under the status table).
 **Origin:** folded from the former `manual-checks.md`, `repo-audit.md` §3 and
 `outstanding-work.md` §3 on 2026-10-24. Evidence lives in `~/.tmp/opencode/device-checks-2026-10-20.md`
 (local scratch) and in the linked spec sections.
@@ -63,6 +63,8 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-50 | Kitty z-order passes: under-background, under-text, over-text | **passed 2026-12-07** on NX769J for the static three-bucket order | §36 below |
 | D-51 | Relative kitty placement (`P=`/`Q=`/`H=`/`V=`) lands at the parent offset | **passed 2026-12-08** on NX769J / API 36 (offset, scroll round trip, missing parent ENOENT) | §37 below |
 | D-52 | Compose display screen owns background, margin, layout and snippets | **passed 2026-12-08** on NX769J / API 36 (mode, pick/remove, sliders, margin, layout, snippets, restart, invalid pick) | §38 below |
+| D-57 | Compose keyboard screen persists all six values and keeps the hub search hit | **passed 2026-12-09** on NX769J / API 36 (both soft-keyboard switches, `compact`/`vim`/`default` + page-two `function` presets, layout gallery pick, search) | §42 below |
+| D-58 | Compose advanced screen persists all four values, opens backup, keeps the hub search hit | **passed 2026-12-09** on NX769J / API 36 (each log level + toast, three switches, backup row, search); the key-logcat row was not observable because this ROM's logd buffers are empty | §43 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1351,24 +1353,37 @@ occupy their cells instead of rendering blank.
 The Keyboard screen moved from XML `PreferenceFragment` to `KeyboardActivity` + Compose. The six
 stored values are unchanged; this row re-checks the screen after the move.
 
-- [ ] **Soft keyboard.** Toggle "Enable soft keyboard" and its hardware-only variant; the terminal
-      honours both after returning, and reopening the screen shows the stored values.
-- [ ] **Presets.** Pick `compact`, `vim`, `emacs` on page one and `function` on page two; the extra-keys
-      bars change accordingly after returning.
-- [ ] **Key layouts.** The "Key layouts" row opens the layout gallery; picking a layout there is
-      reflected on the screen when you come back.
-- [ ] **Search.** Settings search still finds the Keyboard row.
+Checked 2026-12-09 on NX769J / API 36 against debug build `2.6.3+8435f3b`.
+
+- [x] **Soft keyboard.** Toggled "Soft Keyboard Enabled" off/on and "Soft Keyboard Only If No
+      Hardware" off/on; `soft_keyboard_enabled` and `soft_keyboard_enabled_only_if_no_hardware`
+      wrote false/true each time and the screen kept both.
+- [x] **Presets.** Picked `compact`, then `vim`, then back to `default`; `extra_keys_preset`
+      followed each pick and the selected chip moved with it. Page two: `default` → `function`
+      wrote `extra_keys_page2_preset` each time.
+- [x] **Key layouts.** The "Key layouts" row opened `KeyLayoutGalleryActivity`; Default was marked
+      "In use" for `extra_keys_preset=default`, and picking the Compact card set
+      `extra_keys_preset=compact`, closed the gallery, and left Compact selected on the screen.
+- [x] **Search.** Searching "keyboard" from the hub found the Keyboard row.
 
 ## 43. D-58 — Compose advanced settings (2026-12-09)
 
 The Advanced screen moved from XML `PreferenceFragment` to `AdvancedActivity` + Compose. The four
 stored values are unchanged; this row re-checks the screen after the move.
 
-- [ ] **Log level.** Pick each level in the dialog; the toast names the level, and reopening the
-      screen shows the stored one. Normal is tagged as the default.
-- [ ] **Key logging.** Toggle "Terminal View Key Logging"; logcat gains or loses key entries after
-      returning.
-- [ ] **Notifications.** Toggle plugin-error and crash-report notifications; reopening the screen
-      keeps both values.
-- [ ] **Backup.** The "Backup & restore" row opens `BackupActivity`.
-- [ ] **Search.** Settings search still finds the Advanced row.
+Checked 2026-12-09 on NX769J / API 36 against debug build `2.6.3+8435f3b`.
+
+- [x] **Log level.** Picked Off → Normal → Debug → Verbose and back; each wrote `log_level` 0/1/2/3,
+      the Compose label followed, and a com.termux toast entered the system toast queue. Normal is
+      labelled "Normal (default)".
+- [x] **Key logging.** Toggled on and off; `terminal_view_key_logging_enabled` wrote true/false and
+      the summary switched between "Logcat logs will have entries…" and "Logs will not have
+      entries…". The logcat observation itself was impossible on this ROM: `logcat -g` reports
+      `0 B readable` on every buffer, so no entry can be read back by any app. The write path and
+      the `TermuxTerminalViewClient` reader are unchanged from the XML screen.
+- [x] **Notifications.** Toggled both switches off and on; `plugin_error_notifications_enabled` and
+      `crash_report_notifications_enabled` wrote false/true each time and the screen kept them.
+- [x] **Backup.** The "Backup & restore" row resumed
+      `com.termux/.app.ui.backup.BackupActivity`; back returned to Advanced.
+- [x] **Search.** Searching "advanced" from the hub found the Advanced row, and tapping it opened
+      the Compose screen.

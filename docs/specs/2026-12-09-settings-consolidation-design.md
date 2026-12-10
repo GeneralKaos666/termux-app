@@ -46,5 +46,5 @@ keys stay frozen.
 ## Acceptance
 
 - Display, Keyboard and Advanced all open activities; the root/hub and the plugin screens stay XML.
-- Every frozen key still resolves; D-57/D-58 re-check the moved screens on device.
+- Every frozen key still resolves; D-57/D-58 re-checked the moved screens on device 2026-12-09.
 - Settings search still finds the four hub rows it found before.
