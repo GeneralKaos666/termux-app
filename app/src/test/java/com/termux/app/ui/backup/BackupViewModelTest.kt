@@ -440,6 +440,7 @@ class BackupViewModelTest {
         override fun commandFailed() = "MARKER command failed"
         override fun done() = "MARKER done"
         override fun readFailed() = "MARKER read failed"
+        override fun phase(phase: com.termux.app.domain.backup.BackupPhase) = "MARKER phase"
     }
 
     private class FakeProvisioner(private val result: ProvisionResult) : BackupProvisioner {

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.backup.BackupCommand
 import com.termux.app.domain.backup.BackupEntry
+import com.termux.app.domain.backup.BackupPhase
 import com.termux.app.domain.backup.BackupKind
 import com.termux.app.domain.backup.BackupRunState
 import com.termux.app.domain.backup.formatBytes
@@ -73,6 +74,7 @@ fun BackupScreen(
     modifier: Modifier = Modifier,
 ) {
     val enabled = !state.busy && !state.loading && state.transfer?.running != true
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     LazyColumn(
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -132,7 +134,10 @@ fun BackupScreen(
 
         state.run?.state?.let { run ->
             if (run is BackupRunState.Running) {
-                item { RunningCard(state, onCancel = actions.onCancel) }
+                item {
+                    val strings = remember(context) { AndroidBackupStrings(context.resources) }
+                    RunningCard(state, onCancel = actions.onCancel) { phase -> strings.phase(phase) }
+                }
             }
         }
 

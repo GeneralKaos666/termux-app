@@ -27,6 +27,7 @@ import com.termux.R
 import com.termux.app.data.backup.TransferResult
 import com.termux.app.data.backup.TransferState
 import com.termux.app.domain.backup.BackupEntry
+import com.termux.app.domain.backup.BackupPhase
 import com.termux.app.domain.backup.BackupRunState
 import com.termux.app.domain.backup.BackupStatus
 import com.termux.app.domain.backup.formatBytes
@@ -201,8 +202,12 @@ internal fun StatusCard(status: BackupStatus?, onGrantStorage: () -> Unit, onRet
 }
 
 @Composable
-internal fun RunningCard(state: BackupUiState, onCancel: () -> Unit) {
-    val phase = (state.run?.state as? BackupRunState.Running)?.phase?.wire?.replace('_', ' ') ?: ""
+internal fun RunningCard(
+    state: BackupUiState,
+    onCancel: () -> Unit,
+    phaseLabel: (BackupPhase) -> String,
+) {
+    val phase = (state.run?.state as? BackupRunState.Running)?.phase?.let(phaseLabel) ?: ""
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(

@@ -1,5 +1,7 @@
 package com.termux.app.ui.backup
 
+import com.termux.app.domain.backup.BackupPhase
+
 /**
  * The user-visible text of the backup screen, so the view model owns no literals and its tests name
  * the string they expect instead of matching copy.
@@ -19,4 +21,7 @@ interface BackupStrings {
 
     /** Shown when the status or the list could not be read from disk. */
     fun readFailed(): String
+
+    /** A human name for [phase], shown while a run is in flight. */
+    fun phase(phase: BackupPhase): String
 }
