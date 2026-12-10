@@ -33,7 +33,7 @@ class DebuggingPreferencesFragment : PreferenceFragmentCompat() {
         if (logLevelListPreference != null) {
             val preferences = TermuxAPIAppSharedPreferences.build(context, true) ?: return
 
-            com.termux.app.fragments.settings.termux.DebuggingPreferencesFragment
+            com.termux.app.fragments.settings.LogLevelPreference
                 .setLogLevelListPreferenceData(logLevelListPreference, context, preferences.getLogLevel(true))
             loggingCategory.addPreference(logLevelListPreference)
         }

@@ -8,13 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.settings.ExtraKeysPreset
@@ -66,9 +63,9 @@ internal fun KeyboardScreen(
             )
         }
 
-        SectionHeader(R.string.termux_keyboard_soft_keyboard_header)
+        SettingsSectionHeader(R.string.termux_keyboard_soft_keyboard_header)
 
-        SwitchRow(
+        SettingsSwitchRow(
             title = R.string.termux_soft_keyboard_enabled_title,
             summary = if (state.softKeyboardEnabled) R.string.termux_soft_keyboard_enabled_on
             else R.string.termux_soft_keyboard_enabled_off,
@@ -76,7 +73,7 @@ internal fun KeyboardScreen(
             tag = KeyboardTags.SOFT_KEYBOARD,
             onChange = state::updateSoftKeyboardEnabled,
         )
-        SwitchRow(
+        SettingsSwitchRow(
             title = R.string.termux_soft_keyboard_enabled_only_if_no_hardware_title,
             summary = if (state.softKeyboardOnlyIfNoHardware)
                 R.string.termux_soft_keyboard_enabled_only_if_no_hardware_on
@@ -86,7 +83,7 @@ internal fun KeyboardScreen(
             onChange = state::updateSoftKeyboardOnlyIfNoHardware,
         )
 
-        SectionHeader(R.string.termux_keyboard_extra_keys_header)
+        SettingsSectionHeader(R.string.termux_keyboard_extra_keys_header)
 
         PresetPicker(
             title = R.string.termux_terminal_view_extra_keys_preset_title,
@@ -131,42 +128,6 @@ internal fun KeyboardScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun SectionHeader(title: Int) {
-    Text(
-        text = stringResource(title),
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
-    )
-}
-
-@Composable
-private fun SwitchRow(
-    title: Int,
-    summary: Int,
-    checked: Boolean,
-    tag: String,
-    onChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(title))
-            Text(
-                text = stringResource(summary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

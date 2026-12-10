@@ -1358,3 +1358,17 @@ stored values are unchanged; this row re-checks the screen after the move.
 - [ ] **Key layouts.** The "Key layouts" row opens the layout gallery; picking a layout there is
       reflected on the screen when you come back.
 - [ ] **Search.** Settings search still finds the Keyboard row.
+
+## 43. D-58 — Compose advanced settings (2026-12-09)
+
+The Advanced screen moved from XML `PreferenceFragment` to `AdvancedActivity` + Compose. The four
+stored values are unchanged; this row re-checks the screen after the move.
+
+- [ ] **Log level.** Pick each level in the dialog; the toast names the level, and reopening the
+      screen shows the stored one. Normal is tagged as the default.
+- [ ] **Key logging.** Toggle "Terminal View Key Logging"; logcat gains or loses key entries after
+      returning.
+- [ ] **Notifications.** Toggle plugin-error and crash-report notifications; reopening the screen
+      keeps both values.
+- [ ] **Backup.** The "Backup & restore" row opens `BackupActivity`.
+- [ ] **Search.** Settings search still finds the Advanced row.

@@ -33,12 +33,6 @@ fun parsePreferenceScreen(xmlRes: Int): List<PreferenceElement> {
     return elements
 }
 
-/** Leaf keys: every non-category element that carries an app:key. */
-fun leafKeysOf(xmlRes: Int): List<String> =
-    parsePreferenceScreen(xmlRes)
-        .filter { it.tag != "PreferenceCategory" }
-        .mapNotNull { it.key }
-
 /** Resolves an attribute value ("literal", "@string/name" or "@2131820980") to its display text. */
 fun resolveString(raw: String?): String? {
     val app = RuntimeEnvironment.getApplication()

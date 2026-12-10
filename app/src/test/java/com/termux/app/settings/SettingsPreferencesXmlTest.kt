@@ -50,52 +50,17 @@ class SettingsPreferencesXmlTest {
             "termux_terminal_view_preferences",
             "termux_terminal_io_preferences",
             "termux_display_preferences",
+            "termux_debugging_preferences",
         )) {
             assertEquals("$name should have been deleted", 0, res.getIdentifier(name, "xml", pkg))
         }
     }
 
     @Test
-    fun `advanced screen separates logging from notifications`() {
-        val elements = parsePreferenceScreen(R.xml.termux_debugging_preferences)
-        assertEquals(
-            setOf(
-                "log_level",
-                "terminal_view_key_logging_enabled",
-                "plugin_error_notifications_enabled",
-                "crash_report_notifications_enabled",
-                "backup_restore",
-            ),
-            elements.filter { it.tag != "PreferenceCategory" }.mapNotNull { it.key }.toSet(),
-        )
-
-        val notificationsAt = elements.indexOfFirst {
-            it.tag == "PreferenceCategory" && resolveString(it.title) == "Notifications"
-        }
-        assertTrue("no Notifications category", notificationsAt >= 0)
-        val afterNotifications = elements.drop(notificationsAt + 1)
-            .takeWhile { it.tag != "PreferenceCategory" }
-            .mapNotNull { it.key }
-        assertEquals(
-            setOf("plugin_error_notifications_enabled", "crash_report_notifications_enabled"),
-            afterNotifications.toSet(),
-        )
-    }
-
-    @Test
-    fun `backup row opens the backup activity`() {
-        val row = parsePreferenceScreen(R.xml.termux_debugging_preferences).single { it.key == "backup_restore" }
-        assertEquals("Backup & restore", resolveString(row.title))
-        assertNull(row.fragment)
-    }
-
-    @Test
-    fun `hub titles the advanced entry Advanced and keeps the debugging fragment`() {
-        val entries = parsePreferenceScreen(R.xml.termux_preferences).filter { it.tag == "Preference" }
-        val advanced = entries.single {
-            it.fragment == "com.termux.app.fragments.settings.termux.DebuggingPreferencesFragment"
-        }
-        assertEquals("Advanced", resolveString(advanced.title))
+    fun `hub points the advanced entry at the Compose advanced screen`() {
+        val entry = parsePreferenceScreen(R.xml.termux_preferences).single { it.key == "advanced" }
+        assertEquals("Advanced", resolveString(entry.title))
+        assertNull("the advanced row must open an activity, not a preference fragment", entry.fragment)
     }
 
     @Test
@@ -110,7 +75,7 @@ class SettingsPreferencesXmlTest {
                 null,
                 null,
                 null,
-                "com.termux.app.fragments.settings.termux.DebuggingPreferencesFragment",
+                null,
             ),
             entries.map { it.fragment },
         )
@@ -126,21 +91,6 @@ class SettingsPreferencesXmlTest {
                 "Logging, notifications and diagnostics",
             ),
             entries.map { resolveString(it.summary) },
-        )
-    }
-
-    @Test
-    fun `every termux leaf key appears exactly once`() {
-        val all = listOf(
-            R.xml.termux_debugging_preferences,
-        ).flatMap { leafKeysOf(it) }
-        assertEquals(all.size, all.toSet().size)
-        assertEquals(
-            setOf(
-                "log_level", "terminal_view_key_logging_enabled", "plugin_error_notifications_enabled",
-                "crash_report_notifications_enabled", "backup_restore",
-            ),
-            all.toSet(),
         )
     }
 

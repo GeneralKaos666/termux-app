@@ -16,11 +16,12 @@ import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import androidx.preference.PreferenceScreen
 import com.termux.R
+import com.termux.app.activities.AdvancedActivity
+import com.termux.app.activities.KeyboardActivity
 import com.termux.app.domain.settings.SettingsEntry
 import com.termux.app.domain.settings.filterSettings
 import com.termux.app.settings.settingsIndex
 import com.termux.app.ui.appearance.AppearanceActivity
-import com.termux.app.activities.KeyboardActivity
 import com.termux.app.ui.snippets.SnippetsActivity
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 
@@ -145,6 +146,7 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
         /** The hub rows that open an activity directly instead of a preference fragment. */
         val ACTIVITY_ROWS: Map<String, Class<*>> = mapOf(
             "display" to AppearanceActivity::class.java,
+            "advanced" to AdvancedActivity::class.java,
             "keyboard" to KeyboardActivity::class.java,
             "snippets" to SnippetsActivity::class.java,
         )

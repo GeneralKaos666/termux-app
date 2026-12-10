@@ -1,31 +1,34 @@
 # Settings consolidation design
 
-**Status:** proposed. **Decision owner:** maintainer.
+**Status:** implemented 2026-12-09 for Keyboard and Advanced; the top-level root and the plugin
+fragments stay XML. **Decision owner:** maintainer.
 
 ## Problem
 
-Two settings stacks remain: the XML `PreferenceFragment` screens under
+Two settings stacks remained: the XML `PreferenceFragment` screens under
 `app/src/main/java/com/termux/app/fragments/settings/` and the Compose screens under `ui/`. The
 2026-10-16 information architecture (Display / Keyboard / Advanced) is frozen, and the Display row
-already opens the Compose appearance screen, so the remaining fragments are the last of the old
-stack.
+already opened the Compose appearance screen. Keyboard and Advanced have since moved; the root
+Settings screen and the plugin screens are the remaining XML.
 
 ## Inventory
 
 | Fragment | Screen | Keys it owns |
 |---|---|---|
 | `TermuxPreferencesFragment` | Keyboard | `keyboard`, `soft_keyboard`, `soft_keyboard_enabled`, `soft_keyboard_enabled_only_if_no_hardware`, `extra_keys`, `extra_keys_page2_preset`, `extra_keys_preset`, `extra_keys_preset_note`, `key_layouts` |
-| `TermuxPreferencesFragment` | Advanced | `advanced`, `logging`, `log_level`, `terminal_view_key_logging_enabled`, `notifications`, `crash_report_notifications_enabled`, `plugin_error_notifications_enabled`, `backup`, `backup_restore`, `snippets`, `about`, `donate` |
+| `TermuxPreferencesFragment` | Advanced | `advanced`, `logging`, `log_level`, `terminal_view_key_logging_enabled`, `notifications`, `crash_report_notifications_enabled`, `plugin_error_notifications_enabled`, `backup`, `backup_restore` |
+| `SettingsActivity` | root | `termux`, plugin rows, `about`, `donate`; stays XML because it hosts the plugin fragments |
 | plugin fragments | Termux:API / Float / Tasker / Widget | cross-app settings only; they must not move into the app |
 
 Display is already Compose (§ the 2026-12-07 design) and stays the reference implementation.
 
 ## Target
 
-1. Keyboard → `ui/settings/KeyboardScreen.kt`: preset pickers (page 1 and page 2), the extra-keys
-   text-field editor, keycap/all-caps toggles, soft-keyboard mode, key layout link.
-2. Advanced → `ui/settings/AdvancedScreen.kt`: log level, key logging, the three notification
-   toggles, backup row, snippets row, about/donate rows.
+1. Keyboard → `ui/settings/KeyboardScreen.kt`: soft-keyboard mode, preset pickers (page 1 and
+   page 2), the preset note and the key-layout link.
+2. Advanced → `ui/settings/AdvancedScreen.kt`: log level, key logging, the two notification toggles
+   and the backup row. Snippets stays a hub row; About/Donate stay on the root Settings screen
+   because they are not part of the Termux panel.
 3. The hub keeps its three rows; the plugin fragments are untouched (they run in the companion apps).
 
 Both screens read and write the same `app:key` values through the existing preference wrappers
@@ -42,7 +45,6 @@ keys stay frozen.
 
 ## Acceptance
 
-- No `PreferenceFragment` left inside the main app; `fragments/settings/termux*` retains only the
-  plugin screens.
-- Every frozen key still resolves; D-7/D-8 style manual checks pass again on device.
-- Settings search finds every key it found before.
+- Display, Keyboard and Advanced all open activities; the root/hub and the plugin screens stay XML.
+- Every frozen key still resolves; D-57/D-58 re-check the moved screens on device.
+- Settings search still finds the four hub rows it found before.

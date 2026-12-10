@@ -80,10 +80,13 @@ drag-to-reorder, rename and close have all since shipped.
 - B1 first-run walkthrough, B2 extra-key presets and B3 font-size default shipped.
 - Milestone C **preferences information-architecture rework** shipped 2026-10-16. The Termux hub is
   now Display / Keyboard / Advanced, all 13 leaf `app:key` values are frozen, and no migration is
-  needed. The **Keyboard** half moved to Compose on 2026-12-09
-  (`activities/KeyboardActivity`, `ui/settings/Keyboard*`); its six keys are now declared in Kotlin
-  and pinned by `KeyboardPreferenceKeysTest`, and the manual re-check is D-57. Commits `de9ed98b`..`9077b5f6`; spec `specs/2026-10-16-settings-ia-design.md`, plan
-  `plans/2026-10-16-settings-ia.md`; final review clean.
+  needed. The **Keyboard** and **Advanced** halves moved to Compose on 2026-12-09
+  (`activities/KeyboardActivity`, `activities/AdvancedActivity`, `ui/settings/*`); their stored keys
+  are pinned by `KeyboardPreferenceKeysTest` and
+  `AdvancedPreferenceKeysTest`. Manual re-checks are D-57 and D-58. The 2026-10-16 IA rework is
+  commits `de9ed98b`..`9077b5f6`; its final review was clean. The 2026-12-09 consolidation
+  supersedes its Keyboard/Advanced fragments. The top-level root Settings screen, the hub fragment
+  and the plugin screens stay XML.
 - The onboarding and settings checks in `manual-checks.md` D-7 and D-8 are closed (D-7 measured
   2026-11-02; D-8 on the maintainer's verdict, since exercising the edges needs a data wipe).
 - `[fixed 2026-11-18]` **Settings search matches nothing in the Termux panel.** Typing any query
@@ -788,11 +791,15 @@ the `0.118.0` fallback in `terminal-emulator/build.gradle` before publishing thi
   Compose controls over the unchanged keys, and snippets has its own hub row. Spec
   `docs/specs/2026-12-07-compose-display-settings-design.md`, plan
   `docs/plans/2026-12-07-compose-display-settings.md`; device check D-52 passed 2026-12-08 on NX769J / API 36.
-- `[deferred]` two settings stacks remain: the XML `PreferenceFragment` screens under
-  `app/src/main/java/com/termux/app/fragments/settings/` (Keyboard, Advanced/Debugging and the
-  plugin screens) and the Compose appearance screen under `ui/appearance/`. Consolidation of the
-  remainder is its own spec cycle; the direction is recorded in
-  `docs/plans/2026-10-16-settings-ia.md`. Excluded from the 2026-11-15 app-layering work.
+- `[done 2026-12-09]` **Keyboard and Advanced consolidated into Compose.** The XML
+  `fragments/settings/termux/KeyboardPreferencesFragment`,
+  `fragments/settings/termux/DebuggingPreferencesFragment` and their XML screens are retired;
+  the hub rows open `KeyboardActivity` and `AdvancedActivity`. XML `PreferenceFragment`s remain only
+  for the top-level root/hub (which hosts the plugin rows) and the plugin screens themselves. The
+  shared log-level `ListPreference` helper moved to `fragments/settings/LogLevelPreference` so the
+  four plugin debug screens keep working. Spec
+  `docs/specs/2026-12-09-settings-consolidation-design.md`. Excluded from the 2026-11-15
+  app-layering work.
 - `[non-goal]` `:termux-shared` depends on `:terminal-view`, and 7 files in `:termux-shared` import
   terminal internals. Inverted relative to a clean layering, but `:termux-shared` is published to
   JitPack and consumed by the plugin apps, so the dependency cannot be removed without breaking
