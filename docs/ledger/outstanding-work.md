@@ -1149,9 +1149,10 @@ The 2026-12-08 whole-repo review has shipped (PR #21, merged). What remains of i
 - **`TermuxActivity` remainder (1674 lines)** — the sessions-bar presenter is extracted and tested;
   still inside the activity are the terminal-background controller, the chrome/extra-keys controller
   and the first-run flow. The `/proc` subtitle reads still run on the session-bar path.
-- **`android.net.LocalSocket` migration** for `termux-shared` sockets — retires four review findings
-  and replaces the hand-rolled JNI fd state machine; needs a device to verify peer-uid enforcement
-  and fd semantics.
+- **`android.net.LocalSocket` migration** — **dropped 2026-12-09**: public framework API cannot
+  listen on the app's filesystem am socket (`LocalServerSocket(String)` is abstract-namespace only,
+  no public address constructor, `listen()` not public). The accept-loop, restart, stop/shutdown and
+  `SocketOps` fixes shipped on the JNI path and stay. Spec and plan kept as a record.
 - **Local socket `shutdown(fd, SHUT_RDWR)`** — needs a new JNI export and a device run; the accept
   loop cap, the restartable listener and the `SocketOps` seam with four loop tests are shipped.
 - **`ExecutionCommand` field encapsulation** — private fields plus getters is a source break for the

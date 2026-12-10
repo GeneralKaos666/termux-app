@@ -156,7 +156,11 @@ input; the activity feeds subtitles from a coroutine that reads `ForegroundComma
 
 ## Phase C — Local socket and JNI
 
-### Task C1: Design the `LocalSocket` migration
+### Task C1: Design the `LocalSocket` migration — dropped 2026-12-09
+
+The framework candidate cannot listen on the app's filesystem am socket with public API
+(`LocalServerSocket(String)` is abstract-namespace only; no public address constructor; `listen()`
+is not public). The shipped JNI accept/stop/shutdown fixes stay; see the spec status. Do not run.
 
 **Files:** `docs/specs/2026-12-09-local-socket-migration-design.md` (create)
 

@@ -1,6 +1,10 @@
 # Local socket migration design
 
-**Status:** proposed, not implemented. **Decision owner:** maintainer.
+**Status:** **dropped 2026-12-09.** The candidate is invalid for this app: `LocalServerSocket` has
+no public constructor that listens on a filesystem path, and `LocalServerSocket(String)` defaults to
+`Namespace.ABSTRACT`, while the app's am socket is `.../termux-am/am.sock`. `LocalSocket.listen()`
+is not public, so bind-to-filesystem plus listen is unreachable without JNI or hidden API. The
+shipped JNI accept/stop/shutdown fixes stay. **Decision owner:** maintainer.
 
 ## Problem
 

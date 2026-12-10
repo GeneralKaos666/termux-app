@@ -1,4 +1,7 @@
-# Local Socket Migration Implementation Plan
+# Local Socket Migration Implementation Plan — dropped 2026-12-09
+
+> **Dropped.** Do not execute. The framework candidate cannot listen on the app's filesystem socket
+> with public API; see the spec status. The shipped JNI accept/stop/shutdown fixes stay.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
