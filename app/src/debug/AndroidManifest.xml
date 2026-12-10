@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug-only components. Nothing here is merged into a release manifest, and nothing in `src/main`
+  references it, so a release build cannot expose the fault-injection receiver.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+
+        <!--
+          Drives the D-54 socket fault rows from adb: broadcast the action with a "fault" string
+          extra set to "stop_blocked", "second_start" or "clear".
+        -->
+        <receiver
+            android:name="com.termux.app.debug.D54FaultReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.termux.debug.D54" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>
