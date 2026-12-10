@@ -3,6 +3,7 @@ package com.termux.shared.net.socket.local;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.ContextWrapper;
@@ -133,6 +134,32 @@ public class LocalServerSocketLoopTest {
         assertEquals(2, harness.ops.createServerSocketCalls);
         sleep(50);
         assertEquals(0, harness.client.errors.get());
+    }
+
+    @Test
+    public void secondStartIsRejected() {
+        Harness harness = new Harness();
+        harness.runConfig.setFD(-1);
+        // The fake accept() blocks like the native one, so the first listener stays alive.
+        harness.ops.blockAccept = true;
+
+        assertNull(harness.server.start());
+
+        // A Thread is single-use, so a second start without a stop() must report an error instead
+        // of returning the null success that a silently ignored listener start used to produce.
+        Error error = harness.server.start();
+
+        assertNotNull(error);
+        assertTrue(error.getErrorLogString(),
+            error.getErrorLogString().contains("already been started"));
+        assertEquals(1, harness.ops.createServerSocketCalls);
+        // The failed start must not create or leak a server socket.
+        assertEquals(1L, harness.ops.calls.stream()
+            .filter(call -> call.startsWith("createServerSocket:")).count());
+        sleep(50);
+        assertEquals(0, harness.client.errors.get());
+
+        assertNull(harness.server.stop());
     }
 
     @Test
