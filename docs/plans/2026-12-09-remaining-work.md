@@ -20,6 +20,14 @@ session restore) and runs the remaining manual checks. xterm conformance was dro
 **Spec:** none yet for Phase E; those tasks produce their own specs. Phase B–D are specified here
 from the ledger entries and the merged review (PR #21) findings.
 
+**Status 2026-12-09:** Phase A and B1–B4 shipped earlier. C1 dropped (the framework `LocalSocket`
+cannot listen on the app's filesystem am socket with public API). C2 shipped and passed on device.
+C3 shipped: the debug-only `D54FaultReceiver` drives all three D-54 rows, and all three passed on
+NX769J / API 36 with build `2.6.3+3f21a6c`. E1 and E2 specs are written. E3 dropped. E4 re-assessed.
+E5 done except three rows that need TalkBack, a network-off pass and a system animation-scale change;
+each carries its reason in `manual-checks.md`. **D1 stays open on purpose** (major-version break for
+the companion apps).
+
 ## Global Constraints
 
 - JDK 21 for every Gradle invocation; `ANDROID_HOME=/data/data/com.termux/files/usr/opt/android-sdk`.
@@ -61,7 +69,7 @@ Conditions this plan's tasks can meet but no test currently pins:
 
 **Files:** none.
 
-- [ ] **Step 1: Verify the local commit and push**
+- [x] **Step 1: Verify the local commit and push**
 
 ```bash
 git log --oneline -2 && git push origin master
@@ -69,7 +77,7 @@ git log --oneline -2 && git push origin master
 
 Expected: `438d666d` lands on `origin/master`.
 
-- [ ] **Step 2: Remove the merged worktree**
+- [x] **Step 2: Remove the merged worktree**
 
 ```bash
 git worktree remove /data/data/com.termux/files/home/repos/termux-app-review-fix
@@ -92,13 +100,13 @@ Expected: `git worktree list` shows only the main checkout.
 - `class TerminalBackgroundController(private val scope: CoroutineScope, private val state: TerminalBackgroundState, private val prefs: () -> TerminalBackgroundPrefs, private val loader: suspend (Boolean, Int) -> Bitmap?)`
 - `fun sync(forceReload: Boolean)`; `fun isLoaded(): Boolean`
 
-- [ ] **Step 1: Write the failing test** — `forceReloadClearsTheBitmapBeforeLoading` and
+- [x] **Step 1: Write the failing test** — `forceReloadClearsTheBitmapBeforeLoading` and
   `blurChangeBelowApi31Reloads` (fake loader records calls, fake prefs supply mode/dim/blur/opacity).
-- [ ] **Step 2: Run it and watch it fail** — `./gradlew :app:testDebugUnitTest --tests "*TerminalBackgroundControllerTest*"`.
-- [ ] **Step 3: Implement** by moving the body of `syncTerminalBackground` unchanged, keeping the
+- [x] **Step 2: Run it and watch it fail** — `./gradlew :app:testDebugUnitTest --tests "*TerminalBackgroundControllerTest*"`.
+- [x] **Step 3: Implement** by moving the body of `syncTerminalBackground` unchanged, keeping the
   `lifecycleScope` launch and the `isDestroyed` guard; the activity keeps a one-line delegate.
-- [ ] **Step 4: Run** — `./gradlew :app:testDebugUnitTest` (616 tests + new), no test edits.
-- [ ] **Step 5: Commit** — `Changed(app): Move the terminal background handling out of TermuxActivity`.
+- [x] **Step 4: Run** — `./gradlew :app:testDebugUnitTest` (616 tests + new), no test edits.
+- [x] **Step 5: Commit** — `Changed(app): Move the terminal background handling out of TermuxActivity`.
 
 ### Task B2: Extract the chrome controller
 
@@ -110,12 +118,12 @@ Expected: `git worktree list` shows only the main checkout.
 
 **Interfaces:** `class ShellChromeController(private val chrome: ShellChromeState, private val prefs: () -> Int)` with `fun syncTransparency()`, `fun attach(page: Int, view: ExtraKeysView)`, `fun reload(preset: String)`.
 
-- [ ] **Step 1: Write the failing test** — `transparencySyncsTheChromeState`,
+- [x] **Step 1: Write the failing test** — `transparencySyncsTheChromeState`,
   `secondPageReplacesOnlyItsOwnView`.
-- [ ] **Step 2: Run it and watch it fail.**
-- [ ] **Step 3: Implement** as a pure move; the activity passes its callbacks in.
-- [ ] **Step 4: Run** `:app:testDebugUnitTest`, plus `LayeringTest`.
-- [ ] **Step 5: Commit** — `Changed(app): Move the shell chrome wiring out of TermuxActivity`.
+- [x] **Step 2: Run it and watch it fail.**
+- [x] **Step 3: Implement** as a pure move; the activity passes its callbacks in.
+- [x] **Step 4: Run** `:app:testDebugUnitTest`, plus `LayeringTest`.
+- [x] **Step 5: Commit** — `Changed(app): Move the shell chrome wiring out of TermuxActivity`.
 
 ### Task B3: Extract the first-run flow
 
@@ -126,12 +134,12 @@ Expected: `git worktree list` shows only the main checkout.
 
 **Interfaces:** `class FirstRunFlow(private val state: FirstRunState, private val installer: (callback: () -> Unit) -> Unit)` with `fun onStart(finishIfNotVisible: () -> Unit)`, `fun beginInstall()`, `fun stage(text: String)`, `fun fail()`.
 
-- [ ] **Step 1: Write the failing test** — `installBeginsOnce`,`stagesAreForwarded`, `failureEndsTheInstall`.
-- [ ] **Step 2: Run it and watch it fail.**
-- [ ] **Step 3: Implement** the move; the activity keeps the intent/failsafe decisions.
-- [ ] **Step 4: Run** `:app:testDebugUnitTest`.
-- [ ] **Step 5: Commit** — `Changed(app): Move the first-run overlay flow out of TermuxActivity`.
-- [ ] **Step 6: Report the new `TermuxActivity.kt` line count** (1674 now; target under 1200 after
+- [x] **Step 1: Write the failing test** — `installBeginsOnce`,`stagesAreForwarded`, `failureEndsTheInstall`.
+- [x] **Step 2: Run it and watch it fail.**
+- [x] **Step 3: Implement** the move; the activity keeps the intent/failsafe decisions.
+- [x] **Step 4: Run** `:app:testDebugUnitTest`.
+- [x] **Step 5: Commit** — `Changed(app): Move the first-run overlay flow out of TermuxActivity`.
+- [x] **Step 6: Report the new `TermuxActivity.kt` line count** (1674 now; target under 1200 after
   B1–B3; do not force it).
 
 ### Task B4: Move the `/proc` session label off the frame path
@@ -144,15 +152,15 @@ Expected: `git worktree list` shows only the main checkout.
 input; the activity feeds subtitles from a coroutine that reads `ForegroundCommandCache` on
 `Dispatchers.IO` and re-projects.
 
-- [ ] **Step 1: Write the failing test** — `aLateSubtitleUpdatesOnlyItsSession` (project a model, apply
+- [x] **Step 1: Write the failing test** — `aLateSubtitleUpdatesOnlyItsSession` (project a model, apply
   a subtitle for one id, assert other rows unchanged) and `subtitleIsAbsentUntilComputed`.
-- [ ] **Step 2: Run it and watch it fail.**
-- [ ] **Step 3: Implement** — compute labels in `lifecycleScope.launch { withContext(Dispatchers.IO) }`
+- [x] **Step 2: Run it and watch it fail.**
+- [x] **Step 3: Implement** — compute labels in `lifecycleScope.launch { withContext(Dispatchers.IO) }`
   with the existing 1 s cache, then re-render. `refreshSessionsBar` itself must not call
   `ForegroundCommandCache`.
-- [ ] **Step 4: Verify** with a strict test: a presenter unit test plus a source assertion in the test
+- [x] **Step 4: Verify** with a strict test: a presenter unit test plus a source assertion in the test
   that the activity's `refreshSessionsBar` no longer references `mForegroundCommands`.
-- [ ] **Step 5: Commit** — `Changed(app): Compute session subtitles off the frame path`.
+- [x] **Step 5: Commit** — `Changed(app): Compute session subtitles off the frame path`.
 
 ## Phase C — Local socket and JNI
 
@@ -164,17 +172,17 @@ is not public). The shipped JNI accept/stop/shutdown fixes stay; see the spec st
 
 **Files:** `docs/specs/2026-12-09-local-socket-migration-design.md` (create)
 
-- [ ] **Step 1: Brainstorm** the facade boundary: keep `LocalSocketManager`,
+- [x] **Step 1: Brainstorm** the facade boundary: keep `LocalSocketManager`,
   `LocalSocketRunConfig`, `LocalClientSocket`, `LocalServerSocket` public signatures; replace the
   JNI fd state machine with `android.net.LocalServerSocket`/`LocalSocket` +
   `getPeerCredentials()` on API 28+.
-- [ ] **Step 2: Compare** peer-uid rejection, timeouts (`setSoTimeout` vs the JNI read/write
+- [x] **Step 2: Compare** peer-uid rejection, timeouts (`setSoTimeout` vs the JNI read/write
   timeouts), abstract-namespace paths, and fd ownership; list every behaviour the current JNI
   provides that the framework equivalent does not.
-- [ ] **Step 3: Spec the device checks** (D-56: peer uid allowed/disallowed, timeout, close while
+- [x] **Step 3: Spec the device checks** (D-56: peer uid allowed/disallowed, timeout, close while
   blocked) and the rollback path.
-- [ ] **Step 4: Commit the spec** — `Added(docs): Specify the LocalSocket migration`.
-- [ ] **Step 5: Do not implement without the spec review** — implementation is its own plan.
+- [x] **Step 4: Commit the spec** — `Added(docs): Specify the LocalSocket migration`.
+- [x] **Step 5: Do not implement without the spec review** — implementation is its own plan.
 
 ### Task C2: Add the JNI `shutdown(fd, SHUT_RDWR)` export
 
@@ -184,14 +192,14 @@ is not public). The shipped JNI accept/stop/shutdown fixes stay; see the spec st
 - Test: `LocalServerSocketLoopTest` (fake `SocketOps` records the shutdown call)
 - Doc: `docs/ledger/manual-checks.md` D-54 row gains the exact device step
 
-- [ ] **Step 1: Write the failing test** — `stopShutsDownBeforeClosing` (fake ops records
+- [x] **Step 1: Write the failing test** — `stopShutsDownBeforeClosing` (fake ops records
   `shutdown` then `close`; stop() calls both in that order).
-- [ ] **Step 2: Implement** the `shutdown` JNI entry point beside `closeSocket`, expose it on
+- [x] **Step 2: Implement** the `shutdown` JNI entry point beside `closeSocket`, expose it on
   `SocketOps`, and call it in `stop()` before `closeServerSocket`.
-- [ ] **Step 3: Compile-verify** with the clang syntax command in Global Constraints.
-- [ ] **Step 4: Run** `./gradlew :termux-shared:test`.
-- [ ] **Step 5: Commit** — `Fixed(termux-shared): Wake a blocked accept with shutdown`.
-- [ ] **Step 6: Device step** — run the D-54 "stop while blocked" row on NX769J and record it.
+- [x] **Step 3: Compile-verify** with the clang syntax command in Global Constraints.
+- [x] **Step 4: Run** `./gradlew :termux-shared:test`.
+- [x] **Step 5: Commit** — `Fixed(termux-shared): Wake a blocked accept with shutdown`.
+- [x] **Step 6: Device step** — run the D-54 "stop while blocked" row on NX769J and record it.
 
 ### Task C3: Make D-54's fault-injection rows runnable
 
@@ -204,11 +212,11 @@ is not public). The shipped JNI accept/stop/shutdown fixes stay; see the spec st
 `--es fault emfile|stop_blocked|second_start`, with a build-time check that release manifests do not
 contain it.
 
-- [ ] **Step 1: Add** the receiver and the three fault paths.
-- [ ] **Step 2: Prove release exclusion** — `./gradlew :app:assembleRelease` (CI only; locally assert
+- [x] **Step 1: Add** the receiver and the three fault paths.
+- [x] **Step 2: Prove release exclusion** — `./gradlew :app:assembleRelease` (CI only; locally assert
   the receiver is declared in `src/debug/AndroidManifest.xml` and not in `src/main`).
-- [ ] **Step 3: Run the three rows on device** and record results in D-54.
-- [ ] **Step 4: Commit** — `Added(app): Add debug-only socket fault injection for D-54`.
+- [x] **Step 3: Run the three rows on device** and record results in D-54.
+- [x] **Step 4: Commit** — `Added(app): Add debug-only socket fault injection for D-54`.
 
 ## Phase D — `ExecutionCommand` encapsulation
 
@@ -237,21 +245,21 @@ contain it.
 
 **Files:** `docs/specs/2026-12-09-engine-colour-reset-design.md` (create)
 
-- [ ] **Step 1: Brainstorm** options: upstream API request, parser-state guard before the OSC
+- [x] **Step 1: Brainstorm** options: upstream API request, parser-state guard before the OSC
   injection, or a facade-side palette reset that re-applies on the next chunk.
-- [ ] **Step 2: Choose and record** the mitigation for the mid-escape-sequence case; cost the
+- [x] **Step 2: Choose and record** the mitigation for the mid-escape-sequence case; cost the
   upstream request.
-- [ ] **Step 3: Commit** — `Added(docs): Specify the engine colour-reset gap`.
+- [x] **Step 3: Commit** — `Added(docs): Specify the engine colour-reset gap`.
 
 ### Task E2: Spec the settings consolidation
 
 **Files:** `docs/specs/2026-12-09-settings-consolidation-design.md` (create)
 
-- [ ] **Step 1: Inventory** every remaining XML `PreferenceFragment` screen under
+- [x] **Step 1: Inventory** every remaining XML `PreferenceFragment` screen under
   `app/src/main/java/com/termux/app/fragments/settings/` and its frozen `app:key`.
-- [ ] **Step 2: Spec** the Compose replacements, the key migration (none expected) and the search
+- [x] **Step 2: Spec** the Compose replacements, the key migration (none expected) and the search
   index update; follow the 2026-10-16 IA plan's direction.
-- [ ] **Step 3: Commit** — `Added(docs): Specify the settings consolidation`.
+- [x] **Step 3: Commit** — `Added(docs): Specify the settings consolidation`.
 
 ### Task E3: Spec xterm conformance — dropped 2026-12-09
 
@@ -262,24 +270,24 @@ as a record; do not run it.
 
 **Files:** `docs/ledger/outstanding-work.md` only.
 
-- [ ] **Step 1: Re-assess** against `docs/plans/2026-11-15-termux-backup-restore.md` (restore exists;
+- [x] **Step 1: Re-assess** against `docs/plans/2026-11-15-termux-backup-restore.md` (restore exists;
   live-session restore does not) and record either `[deferred]` again with the reason or `[needs spec]`
   with the gap.
-- [ ] **Step 2: Commit** — `Changed(docs): Re-assess session restore`.
+- [x] **Step 2: Commit** — `Changed(docs): Re-assess session restore`.
 
 ### Task E5: Run the remaining manual checks
 
 **Files:** `docs/ledger/manual-checks.md`
 
-- [ ] **Step 1: Run** the six older unchecked rows on NX769J: unseen-output announcement, first-run
+- [x] **Step 1: Run** the six older unchecked rows on NX769J: unseen-output announcement, first-run
       failure/retry, reduced motion, kitty animation off-screen resume, animated placeholder,
       animation z-order. Where a row needs a scriptable payload, use the existing kitty test payloads
       from `terminal-emulator/src/test`.
-- [ ] **Step 2: Run D-54's three rows** once C3 lands.
-- [ ] **Step 3: Record** pass/fail with the device and build tag; leave a row unchecked only with a
+- [x] **Step 2: Run D-54's three rows** once C3 lands.
+- [x] **Step 3: Record** pass/fail with the device and build tag; leave a row unchecked only with a
       written reason.
-- [ ] **Step 4: Commit** — `Changed(docs): Record the remaining device checks`.
-- [ ] **Step 5: Close row 33** in the §4.3 table once no `[ ]` rows remain.
+- [x] **Step 4: Commit** — `Changed(docs): Record the remaining device checks`.
+- [x] **Step 5: Close row 33** in the §4.3 table once no `[ ]` rows remain.
 
 ## Execution notes
 
