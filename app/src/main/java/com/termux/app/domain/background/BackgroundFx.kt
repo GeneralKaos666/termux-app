@@ -52,6 +52,24 @@ object BackgroundFx {
     fun useWallpaperFallbackColor(liveWallpaper: Boolean, hasUsableFrame: Boolean): Boolean =
         liveWallpaper || !hasUsableFrame
 
+    /** A pixel frame the background picture is anchored to. */
+    data class Frame(val width: Int, val height: Int)
+
+    /**
+     * The frame the picture is cropped and scaled into. Opening the soft keyboard shrinks the shell
+     * (adjustResize), and re-cropping on every size change made the picture zoom and slide with the
+     * keyboard. Keep the tallest frame seen for the current width, so the keyboard clips the bottom
+     * of the picture instead of moving it; a width change (rotation) starts a new frame, and growing
+     * back (keyboard closed) extends it.
+     */
+    @JvmStatic
+    fun anchorFrame(width: Int, height: Int, previous: Frame?): Frame =
+        if (previous == null || width != previous.width) {
+            Frame(width, height)
+        } else {
+            Frame(width, maxOf(height, previous.height))
+        }
+
     /** The source rectangle of a centre-crop, in source pixels. */
     data class Crop(val left: Int, val top: Int, val width: Int, val height: Int)
 

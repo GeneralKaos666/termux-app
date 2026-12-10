@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -29,13 +30,19 @@ internal fun ShellBackground(
     // Reused across draws: the blur is recorded into this layer once per changed picture/size/
     // crop/radius/opacity and drawn as one layer. Below API 31 the load-time downscale is the blur.
     val blurLayer = remember { BlurLayer() }
+    // The picture is anchored to the tallest frame seen for this width. When the soft keyboard
+    // shrinks the shell, the picture is clipped instead of re-cropped, so it does not zoom or slide
+    // while the keyboard animates.
+    val frameAnchor = remember { FrameAnchor() }
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .clipToBounds()
             .drawBehind {
                 val picture = state.bitmap
-                val dstW = size.width.toInt()
-                val dstH = size.height.toInt()
+                val frame = frameAnchor.current(size.width.toInt(), size.height.toInt())
+                val dstW = frame.width
+                val dstH = frame.height
                 if (picture != null && dstW > 0 && dstH > 0) {
                     val srcW = picture.width
                     val srcH = picture.height
@@ -78,4 +85,12 @@ internal fun ShellBackground(
             },
         content = content,
     )
+}
+
+/** Mutable holder for the draw-time anchor; not snapshot state, so it never causes recomposition. */
+private class FrameAnchor {
+    private var frame: BackgroundFx.Frame? = null
+
+    fun current(width: Int, height: Int): BackgroundFx.Frame =
+        BackgroundFx.anchorFrame(width, height, frame).also { frame = it }
 }

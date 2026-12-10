@@ -61,6 +61,29 @@ public class BackgroundFxTest {
     }
 
     @Test
+    public void anchorFrameKeepsTheTallestFrameForTheSameWidth() {
+        BackgroundFx.Frame full = BackgroundFx.INSTANCE.anchorFrame(1080, 2400, null);
+        BackgroundFx.Frame withKeyboard = BackgroundFx.INSTANCE.anchorFrame(1080, 1400, full);
+        assertEquals(1080, withKeyboard.getWidth());
+        assertEquals(2400, withKeyboard.getHeight());
+
+        BackgroundFx.Frame closed = BackgroundFx.INSTANCE.anchorFrame(1080, 2400, withKeyboard);
+        assertEquals(2400, closed.getHeight());
+    }
+
+    @Test
+    public void anchorFrameStartsOverWhenTheWidthChanges() {
+        BackgroundFx.Frame portrait = BackgroundFx.INSTANCE.anchorFrame(1080, 2400, null);
+        BackgroundFx.Frame landscape = BackgroundFx.INSTANCE.anchorFrame(2400, 1080, portrait);
+        assertEquals(2400, landscape.getWidth());
+        assertEquals(1080, landscape.getHeight());
+
+        BackgroundFx.Frame portraitAgain = BackgroundFx.INSTANCE.anchorFrame(1080, 700, landscape);
+        assertEquals(1080, portraitAgain.getWidth());
+        assertEquals(700, portraitAgain.getHeight());
+    }
+
+    @Test
     public void centerCropOfAOnePixelPictureStillCoversOnePixel() {
         BackgroundFx.Crop crop = BackgroundFx.INSTANCE.centerCrop(1, 1, 1080, 2400);
         assertEquals(0, crop.getLeft());
