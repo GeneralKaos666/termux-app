@@ -126,6 +126,37 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `a failed status read is reported and can be retried`() {
+        var failures = 1
+        val configFile = java.io.File(backupRoot, "../config")
+        val snapshot = object : BackupSnapshotReader(backupRoot, configFile, { 0L }) {
+            override fun status(): BackupStatus {
+                if (failures-- > 0) throw IllegalStateException("read error")
+                return super.status()
+            }
+        }
+        val viewModel = BackupViewModel(
+            provisioner = FakeProvisioner(ProvisionResult.UpToDate),
+            snapshot = snapshot,
+            runner = FakeRunner(),
+            startSession = { _, _ -> null },
+            async = { block -> runBlocking { block() } },
+            strings = FakeBackupStrings(),
+        )
+
+        viewModel.open()
+
+        // The screen must say something and offer a retry instead of showing "unknown".
+        assertEquals("MARKER read failed", viewModel.state.value.message)
+        assertNull(viewModel.state.value.status)
+
+        viewModel.retry()
+
+        assertNull(viewModel.state.value.message)
+        assertNotNull(viewModel.state.value.status)
+    }
+
+    @Test
     fun `restore confirmation maps toggles`() {
         val runner = FakeRunner()
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)

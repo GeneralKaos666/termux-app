@@ -21,14 +21,14 @@ import java.io.File
  * @param configFile the CLI's config file, whose `root`, `compression` and `keep` keys are honoured.
  * @param freeSpace free bytes on the volume holding a path; production passes a `StatFs` read.
  */
-class BackupSnapshotReader(
+open class BackupSnapshotReader(
     private val root: File,
     private val configFile: File,
     private val freeSpace: (File) -> Long,
 ) {
 
     /** The same shape `termux-backup status --json` reports. */
-    fun status(): BackupStatus {
+    open fun status(): BackupStatus {
         val config = config()
         val root = rootFrom(config)
         val writable = root.isDirectory && root.canWrite()
@@ -48,7 +48,7 @@ class BackupSnapshotReader(
     }
 
     /** The same shape `termux-backup list --json` reports. */
-    fun list(): BackupList {
+    open fun list(): BackupList {
         val root = rootFrom(config())
         return BackupList(root.path, entries(root))
     }
