@@ -1417,6 +1417,27 @@ Checked 2026-12-09 on NX769J / API 36 against debug build `2.6.3+8435f3b`.
 - [x] **Search.** Searching "advanced" from the hub found the Advanced row, and tapping it opened
       the Compose screen.
 
+## 45. Hub-wide settings search and one-file backup share (2026-12-09)
+
+The hub's search now indexes every leaf control from a static catalog, and a backup entry offers
+"Share as one file". Measured on NX769J / API 36, debug build `2.6.3+743768f` (arm64-v8a, CI
+artifact), serial `10.0.0.169:40819`.
+
+- [x] **Search finds a leaf control.** Typing `backup` on the Settings → Termux hub listed
+      *Backup & restore* with *Advanced* as its summary, and tapping it opened `BackupActivity`
+      directly.
+- [x] **Search finds a Display control.** Typing `font size` listed *Font size* with *Display* as its
+      summary, and tapping it opened the appearance screen; `zzz` still showed "No settings match".
+- [x] **Every catalog leaf opens its screen.** Static: `LeafSettingsTest` asserts each entry has a
+      title and a screen name and targets an activity; the device pass covered two of the four
+      targets (appearance and backup).
+- [ ] **Share as one file.** Not run: the backup screen on this device reports status `unknown` and
+      lists "No backups yet" even with a directory placed in `/storage/emulated/0/termux-backup`, so
+      there was no entry to share from. The CLI's `status` prints nothing under `run-as`, so the
+      screen cannot open. Archive writing, the `.tar.gz` layout and the source directory being left
+      in place are unit-tested (`BackupArchiveTest`); the `FileProvider` is declared once in both
+      merged manifests. Re-run this row when the backup screen reports a real status on a device.
+
 ## 44. terminal-view autofill and grid extraction (2026-12-09)
 
 `TerminalView`'s autofill state moved to `TerminalAutofill` and the row/column math to
