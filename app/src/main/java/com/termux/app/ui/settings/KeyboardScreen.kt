@@ -1,6 +1,8 @@
 package com.termux.app.ui.settings
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -168,6 +170,7 @@ private fun SwitchRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PresetPicker(
     title: Int,
@@ -183,7 +186,7 @@ private fun PresetPicker(
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
     )
-    Row(modifier = Modifier.testTag(tag)) {
+    FlowRow(modifier = Modifier.testTag(tag)) {
         values.forEach { value ->
             FilterChip(
                 selected = value == selected,

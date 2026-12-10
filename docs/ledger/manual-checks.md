@@ -1345,3 +1345,16 @@ occupy their cells instead of rendering blank.
       every glyph must be visible. Measured on NX769J / API 36 with build `v2.6.3+5a2a8b9`:
       `é 😀 中 👨‍👩` rendered, the combining mark inside one cell and the family as one two-column
       glyph.
+
+## 42. D-57 — Compose keyboard settings (2026-12-09)
+
+The Keyboard screen moved from XML `PreferenceFragment` to `KeyboardActivity` + Compose. The six
+stored values are unchanged; this row re-checks the screen after the move.
+
+- [ ] **Soft keyboard.** Toggle "Enable soft keyboard" and its hardware-only variant; the terminal
+      honours both after returning, and reopening the screen shows the stored values.
+- [ ] **Presets.** Pick `compact`, `vim`, `emacs` on page one and `function` on page two; the extra-keys
+      bars change accordingly after returning.
+- [ ] **Key layouts.** The "Key layouts" row opens the layout gallery; picking a layout there is
+      reflected on the screen when you come back.
+- [ ] **Search.** Settings search still finds the Keyboard row.

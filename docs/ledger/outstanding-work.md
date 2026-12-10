@@ -80,7 +80,9 @@ drag-to-reorder, rename and close have all since shipped.
 - B1 first-run walkthrough, B2 extra-key presets and B3 font-size default shipped.
 - Milestone C **preferences information-architecture rework** shipped 2026-10-16. The Termux hub is
   now Display / Keyboard / Advanced, all 13 leaf `app:key` values are frozen, and no migration is
-  needed. Commits `de9ed98b`..`9077b5f6`; spec `specs/2026-10-16-settings-ia-design.md`, plan
+  needed. The **Keyboard** half moved to Compose on 2026-12-09
+  (`activities/KeyboardActivity`, `ui/settings/Keyboard*`); its six keys are now declared in Kotlin
+  and pinned by `KeyboardPreferenceKeysTest`, and the manual re-check is D-57. Commits `de9ed98b`..`9077b5f6`; spec `specs/2026-10-16-settings-ia-design.md`, plan
   `plans/2026-10-16-settings-ia.md`; final review clean.
 - The onboarding and settings checks in `manual-checks.md` D-7 and D-8 are closed (D-7 measured
   2026-11-02; D-8 on the maintainer's verdict, since exercising the edges needs a data wipe).
