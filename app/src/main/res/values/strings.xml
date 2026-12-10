@@ -163,6 +163,7 @@
     <string name="appearance_ligatures">Ligatures</string>
     <string name="appearance_action_choose_font">Choose font</string>
     <string name="appearance_action_remove_font">Remove</string>
+    <string name="appearance_action_remove_image">Remove image</string>
 
     <string name="appearance_action_reset">Reset to default</string>
     <string name="appearance_action_apply">Apply</string>

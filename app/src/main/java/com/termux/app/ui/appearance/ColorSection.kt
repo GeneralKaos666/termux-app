@@ -72,7 +72,7 @@ internal fun AnsiSwatches(colors: TerminalColorSet, onSelect: (Int) -> Unit) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp)
+                        .height(48.dp)
                         .clip(RectangleShape)
                         .background(Color(swatchColor))
                         .clickable { onSelect(index) }

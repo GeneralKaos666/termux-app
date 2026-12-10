@@ -121,7 +121,7 @@ internal fun BackgroundImageRow(imagePresent: Boolean, onPick: () -> Unit, onRem
             enabled = imagePresent,
             modifier = Modifier.testTag(AppearanceTags.BACKGROUND_REMOVE_IMAGE),
         ) {
-            Text(stringResource(R.string.appearance_action_remove_font))
+            Text(stringResource(R.string.appearance_action_remove_image))
         }
     }
 }

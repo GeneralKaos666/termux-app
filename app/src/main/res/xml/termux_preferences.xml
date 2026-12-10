@@ -20,7 +20,7 @@
 
     <Preference
         app:key="backup"
-        app:icon="@drawable/ic_settings_advanced"
+        app:icon="@drawable/ic_settings_backup"
         app:title="@string/termux_backup_preferences_title"
         app:summary="@string/termux_backup_preferences_summary"/>
 

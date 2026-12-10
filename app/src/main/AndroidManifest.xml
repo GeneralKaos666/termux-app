@@ -97,7 +97,7 @@
             android:name=".app.activities.SettingsActivity"
             android:exported="true"
             android:label="@string/title_activity_termux_settings"
-            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
+            android:theme="@style/Theme.TermuxSettingsActivity" />
 
         <activity
             android:name=".app.ui.keys.KeyLayoutGalleryActivity"
@@ -105,7 +105,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/title_activity_key_layouts"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
+            android:theme="@style/Theme.TermuxSecondaryActivity"
             tools:targetApi="n" />
 
         <activity
@@ -114,7 +114,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/title_activity_snippets"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
+            android:theme="@style/Theme.TermuxSecondaryActivity"
             tools:targetApi="n" />
 
         <activity
@@ -123,7 +123,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/termux_advanced_preferences_title"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
+            android:theme="@style/Theme.TermuxSecondaryActivity"
             tools:targetApi="n" />
 
         <activity
@@ -132,7 +132,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/termux_keyboard_preferences_title"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
+            android:theme="@style/Theme.TermuxSecondaryActivity"
             tools:targetApi="n" />
 
         <activity
@@ -141,7 +141,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/title_activity_appearance"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
+            android:theme="@style/Theme.TermuxSecondaryActivity"
             tools:targetApi="n" />
 
         <activity
@@ -150,12 +150,12 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/title_activity_backup"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
+            android:theme="@style/Theme.TermuxSecondaryActivity"
             tools:targetApi="n" />
 
         <activity
             android:name=".shared.activities.ReportActivity"
-            android:theme="@style/Theme.MarkdownViewActivity.DayNight"
+            android:theme="@style/Theme.TermuxReportActivity"
             android:documentLaunchMode="intoExisting" />
 
         <activity

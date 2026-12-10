@@ -30,7 +30,9 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        AppCompatActivityUtils.setNightMode(this, NightMode.getAppNightMode().getName(), true)
+        // Settings is part of the always-dark shell: force night resources even when the
+        // system is in day mode, so the XML preference rows do not read as a light island.
+        AppCompatActivityUtils.setNightMode(this, NightMode.TRUE.getName(), true)
 
         setContentView(R.layout.activity_settings)
         if (savedInstanceState == null) {

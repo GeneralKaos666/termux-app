@@ -16,13 +16,38 @@
         <item name="android:statusBarColor">@color/black</item>
         <item name="colorPrimaryDark">@color/black</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:alertDialogTheme">@style/Theme.TermuxDialog.Framework</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.TermuxDialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.TermuxDialog</item>
     </style>
-    <!-- TermuxApp DayNight NoActionBar theme: same always-dark status bar as the DarkActionBar
-         variant, because every secondary Compose screen is dark too. -->
+    <!-- TermuxApp DayNight NoActionBar theme: same always-dark status bar and dialogs as the
+         DarkActionBar variant, because every secondary Compose screen is dark too. -->
     <style name="Theme.TermuxApp.DayNight.NoActionBar" parent="Theme.BaseActivity.DayNight.NoActionBar">
         <item name="android:statusBarColor">@color/black</item>
         <item name="colorPrimaryDark">@color/black</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:alertDialogTheme">@style/Theme.TermuxDialog.Framework</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.TermuxDialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.TermuxDialog</item>
+    </style>
+
+    <!-- Dark dialogs over the always-dark shell, even when the system is in day mode. -->
+    <style name="ThemeOverlay.TermuxDialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="colorPrimary">@color/white</item>
+        <item name="colorOnPrimary">@color/black</item>
+        <item name="colorSurface">@color/black</item>
+        <item name="colorOnSurface">@color/white</item>
+        <item name="android:textColorPrimary">@color/white</item>
+        <item name="android:textColorSecondary">@color/grey_400</item>
+        <item name="android:textColorLink">@color/blue_link_dark</item>
+    </style>
+
+    <!-- Framework AlertDialog theme, used by android.app.AlertDialog in shared code. -->
+    <style name="Theme.TermuxDialog.Framework" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/white</item>
+        <item name="android:textColorPrimary">@color/white</item>
+        <item name="android:textColorSecondary">@color/grey_400</item>
+        <item name="android:windowBackground">@color/black</item>
     </style>
 
 
@@ -64,16 +89,42 @@
         <item name="android:windowAllowReturnTransitionOverlap">true</item>
         <item name="android:windowAllowEnterTransitionOverlap">true</item>
 
-        <!-- Left drawer. -->
-        <item name="buttonBarButtonStyle">@style/TermuxActivity.Drawer.ButtonBarStyle.Light</item>
-        <item name="termuxActivityDrawerBackground">@color/white</item>
-        <item name="termuxActivityDrawerImageTint">@color/black</item>
-
-        <!-- Extra keys colors. -->
+        <!-- Extra keys colors. The active key swaps the black background for grey and
+             uses black text (7.8:1) instead of the old red (1.5:1). -->
         <item name="extraKeysButtonTextColor">@color/white</item>
-        <item name="extraKeysButtonActiveTextColor">@color/red_400</item>
+        <item name="extraKeysButtonActiveTextColor">@color/black</item>
         <item name="extraKeysButtonBackgroundColor">@color/black</item>
         <item name="extraKeysButtonActiveBackgroundColor">@color/grey_500</item>
+    </style>
+
+    <!-- Secondary Compose screens draw their own dark background; this keeps the window
+         behind them black in day mode instead of showing a light strip. -->
+    <style name="Theme.TermuxSecondaryActivity" parent="Theme.TermuxApp.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/black</item>
+    </style>
+
+    <!-- The preference hub shares the Compose shell's dark surfaces and monochrome accent. -->
+    <style name="Theme.TermuxSettingsActivity" parent="Theme.TermuxSecondaryActivity">
+        <item name="colorPrimary">@color/white</item>
+        <item name="colorPrimaryVariant">@color/grey_400</item>
+        <item name="colorSecondary">@color/grey_400</item>
+        <item name="colorAccent">@color/white</item>
+        <item name="android:colorAccent">@color/white</item>
+    </style>
+
+    <!-- The report viewer is always dark like the rest of the app. -->
+    <style name="Theme.TermuxReportActivity" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/black</item>
+        <item name="colorPrimaryVariant">@color/black</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/grey_400</item>
+        <item name="colorOnSecondary">@color/black</item>
+        <item name="android:windowBackground">@color/black</item>
+        <item name="android:statusBarColor">@color/black</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:textColorPrimary">@color/white</item>
+        <item name="android:textColorSecondary">@color/grey_400</item>
+        <item name="android:textColorLink">@color/blue_link_dark</item>
     </style>
 
 </resources>

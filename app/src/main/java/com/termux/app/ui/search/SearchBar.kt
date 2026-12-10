@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -22,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -38,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.ui.materialIcon
 
 /**
  * Floating find bar. Behavior lives in [SearchSession]; this composable only renders state and
@@ -107,7 +111,13 @@ fun SearchBar(
                 TextButton(
                     onClick = onClose,
                     modifier = Modifier.semantics { contentDescription = closeDescription },
-                ) { Text("✕") }
+                ) {
+                    Icon(
+                        imageVector = SearchIcons.Close,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -128,11 +138,23 @@ fun SearchBar(
                 TextButton(
                     onClick = onPrevious,
                     modifier = Modifier.semantics { contentDescription = previousDescription },
-                ) { Text("↑") }
+                ) {
+                    Icon(
+                        imageVector = SearchIcons.Previous,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
                 TextButton(
                     onClick = onNext,
                     modifier = Modifier.semantics { contentDescription = nextDescription },
-                ) { Text("↓") }
+                ) {
+                    Icon(
+                        imageVector = SearchIcons.Next,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             state.regexError?.let { error ->
                 Text(
@@ -164,4 +186,22 @@ private fun ToggleButton(label: String, active: Boolean, onClick: () -> Unit, de
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium)
     }
+}
+
+/** Material glyphs for the find bar, matching the icon language used across the shell. */
+private object SearchIcons {
+    val Close: ImageVector = materialIcon(
+        "Close",
+        "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+    )
+
+    val Previous: ImageVector = materialIcon(
+        "ArrowUpward",
+        "M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z",
+    )
+
+    val Next: ImageVector = materialIcon(
+        "ArrowDownward",
+        "M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z",
+    )
 }
