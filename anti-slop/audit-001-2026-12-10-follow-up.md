@@ -81,3 +81,17 @@ All 13 findings were approved and addressed. Build, unit tests and lint pass.
   swatches and drawer references no longer appear in app or shared UI sources.
 - No device click-through was run. Verification is build, lint, unit tests and
   source inspection; record device checks in `docs/ledger/manual-checks.md`.
+
+## Device test addendum
+
+Tested on the NX769J target (`10.0.0.169:40819`, API 36) after the first commit.
+
+- The active extra-key state was text-only in `SpecialButtonState`, so black text
+  sat on the black key background and vanished. Fixed by painting the active
+  background and restoring the stock background and tint on deactivate.
+- Pixel check after tapping Ctrl: key cell `#9E9E9E`, glyph `#000000`, 7.84:1.
+  Tapping again restores the black cell and white glyph.
+- Checked on device: session bar, palette, find bar icons, Settings hub,
+  Backup, Snippets, Appearance ("Remove image"), discard dialog, About report.
+  All render dark, controls respond, no FATAL entries in logcat.
+

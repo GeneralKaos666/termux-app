@@ -1,9 +1,15 @@
 package com.termux.shared.termux.extrakeys;
 
+import android.content.res.ColorStateList;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+
 import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** The {@link Class} that maintains a state of a {@link SpecialButton} */
 public class SpecialButtonState {
@@ -17,6 +23,12 @@ public class SpecialButtonState {
     boolean isLocked = false;
 
     List<MaterialButton> buttons = new ArrayList<>();
+
+    /** The stock background tint of each key, restored when the key is not active. */
+    final Map<MaterialButton, ColorStateList> defaultBackgroundTints = new IdentityHashMap<>();
+
+    /** The stock background of each key, restored when the key is not active. */
+    final Map<MaterialButton, Drawable> defaultBackgrounds = new IdentityHashMap<>();
 
     ExtraKeysView mExtraKeysView;
 
@@ -40,6 +52,16 @@ public class SpecialButtonState {
         isActive = value;
         for (MaterialButton button : buttons) {
             button.setTextColor(value ? mExtraKeysView.getButtonActiveTextColor() : mExtraKeysView.getButtonTextColor());
+            // The text colour alone cannot carry the active state: the stock key background is
+            // black, so paint the active background too and restore the stock one when cleared.
+            if (value) {
+                button.setBackground(new ColorDrawable(mExtraKeysView.getButtonActiveBackgroundColor()));
+                button.setBackgroundTintList(null);
+            } else {
+                Drawable defaultBackground = defaultBackgrounds.get(button);
+                if (defaultBackground != null) button.setBackground(defaultBackground);
+                button.setBackgroundTintList(defaultBackgroundTints.get(button));
+            }
         }
     }
 

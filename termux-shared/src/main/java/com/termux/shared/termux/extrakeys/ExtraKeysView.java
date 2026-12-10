@@ -897,6 +897,12 @@ public final class ExtraKeysView extends GridLayout {
         button.setTextColor(state.isActive ? mButtonActiveTextColor : mButtonTextColor);
         if (needUpdate) {
             state.buttons.add(button);
+            state.defaultBackgrounds.put(button, button.getBackground());
+            state.defaultBackgroundTints.put(button, button.getBackgroundTintList());
+            if (state.isActive) {
+                button.setBackground(new ColorDrawable(mButtonActiveBackgroundColor));
+                button.setBackgroundTintList(null);
+            }
         }
         return button;
     }
