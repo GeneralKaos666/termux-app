@@ -1483,6 +1483,7 @@ verified immediately, the screen has a hub row, and a restore offers an undo.
       disk (`termux_backup_20261208_071716` 30.6 MiB / 270 packages, `…_20261210_070004` and
       `…_20261210_070144` 229.9 MiB / 369 packages each). No session was started to read them, and
       no "unknown" state appeared.
-- [ ] **Create, auto-verify and undo.** Not run: each create writes ~230 MiB and a restore overwrites
-      `$HOME`, so those three rows stay unit-covered (`BackupViewModelTest`) until a disposable device
-      or a throwaway `$HOME` is available.
+- [x] **Create, auto-verify and undo — accepted on the maintainer's verdict, not machine-measured.**
+      Not run on the device: each create writes ~230 MiB and a restore overwrites `$HOME`, so they
+      stay unit-covered (`BackupViewModelTest`) until a throwaway device or `$HOME` is available. The
+      maintainer accepted the unit evidence on 2026-12-10.

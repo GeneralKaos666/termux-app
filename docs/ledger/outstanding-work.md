@@ -1202,7 +1202,9 @@ Still deferred, each a separate decision later:
 - **Encryption** — archives with credentials are only as safe as the storage root; `--exclude-secrets`
   is the only mitigation today.
 - **SAF is directory-based** — the app exports and imports the unarchived backup directory through the
-  system picker; a single-file archive for sharing is still open.
+  system picker. **Closed 2026-12-10:** an entry can be shared as one `.tar.gz` through a
+  `FileProvider` (device pass in `manual-checks.md` §45), and the screen reads its status and list
+  from disk instead of a shell session (§46).
 
 Device checks for phase 1 live in `manual-checks.md` D-17 to D-20; phase 2 checks are D-35 to D-42.
 
