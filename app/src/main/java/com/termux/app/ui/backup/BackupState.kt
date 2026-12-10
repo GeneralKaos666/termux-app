@@ -28,6 +28,8 @@ data class BackupUiState(
     val result: RunResult? = null,
     /** True when files were restored but packages failed (exit code 3). */
     val partialSuccess: Boolean = false,
+    /** Name of the safety archive a restore made, so the screen can offer an undo. */
+    val undoSafety: String? = null,
     /** True after a restore, so the screen offers a restart. */
     val restartRequired: Boolean = false,
     /** Per-backup verification outcome, keyed by backup name. */

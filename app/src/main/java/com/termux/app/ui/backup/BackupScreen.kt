@@ -48,6 +48,7 @@ data class BackupActions(
     val onVerify: (BackupEntry) -> Unit,
     val onDelete: (BackupEntry) -> Unit,
     val onPrune: (Int) -> Unit,
+    val onUndoRestore: () -> Unit,
     val onRestore: (BackupEntry) -> Unit,
     val onExport: (BackupEntry) -> Unit,
     val onShare: (BackupEntry) -> Unit,
@@ -105,7 +106,9 @@ fun BackupScreen(
         }
 
         state.result?.let { result ->
-            item { ResultCard(result) }
+            item {
+                ResultCard(result, undoAvailable = state.undoSafety != null, onUndo = actions.onUndoRestore)
+            }
         }
 
         state.transfer?.let { transfer ->
@@ -246,8 +249,9 @@ fun BackupScreen(
 }
 
 @Composable
-private fun ResultCard(result: RunResult) {
+private fun ResultCard(result: RunResult, undoAvailable: Boolean, onUndo: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
+        Column {
         Text(
             text = when (result) {
                 is RunResult.Success -> result.summary
@@ -262,6 +266,12 @@ private fun ResultCard(result: RunResult) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(16.dp),
         )
+        if (undoAvailable && result is RunResult.Success) {
+            TextButton(onClick = onUndo, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) {
+                Text(stringResource(R.string.backup_undo_restore_action))
+            }
+        }
+        }
     }
 }
 

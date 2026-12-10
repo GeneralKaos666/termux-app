@@ -183,6 +183,26 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `a restore offers an undo of its safety archive`() {
+        val restoredJson =
+            """{"name":"termux_backup_20260101_000000","safety":"safety_pre_restore_20260104_000000"}"""
+        val runner = FakeRunner(mapOf("restore" to restoredJson))
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+        viewModel.open()
+
+        viewModel.onConfirmRestore(entry, safety = true, packages = false)
+
+        assertEquals("safety_pre_restore_20260104_000000", viewModel.state.value.undoSafety)
+
+        viewModel.undoRestore()
+
+        val undo = runner.commands.filterIsInstance<BackupCommand.Restore>().last()
+        assertEquals("safety_pre_restore_20260104_000000", undo.name)
+        // Undo must not take another safety archive, or it could never be repeated.
+        assertFalse(undo.safety)
+    }
+
+    @Test
     fun `restore confirmation maps toggles`() {
         val runner = FakeRunner()
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)

@@ -111,6 +111,12 @@ class BackupViewModel(
     /** Runs `verify` for [entry] and records the verdict under its name. */
     fun onVerify(entry: BackupEntry) = runCommand(BackupCommand.Verify(entry.name))
 
+    /** Restores the safety archive a completed restore made, undoing it. */
+    fun undoRestore() {
+        val safety = state.value.undoSafety ?: return
+        runCommand(BackupCommand.Restore(safety, safety = false, packages = true))
+    }
+
     /** Prunes every backup but the newest [keep]. */
     fun onPrune(keep: Int) = runCommand(BackupCommand.Prune(keep))
 
@@ -218,9 +224,15 @@ class BackupViewModel(
         } else {
             state.value.verified
         }
+        val safety = if (command is BackupCommand.Restore) {
+            transcript?.let { runCatching { BackupJson.restored(jsonOf(it)).safety }.getOrNull() }
+        } else {
+            null
+        }
         mutableState.update {
             it.copy(
                 result = result,
+                undoSafety = safety ?: it.undoSafety,
                 partialSuccess = result is RunResult.Partial,
                 restartRequired = command is BackupCommand.Restore && exitCode in setOf(0, 3),
                 verified = verified,

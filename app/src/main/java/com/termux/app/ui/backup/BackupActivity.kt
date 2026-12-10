@@ -207,6 +207,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
         onVerify = { viewModel.onVerify(it) },
         onDelete = { viewModel.onDelete(it) },
         onPrune = { viewModel.onPrune(it) },
+        onUndoRestore = { viewModel.undoRestore() },
         onRestore = { viewModel.onRestore(it) },
         onExport = { entry ->
             pendingExport = entry
