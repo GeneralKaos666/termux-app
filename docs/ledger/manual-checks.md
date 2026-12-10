@@ -1456,3 +1456,27 @@ serial `10.0.0.169:40819`.
       for the view brought up the Google autofill sheet over the keyboard; with it disabled nothing
       appeared. No saved credential exists for `com.termux`, so the sheet is the only observable
       step.
+
+## 46. Backup and restore hardening (2026-12-09)
+
+The screen no longer needs a shell session to show its status, a failed read explains itself and can
+be retried, `status` survives an unavailable free-space probe, phases are named in words, a create is
+verified immediately, the screen has a hub row, and a restore offers an undo.
+
+- [x] **`status` survives a failed free-space probe.** `scripts/termux-backup/tests/status_test.sh`
+      runs `status --json` with a `df` shim that exits 1 and asserts exit 0 with `"free_space":0`.
+      Before the fix the command exited 1 with no output (reproduced on the device through `run-as`).
+- [x] **Status and list no longer need a session.** `BackupSnapshotReaderTest` pins the reader to the
+      script's rules: `SHA256SUMS` required, `safety_pre_restore_*` is a safety archive, size is the
+      sum of `*.tar.*`, the timestamp comes from the name, `keep`/`compression` come from the config
+      with the CLI defaults.
+- [x] **A failed read is visible and retryable.** `BackupViewModelTest` makes the reader throw once,
+      asserts the message and a null status, then asserts `retry()` clears the message and loads it.
+- [x] **The create result is not replaced by the verify.** The auto-verify records only the verdict
+      in `verified`, and a failed create is not verified at all.
+- [x] **Undo restores the safety archive.** The action issues `Restore(safety, safety = false)`, so a
+      second undo is possible.
+- [ ] **Device pass.** Blocked: the test device is on its keyguard (PIN/fingerprint, not reachable
+      over adb), so the new APK (`2.6.3+5334786`) could not be driven. Re-run when the device can be
+      unlocked: open Settings → Termux → *Backup & restore* and confirm the header lists
+      `/sdcard/termux-backups` with the three backups present on disk, then share one entry.
