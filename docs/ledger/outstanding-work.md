@@ -1153,12 +1153,14 @@ The 2026-12-08 whole-repo review has shipped (PR #21, merged). What remains of i
   listen on the app's filesystem am socket (`LocalServerSocket(String)` is abstract-namespace only,
   no public address constructor, `listen()` not public). The accept-loop, restart, stop/shutdown and
   `SocketOps` fixes shipped on the JNI path and stay. Spec and plan kept as a record.
-- **Local socket `shutdown(fd, SHUT_RDWR)`** — needs a new JNI export and a device run; the accept
-  loop cap, the restartable listener and the `SocketOps` seam with four loop tests are shipped.
+- **Local socket `shutdown(fd, SHUT_RDWR)`** — **done 2026-12-09**: the JNI export, the `stop()`
+  call and the loop test are shipped, and the D-54 "stop while blocked" row passed on device.
 - **`ExecutionCommand` field encapsulation** — private fields plus getters is a source break for the
   companion apps, so it needs a major-version note.
-- **`D-54` fault-injection rows** (EMFILE accept failure, stop-while-blocked, second start) — need an
-  instrumented run; the socket round-trip itself passed on device 2026-12-09.
+- **`D-54` fault-injection rows** — **passed 2026-12-09** on NX769J / API 36, build
+  `2.6.3+3f21a6c`: a real `EMFILE` accept failure stopped the loop at its cap and reported one error,
+  `stop()` returned while `accept()` was blocked, and a second `start()` returned an error. Driven by
+  a debug-only receiver that is not merged into a release manifest; evidence in `manual-checks.md` §40.
 
 Done from this list on 2026-12-09: `FileUtils` split (2238 → 1005 lines across
 `FilePermissions`/`FileContentIO`/`FileDelete`/`FileCopyMove`, plus the symlink-cycle, payload-log

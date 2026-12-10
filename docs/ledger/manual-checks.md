@@ -61,6 +61,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-48 | Kitty animation: cycling, finite loop stop, pause/resume, two gaps | **passed 2026-12-07** on NX769J (cycle, finite stop, two gaps, Home/return resume; off-screen not re-measured) | §34 below |
 | D-49 | Kitty unicode placeholders: 4×2 `U+10EEEE` cells, scrolling, no tofu | **passed 2026-12-07** on NX769J (solid 4×2 slices, no glyph pixels, scroll round trip) | §35 below |
 | D-50 | Kitty z-order passes: under-background, under-text, over-text | **passed 2026-12-07** on NX769J for the static three-bucket order | §36 below |
+| D-54 | Local socket accept loop, stop while blocked, second start | **passed 2026-12-09** on NX769J / API 36, build `2.6.3+3f21a6c` (real `EMFILE` accept failure, blocked `accept()` stop, rejected second start) | §40 below |
 | D-51 | Relative kitty placement (`P=`/`Q=`/`H=`/`V=`) lands at the parent offset | **passed 2026-12-08** on NX769J / API 36 (offset, scroll round trip, missing parent ENOENT) | §37 below |
 | D-52 | Compose display screen owns background, margin, layout and snippets | **passed 2026-12-08** on NX769J / API 36 (mode, pick/remove, sliders, margin, layout, snippets, restart, invalid pick) | §38 below |
 | D-57 | Compose keyboard screen persists all six values and keeps the hub search hit | **passed 2026-12-09** on NX769J / API 36 (both soft-keyboard switches, `compact`/`vim`/`default` + page-two `function` presets, layout gallery pick, search) | §42 below |
@@ -1325,18 +1326,33 @@ after the cap instead of retrying forever and reporting once per pass. `stop()` 
 listener may still be blocked in `accept()`, and a second `start()` reports an error instead of
 silently doing nothing.
 
-- [ ] **Forced accept failure.** Force an `EMFILE`-like condition while a client connects; the accept
-      loop must stop after the cap without spawning unbounded client threads, and report one error.
-- [ ] **Stop while blocked.** Call `stop()` while the listener is blocked in `accept()`; `stop()` must
-      return, the listener must end, and the app must not leak a client thread. `stop()` now calls
-      `shutdown(fd, SHUT_RDWR)` before closing, which is what is supposed to wake the blocked call.
-- [ ] **Second start.** Call `start()` a second time without a `stop()`; it must report an error
-      instead of succeeding silently.
+Measured 2026-12-09 on NX769J / API 36, debug build `2.6.3+3f21a6c` (arm64-v8a, CI artifact). The
+three rows are driven by a debug-only broadcast receiver (`app/src/debug`, never merged into a
+release manifest) because the app has no other way to stop or restart its am socket server. Results
+are appended to `files/d54-faults.txt` since this ROM's logd buffers report no readable bytes.
 
-Exercised 2026-12-09 on the same build: a real socket round-trip (`am force-stop
+- [x] **Forced accept failure.** `emfile: fileLimit=32768 heldFds=32572 refilledFds=5
+      clientConnected=true listenerEndedMillis=2268 allAcceptThreadsEnded=true threadsBefore=30
+      threadsAfter=31 restartedRunning=true`. The process fd table was filled, a client connected
+      and every retry kept seeing `EMFILE`; the listener ended after 2268 ms, which matches the cap
+      of 10 attempts with the 50→450 ms linear backoff. Exactly one error was reported, `errno 24
+      Too many open files`. One thread more after the restart (the fresh listener), so no client
+      thread leaked per retry pass. Notifications after the run: one accept error and one
+      `Broken pipe` from the client this test cut, no per-pass repeats.
+- [x] **Stop while blocked.** `stop_blocked: blockedAcceptThreadsBefore=1 threadsBefore=30
+      stopReturnedMillis=1 oldManagerRunningAfterStop=false allAcceptThreadsEnded=true
+      threadsAfterStop=29 restartedRunning=true restartedAcceptThread=true`. `stop()` returned in
+      1 ms while the listener was blocked in `accept()`, the listener thread ended, the thread count
+      dropped by one and no client thread was left behind. `shutdown(fd, SHUT_RDWR)` is what wakes
+      the blocked call.
+- [x] **Second start.** `second_start: runningBefore=true blockedAcceptThreadsBefore=1
+      secondStartReturned=error error="... The client socket listener Thread has already been
+      started for the server." runningAfter=true blockedAcceptThreadsAfter=1`. The second `start()`
+      returned an error, the original listener kept running and no second listener was started.
+
+Also exercised 2026-12-09 on the same build: a real socket round-trip (`am force-stop
 com.example.nonexistent`) returned the command's help text and `Error: unknown command` with exit
-`✗ 1` as a single result frame, so the accept loop and the one-frame result path work end to end. The
-three fault-injection rows above still need an instrumented run.
+`✗ 1` as a single result frame, so the accept loop and the one-frame result path work end to end.
 
 ## 41. D-55 — glyph cluster rendering (2026-12-09)
 
