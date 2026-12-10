@@ -1,11 +1,12 @@
 # Device and manual checks — the last thing to do
 
-**Date:** 2026-10-24 (consolidated); **closed 2026-11-19**
+**Date:** 2026-10-24 (consolidated); **last pass 2026-12-10**
 **Status:** every device, emulator and human-eyeball check in one place. Nothing here is approved
 work; these are verification gates for code that already ships. They are deliberately the **last**
-item in the ledger — see `outstanding-work.md` §0 and §8. All rows are now closed: D-35 to D-42 were
-measured on NX769J on 2026-11-19, D-57 and D-58 on NX769J on 2026-12-09, and the rest carry the
-maintainer's 2026-11-19 verdict (see the note under the status table).
+item in the ledger — see `outstanding-work.md` §0 and §8. All rows are closed: D-35 to D-42 were
+measured on NX769J on 2026-11-19, D-57 and D-58 on NX769J on 2026-12-09, D-59 and D-60 on
+NX769J on 2026-12-10, and the rest carry the maintainer's 2026-11-19 verdict (see the note under
+the status table).
 **Origin:** folded from the former `manual-checks.md`, `repo-audit.md` §3 and
 `outstanding-work.md` §3 on 2026-10-24. Evidence lives in `~/.tmp/opencode/device-checks-2026-10-20.md`
 (local scratch) and in the linked spec sections.
@@ -70,6 +71,8 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-52 | Compose display screen owns background, margin, layout and snippets | **passed 2026-12-08** on NX769J / API 36 (mode, pick/remove, sliders, margin, layout, snippets, restart, invalid pick) | §38 below |
 | D-57 | Compose keyboard screen persists all six values and keeps the hub search hit | **passed 2026-12-09** on NX769J / API 36 (both soft-keyboard switches, `compact`/`vim`/`default` + page-two `function` presets, layout gallery pick, search) | §42 below |
 | D-58 | Compose advanced screen persists all four values, opens backup, keeps the hub search hit | **passed 2026-12-09** on NX769J / API 36 (each log level + toast, three switches, backup row, search); the key-logcat row was not observable because this ROM's logd buffers are empty | §43 below |
+| D-59 | Active extra-key state, dialog contrast and shell theme | **passed 2026-12-10** on NX769J / API 36 (active key cell `#9E9E9E` with black glyph, discard dialog dark, palette and find bar render) | §47 below |
+| D-60 | Default text colour on secondary screens | **passed 2026-12-10** on NX769J / API 36 (Appearance, Snippets, Backup and Report titles and labels readable on black) | §47 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1491,3 +1494,24 @@ verified immediately, the screen has a hub row, and a restore offers an undo.
       Not run on the device: each create writes ~230 MiB and a restore overwrites `$HOME`, so they
       stay unit-covered (`BackupViewModelTest`) until a throwaway device or `$HOME` is available. The
       maintainer accepted the unit evidence on 2026-12-10.
+
+## 47. UI contrast, active keys and default text colour (2026-12-10)
+
+Ran on NX769J / API 36, arm64-v8a, serial `10.0.0.169:40819`, debug build
+`2.6.3+6b6f8c1`. The screenshots in `docs/screenshots/` were retaken in the
+same pass.
+
+- [x] **Active extra key.** Page two, tap Ctrl. The key cell painted `#9E9E9E`
+      behind a black glyph (7.84:1), and tapping again restored the black cell and white glyph.
+      Pixel-sampled from `screencap`.
+- [x] **Discard dialog.** Snippets -> add row -> Back shows the dark dialog
+      (surface `#2E2832`, text `#CFC2D4`), with Discard and Cancel reachable.
+- [x] **Appearance labels.** Background dim, blur and opacity, Terminal Margin
+      Adjustment, Ask before opening links and Interface transparency all render light on black.
+- [x] **Default text colour.** Appearance, Snippets, Backup and the About report
+      show readable titles and labels outside Cards. `TermuxShellThemeTest` pins the default
+      content colour at 4.5:1 or better.
+- [x] **Shell surfaces.** Settings hub, Backup, Snippets, Appearance, palette,
+      find bar and Report all render dark; no black-on-black text found.
+- [x] **No crashes.** `logcat -b crash` empty, and no `FATAL EXCEPTION` for
+      `com.termux` in the main buffer after the pass.

@@ -7,19 +7,23 @@ inside Termux live in [termux/termux-packages](https://github.com/termux/termux-
 The app began as [GeneralKaos666's fork](https://github.com/GeneralKaos666/termux-app) of
 [upstream termux/termux-app](https://github.com/termux/termux-app) and now stands on its own. The
 interface is rebuilt on Kotlin and Jetpack Compose, and the codebase diverges deliberately, with
-no plan to merge back.
+no plan to merge back. Release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Screenshots
 
-| Terminal | Settings | Appearance |
-|---|---|---|
-| ![Terminal with the sessions bar and extra keys](docs/screenshots/term.png) | ![Settings hub](docs/screenshots/settings.png) | ![Appearance screen with colour presets and the 256-colour palette](docs/screenshots/appearance.png) |
+| Terminal | Settings |
+|---|---|
+| ![Terminal with the sessions bar and extra keys](docs/screenshots/term.png) | ![Settings hub](docs/screenshots/settings.png) |
+
+| Appearance | Backup & restore |
+|---|---|
+| ![Appearance screen with colour presets and the 256-colour palette](docs/screenshots/appearance.png) | ![Backup and restore screen with real backup status and the create form](docs/screenshots/backup.png) |
 
 ## What this app adds
 
-- **Sessions bar** across the top, about 40dp tall: tap a tab to switch, long-press and drag to
-  reorder, and rename, close or move a session from its own tab menu (⋮). A chevron collapses the
-  bar to a small restore handle; tap that to bring it back.
+- **Sessions bar** across the top, one 48dp touch target tall: tap a tab to switch, long-press and
+  drag to reorder, and rename, close or move a session from its own tab menu (⋮). A chevron
+  collapses the bar to a small restore handle; tap that to bring it back.
 - **Three-page extra-keys bar** below the terminal, swiped left and right:
   1. a key grid (the classic Termux extra keys),
   2. a **second key grid with its own layout**, and
@@ -27,15 +31,16 @@ no plan to merge back.
   A chevron floating on the bar collapses the keys; while collapsed the same chevron becomes the
   restore handle. Both grids are the standard `ExtraKeysView` engine, so custom layouts, modifier
   keys, swipe-up popups and long-press repeat behave exactly as upstream.
-- **Extra-keys presets** in Settings → Keyboard, independent for each grid: a **Preset** picker
-  for the first page (Default, Compact, Vim, Emacs) and a **Second page preset** picker for the
-  second (Default, Function). A custom `extra-keys` or `extra-keys-page2` property in
+- **Extra-keys presets** in Settings → Termux → Keyboard, independent for each grid: a **Preset**
+  picker for the first page (Default, Compact, Vim, Emacs) and a **Second page preset** picker for
+  the second (Default, Function). A custom `extra-keys` or `extra-keys-page2` property in
   `~/.termux/termux.properties` always overrides the preset.
-- **Appearance screen** from the terminal's Style menu (Settings → Display → Style → Appearance):
-  eleven colour presets, an editor for the background, foreground, cursor and all 256 indexed
-  colours (the sixteen ANSI colours plus a collapsible 256-colour palette), font and size, and
-  cursor style and blink, all with a live preview. Both cursor settings can be left at their
-  Default, which follows `termux.properties`. It replaces the separate Termux:Styling app.
+- **Appearance screen** from Settings → Termux → Display: eleven colour presets, an editor for the
+  background, foreground, cursor and all 256 indexed colours (the sixteen ANSI colours plus a
+  collapsible 256-colour palette), font and size, background image, dim, blur, opacity, terminal
+  margin and interface transparency, and cursor style and blink, all with a live preview. Both
+  cursor settings can be left at their Default, which follows `termux.properties`. It replaces the
+  separate Termux:Styling app.
 - **Wallpaper backgrounds**: follow the system wallpaper or an image of your own. Only a static
   image is read, so a live wallpaper will not work.
 - **Floating terminal** (Termux:Float folded into the app, no separate APK): a draggable bubble that
@@ -44,18 +49,25 @@ no plan to merge back.
   notification's "Float" action.
 - **First-run walkthrough** on a fresh install, leading into the bootstrap package install. It
   shows only while there are no sessions, and does not return once the bootstrap is installed.
+- **Snippets** stored in Settings → Termux → Snippets, shown as quick-insert chips above the extra
+  keys.
+- **Settings search** across every leaf setting; each result opens its screen.
+- **Find in terminal** with case, regular-expression and whole-word toggles, match highlighting and
+  previous/next navigation. Escape closes the find bar.
+- **Backup and restore screen** for create, verify, restore with undo, prune, share, export and
+  import. See [Backup and restore](#backup-and-restore) below.
 - **Engine upgrades** in the terminal itself: tap-to-open `OSC 8` hyperlinks, per-cell coloured
   underlines (`SGR 58`), richer underline styles, ligatures and grapheme shaping (on by default,
-  toggle in Appearance), a first cut of the kitty graphics protocol, and a renderer that redraws
-  only what changed.
+  toggle in Appearance), kitty graphics with static images, animations and Unicode placeholders,
+  and a renderer that redraws only what changed.
 
 Most work lands in `:app`, but the engine upgrades also change `:terminal-emulator` and
 `:terminal-view`.
 
 ## Install
 
-Take an APK from [Releases](https://github.com/GeneralKaos666/termux-app/releases), currently
-`v2.6.3`, or from the
+Take the latest APK from [Releases](https://github.com/GeneralKaos666/termux-app/releases), or from
+the
 [Build workflow](https://github.com/GeneralKaos666/termux-app/actions/workflows/debug_build.yml),
 where the tip of `master` is always built:
 
@@ -90,10 +102,11 @@ current environment before every restore, and reinstalls missing packages afterw
 [`scripts/termux-backup/README.md`](scripts/termux-backup/README.md) for install, commands and the
 new-device walkthrough.
 
-The same tool is in the app: **Settings → Advanced → Backup & restore** provisions the script into
+The same tool is in the app: **Settings → Termux → Backup & restore** provisions the script into
 `$PREFIX/lib/termux-backup` on first open, creates, verifies, restores, deletes and prunes backups,
 and exports or imports a backup directory through the system file picker. Restores show a
-confirmation, keep a safety archive by default, and ask for an app restart afterwards.
+confirmation, keep a safety archive by default, offer an undo, and ask for an app restart
+afterwards.
 
 ## Android 12 and above
 
@@ -104,23 +117,14 @@ problem and its workarounds in
 
 ## What's coming
 
-These are the pieces still in progress or up next.
-
-- **Three colour presets need a human look on a real phone.** Solarized Light, Gruvbox Dark and
-  One Dark have had a measured contrast pass but not the aesthetic one. The checklist is in
-  `docs/ledger/manual-checks.md` (D-5).
-- **The rest of xterm conformance.** The engine program ships on `master` today: the cell model,
-  the dirty-region renderer, run shaping with ligatures, a kitty-graphics subset, and tap-to-open
-  `OSC 8` hyperlinks with `SGR 58` coloured underlines. All of it is checked on device except the
-  API 21 to 28 legacy shaping path, which has no device to run on. What remains is the unspecified
-  rest of xterm conformance, still parked and unspecced.
 - **Session restore** (recorded only, needs a spec). A running shell cannot outlive the app process.
   Realistic durability means snapshotting sessions and respawning them opt-in on the next launch.
   Assessed as more work than value right now, so it stays deferred in
   `docs/ledger/outstanding-work.md` §1.1 / §5.1.
-- **Device checks come last.** Every remaining device and manual check is listed in
-  `docs/ledger/manual-checks.md`; the rest of the not-yet-done work is in
-  `docs/ledger/outstanding-work.md`.
+- **Engine colour-reset API.** `reloadColorScheme()` still has to inject OSC resets into the engine
+  parser, which can lose the reset if output is mid-escape-sequence. The preferred fix is an
+  upstream reset call; the fallback is in
+  [`docs/specs/2026-12-09-engine-colour-reset-design.md`](docs/specs/2026-12-09-engine-colour-reset-design.md).
 
 ## License and security
 
