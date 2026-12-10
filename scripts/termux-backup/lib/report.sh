@@ -90,7 +90,10 @@ cmd_status() {
     [ -n "$compression" ] || compression="gz"
     keep=$(config_get keep || true)
     [[ $keep =~ ^[0-9]+$ ]] || keep=5
-    free=$(free_space_bytes "$root")
+    # A failed probe (no storage grant, unreadable mount) must not abort `status` under `set -e`:
+    # the caller needs the JSON to learn that storage access is missing. `restore.sh` guards the
+    # same call the same way.
+    free=$(free_space_bytes "$root" || true)
     [ -n "$free" ] || free=0
 
     if [ "${JSON:-0}" -eq 1 ]; then
