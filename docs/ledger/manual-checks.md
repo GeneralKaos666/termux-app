@@ -1416,3 +1416,22 @@ Checked 2026-12-09 on NX769J / API 36 against debug build `2.6.3+8435f3b`.
       `com.termux/.app.ui.backup.BackupActivity`; back returned to Advanced.
 - [x] **Search.** Searching "advanced" from the hub found the Advanced row, and tapping it opened
       the Compose screen.
+
+## 44. terminal-view autofill and grid extraction (2026-12-09)
+
+`TerminalView`'s autofill state moved to `TerminalAutofill` and the row/column math to
+`TerminalSizePolicy` (unit tests: 9 and 5). The device smoke test checks that the view still drives
+both paths. Measured on NX769J / API 36, debug build `2.6.3+0e5f6f1` (arm64-v8a, CI artifact),
+serial `10.0.0.169:40819`.
+
+- [x] **Grid size.** `stty size` in a fresh session reported `32 69`, so `updateSize()` still
+      negotiates a usable PTY grid (both values are above the 4-cell floor) and the view drew the
+      full transcript.
+- [x] **Autofill entries follow the service state.** With the Google autofill service enabled, the
+      terminal context menu (MENU key) listed 11 items including *Autofill username* and *Autofill
+      password*; with `settings put secure autofill_service null` and a fresh launch the same menu
+      listed 9 items and no autofill entries. The setting was restored afterwards.
+- [x] **Request path still shows the system UI.** With the service enabled, requesting an autofill
+      for the view brought up the Google autofill sheet over the keyboard; with it disabled nothing
+      appeared. No saved credential exists for `com.termux`, so the sheet is the only observable
+      step.
