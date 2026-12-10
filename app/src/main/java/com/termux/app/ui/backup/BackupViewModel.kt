@@ -171,6 +171,13 @@ class BackupViewModel(
             val outcome = execute(command)
             if (outcome.exitCode != null) {
                 finish(command, outcome)
+                // A fresh backup is verified before the user is told it succeeded: a corrupt archive
+                // is only useful to discover at creation, not when a restore is already running.
+                if (command is BackupCommand.Backup && outcome.exitCode == 0) {
+                    createdName(outcome.transcript)?.let { name ->
+                        execute(BackupCommand.Verify(name))?.let { verify -> recordVerdict(name, verify) }
+                    }
+                }
                 loadStatusNow()
                 loadListNow()
             }
@@ -179,6 +186,23 @@ class BackupViewModel(
             inFlightCommands.decrementAndGet()
         }
     }
+
+    /**
+     * Records the verdict of an automatic verify without touching [BackupUiState.result]: the create
+     * already reported success, and replacing its summary with "verified" would hide what happened.
+     */
+    private fun recordVerdict(name: String, outcome: Outcome) {
+        val valid = outcome.transcript
+            ?.let { runCatching { BackupJson.verified(jsonOf(it)).valid }.getOrNull() }
+            ?: return
+        mutableState.update { it.copy(verified = it.verified + (name to valid)) }
+    }
+
+    /** The name of the backup the create reported, or null when its JSON is unreadable. */
+    private fun createdName(transcript: String?): String? = transcript
+        ?.let { runCatching { BackupJson.lastJsonLine(it) }.getOrNull() }
+        ?.let { line -> runCatching { BackupJson.created(line).name }.getOrNull() }
+        ?.takeIf { it.isNotBlank() }
 
     private fun finish(command: BackupCommand, outcome: Outcome) {
         val transcript = outcome.transcript

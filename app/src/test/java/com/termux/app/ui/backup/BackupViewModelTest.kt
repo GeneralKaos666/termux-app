@@ -157,6 +157,32 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `a created backup is verified without hiding the create result`() {
+        val verifyJson = """{"name":"termux_backup_20260103_000000","valid":true}"""
+        val runner = FakeRunner(mapOf("backup" to createdJson, "verify" to verifyJson))
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+        viewModel.open()
+
+        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
+
+        // The create still owns the result; the verdict is additive.
+        assertEquals(RunResult.Success("MARKER created"), viewModel.state.value.result)
+        assertEquals(true, viewModel.state.value.verified["termux_backup_20260103_000000"])
+        assertTrue(runner.commands.any { it is BackupCommand.Verify && it.name == "termux_backup_20260103_000000" })
+    }
+
+    @Test
+    fun `a failed create is not verified`() {
+        val runner = FakeRunner(mapOf("backup" to createdJson), exit = 2, fixedTranscript = "termux-backup: backup failed\n")
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+        viewModel.open()
+
+        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
+
+        assertFalse(runner.commands.any { it is BackupCommand.Verify })
+    }
+
+    @Test
     fun `restore confirmation maps toggles`() {
         val runner = FakeRunner()
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
