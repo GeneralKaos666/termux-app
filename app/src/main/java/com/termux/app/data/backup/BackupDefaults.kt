@@ -12,6 +12,12 @@ object BackupDefaults {
     /** Directory holding the progress file, the run lock and the transfer state. */
     val configDir: File = File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".config/termux-backup")
 
+    /** The script's default backup root; `root=` in the config file can point elsewhere. */
+    val rootDir: File = File("/sdcard/termux-backups")
+
+    /** The CLI's config file, which may override the root, compression and keep. */
+    val configFile: File = File(configDir, "config")
+
     /** JSONL file the script appends progress events to. */
     val progressFile: File = File(configDir, "progress.jsonl")
 

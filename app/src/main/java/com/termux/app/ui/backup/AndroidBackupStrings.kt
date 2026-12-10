@@ -35,4 +35,6 @@ class AndroidBackupStrings(private val resources: Resources) : BackupStrings {
     override fun commandFailed(): String = resources.getString(R.string.backup_command_failed)
 
     override fun done(): String = resources.getString(R.string.backup_done)
+
+    override fun readFailed(): String = resources.getString(R.string.backup_read_failed)
 }

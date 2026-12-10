@@ -122,7 +122,13 @@ fun BackupScreen(
             return@LazyColumn
         }
 
-        item { StatusCard(state.status, onGrantStorage = actions.onGrantStorage) }
+        item {
+            StatusCard(
+                state.status,
+                onGrantStorage = actions.onGrantStorage,
+                onRetry = actions.onRetry,
+            )
+        }
 
         state.run?.state?.let { run ->
             if (run is BackupRunState.Running) {

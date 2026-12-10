@@ -3,6 +3,7 @@ package com.termux.app.ui.backup
 import com.termux.app.data.backup.BackupProvisioner
 import com.termux.app.data.backup.BackupSessionClient
 import com.termux.app.data.backup.BackupSessionRunner
+import com.termux.app.data.backup.BackupSnapshotReader
 import com.termux.app.data.backup.ProvisionResult
 import com.termux.app.data.backup.StartResult
 import com.termux.app.data.backup.TransferResult
@@ -30,6 +31,8 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class BackupViewModel(
     private val provisioner: BackupProvisioner,
+    /** Reads the status and the list straight from disk; a shell session cannot be required for them. */
+    private val snapshot: BackupSnapshotReader,
     private val runner: BackupSessionRunner,
     private val startSession: (ExecutionCommand, BackupSessionClient) -> TerminalSession?,
     private val async: (suspend () -> Unit) -> Unit,
@@ -264,26 +267,33 @@ class BackupViewModel(
         else -> null
     }
 
-    private suspend fun loadStatusNow() {
-        val json = executeTranscript(BackupCommand.Status) ?: return
-        val status: BackupStatus =
-            runCatching { BackupJson.status(BackupJson.lastJsonLine(json)) }.getOrNull() ?: return
+    /**
+     * Reads the status from disk. A failure is reported instead of leaving `status == null` with no
+     * explanation, which read as "unknown" and could not be retried.
+     */
+    private fun loadStatusNow() {
+        val status = runCatching { snapshot.status() }.getOrElse { error ->
+            mutableState.update { it.copy(message = strings.readFailed(), messageIsError = true) }
+            return
+        }
         mutableState.update { it.copy(status = status) }
     }
 
-    private suspend fun loadListNow() {
-        val json = executeTranscript(BackupCommand.ListBackups) ?: return
-        val entries: List<BackupEntry> =
-            runCatching { BackupJson.list(BackupJson.lastJsonLine(json)).entries }.getOrNull() ?: return
+    /** Reads the backup list from disk, reporting a failure the same way. */
+    private fun loadListNow() {
+        val entries = runCatching { snapshot.list().entries }.getOrElse { error ->
+            mutableState.update { it.copy(message = strings.readFailed(), messageIsError = true) }
+            return
+        }
         mutableState.update { it.copy(entries = entries) }
     }
 
-    /** Runs a read-only command and returns its transcript, ignoring results and failures. */
-    private suspend fun executeTranscript(command: BackupCommand): String? {
-        return when (runner.start(command, releaseSession, startSession)) {
-            StartResult.Started -> runner.awaitResult()
-            else -> null
-        }
+    /** Re-reads the status and the list after a failed read. */
+    fun retry() = async {
+        mutableState.update { it.copy(busy = true, loading = true, message = null) }
+        loadStatusNow()
+        loadListNow()
+        mutableState.update { it.copy(busy = false, loading = false) }
     }
 
     private fun jsonOf(transcript: String?): String =

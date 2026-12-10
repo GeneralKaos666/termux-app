@@ -21,6 +21,7 @@ import com.termux.app.TermuxService
 import com.termux.app.data.backup.ApkAssetSource
 import com.termux.app.data.backup.BackupDefaults
 import com.termux.app.data.backup.BackupRunner
+import com.termux.app.data.backup.BackupSnapshotReader
 import com.termux.app.data.backup.AndroidSafDocumentTree
 import com.termux.app.data.backup.BackupScriptProvisioner
 import com.termux.app.data.backup.BackupTransferCoordinator
@@ -83,6 +84,11 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
                 ApkAssetSource(this),
                 BackupDefaults.scriptInstallDir,
                 BackupDefaults.scriptBinLink,
+            ),
+            snapshot = BackupSnapshotReader(
+                BackupDefaults.rootDir,
+                BackupDefaults.configFile,
+                freeSpace = { path -> android.os.StatFs(path.path).availableBytes },
             ),
             runner = runner,
             startSession = { command, client -> createBackupSession(command, client) },
@@ -209,7 +215,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
         onShare = { entry -> shareBackup(entry) },
         onImport = { importPicker.launch(null) },
         onCancel = { viewModel.cancel() },
-        onRetry = { viewModel.open() },
+        onRetry = { viewModel.retry() },
         onReinstallScript = { viewModel.reinstallScript() },
         onGrantStorage = { requestStorageAccess() },
         onRestart = {

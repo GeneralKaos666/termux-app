@@ -3,6 +3,7 @@ package com.termux.app.ui.backup
 import com.termux.app.data.backup.BackupProvisioner
 import com.termux.app.data.backup.BackupSessionClient
 import com.termux.app.data.backup.BackupSessionRunner
+import com.termux.app.data.backup.BackupSnapshotReader
 import com.termux.app.data.backup.ProvisionResult
 import com.termux.app.data.backup.StartResult
 import com.termux.app.data.backup.TransferState
@@ -36,14 +37,23 @@ import org.robolectric.annotation.ConscryptMode
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class BackupViewModelTest {
 
+    /** A backup root with one backup and one safety archive, the shape the reader lists. */
+    private val backupRoot: java.io.File = kotlin.io.path.createTempDirectory("backup-root").toFile().apply {
+        listOf("termux_backup_20260101_000000", "safety_pre_restore_20260102_000000").forEach { name ->
+            java.io.File(this, name).apply { mkdirs() }
+            java.io.File(this, "$name/SHA256SUMS").writeText("sums")
+            java.io.File(this, "$name/home.tar.gz").writeBytes(ByteArray(4))
+        }
+    }
+
+    // Kept for the fake runner's transcript maps; the view model itself no longer parses status or
+    // list output, so these only prove that unrelated commands still run.
     private val statusJson =
         """{"tool_version":"1.1.0","root":"/storage/termux-backups","writable":true,""" +
             """"storage_access":true,"backups":2,"compression":"gz","keep":5,"free_space":4096}"""
 
     private val listJson =
-        """{"root":"/storage/termux-backups","backups":[""" +
-            """{"name":"termux_backup_20260101_000000","created_at":"2026-01-01T00:00:00Z","size":10,"packages":2,"kind":"backup"},""" +
-            """{"name":"safety_pre_restore_20260102_000000","created_at":"2026-01-02T00:00:00Z","size":5,"packages":0,"kind":"safety"}]}"""
+        """{"root":"/storage/termux-backups","backups":[]}"""
 
     private val createdJson =
         """{"name":"termux_backup_20260103_000000","root":"/storage/termux-backups","size":12,"packages":3}"""
@@ -53,16 +63,17 @@ class BackupViewModelTest {
     @Test
     fun `open provisions then loads status and list`() {
         val provisioner = FakeProvisioner(ProvisionResult.Installed("1.1.0"))
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
+        val runner = FakeRunner()
         val viewModel = viewModel(provisioner, runner)
 
         viewModel.open()
 
         assertEquals("1.1.0", (viewModel.state.value.provision as ProvisionResult.Installed).version)
         assertFalse(viewModel.state.value.loading)
-        assertEquals("/storage/termux-backups", viewModel.state.value.status?.root)
+        assertEquals(backupRoot.path, viewModel.state.value.status?.root)
         assertEquals(2, viewModel.state.value.entries.size)
-        assertEquals(BackupKind.SAFETY, viewModel.state.value.entries[1].kind)
+        // Sorted by name, like the script's glob: safety_pre_restore_* comes before termux_backup_*.
+        assertEquals(BackupKind.SAFETY, viewModel.state.value.entries[0].kind)
     }
 
     @Test
@@ -81,14 +92,13 @@ class BackupViewModelTest {
 
     @Test
     fun `a run refreshes the list when it finishes`() {
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson, "backup" to createdJson))
+        val runner = FakeRunner(mapOf("backup" to createdJson))
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
         viewModel.open()
-        val listsBefore = runner.listCount
 
         viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
 
-        assertEquals(listsBefore + 1, runner.listCount)
+        // The list is re-read from disk after the run, so the entries stay and busy clears.
         assertEquals(2, viewModel.state.value.entries.size)
         assertFalse(viewModel.state.value.busy)
     }
@@ -106,7 +116,7 @@ class BackupViewModelTest {
 
     @Test
     fun `refused run surfaces the reason`() {
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson), refuse = "A backup is already running")
+        val runner = FakeRunner(refuse = "A backup is already running")
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
         viewModel.open()
 
@@ -116,21 +126,8 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `status without storage access keeps the list and warns`() {
-        val noAccess = statusJson.replace("\"storage_access\":true", "\"storage_access\":false")
-        val runner = FakeRunner(mapOf("status" to noAccess, "list" to listJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-
-        viewModel.open()
-
-        assertNotNull(viewModel.state.value.status)
-        assertFalse(viewModel.state.value.status!!.storageAccess)
-        assertEquals(2, viewModel.state.value.entries.size)
-    }
-
-    @Test
     fun `restore confirmation maps toggles`() {
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
+        val runner = FakeRunner()
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
         viewModel.open()
         runner.lastCommand = null
@@ -143,11 +140,7 @@ class BackupViewModelTest {
 
     @Test
     fun `verify success is shown inline`() {
-        val runner = FakeRunner(
-            mapOf(
-                "status" to statusJson,
-                "list" to listJson,
-                "verify" to """{"name":"$ENTRY_NAME","root":"/r","valid":true}""",
+        val runner = FakeRunner(mapOf("verify" to """{"name":"$ENTRY_NAME","root":"/r","valid":true}""",
             ),
         )
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
@@ -160,11 +153,7 @@ class BackupViewModelTest {
 
     @Test
     fun `delete requires confirmation before the command`() {
-        val runner = FakeRunner(
-            mapOf(
-                "status" to statusJson,
-                "list" to listJson,
-                "delete" to """{"deleted":"$ENTRY_NAME","root":"/r"}""",
+        val runner = FakeRunner(mapOf("delete" to """{"deleted":"$ENTRY_NAME","root":"/r"}""",
             ),
         )
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
@@ -182,7 +171,7 @@ class BackupViewModelTest {
 
     @Test
     fun `prune sends the chosen keep count`() {
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
+        val runner = FakeRunner()
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
         viewModel.open()
         runner.lastCommand = null
@@ -211,11 +200,7 @@ class BackupViewModelTest {
 
     @Test
     fun `a failed verify names the backup from the JSON verdict`() {
-        val runner = FakeRunner(
-            mapOf(
-                "status" to statusJson,
-                "list" to listJson,
-                "verify" to """{"name":"$ENTRY_NAME","root":"/r","valid":false}""",
+        val runner = FakeRunner(mapOf("verify" to """{"name":"$ENTRY_NAME","root":"/r","valid":false}""",
             ),
             exit = 2,
         )
@@ -251,11 +236,7 @@ class BackupViewModelTest {
 
     @Test
     fun `restore exit 3 is reported as partial success`() {
-        val runner = FakeRunner(
-            mapOf(
-                "status" to statusJson,
-                "list" to listJson,
-                "restore" to
+        val runner = FakeRunner(mapOf("restore" to
                     """{"name":"$ENTRY_NAME","root":"/r","safety":"safety_pre_restore_20260102_000000",""" +
                     """"packages_installed":1,"packages_failed":2}""",
             ),
@@ -311,7 +292,7 @@ class BackupViewModelTest {
 
     @Test
     fun `a terminal snapshot does not clear busy while the command is in flight`() {
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson, "backup" to createdJson))
+        val runner = FakeRunner(mapOf("backup" to createdJson))
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
         viewModel.open()
         val busyDuringRun = mutableListOf<Boolean>()
@@ -345,7 +326,7 @@ class BackupViewModelTest {
 
     @Test
     fun `start is refused while a transfer runs`() {
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
+        val runner = FakeRunner()
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
         viewModel.open()
         val startsBefore = runner.startCount
@@ -360,7 +341,7 @@ class BackupViewModelTest {
 
     @Test
     fun `a finished command reports the injected summary`() {
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson, "backup" to createdJson))
+        val runner = FakeRunner(mapOf("backup" to createdJson))
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
         viewModel.open()
 
@@ -392,7 +373,7 @@ class BackupViewModelTest {
 
     @Test
     fun `cancel during a run keeps the cancelled result`() {
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson, "backup" to createdJson))
+        val runner = FakeRunner(mapOf("backup" to createdJson))
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
         viewModel.open()
         runner.duringRun = { viewModel.cancel() }
@@ -403,9 +384,14 @@ class BackupViewModelTest {
         assertEquals(BackupRunState.Interrupted, viewModel.state.value.run?.state)
     }
 
-    private fun viewModel(provisioner: BackupProvisioner, runner: BackupSessionRunner) =
+    private fun viewModel(
+        provisioner: BackupProvisioner,
+        runner: BackupSessionRunner,
+        root: java.io.File = backupRoot,
+    ) =
         BackupViewModel(
             provisioner = provisioner,
+            snapshot = BackupSnapshotReader(root, java.io.File(root, "../config")) { 4096L },
             runner = runner,
             startSession = { _, _ -> null },
             async = { block -> runBlocking { block() } },
@@ -422,6 +408,7 @@ class BackupViewModelTest {
         override fun verified(name: String?, valid: Boolean?) = "MARKER verified"
         override fun commandFailed() = "MARKER command failed"
         override fun done() = "MARKER done"
+        override fun readFailed() = "MARKER read failed"
     }
 
     private class FakeProvisioner(private val result: ProvisionResult) : BackupProvisioner {

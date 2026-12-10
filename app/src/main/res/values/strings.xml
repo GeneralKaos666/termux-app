@@ -534,4 +534,6 @@
     <string name="backup_verification_failed">Verification failed: %1$s</string>
     <string name="backup_command_failed">The command failed</string>
     <string name="backup_done">Done</string>
+    <string name="backup_read_failed">Could not read the backups. Check storage access and retry.</string>
+    <string name="backup_retry_action">Retry</string>
 </resources>

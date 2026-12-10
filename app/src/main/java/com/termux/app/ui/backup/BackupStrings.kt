@@ -16,4 +16,7 @@ interface BackupStrings {
     fun verified(name: String?, valid: Boolean?): String
     fun commandFailed(): String
     fun done(): String
+
+    /** Shown when the status or the list could not be read from disk. */
+    fun readFailed(): String
 }
