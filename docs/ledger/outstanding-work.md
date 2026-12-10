@@ -590,21 +590,21 @@ accepted these gaps:
   passed 2026-12-05 on NX769J.
 - **Kitty animation — done 2026-12-06.** Facade `ImageAnimationInfo` / frame-keyed bitmaps, pure
   `KittyAnimationClock`, and a per-image due-time ticker in `TerminalView` that invalidates only
-  placement rects and pauses when the window is hidden or the view detached (scrolled-away animations keep ticking but skip invalidation). Device D-48 passed 2026-12-07 on NX769J for cycling, finite stop, two gaps and resume.
+  placement rects and pauses when the window is hidden or the view detached (scrolled-away animations keep ticking but skip invalidation). Device D-48 passed 2026-12-07 on NX769J for cycling, finite stop, two gaps and resume; the off-screen resume passed 2026-12-09.
 - **Kitty unicode placeholders — done 2026-12-06.** `ImagePlacementInfo` now carries `isVirtual` and
   the placement id, and `getImagePlacements()` returns virtual placements; normal image passes skip
   them. `RowSnapshot` resolves the image and placement ids per `U+10EEEE` cell, a pure
   `PlaceholderSlices` computes the virtual placement's span and per-cell source rects, and the
   renderer consumes placeholder cells from the text runs and draws their slices after the cell
   background pass and before the glyphs. Animated placeholder images full-invalidate because their pixels are not in one rect.
-  Covered by `PlaceholderSlicesTest` and `ImagePlacementTest`; device D-49 is open with its payload
-  recipe recorded in `manual-checks.md` §35; D-49 passed 2026-12-07 on NX769J.
+  Covered by `PlaceholderSlicesTest` and `ImagePlacementTest`; device D-49 passed 2026-12-07 on
+  NX769J and its animated placeholder passed 2026-12-09 (`manual-checks.md` §35).
 - **Kitty z-order passes — done 2026-12-06.** `ImageViewport.passFor` classifies `z < -2^30` below
   cell backgrounds, `[-2^30, 0)` above backgrounds and below glyphs, and `>= 0` above text. The
   renderer collects text runs once, then paints backgrounds, placeholder slices, under-text
   placements and glyphs in that order, with under-background placements before the row walk and
   over-text placements after the cursor. Covered by `ImageViewportTest` and
-  `TerminalRendererPassTest`; device D-50 passed 2026-12-07 on NX769J for the static order.
+  `TerminalRendererPassTest`; device D-50 passed 2026-12-07 on NX769J for the static order and again 2026-12-09 with an animated image.
 - **Relative kitty placements — done 2026-12-07.** The engine resolves `P=`/`Q=`/`H=`/`V=` to
   absolute anchors before the facade sees them, so `TerminalRenderer` already draws them; no code
   change was needed. Pinned by

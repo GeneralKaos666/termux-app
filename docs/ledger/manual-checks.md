@@ -58,9 +58,9 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-45 | Static sixel and kitty images render, z-order, scroll/resize alignment | **passed 2026-12-05** on NX769J (sixel, kitty, z-order, transcript, IME resize; pixel-sampled) | §31 below |
 | D-46 | Find-in-terminal: query, highlights, next/prev, regex error, close | **passed 2026-12-05** on NX769J for the UI rows; the wrapped/scrollback row is unit-tested only (dialog covered the match on device) | §32 below |
 | D-47 | Selection copy: wrapped join, no trailing padding, transcript block, last column | **passed 2026-12-08** on NX769J / API 36 (wrapped token, no padding, multi-row transcript, CJK wide glyphs) | §33 below |
-| D-48 | Kitty animation: cycling, finite loop stop, pause/resume, two gaps | **passed 2026-12-07** on NX769J (cycle, finite stop, two gaps, Home/return resume; off-screen not re-measured) | §34 below |
-| D-49 | Kitty unicode placeholders: 4×2 `U+10EEEE` cells, scrolling, no tofu | **passed 2026-12-07** on NX769J (solid 4×2 slices, no glyph pixels, scroll round trip) | §35 below |
-| D-50 | Kitty z-order passes: under-background, under-text, over-text | **passed 2026-12-07** on NX769J for the static three-bucket order | §36 below |
+| D-48 | Kitty animation: cycling, finite loop stop, pause/resume, two gaps | **passed 2026-12-07** on NX769J; off-screen resume **passed 2026-12-09** on NX769J / API 36 (empty viewport when scrolled away, cycles again at its row on the way back) | §34 below |
+| D-49 | Kitty unicode placeholders: 4×2 `U+10EEEE` cells, scrolling, no tofu | **passed 2026-12-07** on NX769J (solid 4×2 slices, no glyph pixels, scroll round trip); animated placeholder **passed 2026-12-09** on NX769J / API 36 | §35 below |
+| D-50 | Kitty z-order passes: under-background, under-text, over-text | **passed 2026-12-07** on NX769J for the static three-bucket order; animated repeat **passed 2026-12-09** on NX769J / API 36 | §36 below |
 | D-54 | Local socket accept loop, stop while blocked, second start | **passed 2026-12-09** on NX769J / API 36, build `2.6.3+3f21a6c` (real `EMFILE` accept failure, blocked `accept()` stop, rejected second start) | §40 below |
 | D-51 | Relative kitty placement (`P=`/`Q=`/`H=`/`V=`) lands at the parent offset | **passed 2026-12-08** on NX769J / API 36 (offset, scroll round trip, missing parent ENOENT) | §37 below |
 | D-52 | Compose display screen owns background, margin, layout and snippets | **passed 2026-12-08** on NX769J / API 36 (mode, pick/remove, sliders, margin, layout, snippets, restart, invalid pick) | §38 below |
@@ -1199,8 +1199,11 @@ Automation note (2026-12-07): verified on NX769J over `10.0.0.169:40567`; eviden
 - [x] **Pause/resume.** Home then return: the animation was still cycling after relaunch; exact
       frame retention while hidden is unit-covered.
 - [x] **Two gaps.** Two animations with different `z=` gaps stay independent and smooth.
-- [ ] **Off-screen.** Scroll the animation out and back; it resumes without a full-screen repaint
-      (watch for jank). Not re-measured on 2026-12-07; the ticker's off-screen path is unit-covered.
+- [x] **Off-screen.** Re-run 2026-12-09 on NX769J / API 36, build `2.6.3+3f21a6c`: the payload
+      placed the animation and then printed 80 lines, so the last screens showed no pure image pixel
+      in the viewport at all (red/green/blue bbox empty). Three swipes back brought it in at a fixed
+      `32×35 px` rect and successive screenshots caught green and blue frames, so it resumed at its
+      row and kept cycling. No stale paint was left where it had scrolled off.
 
 ## 35. D-49 — kitty unicode placeholders (2026-12-06)
 
@@ -1229,9 +1232,11 @@ print(out, end="")
       the font keeps the grid aligned.
 - [x] **Scrolling.** Scroll the two rows into the transcript and back; the slices move with their
       cells and draw correctly after the round trip.
-- [ ] **Animated placeholder (if scriptable).** Not scripted on 2026-12-07. Replace the transmission with a multi-frame payload
-      (D-48 recipe) plus the same virtual placement; the eight cells cycle frames together and the
-      full-view invalidation path stays smooth.
+- [x] **Animated placeholder.** Scripted and run 2026-12-09 on the same build: a three-frame
+      red/green/blue 4×2 image (`i=7`, 400 ms gaps, `a=a,s=3,v=0`) with the same `U=1,c=4,r=2`
+      virtual placement. Six screenshots showed the eight cells as one `64×70 px` block alternating
+      green and blue (`4479` px each), so the placeholder cells cycle frames together and repaint as
+      a unit.
 
 ## 36. D-50 — kitty z-order passes (2026-12-06)
 
@@ -1253,9 +1258,12 @@ print(out, end="")
 - [x] **Under background.** Cells 0–1 are plain red; the green image is hidden.
 - [x] **Under text.** Cells 3–4 show the green image on the red background.
 - [x] **Over text.** Cells 6–7 show the green image covering `XY`.
-- [ ] **Animation.** Repeat with the D-48 multi-frame payload; each bucket keeps its z-order while
-      cycling and no full-view repaint artefacts appear. Not run on 2026-12-07; D-48 covers the
-      animation paths.
+- [x] **Animation.** Ran 2026-12-09 on the same build with the green image replaced by the
+      three-frame animation (`i=8`, 400 ms gaps). On the payload rows the background red runs stayed
+      `x 0–47` and `80–95` (the under-background bucket hidden), while the image showed at `48–79`
+      (under text) and `96–127` (over text); one capture caught the red frame, so the buckets cycle
+      with the frame. The over-text bucket had no text pixels, so it still covers `XY`. No repaint
+      artefacts appeared.
 
 ## 37. D-51 — relative kitty placements (2026-12-07)
 
