@@ -13,11 +13,13 @@ no plan to merge back. Release history is in [CHANGELOG.md](CHANGELOG.md).
 
 | Terminal | Settings |
 |---|---|
-| ![Terminal with the sessions bar and extra keys](docs/screenshots/term.png) | ![Settings hub](docs/screenshots/settings.png) |
+| ![Terminal with the sessions bar and extra keys](docs/screenshots/terminal.png) | ![Settings hub](docs/screenshots/settings-termux.png) |
 
-| Appearance | Backup & restore |
-|---|---|
-| ![Appearance screen with colour presets and the 256-colour palette](docs/screenshots/appearance.png) | ![Backup and restore screen with real backup status and the create form](docs/screenshots/backup.png) |
+Full-page device captures: [Appearance](docs/screenshots/appearance-full.png),
+[Backup & restore](docs/screenshots/backup-full.png),
+[Keyboard](docs/screenshots/keyboard-full.png),
+[Advanced](docs/screenshots/advanced-full.png),
+[Snippets](docs/screenshots/snippets.png).
 
 ## What this app adds
 

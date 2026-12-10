@@ -3,7 +3,7 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
-## [Unreleased]
+## [3.0.0] - 2026-12-10
 
 ### Added
 
