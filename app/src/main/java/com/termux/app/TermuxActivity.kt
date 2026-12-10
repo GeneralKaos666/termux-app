@@ -52,6 +52,7 @@ import com.termux.app.domain.sessions.ForegroundCommandCache
 import com.termux.app.domain.sessions.tabSubtitle
 import com.termux.app.domain.terminal.LinkAction
 import com.termux.app.terminal.FirstRunFlow
+import com.termux.app.terminal.SessionActions
 import com.termux.app.terminal.ShellChromeController
 import com.termux.app.terminal.TerminalBackgroundController
 import com.termux.app.terminal.TerminalBackgroundPrefs
@@ -1024,8 +1025,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val termuxSession = getTermuxSessionById(id) ?: return
         val session: TerminalSession = termuxSession.getTerminalSession() ?: return
 
-        if (session.isRunning()) {
-            // Confirm before closing a session whose process is still running.
+        if (SessionActions.needsCloseConfirmation(session.isRunning())) {
             showCloseSessionDialog(session)
         } else {
             client.closeSession(session)
@@ -1039,9 +1039,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val terminalSession: TerminalSession = termuxSession.getTerminalSession() ?: return
 
         val fromIndex = service.getIndexOfSession(terminalSession)
-        if (fromIndex < 0) return
-        if (fromIndex == toIndex) return
-        service.moveTermuxSession(fromIndex, toIndex)
+        val target = SessionActions.moveTarget(fromIndex, toIndex) ?: return
+        service.moveTermuxSession(fromIndex, target)
         refreshSessionsBar()
     }
 
