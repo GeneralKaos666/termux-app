@@ -16,8 +16,7 @@
         app:key="keyboard"
         app:icon="@drawable/ic_settings_keyboard"
         app:title="@string/termux_keyboard_preferences_title"
-        app:summary="@string/termux_keyboard_preferences_summary"
-        app:fragment="com.termux.app.fragments.settings.termux.KeyboardPreferencesFragment"/>
+        app:summary="@string/termux_keyboard_preferences_summary"/>
 
     <Preference
         app:key="advanced"

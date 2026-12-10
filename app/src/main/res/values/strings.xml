@@ -73,6 +73,7 @@
 
     <string name="extra_keys_text_input_hint">Type a line to send</string>
     <string name="action_back_to_keys">Back to keys</string>
+    <string name="settings_back">Back</string>
     <string name="action_hide_keys">Hide keys</string>
     <string name="action_show_keys">Show keys</string>
     <string name="action_hide_sessions_bar">Hide sessions bar</string>

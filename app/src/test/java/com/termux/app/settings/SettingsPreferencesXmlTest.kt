@@ -16,29 +16,9 @@ import org.robolectric.annotation.ConscryptMode
 class SettingsPreferencesXmlTest {
 
     @Test
-    fun `keyboard screen has exactly its expected leaves`() {
-        assertEquals(
-            setOf(
-                "soft_keyboard_enabled",
-                "soft_keyboard_enabled_only_if_no_hardware",
-                "extra_keys_preset",
-                "key_layouts",
-                "extra_keys_page2_preset",
-                "extra_keys_preset_note",
-            ),
-            leafKeysOf(R.xml.termux_keyboard_preferences).toSet(),
-        )
-    }
-
-    @Test
-    fun `hub points the keyboard entry at the keyboard fragment`() {
-        val entries = parsePreferenceScreen(R.xml.termux_preferences).filter { it.tag == "Preference" }
-        assertTrue(
-            "no hub entry targets KeyboardPreferencesFragment",
-            entries.any {
-                it.fragment == "com.termux.app.fragments.settings.termux.KeyboardPreferencesFragment"
-            },
-        )
+    fun `hub points the keyboard entry at the Compose keyboard screen`() {
+        val entry = parsePreferenceScreen(R.xml.termux_preferences).single { it.key == "keyboard" }
+        assertNull("the keyboard row must open an activity, not a preference fragment", entry.fragment)
     }
 
     @Test
@@ -129,7 +109,7 @@ class SettingsPreferencesXmlTest {
             listOf(
                 null,
                 null,
-                "com.termux.app.fragments.settings.termux.KeyboardPreferencesFragment",
+                null,
                 "com.termux.app.fragments.settings.termux.DebuggingPreferencesFragment",
             ),
             entries.map { it.fragment },
@@ -152,15 +132,11 @@ class SettingsPreferencesXmlTest {
     @Test
     fun `every termux leaf key appears exactly once`() {
         val all = listOf(
-            R.xml.termux_keyboard_preferences,
             R.xml.termux_debugging_preferences,
         ).flatMap { leafKeysOf(it) }
         assertEquals(all.size, all.toSet().size)
         assertEquals(
             setOf(
-                "soft_keyboard_enabled",
-                "soft_keyboard_enabled_only_if_no_hardware", "extra_keys_preset",
-                "extra_keys_page2_preset", "extra_keys_preset_note", "key_layouts",
                 "log_level", "terminal_view_key_logging_enabled", "plugin_error_notifications_enabled",
                 "crash_report_notifications_enabled", "backup_restore",
             ),

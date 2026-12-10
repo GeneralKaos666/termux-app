@@ -108,8 +108,7 @@ class SettingsIndexBuilderTest {
                     "snippets", "Snippets", "Save commands and insert them from the key bar", null,
                 ),
                 SettingsEntry(
-                    "keyboard", "Keyboard", "On-screen keyboard and extra keys",
-                    "com.termux.app.fragments.settings.termux.KeyboardPreferencesFragment",
+                    "keyboard", "Keyboard", "On-screen keyboard and extra keys", null,
                 ),
                 SettingsEntry(
                     "advanced", "Advanced", "Logging, notifications and diagnostics",

@@ -118,6 +118,14 @@
             tools:targetApi="n" />
 
         <activity
+            android:name=".app.activities.KeyboardActivity"
+            android:exported="false"
+            android:label="@string/termux_keyboard_preferences_title"
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
+            tools:targetApi="n" />
+
+        <activity
             android:name=".app.ui.appearance.AppearanceActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
