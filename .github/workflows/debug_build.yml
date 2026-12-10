@@ -16,10 +16,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        package_variant: [ apt-android-7, apt-android-5 ]
 
     steps:
       - name: Clone repository
@@ -47,10 +43,13 @@ jobs:
           path: app/src/main/cpp/bootstrap-*.zip
           key: bootstrap-${{ hashFiles('app/build.gradle') }}
 
-      - name: Build APKs
+      - name: Build release APK
         shell: bash {0}
         env:
-          PACKAGE_VARIANT: ${{ matrix.package_variant }}
+          TERMUX_RELEASE_KEYSTORE_BASE64: ${{ secrets.TERMUX_RELEASE_KEYSTORE_BASE64 }}
+          TERMUX_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.TERMUX_RELEASE_KEYSTORE_PASSWORD }}
+          TERMUX_RELEASE_KEY_ALIAS: ${{ secrets.TERMUX_RELEASE_KEY_ALIAS }}
+          TERMUX_RELEASE_KEY_PASSWORD: ${{ secrets.TERMUX_RELEASE_KEY_PASSWORD }}
         run: |
           exit_on_error() { echo "$1"; exit 1; }
 
@@ -65,11 +64,25 @@ jobs:
           CURRENT_VERSION_NAME="$(grep -m 1 -E "$CURRENT_VERSION_NAME_REGEX" ./app/build.gradle | sed -r "s/$CURRENT_VERSION_NAME_REGEX/\1/")"
           RELEASE_VERSION_NAME="v$CURRENT_VERSION_NAME+${GITHUB_SHA:0:7}" # The "+" is necessary so that versioning precedence is not affected
           if ! printf "%s" "${RELEASE_VERSION_NAME/v/}" | grep -qP '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'; then
-           exit_on_error "The versionName '${RELEASE_VERSION_NAME/v/}' is not a valid version as per semantic version '2.0.0' spec in the format 'major.minor.patch(-prerelease)(+buildmetadata)'. https://semver.org/spec/v2.0.0.html."
+            exit_on_error "The versionName '${RELEASE_VERSION_NAME/v/}' is not a valid version as per semantic version '2.0.0' spec in the format 'major.minor.patch(-prerelease)(+buildmetadata)'. https://semver.org/spec/v2.0.0.html."
           fi
 
-          APK_DIR_PATH="./app/build/outputs/apk/debug"
-          APK_VERSION_TAG="$RELEASE_VERSION_NAME-${{ env.PACKAGE_VARIANT }}-github-debug" # Note the "-", GITHUB_SHA will already have "+" before it
+          echo "Preparing release signing when available"
+          BUILD_FLAVOR="github-release-unsigned"
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && \
+             [ -n "$TERMUX_RELEASE_KEYSTORE_BASE64" ] && [ -n "$TERMUX_RELEASE_KEYSTORE_PASSWORD" ] && \
+             [ -n "$TERMUX_RELEASE_KEY_ALIAS" ] && [ -n "$TERMUX_RELEASE_KEY_PASSWORD" ]; then
+            export TERMUX_RELEASE_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+            printf '%s' "$TERMUX_RELEASE_KEYSTORE_BASE64" | base64 -d > "$TERMUX_RELEASE_KEYSTORE_PATH"
+            chmod 600 "$TERMUX_RELEASE_KEYSTORE_PATH"
+            export TERMUX_RELEASE_SIGNING_REQUIRED=1
+            BUILD_FLAVOR="github-release"
+          else
+            echo "Release signing secrets unavailable for this run; building an unsigned APK."
+          fi
+
+          APK_DIR_PATH="./app/build/outputs/apk/release"
+          APK_VERSION_TAG="$RELEASE_VERSION_NAME-$BUILD_FLAVOR"
           APK_BASENAME_PREFIX="termux-app_$APK_VERSION_TAG"
 
           # Used by attachment steps later
@@ -77,37 +90,42 @@ jobs:
           echo "APK_VERSION_TAG=$APK_VERSION_TAG" >> $GITHUB_ENV
           echo "APK_BASENAME_PREFIX=$APK_BASENAME_PREFIX" >> $GITHUB_ENV
 
-          echo "Building APKs for 'APK_VERSION_TAG' build"
+          echo "Building release APK for '$APK_VERSION_TAG'"
           export TERMUX_APP_VERSION_NAME="${RELEASE_VERSION_NAME/v/}" # Used by app/build.gradle
           export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG" # Used by app/build.gradle
-          export TERMUX_PACKAGE_VARIANT="${{ env.PACKAGE_VARIANT }}" # Used by app/build.gradle
-          if ! ./gradlew assembleDebug; then
-            exit_on_error "Build failed for '$APK_VERSION_TAG' build."
+          export TERMUX_PACKAGE_VARIANT="apt-android-7" # Used by app/build.gradle
+          if ! ./gradlew assembleRelease; then
+            exit_on_error "Build failed for '$APK_VERSION_TAG'."
           fi
 
-          echo "Validating APKs"
-          for abi in universal arm64-v8a; do
-            if ! test -f "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_$abi.apk"; then
-              files_found="$(ls "$APK_DIR_PATH")"
-              exit_on_error "Failed to find built APK at '$APK_DIR_PATH/${APK_BASENAME_PREFIX}_$abi.apk'. Files found: "$'\n'"$files_found"
-            fi
+          echo "Validating APK"
+          APK_PATH="$APK_DIR_PATH/${APK_BASENAME_PREFIX}_arm64-v8a.apk"
+          if ! test -f "$APK_PATH"; then
+            files_found="$(ls "$APK_DIR_PATH")"
+            exit_on_error "Failed to find built APK at '$APK_PATH'. Files found: "$'\n'"$files_found"
+          fi
+
+          echo "Rejecting non-arm64 APKs"
+          for apk in "$APK_DIR_PATH"/*.apk; do
+            case "$(basename "$apk")" in
+              *_arm64-v8a.apk) ;;
+              *) exit_on_error "Unexpected non-arm64 APK: $apk" ;;
+            esac
           done
+
+          if [ "$BUILD_FLAVOR" = "github-release" ]; then
+            echo "Verifying release signature"
+            apksigner="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+            "$ANDROID_HOME/build-tools/$apksigner/apksigner" verify --print-certs "$APK_PATH" || \
+              exit_on_error "The release APK is not signed correctly."
+          fi
 
           echo "Generating sha25sums file"
           if ! (cd "$APK_DIR_PATH"; sha256sum \
-            "${APK_BASENAME_PREFIX}_universal.apk" \
             "${APK_BASENAME_PREFIX}_arm64-v8a.apk" \
             > "${APK_BASENAME_PREFIX}_sha256sums"); then
-            exit_on_error "Generate sha25sums failed for '$APK_VERSION_TAG' release."
+            exit_on_error "Generate sha25sums failed for '$APK_VERSION_TAG'."
           fi
-
-      - name: Attach universal APK file
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ env.APK_BASENAME_PREFIX }}_universal
-          path: |
-            ${{ env.APK_DIR_PATH }}/${{ env.APK_BASENAME_PREFIX }}_universal.apk
-            ${{ env.APK_DIR_PATH }}/output-metadata.json
 
       - name: Attach arm64-v8a APK file
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -124,29 +142,3 @@ jobs:
           path: |
             ${{ env.APK_DIR_PATH }}/${{ env.APK_BASENAME_PREFIX }}_sha256sums
             ${{ env.APK_DIR_PATH }}/output-metadata.json
-
-  release-build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Clone repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup java 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-
-      - name: Cache Gradle
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            gradle-${{ runner.os }}-
-
-      - name: Build release APK (R8 minification)
-        run: |
-          ./gradlew assembleRelease

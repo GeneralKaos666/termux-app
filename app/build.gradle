@@ -29,8 +29,6 @@ android {
     compileSdkMinor project.properties.compileSdkMinorVersion.toInteger()
     ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
     def appVersionName = System.getenv("TERMUX_APP_VERSION_NAME") ?: ""
-    def splitAPKsForDebugBuilds = System.getenv("TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS") ?: "1"
-    def splitAPKsForReleaseBuilds = System.getenv("TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS") ?: "0" // F-Droid does not support split APKs #1904
 
     dependencies {
         implementation libs.androidx.annotation
@@ -90,16 +88,6 @@ android {
         // 32-bit toolchain.
         ndk {
             abiFilters 'arm64-v8a'
-        }
-
-        splits {
-            abi {
-                enable = ((gradle.startParameter.taskNames.any { it.contains("Debug") } && splitAPKsForDebugBuilds == "1") ||
-                    (gradle.startParameter.taskNames.any { it.contains("Release") } && splitAPKsForReleaseBuilds == "1"))
-                reset ()
-                include 'arm64-v8a'
-                universalApk = true
-            }
         }
     }
 
@@ -186,7 +174,7 @@ androidComponentsExtension.onVariants(androidComponentsExtension.selector().all(
         def abi = output.filters.find {
             it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI
         }?.identifier
-        output.outputFileName.set("termux-app_" + suffix + "_" + (abi ?: "universal") + ".apk")
+        output.outputFileName.set("termux-app_" + suffix + "_" + (abi ?: "arm64-v8a") + ".apk")
     }
 }
 

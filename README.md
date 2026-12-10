@@ -68,16 +68,15 @@ Most work lands in `:app`, but the engine upgrades also change `:terminal-emulat
 
 ## Install
 
-Take the latest APK from [Releases](https://github.com/GeneralKaos666/termux-app/releases), or from
-the
+Take the latest APK from
+[Releases](https://github.com/GeneralKaos666/termux-app/releases), currently `v3.0.0`, or from the
 [Build workflow](https://github.com/GeneralKaos666/termux-app/actions/workflows/debug_build.yml),
 where the tip of `master` is always built:
 
 1. Download from the releases page, or open Build, pick the latest successful run on `master`,
    and download an APK from it. Artifact downloads require you to be logged into a GitHub account.
-2. Pick the variant that matches your device: `apt-android-7` for Android 7 and above,
-   `apt-android-5` for devices that need the older package bootstrap. Both APKs require Android
-   9.0 (minSdk 28) and are built for `arm64-v8a` only; grab the `universal` APK from the variant.
+2. Download the `arm64-v8a` APK. It requires Android 9.0 (minSdk 28) and is built for
+   `arm64-v8a` only. Release assets carry no bootstrap-variant label.
 3. Uninstall every Termux app and plugin already on the device before installing. The app
    keeps the `com.termux` shared user ID, so its APKs must carry the same signature as
    everything else that runs under that ID. F-Droid, Play and upstream GitHub builds use

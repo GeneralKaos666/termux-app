@@ -27,6 +27,11 @@ Notable user-facing changes in this repository. Earlier releases are on the
 - Android 9 (API 28) is now the minimum. Android 6.0 to 8.1 support is dropped.
 - Release APKs are arm64-v8a only. The 32-bit and x86 builds are no longer
   produced.
+- Release assets no longer carry the `apt-android-7` or `apt-android-5` label.
+  Only the modern bootstrap variant ships, in one APK.
+- The Build workflow now produces release APKs instead of debug APKs. Non-PR
+  runs are signed when the release secrets are available; pull requests publish
+  an unsigned `-unsigned` artifact.
 - The shell uses dark dialogs and dark secondary screens. Secondary-screen text,
   dialog text and the active extra-key state now meet WCAG AA contrast.
 - Session titles and subtitles scroll with a marquee instead of being
