@@ -25,7 +25,7 @@ verification attempted on device, with the outcome recorded · `[limitation]` ac
 1. **Diagnosed defects** — **done 2026-10-25** (3e0f1931, 0e37e230, d784313c, 980b29c6, ad380602):
    the five bounded items in §2.4 are resolved.
 2. **Engine remainder (§2)** — WS6 compatibility audit **done 2026-10-25** (backward-compatible, no
-   gaps); the rest of xterm conformance remains (unspecced, parked with WS5).
+   gaps); the xterm-conformance remainder was **dropped 2026-12-09** (maintainer decision).
 3. **Code and test gaps (§3)** — god-class splits and the missing test surface.
 4. **Build and platform (§4)** — R8/release hardening, Java 17, CI, bootstrap caching, JitPack.
 5. **Epics that need a spec cycle (§5)** — session restore, Termux:Float, 256-colour palette,
@@ -339,8 +339,8 @@ size, modal semantics and labels are unguarded by `./gradlew test`.
 - **Constraint:** companion-app interoperability (the 2026-10-17 `AGENTS.md` change made upstream
   acceptance a non-goal; `minSdk 21`, Java 1.8 and the published `:termux-shared` / client-base
   surfaces still bind).
-- **Capability targets (all four):** kitty graphics; OSC 8 hyperlinks + underline styles; ligatures
-  and grapheme shaping; more VT/xterm conformance.
+- **Capability targets:** kitty graphics; OSC 8 hyperlinks + underline styles; ligatures and
+  grapheme shaping. The fourth target, more VT/xterm conformance, was **dropped 2026-12-09**.
 - **Performance driver:** no concrete symptom; the goal is architectural headroom.
 - **Approach B (substrate first) chosen:** evolve `TerminalBuffer` into the real cell model, keep the
   parser where it is, then add the frame/dirty-region renderer, then land features as small consumers.
@@ -360,7 +360,7 @@ size, modal semantics and labels are unguarded by `./gradlew test`.
 | 4 | Graphics: unify sixel + iTerm2 + kitty as one placement layer | **done**; spec `specs/2026-10-18-ws4-graphics-placement-design.md`; D-2 passed 2026-10-19 |
 | 5 | Conformance + OSC 8 + underline styles | **done** (`SGR 58`, hyperlinks end-to-end); spec `specs/2026-10-17-osc8-hyperlinks-sgr58-underline-design.md` |
 | 6 | `:termux-shared` compat shims (threaded through all of the above) | **done (audit 2026-10-25)** — public API is backward compatible and the delegating shims are real; two follow-ups in §2.5 |
-| — | xterm-conformance remainder | **unspecced**, parked with WS5 |
+| — | xterm-conformance remainder | **dropped 2026-12-09** (maintainer; spec kept as a record) |
 
 ### 2.3 WS3 / WS4 / WS5 delivery notes
 
@@ -507,8 +507,8 @@ size, modal semantics and labels are unguarded by `./gradlew test`.
     dropped; saving to disk isn't supported. Removed the empty `else {}` (cosmetic).
   - Reverse wrap-around (`DECSET 45`) — **not implementing**: niche mode, grouped with the other
     ignored modes (80→132); xterm itself deprecated it.
-  - `ECH` clears attributes — **open (conformance)**: ECH fills with the current style but the spec
-    says it should reset attributes; parks with the xterm-conformance remainder (WS5).
+  - `ECH` clears attributes — **accepted**: ECH fills with the current style; the conformance pass
+    that would have decided whether to reset attributes was dropped 2026-12-09.
   - `TerminalRow` "unassigned get width 0" — **defensive note**: unassigned code points are already
     replaced with `U+FFFD` in `processByte` before reaching `setChar`, so the note is effectively
     unreachable; left as a guard comment.
@@ -1068,7 +1068,7 @@ change: AGP auto-installs the `android-37.0` platform.
 | 16 | Session restore | deferred | assessed 2026-11-01; own cycle if revisited (§5.1) |
 | 17 | Termux:Float (shape A vs B) | done | in-app float via `:app` (§5.2) |
 | 18 | 256-colour palette | done | full 256-colour support (§5.3) |
-| 19 | xterm conformance + WS6 audit | to do | conformance/shim gaps (§2.2) |
+| 19 | xterm conformance + WS6 audit | dropped 2026-12-09 | WS6 audit done 2026-10-25; the conformance pass was dropped by the maintainer (§2.2) |
 | 20 | Dependency refresh — `desugar_jdk_libs` 1.1.5 → 2.1.5 | done | 2026-11-05; `CoreLibDesugaringV1` suppressions removed |
 | 21 | Dependency refresh — `commons-io` 2.5 → 2.22.0 | closed | no longer a module dependency (2026-11-04); root `force` pin 2.22.0 kept as transitive guard |
 | 22 | Dependency refresh — `guava` 24.1-jre → 33.7.2-jre | done | already `33.8.0-android` (2026-11-04); `listenablefuture` shim kept |

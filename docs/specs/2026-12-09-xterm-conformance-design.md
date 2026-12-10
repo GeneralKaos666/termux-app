@@ -1,6 +1,7 @@
 # xterm conformance remainder
 
-**Status:** parked, needs a conformance run before it can be planned. **Decision owner:** maintainer.
+**Status:** **dropped 2026-12-09** by the maintainer; kept as a record, not planned. **Decision
+owner:** maintainer.
 
 ## What is known
 

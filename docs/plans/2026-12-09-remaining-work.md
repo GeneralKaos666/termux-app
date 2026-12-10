@@ -11,8 +11,8 @@ remaining manual checks — in an order where every step is independently shippa
 the socket work: the `android.net.LocalSocket` migration and the JNI `shutdown` export behind the
 existing `LocalSocketManager` facade, plus debug-only fault injection so D-54's three rows become
 runnable. Phase D is the `ExecutionCommand` encapsulation with a deprecation window. Phase E covers
-the items that need a design cycle before code (engine colour reset, xterm conformance, settings
-consolidation, session restore) and runs the remaining manual checks.
+the items that need a design cycle before code (engine colour reset, settings consolidation,
+session restore) and runs the remaining manual checks. xterm conformance was dropped on 2026-12-09.
 
 **Tech Stack:** Kotlin + Compose, Java 21, Gradle 9.9.3 / AGP 9.5.3, Robolectric 4.18.1, JNI
 (`termux.c`, `local-socket.cpp`), Bash, GitHub Actions.
@@ -249,14 +249,10 @@ contain it.
   index update; follow the 2026-10-16 IA plan's direction.
 - [ ] **Step 3: Commit** — `Added(docs): Specify the settings consolidation`.
 
-### Task E3: Spec xterm conformance
+### Task E3: Spec xterm conformance — dropped 2026-12-09
 
-**Files:** `docs/specs/2026-12-09-xterm-conformance-design.md` (create)
-
-- [ ] **Step 1: Diff** the remaining xterm sequences against the JohNan 1.2.0 facade and list only the
-  gaps the app can fix in the facade.
-- [ ] **Step 2: Spec** the test corpus (one test per sequence) and the upstream split.
-- [ ] **Step 3: Commit** — `Added(docs): Specify the xterm conformance remainder`.
+Dropped by the maintainer. The parked spec stays in `docs/specs/2026-12-09-xterm-conformance-design.md`
+as a record; do not run it.
 
 ### Task E4: Session restore decision
 
@@ -283,8 +279,8 @@ contain it.
 
 ## Execution notes
 
-- B1–B4 and D1 are device-free; C1 and E1–E3 are design-only; C2/C3 and E5 need the phone.
-- Order: A1 → B1 → B2 → B3 → B4 → C2 → C3 → E5 → D1. Specs (C1, E1–E3) can run in parallel with any
+- B1–B4 and D1 are device-free; C1 and E1–E2 are design-only; C2/C3 and E5 need the phone.
+- Order: A1 → B1 → B2 → B3 → B4 → C2 → C3 → E5 → D1. Specs (C1, E1–E2) can run in parallel with any
   device-free code task.
 - If any ledger entry turns out to be already fixed when read, record the evidence and drop the task
   rather than inventing a change.
