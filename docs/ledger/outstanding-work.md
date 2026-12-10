@@ -1141,6 +1141,8 @@ correct while the parser is idle (the facade writes synchronously), but a shell 
 could absorb the injected bytes and lose the reset. Options: ask the engine for an explicit
 reset-colours call, or keep a parser-state guard before injecting. Behaviour today is pinned by
 `ColorParityTest.reloadColorSchemeDropsEngineOverrides`; the CLI/mid-sequence case is not covered.
+Spec written 2026-12-09 (`docs/specs/2026-12-09-engine-colour-reset-design.md`) with four options;
+the preferred one is an upstream `resetDynamicColors()` request, so the choice waits on JohNan.
 
 ### 5.6 Review remediation — deferred items — `[deferred]`
 

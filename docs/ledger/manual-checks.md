@@ -1358,6 +1358,11 @@ are appended to `files/d54-faults.txt` since this ROM's logd buffers report no r
       started for the server." runningAfter=true blockedAcceptThreadsAfter=1`. The second `start()`
       returned an error, the original listener kept running and no second listener was started.
 
+Release exclusion of the trigger is verified by manifest merge, not by inspection alone: the receiver
+is declared only in `app/src/debug/AndroidManifest.xml` and the merged release manifest
+(`app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml`)
+contains no `D54FaultReceiver`, while the merged debug manifest contains it once.
+
 Also exercised 2026-12-09 on the same build: a real socket round-trip (`am force-stop
 com.example.nonexistent`) returned the command's help text and `Error: unknown command` with exit
 `✗ 1` as a single result frame, so the accept loop and the one-frame result path work end to end.
