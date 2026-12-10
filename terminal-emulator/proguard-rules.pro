@@ -13,6 +13,20 @@
 # intact in consuming builds.
 -keep class com.termux.terminal.** { *; }
 
+# terminal-core 1.2.x has no public API for a bottom-anchored row resize. TerminalEmulator
+# reflects into ScreenBuffer's row storage and asks TerminalRow how many non-default cells it
+# holds. Without these names, release builds silently fall back to the top-anchored resize, which
+# hides the rows above the prompt when the keyboard shrinks the terminal.
+-keepclassmembers class com.johnan.terminal.core.ScreenBuffer {
+    *** buffer;
+    *** scrollback;
+    *** maxScrollback;
+    *** scrollbackVersion;
+}
+-keepclassmembers class com.johnan.terminal.core.TerminalRow {
+    public int getNonDefaultCells();
+}
+
 # If your project uses WebView with JS, uncomment the following
 # and specify the fully qualified class name to the JavaScript interface
 # class:

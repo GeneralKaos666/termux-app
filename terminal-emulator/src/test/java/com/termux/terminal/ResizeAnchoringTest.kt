@@ -50,6 +50,29 @@ class ResizeAnchoringTest {
         assertEquals(6, emu.cursorCol)
     }
 
+    /**
+     * A short motd leaves blank rows below the prompt. The shrink must still re-anchor on the
+     * content above the prompt: the blank-row probe used to cast a `TerminalRow` to a cell array,
+     * throw, and fall back to the top-anchored resize, which hid the bar above the prompt once the
+     * keyboard was tall enough.
+     */
+    @Test
+    fun shrinkKeepsTheBarAboveThePromptWithTrailingBlankRows() {
+        val emu = TerminalEmulator(FakeTerminalOutput(), COLUMNS, 10, 10, 20, 100, null)
+        val content = (1..6).joinToString("\r\n") { "welcome $it" } + "\r\n[####----]\r\n~ $"
+        val bytes = content.toByteArray()
+        emu.append(bytes, bytes.size)
+        assertEquals("the prompt sits above the trailing blank rows", 7, emu.cursorRow)
+
+        emu.resize(COLUMNS, 4, 10, 20)
+
+        assertEquals("welcome 5", rowText(emu, 0))
+        assertEquals("welcome 6", rowText(emu, 1))
+        assertEquals("the motd bar stays visible", "[####----]", rowText(emu, 2))
+        assertEquals("the prompt stays visible", "~ $", rowText(emu, 3))
+        assertEquals("the cursor follows the prompt", 3, emu.cursorRow)
+    }
+
     /** Growing back must reveal the transcript rows the shrink hid, marker included. */
     @Test
     fun growRevealsTheTranscriptRowsInOrder() {

@@ -417,9 +417,11 @@ class TerminalEmulator(
                 for (i in oldRows - 1 downTo 1) {
                     if (oldCursorRow >= i) break
                     val row = oldBuffer.getOrNull(i) ?: continue
-                    @Suppress("UNCHECKED_CAST")
-                    val cells = row as Array<com.johnan.terminal.core.TerminalCell>
-                    if (cells.all { it.isDefault() }) {
+                    // buffer holds TerminalRow instances, not cell arrays: a row is blank when it
+                    // has no non-default cells. Casting to Array<TerminalCell> threw here and
+                    // silently fell back to the top-anchored resize (the prompt survived, the
+                    // motd bar above it did not).
+                    if (isBlankRow(row)) {
                         shift--
                         if (shift == 0) break
                     }
@@ -467,6 +469,30 @@ class TerminalEmulator(
                     "falling back to top-anchored resize: $t",
             )
         }
+    }
+
+    @Volatile
+    private var blankRowClass: Class<*>? = null
+
+    @Volatile
+    private var blankRowMethod: java.lang.reflect.Method? = null
+
+    /**
+     * Whether a `ScreenBuffer.buffer` entry holds no cells. `TerminalRow` is internal to
+     * terminal-core, so the public `getNonDefaultCells()` getter is resolved reflectively; the
+     * lookup is cached per row class because it runs on every IME row resize.
+     */
+    private fun isBlankRow(row: Any): Boolean {
+        val rowClass = row.javaClass
+        val method = if (blankRowClass === rowClass) {
+            blankRowMethod
+        } else {
+            rowClass.getMethod("getNonDefaultCells").also {
+                blankRowMethod = it
+                blankRowClass = rowClass
+            }
+        } ?: throw NoSuchMethodException("${rowClass.simpleName}.getNonDefaultCells")
+        return method.invoke(row) as Int == 0
     }
 
     fun getTitle(): String? = johNan.windowTitle.value
