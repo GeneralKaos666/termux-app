@@ -616,9 +616,10 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         if (viewWidth == 0 || viewHeight == 0 || mTermSession == null) return
 
         val renderer = mRenderer!!
-        // Set to 80 and 24 if you want to enable vttest.
-        val newColumns = Math.max(4, (viewWidth / renderer.mFontWidth).toInt())
-        val newRows = Math.max(4, (viewHeight - renderer.mFontLineSpacingAndAscent) / renderer.mFontLineSpacing)
+        val newColumns = TerminalSizePolicy.columns(viewWidth, renderer.mFontWidth)
+        val newRows = TerminalSizePolicy.rows(
+            viewHeight, renderer.mFontLineSpacingAndAscent, renderer.mFontLineSpacing,
+        )
 
         if (mEmulator == null || (newColumns != mEmulator!!.mColumns || newRows != mEmulator!!.mRows)) {
             mTermSession!!.updateSize(newColumns, newRows, renderer.getFontWidth().toInt(), renderer.getFontLineSpacing())

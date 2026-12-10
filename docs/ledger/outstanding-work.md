@@ -783,8 +783,10 @@ the `0.118.0` fallback in `terminal-emulator/build.gradle` before publishing thi
     (`TerminalGestureHandlerTest`, `TextSelectionDelegateTest`).
   - `[done 2026-12-09]` the autofill state machine moved to `TerminalAutofill` (request/cancel/reset
     and the applied-text write), so the `TerminalView` overrides only forward to it
-    (`TerminalAutofillTest`, 9 tests). `[open]` The View-bound remainder is now `InputConnection`
-    creation, session binding (`attachSession`/`updateSize`) and the `eventSource` gate around
+    (`TerminalAutofillTest`, 9 tests). The grid math of `updateSize()` moved to `TerminalSizePolicy`
+    (`TerminalSizePolicyTest`, 5 tests). `[open]` The View-bound remainder is now `InputConnection`
+    creation (a single delegation to the key handler), the session-binding glue in
+    `attachSession`/`updateSize` and the `eventSource` gate around
     `KeyCodePoints.normalizeExternalKeyboard`, whose shift-then-control combination spans
     `ImeTextEncoder` and `inputCodePoint`: those are only reachable through a real `TerminalView`.
 - `[done 2026-12-07]` **Display consolidated into Compose.** The XML `DisplayPreferencesFragment`
