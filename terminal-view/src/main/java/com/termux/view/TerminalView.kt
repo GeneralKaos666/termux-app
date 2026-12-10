@@ -632,14 +632,11 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             // Restore cached top row value if session/emulator was switched back from a
             // different session or after activity restart. The top row value also needs to be
             // maintained after opening/closing soft keyboard.
-            var topRow = 0
             val emulator = mEmulator
-            if (emulator != null) {
-                val rowsInHistory = emulator.screen.activeTranscriptRows
-                val cachedTopRow = emulator.topRow
-                if (cachedTopRow >= -rowsInHistory) {
-                    topRow = cachedTopRow
-                }
+            val topRow = if (emulator != null) {
+                TerminalSizePolicy.restoredTopRow(emulator.topRow, emulator.screen.activeTranscriptRows)
+            } else {
+                0
             }
             setTopRow(topRow)
 

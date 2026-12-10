@@ -22,4 +22,14 @@ object TerminalSizePolicy {
      */
     fun rows(viewHeight: Int, lineSpacingAndAscent: Int, lineSpacing: Int): Int =
         Math.max(MIN_COLUMNS_OR_ROWS, (viewHeight - lineSpacingAndAscent) / lineSpacing)
+
+    /**
+     * The scrollback row to show after the session or emulator was rebound.
+     *
+     * A cached row is expressed relative to the top of the viewport, so it stays valid only while
+     * the transcript is still at least that deep. Restoring an out-of-range row would leave the
+     * viewport above the oldest line and paint nothing, so it falls back to the bottom.
+     */
+    fun restoredTopRow(cachedTopRow: Int, transcriptRows: Int): Int =
+        if (cachedTopRow >= -transcriptRows) cachedTopRow else 0
 }

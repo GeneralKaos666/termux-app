@@ -31,6 +31,21 @@ class TerminalSizePolicyTest {
     }
 
     @Test
+    fun restoredTopRowKeepsACachedRowThatStillFits() {
+        assertEquals(-5, TerminalSizePolicy.restoredTopRow(-5, 10))
+    }
+
+    @Test
+    fun restoredTopRowFallsBackWhenTheTranscriptShrank() {
+        assertEquals(0, TerminalSizePolicy.restoredTopRow(-15, 10))
+    }
+
+    @Test
+    fun restoredTopRowKeepsTheDefaultAtTheBottom() {
+        assertEquals(0, TerminalSizePolicy.restoredTopRow(0, 0))
+    }
+
+    @Test
     fun rowsNeverDropBelowTheMinimum() {
         assertEquals(TerminalSizePolicy.MIN_COLUMNS_OR_ROWS, TerminalSizePolicy.rows(100, 90, 33))
         assertEquals(TerminalSizePolicy.MIN_COLUMNS_OR_ROWS, TerminalSizePolicy.rows(0, 0, 33))
