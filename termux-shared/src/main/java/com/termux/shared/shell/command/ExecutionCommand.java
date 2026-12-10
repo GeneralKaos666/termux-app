@@ -31,6 +31,12 @@ public class ExecutionCommand {
     The payload fields ({@link #executable}, {@link #executableUri}, {@link #arguments}, {@link #stdin},
     {@link #workingDirectory}, {@link #runner} and the result configs) are not synchronized and must
     not be mutated after the command has started, since the runner reads them from other threads.
+
+    {@link #arguments}, {@link #stdin} and {@link #workingDirectory} are deprecated in favour of the
+    accessors, which copy on read and on write so a caller cannot share an array with the command.
+    The three fields stay public for one release so the companion apps keep compiling, and are
+    removed in the next major version; every in-repo caller already uses the accessors, guarded by
+    {@code DeprecatedPayloadFieldUsageTest} in {@code :app}.
     */
 
     /** The {@link Enum} that defines {@link ExecutionCommand} state. */

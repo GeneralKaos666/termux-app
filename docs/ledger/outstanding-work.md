@@ -1161,8 +1161,10 @@ The 2026-12-08 whole-repo review has shipped (PR #21, merged). What remains of i
   `SocketOps` fixes shipped on the JNI path and stay. Spec and plan kept as a record.
 - **Local socket `shutdown(fd, SHUT_RDWR)`** — **done 2026-12-09**: the JNI export, the `stop()`
   call and the loop test are shipped, and the D-54 "stop while blocked" row passed on device.
-- **`ExecutionCommand` field encapsulation** — private fields plus getters is a source break for the
-  companion apps, so it needs a major-version note.
+- **`ExecutionCommand` field encapsulation** — **guarded 2026-12-09**: the accessors copy on read and
+  write, every in-repo caller uses them, and `:app`'s `DeprecatedPayloadFieldUsageTest` fails on a
+  direct field use. Making the three fields private is still a source break for the companion apps,
+  so it ships with the next major version; the class KDoc records that window.
 - **`D-54` fault-injection rows** — **passed 2026-12-09** on NX769J / API 36, build
   `2.6.3+3f21a6c`: a real `EMFILE` accept failure stopped the loop at its cap and reported one error,
   `stop()` returned while `accept()` was blocked, and a second `start()` returned an error. Driven by
