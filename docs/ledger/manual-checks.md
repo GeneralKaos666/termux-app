@@ -9,6 +9,10 @@ maintainer's 2026-11-19 verdict (see the note under the status table).
 **Origin:** folded from the former `manual-checks.md`, `repo-audit.md` §3 and
 `outstanding-work.md` §3 on 2026-10-24. Evidence lives in `~/.tmp/opencode/device-checks-2026-10-20.md`
 (local scratch) and in the linked spec sections.
+**Archive note (2026-12-10):** the completed plans and specs these rows cite were deleted; only the
+engine colour-reset and settings-consolidation specs remain in `docs/specs/`. A cited path is a
+historical citation — read it from git history before the deletion commit.
+
 
 **Device used so far:** NX769J, Android 14 / API 34, arm64-v8a, over wireless adb. The port changes
 between sessions; rediscover it before a run. `input text` is unreliable on this ROM — use

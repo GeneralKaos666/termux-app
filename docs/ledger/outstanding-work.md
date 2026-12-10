@@ -13,6 +13,12 @@ history before this commit.
 recorded as done, the stale "WS3 device checklist still outstanding" line is corrected, and the
 `docs/ideas/` paths that survived the 2026-10-20 re-home are repointed here.
 
+**Archive note (2026-12-10):** every completed plan and spec was deleted from `docs/plans/` and
+`docs/specs/`; only the two still-open specs remain (`2026-12-09-engine-colour-reset-design.md`,
+`2026-12-09-settings-consolidation-design.md`). Paths cited below are historical citations of files
+that existed when the entry was written — read them from git history at the commit before the
+deletion, not from the working tree.
+
 **Legend:** `[bounded]` small and self-contained · `[needs spec]` architectural, needs its own cycle ·
 `[deferred]` postponed on purpose · `[check]` built but not verified on device · `[probed]`
 verification attempted on device, with the outcome recorded · `[limitation]` accepted as-is for now ·
