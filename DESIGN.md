@@ -82,6 +82,9 @@ switch access. Dense information is expected; decoration is not.
 - Verify every colour pair with the contrast checker, including pressed and
   active states.
 - Keyboard and switch access must reach every control. Dialogs close on Escape.
+- The theme root provides `onBackground` as the default content colour. Screens
+  must not rely on the platform black default; use Surface or Card when a
+  different local content colour is needed.
 - Empty, loading and error states name the cause and the next action.
 
 ## Dials

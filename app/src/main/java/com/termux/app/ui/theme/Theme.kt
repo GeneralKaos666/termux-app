@@ -7,10 +7,12 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,5 +121,13 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
             TermuxFallbackColors
         }
     }
-    MaterialTheme(colorScheme = colorScheme, content = content)
+    MaterialTheme(colorScheme = colorScheme) {
+        // MaterialTheme sets the palette but not the default text colour: Text falls back to
+        // LocalContentColor, which is black at the root. Every shell screen that does not sit in a
+        // Surface or Card would then draw black text on the black background. Provide the
+        // background's content colour once here; Surface and Card still override it locally.
+        CompositionLocalProvider(LocalContentColor provides colorScheme.onBackground) {
+            content()
+        }
+    }
 }

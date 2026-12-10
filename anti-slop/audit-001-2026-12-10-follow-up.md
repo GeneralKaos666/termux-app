@@ -95,3 +95,19 @@ Tested on the NX769J target (`10.0.0.169:40819`, API 36) after the first commit.
   Backup, Snippets, Appearance ("Remove image"), discard dialog, About report.
   All render dark, controls respond, no FATAL entries in logcat.
 
+## Post-device fix: default content colour
+
+The settings screens showed black labels on the black background. Root cause:
+`TermuxShellTheme` set a Material 3 colour scheme but never provided
+`LocalContentColor`, and `Text` outside a `Surface` or `Card` falls back to the
+platform black.
+
+Fix: the theme root now provides `colorScheme.onBackground` as
+`LocalContentColor`. Surface and Card still override it locally. Added
+`TermuxShellThemeTest` to assert the default content colour reaches 4.5:1
+against the background; it failed before the fix and passes after it.
+
+Device check after reinstall: Appearance ("Background dim", "Background blur",
+"Terminal Margin Adjustment", "Ask before opening links"), Snippets title and
+empty state, and the Backup title and list header all render light.
+
