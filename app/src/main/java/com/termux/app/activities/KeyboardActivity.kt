@@ -21,11 +21,14 @@ class KeyboardActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val preferences = TermuxAppSharedPreferences.build(this, true)
-        val state = KeyboardState(
-            if (preferences != null) TermuxKeyboardPreferences(preferences)
-            else NoOpKeyboardPreferences,
-        )
+        // A null build means the app cannot open its preferences at all (the builder has already
+        // told the user); a fake would silently show and discard values, so close instead.
+        val preferences = TermuxAppSharedPreferences.build(this, true) ?: run {
+            finish()
+            return
+        }
+        val state = KeyboardState(TermuxKeyboardPreferences(preferences))
+        this.keyboardState = state
 
         setContent {
             TermuxShellTheme {
@@ -39,16 +42,12 @@ class KeyboardActivity : ComponentActivity() {
             }
         }
     }
-}
 
-/** Used when the shared preferences cannot be opened; the screen then shows defaults and ignores writes. */
-private object NoOpKeyboardPreferences : com.termux.app.domain.settings.KeyboardPreferences {
-    override fun isSoftKeyboardEnabled(): Boolean = false
-    override fun setSoftKeyboardEnabled(value: Boolean) {}
-    override fun isSoftKeyboardEnabledOnlyIfNoHardware(): Boolean = false
-    override fun setSoftKeyboardEnabledOnlyIfNoHardware(value: Boolean) {}
-    override fun getExtraKeysPreset(): String? = null
-    override fun setExtraKeysPreset(value: String?) {}
-    override fun getExtraKeysPage2Preset(): String? = null
-    override fun setExtraKeysPage2Preset(value: String?) {}
+    override fun onResume() {
+        super.onResume()
+        // The key-layout gallery writes the same preset key, so re-read it on return.
+        keyboardState?.refresh()
+    }
+
+    private var keyboardState: KeyboardState? = null
 }

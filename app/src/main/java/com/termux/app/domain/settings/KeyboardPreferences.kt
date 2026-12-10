@@ -1,17 +1,22 @@
 package com.termux.app.domain.settings
 
+import com.termux.app.domain.keys.KeySetPresets
+
 /** The extra-keys preset values; shared with the terminal's key-grid loading. */
 object ExtraKeysPreset {
-    const val DEFAULT = "default"
-    const val COMPACT = "compact"
-    const val VIM = "vim"
-    const val EMACS = "emacs"
+    /** Page-one ids, derived so a preset added to the grid automatically appears in settings. */
+    val PAGE1_VALUES: List<String> = KeySetPresets.ALL.map { it.id }
+
+    /** Page-two ids. A unit test keeps this list equal to the page-two grid's presets. */
+    val PAGE2_VALUES: List<String> = listOf(PAGE2_DEFAULT, PAGE2_FUNCTION)
+
+    const val DEFAULT = KeySetPresets.PRESET_DEFAULT
+    const val COMPACT = KeySetPresets.PRESET_COMPACT
+    const val VIM = KeySetPresets.PRESET_VIM
+    const val EMACS = KeySetPresets.PRESET_EMACS
 
     const val PAGE2_DEFAULT = "default"
     const val PAGE2_FUNCTION = "function"
-
-    val PAGE1_VALUES = listOf(DEFAULT, COMPACT, VIM, EMACS)
-    val PAGE2_VALUES = listOf(PAGE2_DEFAULT, PAGE2_FUNCTION)
 }
 
 /**

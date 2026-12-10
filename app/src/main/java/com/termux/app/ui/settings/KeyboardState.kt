@@ -30,6 +30,16 @@ class KeyboardState(private val preferences: KeyboardPreferences) {
     )
         private set
 
+    /** Re-reads the stored values, for example after the key-layout gallery changed a preset. */
+    fun refresh() {
+        softKeyboardEnabled = preferences.isSoftKeyboardEnabled()
+        softKeyboardOnlyIfNoHardware = preferences.isSoftKeyboardEnabledOnlyIfNoHardware()
+        pageOnePreset = preferences.getExtraKeysPreset()?.takeIf { it in ExtraKeysPreset.PAGE1_VALUES }
+            ?: ExtraKeysPreset.DEFAULT
+        pageTwoPreset = preferences.getExtraKeysPage2Preset()?.takeIf { it in ExtraKeysPreset.PAGE2_VALUES }
+            ?: ExtraKeysPreset.PAGE2_DEFAULT
+    }
+
     fun updateSoftKeyboardEnabled(enabled: Boolean) {
         softKeyboardEnabled = enabled
         preferences.setSoftKeyboardEnabled(enabled)
