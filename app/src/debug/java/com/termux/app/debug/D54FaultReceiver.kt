@@ -3,10 +3,15 @@ package com.termux.app.debug
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
 import com.termux.shared.errors.Error
 import com.termux.shared.net.socket.local.LocalSocketManager
+import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.shell.am.TermuxAmSocketServer
 import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -40,6 +45,7 @@ class D54FaultReceiver : BroadcastReceiver() {
     private fun runFault(context: Context, fault: String): String = when (fault) {
         FAULT_SECOND_START -> secondStart(context)
         FAULT_STOP_BLOCKED -> stopBlocked(context)
+        FAULT_EMFILE -> emfile(context)
         FAULT_CLEAR -> {
             resultsFile(context).delete()
             "results cleared"
@@ -105,6 +111,86 @@ class D54FaultReceiver : BroadcastReceiver() {
         }
     }
 
+    /**
+     * Row "forced accept failure": fill the process file-descriptor table so the listener's
+     * `accept()` fails with the transient `EMFILE`, then connect a client. The accept loop must hit
+     * its consecutive-failure cap and end instead of retrying forever or spawning a thread per pass.
+     *
+     * The fds are released and the server restarted in a `finally` block, so a failure still leaves
+     * the app usable.
+     */
+    private fun emfile(context: Context): String {
+        ensureServer(context)
+        waitForAcceptListeners(1, 2_000)
+        val listener = acceptListenerThreads().firstOrNull()
+        val threadsBefore = threadCount()
+        val fileLimit = readFileLimit()
+
+        val held = ArrayList<FileInputStream>()
+        var connected = false
+        var listenerEnded = false
+        var elapsedMillis = 0L
+
+        try {
+            // One fd is kept in reserve for the client connection below, so accept() sees a full
+            // table while the client is already pending.
+            val bound = if (fileLimit in 2..1_000_000) (fileLimit + 100).toInt() else 100_000
+            while (held.size < bound) {
+                try {
+                    held.add(FileInputStream("/dev/null"))
+                } catch (e: IOException) {
+                    break
+                }
+            }
+            if (held.isNotEmpty()) held.removeAt(held.size - 1).close()
+
+            val client = LocalSocket()
+            client.connect(
+                LocalSocketAddress(
+                    TermuxConstants.TERMUX_APP.TERMUX_AM_SOCKET_FILE_PATH,
+                    LocalSocketAddress.Namespace.FILESYSTEM,
+                )
+            )
+            connected = true
+
+            val startedAt = System.nanoTime()
+            val deadline = startedAt + ACCEPT_CAP_WAIT_MILLIS * 1_000_000
+            while (listener != null && listener.isAlive && System.nanoTime() < deadline) {
+                Thread.sleep(POLL_MILLIS)
+            }
+            elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000
+            listenerEnded = listener != null && !listener.isAlive
+
+            runCatching { client.close() }
+        } finally {
+            held.forEach { runCatching { it.close() } }
+        }
+
+        TermuxAmSocketServer.start(context)
+        val restartedListening = waitForAcceptListeners(1, 2_000)
+
+        return buildString {
+            append("fileLimit=").append(fileLimit)
+            append(" heldFds=").append(held.size)
+            append(" clientConnected=").append(connected)
+            append(" listenerEndedMillis=").append(elapsedMillis)
+            append(" allAcceptThreadsEnded=").append(listenerEnded)
+            append(" threadsBefore=").append(threadsBefore)
+            append(" threadsAfter=").append(threadCount())
+            append(" restartedRunning=")
+                .append(TermuxAmSocketServer.getTermuxAmSocketServer()?.isRunning)
+            append(" restartedAcceptThread=").append(restartedListening)
+        }
+    }
+
+    /** The process's soft `RLIMIT_NOFILE`, or `-1` when `/proc/self/limits` cannot be read. */
+    private fun readFileLimit(): Long = runCatching {
+        File("/proc/self/limits").readLines()
+            .first { it.startsWith("Max open files") }
+            .split(Regex("\\s+"))[3]
+            .toLong()
+    }.getOrDefault(-1L)
+
     private fun ensureServer(context: Context): LocalSocketManager {
         val existing = TermuxAmSocketServer.getTermuxAmSocketServer()
         if (existing != null && existing.isRunning) return existing
@@ -145,10 +231,14 @@ class D54FaultReceiver : BroadcastReceiver() {
         const val EXTRA_FAULT = "fault"
         const val FAULT_SECOND_START = "second_start"
         const val FAULT_STOP_BLOCKED = "stop_blocked"
+        const val FAULT_EMFILE = "emfile"
         const val FAULT_CLEAR = "clear"
 
         private const val RESULTS_FILE = "d54-faults.txt"
         private const val SERVER_SOCKET_CLASS = "com.termux.shared.net.socket.local.LocalServerSocket"
         private const val POLL_MILLIS = 25L
+
+        /** Waits past the accept retry cap (10 attempts, 50-450 ms backoff) before declaring it hit. */
+        private const val ACCEPT_CAP_WAIT_MILLIS = 4_000L
     }
 }
