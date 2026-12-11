@@ -83,6 +83,14 @@ public class TextStyleTest extends TestCase {
 		assertEquals(TextStyle.UNDERLINE_STYLE_NONE, TextStyle.decodeUnderlineStyle(styled));
 	}
 
+	/** decodeEffect() must not leak truecolor/underline-style bits. */
+	public void testDecodeEffectMask() {
+		int effect = TextStyle.CHARACTER_ATTRIBUTE_BOLD | TextStyle.CHARACTER_ATTRIBUTE_UNDERLINE;
+		long encoded = TextStyle.encode(TextStyle.COLOR_INDEX_FOREGROUND, TextStyle.COLOR_INDEX_BACKGROUND, effect);
+		long styled = TextStyle.encodeUnderline(encoded, TextStyle.UNDERLINE_STYLE_CURLY);
+		assertEquals(effect, TextStyle.decodeEffect(styled));
+	}
+
 	/** The underline style must survive a style word that uses 24-bit (true) colors. */
 	public void testUnderlineStyleDoesNotDisturbTrueColor() {
 		int foreColor = 0xFF123456;
