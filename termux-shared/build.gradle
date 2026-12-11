@@ -1,6 +1,22 @@
 apply plugin: 'com.android.library'
 apply plugin: 'maven-publish'
 
+// ABIs built for the local-socket JNI library. The default lists every ABI so the
+// JitPack-published com.termux:termux-shared AAR keeps working on x86 emulators and 32-bit
+// devices. Narrow it per machine to skip unused native builds, e.g. aarch64-only here, by
+// setting the project property in ~/.gradle/gradle.properties (not this repo's file):
+//   termuxSharedAbis=arm64-v8a
+// or per invocation with -PtermuxSharedAbis=arm64-v8a. The environment is deliberately not
+// consulted: a reused Gradle daemon caches its environment at startup, so an exported variable
+// would be silently ignored or silently leak into a later publishing build.
+// Never commit a narrowed value.
+def termuxSharedAbis = (project.findProperty("termuxSharedAbis")
+        ?: "arm64-v8a,armeabi-v7a,x86,x86_64")
+        .toString()
+        .split(',')
+        .collect { it.trim() }
+        .findAll { it }
+
 android {
     namespace = "com.termux.shared"
     enableKotlin = false
@@ -37,6 +53,10 @@ android {
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles 'proguard-rules.pro'
+
+        ndk {
+            abiFilters(*termuxSharedAbis)
+        }
     }
 
     buildTypes {
