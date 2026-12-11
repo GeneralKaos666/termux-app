@@ -1,26 +1,40 @@
 package com.termux.app.ui.theme
 
 import android.content.Context
+import android.content.res.Configuration
 import android.database.ContentObserver
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import com.termux.app.data.customization.CustomizationProvider
+import com.termux.app.domain.appearance.ColorSchemes
+import com.termux.app.domain.appearance.TerminalColorSet
+import com.termux.app.domain.customization.AppCustomization
+import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.ChromeThemeSource
+import com.termux.app.domain.customization.ThemePalette
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Fallback shell palette, seeded from the always-dark terminal: black surfaces, light content and
@@ -45,6 +59,12 @@ internal val TermuxFallbackColors: ColorScheme = darkColorScheme(
     onError = Color(0xFF000000),
     outline = Color(0xFF8A8A8A),
 )
+
+/** The current app-wide customization; defaults keep previews and plain tests dark. */
+val LocalAppCustomization = staticCompositionLocalOf { AppCustomization() }
+
+/** The chrome transparency, 0–70, provided to Compose app surfaces. */
+val LocalChromeTransparency = staticCompositionLocalOf { 30 }
 
 /**
  * True when system animations are enabled (i.e. the "remove animations" setting is off and the
@@ -82,51 +102,78 @@ private fun animatorScaleEnabled(context: Context): Boolean =
     ) > 0f
 
 /**
- * The shell theme: Material You dynamic color (dark variant, so the shell stays dark next to the
- * always-dark terminal) guarded to API 31+, falling back to the Termux palette. The terminal's own
- * theme (terminal colours, key grid) is untouched.
- */
-/**
  * The shell's primary colour for [context], resolved outside composition.
  *
  * The Java activity needs the same accent the Compose chrome uses (for the text-selection handle
- * tint), and it cannot call [TermuxShellTheme]. This mirrors the palette choice above, including the
- * OEM-parsing fallback, so both paths agree.
+ * tint), and it cannot call [TermuxShellTheme]. This mirrors the palette choice above so both paths
+ * agree.
  */
 fun shellAccentColor(context: Context): Int {
-    val scheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val repository = CustomizationProvider.repository
+    val customization = repository?.state?.value ?: AppCustomization()
+    val terminalColors = repository?.terminalColors?.value ?: ColorSchemes.TERMUX_DEFAULT.colors
+    val dark = resolveDarkMode(customization.chrome.mode, isSystemNight(context))
+    return buildChromeScheme(context, customization.chrome, terminalColors, dark).primary.toArgb()
+}
+
+/** Whether the device is currently in night mode, for non-Compose call sites. */
+private fun isSystemNight(context: Context): Boolean =
+    context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+        Configuration.UI_MODE_NIGHT_YES
+
+/** Picks the dynamic palette when requested and available, otherwise the derived palette. */
+private fun buildChromeScheme(
+    context: Context,
+    settings: ChromeThemeSettings,
+    terminalColors: TerminalColorSet,
+    dark: Boolean,
+): ColorScheme {
+    if (settings.source == ChromeThemeSource.SYSTEM_DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         try {
-            dynamicDarkColorScheme(context)
+            return if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } catch (t: Throwable) {
-            TermuxFallbackColors
+            // Some OEMs throw while parsing the system palette; fall through to the derived one.
         }
-    } else {
-        TermuxFallbackColors
     }
-    return scheme.primary.toArgb()
+    return ThemePalette.build(settings, terminalColors, dark).toColorScheme(dark)
+}
+
+/** Collects the app customization, falling back to defaults when no repository exists. */
+@Composable
+private fun currentCustomization(): AppCustomization {
+    val repository = CustomizationProvider.repository
+    val fallback: StateFlow<AppCustomization> = remember { MutableStateFlow(AppCustomization()) }
+    return (repository?.state ?: fallback).collectAsState().value
+}
+
+/** Collects the applied terminal colors with the bundled default as the fallback. */
+@Composable
+private fun currentTerminalColors(): TerminalColorSet {
+    val repository = CustomizationProvider.repository
+    val fallback: StateFlow<TerminalColorSet> = remember {
+        MutableStateFlow(ColorSchemes.TERMUX_DEFAULT.colors)
+    }
+    return (repository?.terminalColors ?: fallback).collectAsState().value
 }
 
 @Composable
 fun TermuxShellTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val colorScheme = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                dynamicDarkColorScheme(context)
-            } catch (t: Throwable) {
-                // Some OEMs throw when parsing the system palette; fall back gracefully.
-                TermuxFallbackColors
-            }
-        } else {
-            TermuxFallbackColors
-        }
+    val customization = currentCustomization()
+    val terminalColors = currentTerminalColors()
+    val dark = resolveDarkMode(customization.chrome.mode, isSystemInDarkTheme())
+    val colorScheme = remember(context, customization.chrome, terminalColors, dark) {
+        buildChromeScheme(context, customization.chrome, terminalColors, dark)
     }
     MaterialTheme(colorScheme = colorScheme) {
         // MaterialTheme sets the palette but not the default text colour: Text falls back to
         // LocalContentColor, which is black at the root. Every shell screen that does not sit in a
         // Surface or Card would then draw black text on the black background. Provide the
         // background's content colour once here; Surface and Card still override it locally.
-        CompositionLocalProvider(LocalContentColor provides colorScheme.onBackground) {
+        CompositionLocalProvider(
+            LocalContentColor provides colorScheme.onBackground,
+            LocalAppCustomization provides customization,
+        ) {
             content()
         }
     }

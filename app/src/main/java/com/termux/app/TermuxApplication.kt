@@ -15,6 +15,7 @@ import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
 import com.termux.app.data.appearance.AndroidAppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.customization.AndroidCustomizationStore
+import com.termux.app.data.customization.CustomizationProvider
 import com.termux.app.data.customization.CustomizationRepository
 import com.termux.shared.termux.shell.TermuxShellManager
 import com.termux.shared.termux.shell.am.TermuxAmSocketServer
@@ -61,6 +62,7 @@ class TermuxApplication : Application() {
                 ).read().colors
             },
         )
+        CustomizationProvider.repository = customizationRepository
 
         // Init app wide shell manager
         TermuxShellManager.init(context)

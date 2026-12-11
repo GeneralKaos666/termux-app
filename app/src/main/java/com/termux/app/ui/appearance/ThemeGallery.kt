@@ -32,7 +32,7 @@ import com.termux.app.domain.appearance.ANSI_COLOR_COUNT
 import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.TerminalColorSet
-import kotlin.math.pow
+import com.termux.app.domain.customization.ColorMath
 
 /** Presets split by how light their background is, so a dark pick is not buried among light ones. */
 data class PresetGroup(val light: Boolean, val presets: List<ColorSchemePreset>)
@@ -57,26 +57,11 @@ fun groupPresets(presets: List<ColorSchemePreset>): List<PresetGroup> {
 }
 
 /** WCAG relative luminance of an opaque ARGB colour. */
-internal fun relativeLuminance(argb: Int): Double {
-    fun channel(value: Int): Double {
-        val srgb = (value and 0xff) / 255.0
-        return if (srgb <= 0.03928) srgb / 12.92 else ((srgb + 0.055) / 1.055).pow(2.4)
-    }
-
-    val red = channel(argb ushr 16)
-    val green = channel(argb ushr 8)
-    val blue = channel(argb)
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
-}
+internal fun relativeLuminance(argb: Int): Double = ColorMath.relativeLuminance(argb)
 
 /** WCAG contrast ratio between two opaque colours, from 1 (identical) to 21 (black on white). */
-fun contrastRatio(foreground: Int, background: Int): Double {
-    val first = relativeLuminance(foreground)
-    val second = relativeLuminance(background)
-    val lighter = maxOf(first, second)
-    val darker = minOf(first, second)
-    return (lighter + 0.05) / (darker + 0.05)
-}
+fun contrastRatio(foreground: Int, background: Int): Double =
+    ColorMath.contrastRatio(foreground, background)
 
 private fun isLight(argb: Int): Boolean = relativeLuminance(argb) > LIGHT_BACKGROUND_LUMINANCE
 
