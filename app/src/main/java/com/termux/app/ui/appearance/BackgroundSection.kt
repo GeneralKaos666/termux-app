@@ -30,6 +30,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.app.data.decodeSampledBitmap
 import kotlinx.coroutines.Dispatchers
@@ -142,6 +144,7 @@ internal fun BackgroundGalleryRow(
     onRemove: (File) -> Unit,
 ) {
     if (entries.isEmpty()) return
+    val removeLabel = stringResource(R.string.appearance_gallery_remove)
     Text(
         text = stringResource(R.string.appearance_background_recent),
         style = MaterialTheme.typography.bodySmall,
@@ -167,7 +170,10 @@ internal fun BackgroundGalleryRow(
                 }
                 IconButton(
                     onClick = { onRemove(file) },
-                    modifier = Modifier.align(Alignment.TopEnd).size(28.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(28.dp)
+                        .semantics { contentDescription = removeLabel },
                 ) {
                     Text("×", color = MaterialTheme.colorScheme.onSurface)
                 }
