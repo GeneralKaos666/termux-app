@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import com.termux.app.data.appearance.AppearancePreferences
@@ -198,6 +199,7 @@ class AppearanceDisplayScreenTest {
             .assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..25f))
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_OPACITY)
             .assertRangeInfoEquals(ProgressBarRangeInfo(100f, 10f..100f))
+        compose.onNodeWithText("Chrome").performClick()
         compose.onNodeWithTag(AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY)
             .assertRangeInfoEquals(ProgressBarRangeInfo(30f, 0f..70f))
     }

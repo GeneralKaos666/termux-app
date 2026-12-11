@@ -44,6 +44,7 @@ import com.termux.app.data.snippets.SnippetStore
 import com.termux.app.data.ui.UiPreferenceKeys
 import com.termux.app.domain.appearance.buildPreviewLines
 import com.termux.app.domain.appearance.isUsableBackgroundImage
+import com.termux.app.domain.customization.nightModeName
 import com.termux.app.domain.palette.PaletteAction
 import com.termux.app.domain.sessions.SessionIdAllocator
 import com.termux.app.domain.sessions.SessionOutputTracker
@@ -751,8 +752,13 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
 
     private fun setActivityTheme() {
-        // Update NightMode.APP_NIGHT_MODE
-        TermuxThemeUtils.setAppNightMode(mProperties.getNightMode())
+        // The customization store owns the chrome brightness after the night-mode migration.
+        // termux.properties is only the seed, so do not re-read it here.
+        val mode = (application as? TermuxApplication)?.customizationRepository
+            ?.state?.value?.chrome?.mode
+        if (mode != null) {
+            TermuxThemeUtils.setAppNightMode(mode.nightModeName())
+        }
 
         // Set activity night mode. If NightMode.SYSTEM is set, then android will automatically
         // trigger recreation of activity when uiMode/dark mode configuration is changed so that

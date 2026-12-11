@@ -17,6 +17,7 @@ import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.customization.AndroidCustomizationStore
 import com.termux.app.data.customization.CustomizationProvider
 import com.termux.app.data.customization.CustomizationRepository
+import com.termux.app.domain.customization.nightModeName
 import com.termux.shared.termux.shell.TermuxShellManager
 import com.termux.shared.termux.shell.am.TermuxAmSocketServer
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
@@ -63,6 +64,7 @@ class TermuxApplication : Application() {
             },
         )
         CustomizationProvider.repository = customizationRepository
+        TermuxThemeUtils.setAppNightMode(customizationRepository.state.value.chrome.mode.nightModeName())
 
         // Init app wide shell manager
         TermuxShellManager.init(context)

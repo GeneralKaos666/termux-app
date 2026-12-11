@@ -1,0 +1,298 @@
+package com.termux.app.ui.appearance
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.termux.R
+import com.termux.app.domain.customization.BubbleSize
+import com.termux.app.domain.customization.KeycapStyle
+import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.MarginMode
+import com.termux.app.domain.customization.PaletteTrigger
+import com.termux.app.domain.customization.SessionAction
+import com.termux.app.domain.customization.SessionBarDensity
+import com.termux.app.domain.customization.SessionBarPlacement
+import com.termux.app.ui.sessions.SessionIcons
+
+/** Layout tab: session bar, extra keys, terminal padding, palette trigger, and bubble size. */
+@Composable
+internal fun LayoutSection(
+    layout: LayoutSettings,
+    onChange: (LayoutSettings) -> Unit,
+) {
+    var confirmReset by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        SectionTitle(stringResource(R.string.appearance_layout_session_bar))
+        Text(
+            text = stringResource(R.string.appearance_layout_placement),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ChipRow {
+            FilterChip(
+                selected = layout.sessionBarPlacement == SessionBarPlacement.TOP,
+                onClick = { onChange(layout.copy(sessionBarPlacement = SessionBarPlacement.TOP)) },
+                label = { Text(stringResource(R.string.appearance_layout_top)) },
+            )
+            FilterChip(
+                selected = layout.sessionBarPlacement == SessionBarPlacement.BOTTOM,
+                onClick = { onChange(layout.copy(sessionBarPlacement = SessionBarPlacement.BOTTOM)) },
+                label = { Text(stringResource(R.string.appearance_layout_bottom)) },
+            )
+        }
+
+        Text(
+            text = stringResource(R.string.appearance_layout_density),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ChipRow {
+            FilterChip(
+                selected = layout.sessionBarDensity == SessionBarDensity.COMPACT,
+                onClick = { onChange(layout.copy(sessionBarDensity = SessionBarDensity.COMPACT)) },
+                label = { Text(stringResource(R.string.appearance_layout_compact)) },
+            )
+            FilterChip(
+                selected = layout.sessionBarDensity == SessionBarDensity.REGULAR,
+                onClick = { onChange(layout.copy(sessionBarDensity = SessionBarDensity.REGULAR)) },
+                label = { Text(stringResource(R.string.appearance_layout_regular)) },
+            )
+        }
+
+        Text(
+            text = stringResource(R.string.appearance_layout_actions),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SessionAction.entries.forEach { action ->
+            val selected = action in layout.visibleSessionActions
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                FilterChip(
+                    selected = selected,
+                    onClick = {
+                        val next = if (selected) {
+                            layout.visibleSessionActions - action
+                        } else {
+                            layout.visibleSessionActions + action
+                        }
+                        onChange(layout.copy(visibleSessionActions = next))
+                    },
+                    label = { Text(stringResource(action.labelRes())) },
+                )
+                if (selected) {
+                    val index = layout.visibleSessionActions.indexOf(action)
+                    IconButton(
+                        onClick = { onChange(layout.copy(visibleSessionActions = layout.visibleSessionActions.moved(index, -1))) },
+                        enabled = index > 0,
+                    ) {
+                        Icon(SessionIcons.ChevronUp, contentDescription = stringResource(R.string.appearance_layout_move_up))
+                    }
+                    IconButton(
+                        onClick = { onChange(layout.copy(visibleSessionActions = layout.visibleSessionActions.moved(index, 1))) },
+                        enabled = index in 0 until layout.visibleSessionActions.lastIndex,
+                    ) {
+                        Icon(SessionIcons.ChevronDown, contentDescription = stringResource(R.string.appearance_layout_move_down))
+                    }
+                }
+            }
+        }
+
+        SectionTitle(stringResource(R.string.appearance_layout_extra_keys))
+        LabeledSlider(
+            tag = "layout_extra_keys_scale",
+            title = R.string.appearance_layout_scale,
+            summary = R.string.appearance_layout_scale_summary,
+            value = layout.extraKeysScalePercent,
+            range = 80..140,
+        ) { onChange(layout.copy(extraKeysScalePercent = it)) }
+
+        Text(
+            text = stringResource(R.string.appearance_layout_keycap_style),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ChipRow {
+            KeycapStyle.entries.forEach { style ->
+                FilterChip(
+                    selected = layout.keycapStyle == style,
+                    onClick = { onChange(layout.copy(keycapStyle = style)) },
+                    label = { Text(stringResource(style.labelRes())) },
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.appearance_layout_pages),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ChipRow {
+            FilterChip(
+                selected = layout.extraKeysPages == 1,
+                onClick = { onChange(layout.copy(extraKeysPages = 1)) },
+                label = { Text(stringResource(R.string.appearance_layout_one_page)) },
+            )
+            FilterChip(
+                selected = layout.extraKeysPages == 2,
+                onClick = { onChange(layout.copy(extraKeysPages = 2)) },
+                label = { Text(stringResource(R.string.appearance_layout_two_pages)) },
+            )
+        }
+
+        SectionTitle(stringResource(R.string.appearance_layout_margins))
+        ChipRow {
+            FilterChip(
+                selected = layout.marginMode == MarginMode.FOLLOW_PROPERTIES,
+                onClick = { onChange(layout.copy(marginMode = MarginMode.FOLLOW_PROPERTIES)) },
+                label = { Text(stringResource(R.string.appearance_layout_follow_properties)) },
+            )
+            FilterChip(
+                selected = layout.marginMode == MarginMode.OVERRIDE,
+                onClick = { onChange(layout.copy(marginMode = MarginMode.OVERRIDE)) },
+                label = { Text(stringResource(R.string.appearance_layout_override)) },
+            )
+        }
+        if (layout.marginMode == MarginMode.OVERRIDE) {
+            LabeledSlider(
+                tag = "layout_margin_horizontal",
+                title = R.string.appearance_layout_margin_horizontal,
+                summary = R.string.appearance_layout_margin_horizontal_summary,
+                value = layout.marginHorizontalDp ?: 0,
+                range = 0..64,
+            ) { onChange(layout.copy(marginHorizontalDp = it)) }
+            LabeledSlider(
+                tag = "layout_margin_vertical",
+                title = R.string.appearance_layout_margin_vertical,
+                summary = R.string.appearance_layout_margin_vertical_summary,
+                value = layout.marginVerticalDp ?: 0,
+                range = 0..64,
+            ) { onChange(layout.copy(marginVerticalDp = it)) }
+        }
+
+        SectionTitle(stringResource(R.string.appearance_layout_palette))
+        Text(
+            text = stringResource(R.string.appearance_layout_palette_trigger),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ChipRow {
+            FilterChip(
+                selected = layout.paletteTrigger == PaletteTrigger.SESSION_BAR,
+                onClick = { onChange(layout.copy(paletteTrigger = PaletteTrigger.SESSION_BAR)) },
+                label = { Text(stringResource(R.string.appearance_layout_palette_bar)) },
+            )
+            FilterChip(
+                selected = layout.paletteTrigger == PaletteTrigger.HARDWARE_SHORTCUT,
+                onClick = { onChange(layout.copy(paletteTrigger = PaletteTrigger.HARDWARE_SHORTCUT)) },
+                label = { Text(stringResource(R.string.appearance_layout_palette_shortcut)) },
+            )
+            FilterChip(
+                selected = layout.paletteTrigger == PaletteTrigger.BOTH,
+                onClick = { onChange(layout.copy(paletteTrigger = PaletteTrigger.BOTH)) },
+                label = { Text(stringResource(R.string.appearance_layout_palette_both)) },
+            )
+        }
+
+        Text(
+            text = stringResource(R.string.appearance_layout_bubble),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ChipRow {
+            BubbleSize.entries.forEach { size ->
+                FilterChip(
+                    selected = layout.bubbleSize == size,
+                    onClick = { onChange(layout.copy(bubbleSize = size)) },
+                    label = { Text(stringResource(size.labelRes())) },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        OutlinedButton(onClick = { confirmReset = true }) {
+            Text(stringResource(R.string.appearance_layout_reset))
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text(stringResource(R.string.appearance_reset_title)) },
+            text = { Text(stringResource(R.string.appearance_reset_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmReset = false
+                    onChange(LayoutSettings())
+                }) { Text(stringResource(R.string.appearance_reset_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReset = false }) {
+                    Text(stringResource(R.string.appearance_action_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ChipRow(content: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        content()
+    }
+}
+
+private fun List<SessionAction>.moved(index: Int, delta: Int): List<SessionAction> {
+    if (index !in indices) return this
+    val target = (index + delta).coerceIn(indices)
+    if (target == index) return this
+    return toMutableList().also { it.add(target, it.removeAt(index)) }
+}
+
+private fun SessionAction.labelRes(): Int = when (this) {
+    SessionAction.FLOAT -> R.string.appearance_layout_action_float
+    SessionAction.PALETTE -> R.string.appearance_layout_action_palette
+}
+
+private fun KeycapStyle.labelRes(): Int = when (this) {
+    KeycapStyle.FLAT -> R.string.appearance_layout_keycap_flat
+    KeycapStyle.OUTLINED -> R.string.appearance_layout_keycap_outlined
+    KeycapStyle.ELEVATED -> R.string.appearance_layout_keycap_elevated
+}
+
+private fun BubbleSize.labelRes(): Int = when (this) {
+    BubbleSize.SMALL -> R.string.appearance_layout_bubble_small
+    BubbleSize.MEDIUM -> R.string.appearance_layout_bubble_medium
+    BubbleSize.LARGE -> R.string.appearance_layout_bubble_large
+}

@@ -26,6 +26,9 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +38,9 @@ import kotlinx.coroutines.withContext
 import com.termux.R
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.app.TermuxApplication
+import com.termux.app.domain.customization.AppearanceMode
+import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.nightModeName
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import java.io.File
@@ -190,7 +196,10 @@ class AppearanceActivity : ComponentActivity() {
         )
         verifyBackgroundImage(display)
 
+        val repository = (application as TermuxApplication).customizationRepository
         setContent {
+            val customization by repository.state.collectAsState()
+            val terminalColors by repository.terminalColors.collectAsState()
             TermuxShellTheme {
                 AppearanceScreen(
                     controller = controller,
@@ -204,6 +213,11 @@ class AppearanceActivity : ComponentActivity() {
                     onDisplayChanged = ::updateDisplay,
                     onApply = ::applyAppearance,
                     onDiscard = { finish() },
+                    chrome = customization.chrome,
+                    layout = customization.layout,
+                    terminalColors = terminalColors,
+                    onChromeChanged = ::updateChrome,
+                    onLayoutChanged = repository::updateLayout,
                 )
             }
         }
@@ -221,6 +235,22 @@ class AppearanceActivity : ComponentActivity() {
         (application as? TermuxApplication)?.customizationRepository?.refreshTerminalColors()
         // An edit made while the write ran is still staged and dirty; closing here would discard it.
         if (!controller.state.isDirty) finish()
+    }
+
+    /** Writes chrome settings immediately and applies a brightness change to the activity. */
+    private fun updateChrome(settings: ChromeThemeSettings) {
+        val previous = (application as TermuxApplication).customizationRepository.state.value.chrome.mode
+        (application as TermuxApplication).customizationRepository.updateChrome(settings)
+        if (settings.mode != previous) {
+            AppCompatDelegate.setDefaultNightMode(settings.mode.delegateMode())
+            recreate()
+        }
+    }
+
+    private fun AppearanceMode.delegateMode(): Int = when (this) {
+        AppearanceMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+        AppearanceMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
+        AppearanceMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
     }
 
     /** Persists background and margin values immediately; these are not part of Apply/Discard. */

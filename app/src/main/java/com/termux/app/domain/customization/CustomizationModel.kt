@@ -120,3 +120,10 @@ fun AppCustomization.sanitized(): AppCustomization = copy(
     chrome = chrome.sanitized(),
     layout = layout.sanitized(),
 )
+
+/** The `night-mode` property spelling of a resolved mode. */
+fun AppearanceMode.nightModeName(): String = when (this) {
+    AppearanceMode.LIGHT -> "false"
+    AppearanceMode.DARK -> "true"
+    AppearanceMode.SYSTEM -> "system"
+}

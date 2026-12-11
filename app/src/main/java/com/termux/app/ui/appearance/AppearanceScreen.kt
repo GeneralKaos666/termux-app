@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -15,12 +16,16 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -31,6 +36,7 @@ import com.termux.R
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.appearance.AppearanceWriteResult
 import com.termux.app.data.decodeSampledBitmap
+import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.CursorStyle
 import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.app.domain.appearance.DisplaySettings
@@ -39,7 +45,16 @@ import com.termux.app.domain.appearance.TerminalBackgroundMode
 import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.appearance.colorLabel
 import com.termux.app.domain.appearance.colorToHex
+import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.LayoutSettings
 import java.io.File
+
+/** The three panes of the Appearance hub. */
+internal enum class AppearanceTab {
+    TERMINAL,
+    CHROME,
+    LAYOUT,
+}
 
 /**
  * State holder behind the appearance screen.
@@ -201,9 +216,10 @@ internal const val BACKGROUND_MODE_WALLPAPER = TerminalBackgroundMode.WALLPAPER
 internal const val BACKGROUND_MODE_IMAGE = TerminalBackgroundMode.IMAGE
 
 /**
- * The full-screen appearance editor: colour scheme presets, the managed colours, cursor style and
- * blink, the font family and size, and a live preview of the staged result. Apply commits, Reset
- * stages the Termux default scheme, and Back asks before discarding unsaved edits.
+ * The full-screen appearance editor: terminal, chrome, and layout tabs.
+ *
+ * Terminal edits stay staged until Apply. Chrome and layout write immediately through their
+ * callbacks, matching the background and margin controls they sit beside.
  */
 @Composable
 internal fun AppearanceScreen(
@@ -218,16 +234,137 @@ internal fun AppearanceScreen(
     onDisplayChanged: (DisplaySettings) -> Unit,
     onApply: () -> Unit,
     onDiscard: () -> Unit,
+    initialTab: AppearanceTab = AppearanceTab.TERMINAL,
+    chrome: ChromeThemeSettings = ChromeThemeSettings(),
+    layout: LayoutSettings = LayoutSettings(),
+    terminalColors: TerminalColorSet = ColorSchemes.TERMUX_DEFAULT.colors,
+    onChromeChanged: (ChromeThemeSettings) -> Unit = {},
+    onLayoutChanged: (LayoutSettings) -> Unit = {},
     backgroundPreviewDecoder: BackgroundPreviewDecoder = DefaultBackgroundPreviewDecoder,
 ) {
     val state = controller.state
-    val draft = state.draft
+    var tabIndex by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
     var colorTarget by remember { mutableStateOf<ColorTarget?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    val tab = AppearanceTab.entries[tabIndex.coerceIn(AppearanceTab.entries.indices)]
+
+    BackHandler(enabled = controller.hasUnsavedChanges) { confirmDiscard = true }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        TabRow(selectedTabIndex = tab.ordinal) {
+            AppearanceTab.entries.forEach { entry ->
+                Tab(
+                    selected = entry == tab,
+                    onClick = { tabIndex = entry.ordinal },
+                    text = { Text(stringResource(entry.labelRes())) },
+                )
+            }
+        }
+
+        when (tab) {
+            AppearanceTab.TERMINAL -> TerminalTab(
+                modifier = Modifier.weight(1f),
+                controller = controller,
+                fontSizeRange = fontSizeRange,
+                previewLines = previewLines,
+                onPickFont = onPickFont,
+                onImport = onImport,
+                onExport = onExport,
+                onPickBackgroundImage = onPickBackgroundImage,
+                onRemoveBackgroundImage = onRemoveBackgroundImage,
+                onDisplayChanged = onDisplayChanged,
+                onApply = onApply,
+                onColorTarget = { colorTarget = it },
+                backgroundPreviewDecoder = backgroundPreviewDecoder,
+            )
+
+            AppearanceTab.CHROME -> Column(
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            ) {
+                ChromeSection(
+                    chrome = chrome,
+                    display = state.display,
+                    terminalColors = terminalColors,
+                    onChange = onChromeChanged,
+                    onDisplayChanged = onDisplayChanged,
+                )
+            }
+
+            AppearanceTab.LAYOUT -> Column(
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            ) {
+                LayoutSection(layout = layout, onChange = onLayoutChanged)
+            }
+        }
+    }
+
+    colorTarget?.let { target ->
+        val draft = state.draft
+        val color = target.current(draft.colors)
+        val label = when (target) {
+            is BackgroundTarget -> stringResource(R.string.appearance_color_background)
+            is ForegroundTarget -> stringResource(R.string.appearance_color_foreground)
+            is CursorColorTarget -> stringResource(R.string.appearance_color_cursor)
+            is AnsiTarget -> colorLabel(target.index)
+        }
+        ColorPickerDialog(
+            initialColor = color,
+            title = "$label · ${colorToHex(color)}",
+            onDismiss = { colorTarget = null },
+            onConfirm = { picked ->
+                target.stage(state, picked)
+                colorTarget = null
+            },
+        )
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.appearance_discard_title)) },
+            text = { Text(stringResource(R.string.appearance_discard_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDiscard = false
+                    controller.discard()
+                    onDiscard()
+                }) {
+                    Text(stringResource(R.string.appearance_action_discard))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) {
+                    Text(stringResource(R.string.appearance_action_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun TerminalTab(
+    modifier: Modifier,
+    controller: AppearanceController,
+    fontSizeRange: IntRange,
+    previewLines: List<String>,
+    onPickFont: () -> Unit,
+    onImport: () -> Unit,
+    onExport: () -> Unit,
+    onPickBackgroundImage: () -> Unit,
+    onRemoveBackgroundImage: () -> Unit,
+    onDisplayChanged: (DisplaySettings) -> Unit,
+    onApply: () -> Unit,
+    onColorTarget: (ColorTarget?) -> Unit,
+    backgroundPreviewDecoder: BackgroundPreviewDecoder,
+) {
+    val state = controller.state
+    val draft = state.draft
     var extendedExpanded by remember { mutableStateOf(false) }
     var selectedColorIndex by remember { mutableStateOf<Int?>(null) }
-    // A stored `image` mode with no file is shown as solid; choosing image mode explicitly still
-    // has to reveal the picker, otherwise a fresh install could never select a picture.
     var imageModeRequested by remember { mutableStateOf(false) }
     val display = state.display
     val backgroundMode = when {
@@ -237,14 +374,13 @@ internal fun AppearanceScreen(
         else -> display.mode
     }
 
-    BackHandler(enabled = controller.hasUnsavedChanges) { confirmDiscard = true }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        PreviewPane(draft, controller.previewCursorStyle, previewFontFamily(controller.previewFontFile), previewLines)
+    Column(modifier = modifier.fillMaxWidth()) {
+        PreviewPane(
+            draft,
+            controller.previewCursorStyle,
+            previewFontFamily(controller.previewFontFile),
+            previewLines,
+        )
 
         Column(
             modifier = Modifier
@@ -266,15 +402,15 @@ internal fun AppearanceScreen(
 
             SectionTitle(stringResource(R.string.appearance_section_colors))
             ColorRow(stringResource(R.string.appearance_color_background), draft.colors.background) {
-                colorTarget = BackgroundTarget
+                onColorTarget(BackgroundTarget)
             }
             ColorRow(stringResource(R.string.appearance_color_foreground), draft.colors.foreground) {
-                colorTarget = ForegroundTarget
+                onColorTarget(ForegroundTarget)
             }
             ColorRow(stringResource(R.string.appearance_color_cursor), draft.colors.cursor) {
-                colorTarget = CursorColorTarget
+                onColorTarget(CursorColorTarget)
             }
-            AnsiSwatches(draft.colors) { colorTarget = AnsiTarget(it) }
+            AnsiSwatches(draft.colors) { onColorTarget(AnsiTarget(it)) }
             ExtendedPalette(
                 colors = draft.colors,
                 expanded = extendedExpanded,
@@ -282,7 +418,7 @@ internal fun AppearanceScreen(
                 onToggle = { extendedExpanded = !extendedExpanded },
                 onSelect = { index ->
                     selectedColorIndex = index
-                    colorTarget = AnsiTarget(index)
+                    onColorTarget(AnsiTarget(index))
                 },
             )
 
@@ -308,9 +444,6 @@ internal fun AppearanceScreen(
             )
             BackgroundModeRow(backgroundMode) { mode ->
                 if (mode == BACKGROUND_MODE_IMAGE && !display.imagePresent) {
-                    // Do not persist image mode before a picture exists: the terminal would read the
-                    // stored mode, find no bitmap and draw no background at all. Reveal the picker;
-                    // the successful pick writes the mode.
                     imageModeRequested = true
                 } else {
                     imageModeRequested = false
@@ -356,13 +489,6 @@ internal fun AppearanceScreen(
                 checked = display.linkActionSheet,
                 tag = AppearanceTags.DISPLAY_LINK_ACTION_SHEET,
             ) { onDisplayChanged(state.display.copy(linkActionSheet = it)) }
-            LabeledSlider(
-                tag = AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY,
-                title = R.string.termux_display_interface_transparency_title,
-                summary = R.string.termux_display_interface_transparency_summary,
-                value = display.interfaceTransparency,
-                range = TRANSPARENCY_RANGE,
-            ) { onDisplayChanged(state.display.copy(interfaceTransparency = it)) }
 
             Spacer(Modifier.height(16.dp))
         }
@@ -374,51 +500,16 @@ internal fun AppearanceScreen(
             enabled = !state.busy,
         )
     }
+}
 
-    colorTarget?.let { target ->
-        val color = target.current(draft.colors)
-        val label = when (target) {
-            is BackgroundTarget -> stringResource(R.string.appearance_color_background)
-            is ForegroundTarget -> stringResource(R.string.appearance_color_foreground)
-            is CursorColorTarget -> stringResource(R.string.appearance_color_cursor)
-            is AnsiTarget -> colorLabel(target.index)
-        }
-        ColorPickerDialog(
-            initialColor = color,
-            title = "$label · ${colorToHex(color)}",
-            onDismiss = { colorTarget = null },
-            onConfirm = { picked ->
-                target.stage(state, picked)
-                colorTarget = null
-            },
-        )
-    }
-
-    if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(stringResource(R.string.appearance_discard_title)) },
-            text = { Text(stringResource(R.string.appearance_discard_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDiscard = false
-                    controller.discard()
-                    onDiscard()
-                }) {
-                    Text(stringResource(R.string.appearance_action_discard))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) {
-                    Text(stringResource(R.string.appearance_action_cancel))
-                }
-            },
-        )
-    }
+private fun AppearanceTab.labelRes(): Int = when (this) {
+    AppearanceTab.TERMINAL -> R.string.appearance_tab_terminal
+    AppearanceTab.CHROME -> R.string.appearance_tab_chrome
+    AppearanceTab.LAYOUT -> R.string.appearance_tab_layout
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Spacer(Modifier.height(12.dp))
     Text(text = text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
     Spacer(Modifier.height(4.dp))
@@ -441,4 +532,3 @@ internal val DefaultBackgroundPreviewDecoder = BackgroundPreviewDecoder { path, 
 private val DIM_RANGE = 0..90
 private val BLUR_RANGE = 0..25
 private val OPACITY_RANGE = 10..100
-private val TRANSPARENCY_RANGE = 0..70
