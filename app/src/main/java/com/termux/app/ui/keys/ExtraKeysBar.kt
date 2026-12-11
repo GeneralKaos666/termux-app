@@ -132,6 +132,13 @@ fun ExtraKeysBar(
     // first frame and animate back. Both sides always start on the keys page.
     val pagerState = rememberPagerState(initialPage = pagerPage(state.page), pageCount = { writingPage + 1 })
 
+    // Removing the second grid while it is showing moves the state back to the first grid.
+    LaunchedEffect(keyPages) {
+        if (keyPages == 1 && state.page == ExtraKeysState.PAGE_KEYS_2) {
+            state.page = ExtraKeysState.PAGE_KEYS
+        }
+    }
+
     // Collapsing returns to the first keys page: the pager is hidden behind the strip, and leaving
     // the writing page behind it would keep the IME bound to an invisible field. The settle effect
     // below then hands focus back to the terminal.
