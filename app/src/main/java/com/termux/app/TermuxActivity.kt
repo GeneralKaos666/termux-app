@@ -1660,12 +1660,16 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             reloadProperties()
 
             val allCaps = mProperties.shouldExtraKeysTextBeAllCaps()
-            val keycapVisuals = mProperties.shouldKeycapVisualsBeEnabled()
+            val keycapVisuals = keycapVisualsEnabled(
+                customizationLayout()?.keycapStyle ?: com.termux.app.domain.customization.KeycapStyle.FLAT,
+            )
             mShellChromeController?.applyStyling(allCaps, keycapVisuals)
             reloadExtraKeysViews()
 
-            // Update NightMode.APP_NIGHT_MODE
-            TermuxThemeUtils.setAppNightMode(mProperties.getNightMode())
+            // The customization store owns brightness; the property is only the initial seed.
+            (application as? TermuxApplication)?.customizationRepository?.state?.value?.chrome?.mode?.let {
+                TermuxThemeUtils.setAppNightMode(it.nightModeName())
+            }
         }
 
         setMargins()
