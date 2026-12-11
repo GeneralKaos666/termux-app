@@ -1,0 +1,81 @@
+package com.termux.app.data.customization
+
+import com.termux.app.domain.appearance.ColorSchemes
+import com.termux.app.domain.appearance.TerminalColorSet
+import com.termux.app.domain.customization.AppCustomization
+import com.termux.app.domain.customization.AppearanceMode
+import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.ChromeThemeSource
+import com.termux.app.domain.customization.LayoutSettings
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CustomizationRepositoryTest {
+
+    @Test
+    fun `update chrome persists and emits`() {
+        val store = FakeStore()
+        val repository = CustomizationRepository(store, AppearanceMode.DARK) {
+            ColorSchemes.NORD.colors
+        }
+        repository.updateChrome(repository.state.value.chrome.copy(source = ChromeThemeSource.BUNDLED))
+        assertEquals(ChromeThemeSource.BUNDLED, repository.state.value.chrome.source)
+        assertEquals(ChromeThemeSource.BUNDLED, store.savedChrome?.source)
+    }
+
+    @Test
+    fun `update layout sanitizes before persisting`() {
+        val store = FakeStore()
+        val repository = CustomizationRepository(store, AppearanceMode.DARK) {
+            ColorSchemes.NORD.colors
+        }
+        repository.updateLayout(LayoutSettings(extraKeysScalePercent = 999))
+        assertEquals(140, repository.state.value.layout.extraKeysScalePercent)
+        assertEquals(140, store.savedLayout?.extraKeysScalePercent)
+    }
+
+    @Test
+    fun `refresh terminal colors emits new colors`() {
+        var colors = ColorSchemes.NORD.colors
+        val repository = CustomizationRepository(FakeStore(), AppearanceMode.DARK) { colors }
+        colors = ColorSchemes.DRACULA.colors
+        repository.refreshTerminalColors()
+        assertEquals(ColorSchemes.DRACULA.colors, repository.terminalColors.value)
+    }
+
+    @Test
+    fun `unreadable terminal colors keep the last good value`() {
+        var fail = false
+        val repository = CustomizationRepository(FakeStore(), AppearanceMode.DARK) {
+            if (fail) error("unreadable") else ColorSchemes.NORD.colors
+        }
+        fail = true
+        repository.refreshTerminalColors()
+        assertEquals(ColorSchemes.NORD.colors, repository.terminalColors.value)
+    }
+
+    @Test
+    fun `night mode seed maps explicit values and defaults absent to dark`() {
+        assertEquals(AppearanceMode.LIGHT, CustomizationRepository.modeForRawNightMode("false"))
+        assertEquals(AppearanceMode.DARK, CustomizationRepository.modeForRawNightMode("true"))
+        assertEquals(AppearanceMode.SYSTEM, CustomizationRepository.modeForRawNightMode("system"))
+        assertEquals(AppearanceMode.DARK, CustomizationRepository.modeForRawNightMode(null))
+        assertEquals(AppearanceMode.DARK, CustomizationRepository.modeForRawNightMode("nonsense"))
+    }
+}
+
+private class FakeStore : CustomizationStore {
+    var savedChrome: ChromeThemeSettings? = null
+    var savedLayout: LayoutSettings? = null
+
+    override fun load(defaultMode: AppearanceMode): AppCustomization =
+        AppCustomization(chrome = ChromeThemeSettings(mode = defaultMode))
+
+    override fun saveChrome(settings: ChromeThemeSettings) {
+        savedChrome = settings
+    }
+
+    override fun saveLayout(settings: LayoutSettings) {
+        savedLayout = settings
+    }
+}

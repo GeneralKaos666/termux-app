@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.termux.R
 import com.termux.app.ui.theme.TermuxShellTheme
+import com.termux.app.TermuxApplication
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import java.io.File
@@ -217,6 +218,7 @@ class AppearanceActivity : ComponentActivity() {
         // Bump the revision so the terminal reloads when it next resumes; the reload cannot be a
         // broadcast because the terminal is stopped while this screen is on top (see AppearanceStyling).
         AppearanceStyling.bumpRevision(this)
+        (application as? TermuxApplication)?.customizationRepository?.refreshTerminalColors()
         // An edit made while the write ran is still staged and dirty; closing here would discard it.
         if (!controller.state.isDirty) finish()
     }

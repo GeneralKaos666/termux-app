@@ -11,12 +11,21 @@ import com.termux.shared.termux.crash.TermuxCrashUtils
 import com.termux.shared.termux.file.TermuxFileUtils
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
+import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
+import com.termux.app.data.appearance.AndroidAppearancePreferences
+import com.termux.app.data.appearance.AppearanceStore
+import com.termux.app.data.customization.AndroidCustomizationStore
+import com.termux.app.data.customization.CustomizationRepository
 import com.termux.shared.termux.shell.TermuxShellManager
 import com.termux.shared.termux.shell.am.TermuxAmSocketServer
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
 import com.termux.shared.termux.theme.TermuxThemeUtils
 
 class TermuxApplication : Application() {
+
+    /** The app-wide chrome and layout settings, read by every Compose host. */
+    lateinit var customizationRepository: CustomizationRepository
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -36,6 +45,22 @@ class TermuxApplication : Application() {
 
         // Init app wide SharedProperties loaded from termux.properties
         val properties = TermuxAppSharedProperties.init(context)
+
+        // Init the app-wide customization store. The raw property value, not the mapped getter,
+        // distinguishes an explicit night-mode from an absent one.
+        customizationRepository = CustomizationRepository(
+            store = AndroidCustomizationStore(context),
+            defaultMode = CustomizationRepository.modeForRawNightMode(
+                properties.getPropertyValue(TermuxPropertyConstants.KEY_NIGHT_MODE, null, true),
+            ),
+            readTerminalColors = {
+                AppearanceStore(
+                    colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE,
+                    fontFile = TermuxConstants.TERMUX_FONT_FILE,
+                    preferences = AndroidAppearancePreferences(context),
+                ).read().colors
+            },
+        )
 
         // Init app wide shell manager
         TermuxShellManager.init(context)

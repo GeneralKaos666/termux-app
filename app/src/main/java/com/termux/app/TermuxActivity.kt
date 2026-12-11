@@ -607,6 +607,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         // the stored appearance revision is the reliable signal.
         if (AppearanceStyling.hasChanged(this, mAppliedAppearanceRevision)) {
             mAppliedAppearanceRevision = AppearanceStyling.revision(this)
+            (application as? TermuxApplication)?.customizationRepository?.refreshTerminalColors()
             reloadActivityStyling(false)
         }
 
@@ -802,6 +803,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         )
 
         mAppliedAppearanceRevision = AppearanceStyling.revision(this)
+        (application as? TermuxApplication)?.customizationRepository?.refreshTerminalColors()
 
         // Base height of a single extra-key row, in pixels. The total grid height scales with the
         // number of rows and the terminal-toolbar height scale factor (see updateExtraKeysBar).
