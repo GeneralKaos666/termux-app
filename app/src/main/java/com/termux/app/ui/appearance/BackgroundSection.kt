@@ -2,8 +2,13 @@ package com.termux.app.ui.appearance
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,20 +18,24 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.termux.R
+import com.termux.app.data.decodeSampledBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
+import com.termux.R
 
 @Composable
 internal fun BackgroundModeRow(mode: String, onSelect: (String) -> Unit) {
@@ -122,6 +131,47 @@ internal fun BackgroundImageRow(imagePresent: Boolean, onPick: () -> Unit, onRem
             modifier = Modifier.testTag(AppearanceTags.BACKGROUND_REMOVE_IMAGE),
         ) {
             Text(stringResource(R.string.appearance_action_remove_image))
+        }
+    }
+}
+
+@Composable
+internal fun BackgroundGalleryRow(
+    entries: List<File>,
+    onSelect: (File) -> Unit,
+    onRemove: (File) -> Unit,
+) {
+    if (entries.isEmpty()) return
+    Text(
+        text = stringResource(R.string.appearance_background_recent),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(entries, key = { it.absolutePath }) { file ->
+            val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, file.absolutePath) {
+                value = withContext(Dispatchers.IO) {
+                    decodeSampledBitmap(file.absolutePath, 144, 144)?.asImageBitmap()
+                }
+            }
+            Box(modifier = Modifier.size(72.dp)) {
+                bitmap?.let { loaded ->
+                    Image(
+                        bitmap = loaded,
+                        contentDescription = file.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clickable { onSelect(file) },
+                    )
+                }
+                IconButton(
+                    onClick = { onRemove(file) },
+                    modifier = Modifier.align(Alignment.TopEnd).size(28.dp),
+                ) {
+                    Text("×", color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
         }
     }
 }

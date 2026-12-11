@@ -233,6 +233,9 @@ internal fun AppearanceScreen(
     onExport: () -> Unit,
     onPickBackgroundImage: () -> Unit,
     onRemoveBackgroundImage: () -> Unit,
+    gallery: List<File> = emptyList(),
+    onGallerySelect: (File) -> Unit = {},
+    onGalleryRemove: (File) -> Unit = {},
     onDisplayChanged: (DisplaySettings) -> Unit,
     onApply: () -> Unit,
     onDiscard: () -> Unit,
@@ -278,6 +281,9 @@ internal fun AppearanceScreen(
                 onExport = onExport,
                 onPickBackgroundImage = onPickBackgroundImage,
                 onRemoveBackgroundImage = onRemoveBackgroundImage,
+                gallery = gallery,
+                onGallerySelect = onGallerySelect,
+                onGalleryRemove = onGalleryRemove,
                 onDisplayChanged = onDisplayChanged,
                 onApply = onApply,
                 onColorTarget = { colorTarget = it },
@@ -358,6 +364,9 @@ private fun TerminalTab(
     onExport: () -> Unit,
     onPickBackgroundImage: () -> Unit,
     onRemoveBackgroundImage: () -> Unit,
+    gallery: List<File> = emptyList(),
+    onGallerySelect: (File) -> Unit = {},
+    onGalleryRemove: (File) -> Unit = {},
     onDisplayChanged: (DisplaySettings) -> Unit,
     onApply: () -> Unit,
     onColorTarget: (ColorTarget?) -> Unit,
@@ -460,6 +469,11 @@ private fun TerminalTab(
                     imagePresent = display.imagePresent,
                     onPick = onPickBackgroundImage,
                     onRemove = onRemoveBackgroundImage,
+                )
+                BackgroundGalleryRow(
+                    entries = gallery,
+                    onSelect = onGallerySelect,
+                    onRemove = onGalleryRemove,
                 )
             }
 

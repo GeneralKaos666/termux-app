@@ -15,6 +15,7 @@ import com.termux.app.domain.appearance.FontError
 import com.termux.app.data.appearance.AndroidAppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.appearance.AppearanceStyling
+import com.termux.app.data.appearance.BackgroundGalleryStore
 import com.termux.app.data.appearance.BackgroundImageStore
 import com.termux.app.data.appearance.TermuxDisplayPreferences
 import com.termux.app.data.ui.AndroidUiPreferences
@@ -29,6 +30,8 @@ import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +68,13 @@ class AppearanceActivity : ComponentActivity() {
         BackgroundImageStore(File(filesDir, BACKGROUND_DIRECTORY))
     }
 
+    /** Recent pictures shown under the background picker. */
+    private val backgroundGalleryStore: BackgroundGalleryStore by lazy {
+        BackgroundGalleryStore(File(filesDir, BACKGROUND_GALLERY_DIRECTORY))
+    }
+
+    private var galleryEntries: List<File> by mutableStateOf(emptyList())
+
     /** The cache file staged for the last pick, deleted when a newer pick replaces it. */
     private val pendingFontCandidate = PendingFontFile()
 
@@ -86,6 +96,8 @@ class AppearanceActivity : ComponentActivity() {
                     Toast.makeText(this, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
                 } else {
                     displayPreferences?.setImagePath(path)
+                    backgroundGalleryStore.add(File(path))
+                    galleryEntries = backgroundGalleryStore.list()
                     updateDisplay(
                         controller.state.display.copy(
                             mode = BACKGROUND_MODE_IMAGE,
@@ -186,6 +198,7 @@ class AppearanceActivity : ComponentActivity() {
             TermuxDisplayPreferences(it, AndroidUiPreferences(this))
         }
         displayPreferences = display
+        galleryEntries = backgroundGalleryStore.list()
         controller = AppearanceController(
             AppearanceStore(
                 colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE,
@@ -210,6 +223,9 @@ class AppearanceActivity : ComponentActivity() {
                     onExport = { exportColors.launch(EXPORT_FILE_NAME) },
                     onPickBackgroundImage = { pickBackgroundImage.launch(arrayOf(BACKGROUND_IMAGE_MIME_TYPE)) },
                     onRemoveBackgroundImage = ::removeBackgroundImage,
+                    gallery = galleryEntries,
+                    onGallerySelect = ::selectGalleryImage,
+                    onGalleryRemove = ::removeGalleryImage,
                     onDisplayChanged = ::updateDisplay,
                     onApply = ::applyAppearance,
                     onDiscard = { finish() },
@@ -274,6 +290,34 @@ class AppearanceActivity : ComponentActivity() {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, options)
         return options.outWidth > 0 && options.outHeight > 0
+    }
+
+    /** Copies a recent picture over the active background. */
+    private fun selectGalleryImage(file: File) {
+        Thread({
+            val path = runCatching {
+                backgroundImageStore.copyFrom(file.inputStream(), ::isDecodableImage)
+            }.getOrNull()
+            runOnUiThread {
+                if (path == null) {
+                    Toast.makeText(this, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
+                } else {
+                    displayPreferences?.setImagePath(path)
+                    updateDisplay(
+                        controller.state.display.copy(
+                            mode = BACKGROUND_MODE_IMAGE,
+                            imagePresent = true,
+                            imagePath = path,
+                        ),
+                    )
+                }
+            }
+        }, "background-gallery-select").start()
+    }
+
+    private fun removeGalleryImage(file: File) {
+        backgroundGalleryStore.remove(file)
+        galleryEntries = backgroundGalleryStore.list()
     }
 
     /** Deletes the stored picture and falls back to the solid background. */
@@ -365,6 +409,7 @@ class AppearanceActivity : ComponentActivity() {
         const val EXPORT_FILE_NAME = "termux-colors.itermcolors"
 
         const val BACKGROUND_DIRECTORY = "backgrounds"
+        const val BACKGROUND_GALLERY_DIRECTORY = "backgrounds/gallery"
         const val BACKGROUND_IMAGE_MIME_TYPE = "image/*"
     }
 }

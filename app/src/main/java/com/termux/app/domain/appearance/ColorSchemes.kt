@@ -133,11 +133,57 @@ object ColorSchemes {
         ),
     )
 
+
+    val CATPPUCCIN_LATTE = preset(
+        name = "Catppuccin Latte",
+        foreground = "#4c4f69",
+        background = "#eff1f5",
+        cursor = "#dc8a78",
+        ansi = listOf(
+            "#5c5f77", "#d20f39", "#40a02b", "#df8e1d", "#1e66f5", "#ea76cb", "#179299", "#acb0be",
+            "#6c6f85", "#d20f39", "#40a02b", "#df8e1d", "#1e66f5", "#ea76cb", "#179299", "#bcc0cc",
+        ),
+    )
+
+    val TOKYO_NIGHT_STORM = preset(
+        name = "Tokyo Night Storm",
+        foreground = "#c0caf5",
+        background = "#24283b",
+        cursor = "#c0caf5",
+        ansi = listOf(
+            "#1d202f", "#f7768e", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#a9b1d6",
+            "#414868", "#f7768e", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#c0caf5",
+        ),
+    )
+
+    val ROSE_PINE_MOON = preset(
+        name = "Rosé Pine Moon",
+        foreground = "#e0def4",
+        background = "#232136",
+        cursor = "#e0def4",
+        ansi = listOf(
+            "#393552", "#eb6f92", "#3e8fb0", "#f6c177", "#9ccfd8", "#c4a7e7", "#ea9a97", "#e0def4",
+            "#6e6a86", "#eb6f92", "#3e8fb0", "#f6c177", "#9ccfd8", "#c4a7e7", "#ea9a97", "#e0def4",
+        ),
+    )
+
+    val GRUVBOX_LIGHT_HARD = preset(
+        name = "Gruvbox Light Hard",
+        foreground = "#3c3836",
+        background = "#f9f5d7",
+        cursor = "#3c3836",
+        ansi = listOf(
+            "#f9f5d7", "#cc241d", "#98971a", "#d79921", "#458588", "#b16286", "#689d6a", "#7c6f64",
+            "#928374", "#9d0006", "#79740e", "#b57614", "#076678", "#8f3f71", "#427b58", "#3c3836",
+        ),
+    )
+
     /** Every preset, in the order the screen shows them. */
     val presets: List<ColorSchemePreset> =
         listOf(
             TERMUX_DEFAULT, NORD, DRACULA, SOLARIZED_DARK, SOLARIZED_LIGHT, GRUVBOX_DARK, ONE_DARK,
-            TOKYO_NIGHT, CATPPUCCIN_MOCHA, GRUVBOX_LIGHT, ROSE_PINE,
+            TOKYO_NIGHT, CATPPUCCIN_MOCHA, GRUVBOX_LIGHT, ROSE_PINE, CATPPUCCIN_LATTE,
+            TOKYO_NIGHT_STORM, ROSE_PINE_MOON, GRUVBOX_LIGHT_HARD,
         )
 
     /** Looks a preset up by its display name, or `null` when it is not a bundled scheme. */
