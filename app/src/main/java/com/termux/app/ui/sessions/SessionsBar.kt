@@ -394,8 +394,10 @@ fun SessionsBar(
                         .combinedClickable(
                             onClick = { newSessionMenuExpanded = true },
                             onLongClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                onOpenPalette()
+                                if (SessionAction.PALETTE in visibleActions) {
+                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    onOpenPalette()
+                                }
                             },
                         ),
                     contentAlignment = Alignment.Center,
