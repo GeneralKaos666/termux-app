@@ -1523,6 +1523,16 @@ Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizati
 `ExtraKeysLayoutTest`, `UiControlPolicyTest`, `BackgroundFitTest`, `FontWeightTest`,
 `NewPresetsTest`, `BackgroundGalleryStoreTest`. Device checks still required:
 
+- [x] **Appearance hub.** Device pass 2026-12-10, NX769J / API 36, serial `FY233281031C`
+      (`10.0.0.169:35923`), version `3.0.0`. Terminal, Chrome and Layout tabs render; Chrome shows
+      the source/brightness/gallery/accent/transparency controls and Layout shows every control.
+- [x] **Live chrome theme.** Selecting Nord, Dracula and Light recolored the session bar without a
+      restart. Screenshot pixel samples: Dracula bar `#18191F`, Nord `#1A1D23`, light Nord at 50%
+      transparency `#757677`.
+- [x] **Bottom session bar.** Layout -> Bottom moved the session bar below the terminal; the tree
+      showed the tab at `y≈2115` and the terminal above it.
+- [x] **XML Settings light mode.** Settings root rendered a black toolbar with white title and dark
+      rows on white after Light mode; the earlier black-on-black screen is fixed.
 - [ ] **Follow terminal.** Chrome tab source Follow terminal; apply a dark terminal scheme, then a
       light one. The session bar, extra keys, palette and dialogs recolor without a restart, and the
       light scheme stays readable.

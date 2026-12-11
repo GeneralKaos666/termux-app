@@ -103,13 +103,16 @@
         <item name="android:windowBackground">@color/black</item>
     </style>
 
-    <!-- The preference hub shares the Compose shell's dark surfaces and monochrome accent. -->
-    <style name="Theme.TermuxSettingsActivity" parent="Theme.TermuxSecondaryActivity">
-        <item name="colorPrimary">@color/white</item>
+    <!-- The preference hub follows day/night: a light list in day mode, dark at night. The
+         toolbar uses colorPrimaryDark, so it flips with the same resources. -->
+    <style name="Theme.TermuxSettingsActivity" parent="Theme.TermuxApp.DayNight.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="colorPrimary">@color/black</item>
+        <item name="colorPrimaryDark">@color/white</item>
         <item name="colorPrimaryVariant">@color/grey_400</item>
         <item name="colorSecondary">@color/grey_400</item>
-        <item name="colorAccent">@color/white</item>
-        <item name="android:colorAccent">@color/white</item>
+        <item name="colorAccent">@color/black</item>
+        <item name="android:colorAccent">@color/black</item>
     </style>
 
     <!-- The report viewer is always dark like the rest of the app. -->
