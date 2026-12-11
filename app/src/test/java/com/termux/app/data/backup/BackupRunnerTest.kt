@@ -64,6 +64,16 @@ class BackupRunnerTest {
     }
 
     @Test
+    fun `cancel without an owned session keeps the lock`() {
+        val runner = BackupRunner(dir, scriptPath, pidAlive = { true })
+        File(dir, "run.lock").writeText("""{"command":"backup","pid":4242,"started_at":"t"}""")
+
+        runner.cancel()
+
+        assertTrue(File(dir, "run.lock").exists())
+    }
+
+    @Test
     fun `corrupt lock is treated as stale`() {
         val runner = BackupRunner(dir, scriptPath, pidAlive = { true })
         File(dir, "run.lock").writeText("garbage")

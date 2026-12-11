@@ -47,10 +47,12 @@ class BackupTransferCoordinator private constructor(
     )
 
     /** Copies [sourceDir] into [tree]; ignored while another transfer or a script run is active. */
+    @Synchronized
     fun startExport(sourceDir: File, tree: SafDocumentTree) =
         start("export") { transfer.export(sourceDir, tree) }
 
     /** Copies the directory in [tree] into [root]; ignored while another transfer or a run is active. */
+    @Synchronized
     fun startImport(tree: SafDocumentTree, root: File) =
         start("import") { transfer.importInto(tree, root, root.list()?.toSet().orEmpty()) }
 
@@ -59,11 +61,19 @@ class BackupTransferCoordinator private constructor(
         cancelled.set(true)
     }
 
-    /** Deletes import staging directories left behind by a killed process. */
-    fun sweepStaleImports(root: File) {
+    /**
+     * Deletes import staging directories left behind by a killed process. Refuses while a transfer
+     * runs: the staging directory of the live import must not be deleted underneath it.
+     *
+     * @return true when the sweep ran, false when a transfer is in flight.
+     */
+    @Synchronized
+    fun sweepStaleImports(root: File): Boolean {
+        if (mutableState.value.running) return false
         root.listFiles()?.forEach { file ->
             if (file.isDirectory && file.name.startsWith(TEMP_PREFIX)) file.deleteRecursively()
         }
+        return true
     }
 
     /** Reports and clears a transfer recorded by a process that died mid-copy. */
@@ -85,9 +95,11 @@ class BackupTransferCoordinator private constructor(
             if (busy()) return refuse("A backup is already running")
 
             cancelled.set(false)
-            writeState(operation)
             mutableState.value = TransferState(running = true, operation = operation)
             scope.launch {
+                // State-file I/O belongs on the transfer thread, not the caller (often the main
+                // thread from a picker callback).
+                writeState(operation)
                 val result = try {
                     job()
                 } catch (e: Exception) {
@@ -134,7 +146,7 @@ class BackupTransferCoordinator private constructor(
         fun get(context: Context): BackupTransferCoordinator {
             return instance ?: synchronized(this) {
                 instance ?: BackupTransferCoordinator(
-                    busy = { BackupDefaults.lockFile.exists() },
+                    busy = { BackupRunner.hasLiveLock(BackupDefaults.lockFile) },
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
                     stateFile = BackupDefaults.transferStateFile,
                 ) { onProgress, isCancelled -> SafBackupTransfer(onProgress, isCancelled) }

@@ -172,6 +172,9 @@ class BackupScriptProvisioner(
             return ProvisionResult.Installed(version)
         } finally {
             staging.deleteRecursively()
+            // A failed swap can leave the previous install under .old-*; keep it only when the
+            // live install is missing (the restore failed), otherwise it is orphaned garbage.
+            if (installDir.exists()) previous.deleteRecursively()
         }
     }
 

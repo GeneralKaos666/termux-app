@@ -15,8 +15,17 @@ object BackupDefaults {
     /** The script's default backup root; `root=` in the config file can point elsewhere. */
     val rootDir: File = File("/sdcard/termux-backups")
 
-    /** The CLI's config file, which may override the root, compression and keep. */
-    val configFile: File = File(configDir, "config")
+    /**
+     * The CLI's config file, which may override the root, compression and keep.
+     *
+     * The script resolves it as `$XDG_CONFIG_HOME/termux-backup/config.conf` (falling back to
+     * `~/.config`), so the app must use the same name and honour the same environment variable.
+     */
+    val configFile: File = File(
+        System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }
+            ?: File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".config").path,
+        "termux-backup/config.conf",
+    )
 
     /** JSONL file the script appends progress events to. */
     val progressFile: File = File(configDir, "progress.jsonl")

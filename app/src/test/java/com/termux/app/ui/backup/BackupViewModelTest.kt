@@ -19,6 +19,7 @@ import com.termux.terminal.TerminalSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -46,8 +47,11 @@ class BackupViewModelTest {
         }
     }
 
-    // Kept for the fake runner's transcript maps; the view model itself no longer parses status or
-    // list output, so these only prove that unrelated commands still run.
+    @After
+    fun deleteBackupRoot() {
+        backupRoot.deleteRecursively()
+    }
+
     private val statusJson =
         """{"tool_version":"1.1.0","root":"/storage/termux-backups","writable":true,""" +
             """"storage_access":true,"backups":2,"compression":"gz","keep":5,"free_space":4096}"""
@@ -84,7 +88,9 @@ class BackupViewModelTest {
 
         viewModel.open()
 
-        assertTrue(viewModel.state.value.busy)
+        // Not busy: Reinstall must remain available to recover from the failed install. The screen
+        // still disables command actions because `provision` is Failed.
+        assertFalse(viewModel.state.value.busy)
         assertEquals("/p/lib: read-only", viewModel.state.value.message)
         assertEquals(0, runner.startCount)
         assertFalse(viewModel.state.value.loading)

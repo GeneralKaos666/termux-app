@@ -89,6 +89,9 @@ class SafBackupTransfer(
             for ((entry, file) in toCopy) {
                 if (cancellation()) return abort(tree, directory)
                 val document = tree.createFile(directory, file.name)
+                if (document.name != file.name) {
+                    return abort(tree, directory, "provider renamed ${file.name} to ${document.name}")
+                }
                 val digest = file.inputStream().use { input ->
                     tree.openOutput(document).use { output ->
                         copy(input, output, file.name, document.size)
@@ -123,8 +126,13 @@ class SafBackupTransfer(
         val byName = rootChildren.associateBy { it.name }
         val sumsDocument = byName[SUMS_FILE]
             ?: return TransferResult.Failed("$SUMS_FILE is missing in ${tree.displayName()}")
+        val sumsText = try {
+            readText(tree, sumsDocument)
+        } catch (e: InvalidBackupException) {
+            return TransferResult.Failed(e.message ?: "invalid checksums")
+        }
         val sums = try {
-            SafBackupManifest.parseSums(readText(tree, sumsDocument))
+            SafBackupManifest.parseSums(sumsText)
         } catch (e: InvalidBackupException) {
             return TransferResult.Failed(e.message ?: "invalid checksums")
         }
@@ -138,7 +146,7 @@ class SafBackupTransfer(
             return TransferResult.Failed("unsupported backup format: $version")
         }
 
-        val needed = sums.sumOf { byName.getValue(it.name).size ?: 0L }
+        val needed = sums.sumOf { (byName.getValue(it.name).size ?: 0L).coerceAtLeast(0L) }
         val required = needed + needed / 20 + FREE_SPACE_MARGIN
         val available = freeSpace(destinationRoot)
         if (available in 0 until required) {
@@ -172,8 +180,9 @@ class SafBackupTransfer(
                     return abortDirectory(staging, "checksum mismatch: ${document.name}")
                 }
             }
-            // SHA256SUMS itself is part of the directory the CLI verifies later.
-            File(staging, SUMS_FILE).writeText(readText(tree, sumsDocument))
+            // SHA256SUMS itself is part of the directory the CLI verifies later. Write the bytes
+            // that were parsed and verified, not a second read the provider could change.
+            File(staging, SUMS_FILE).writeText(sumsText)
         } catch (e: Exception) {
             return abortDirectory(staging, "import failed: ${e.message}")
         }
@@ -205,7 +214,21 @@ class SafBackupTransfer(
     }
 
     private fun readText(tree: SafDocumentTree, document: SafDocumentTree.Document): String {
-        return tree.openInput(document).use { it.readBytes().toString(Charsets.UTF_8) }
+        return tree.openInput(document).use { input ->
+            val buffer = ByteArray(8 * 1024)
+            val output = java.io.ByteArrayOutputStream()
+            var total = 0
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > MAX_TEXT_BYTES) {
+                    throw InvalidBackupException("${document.name} is too large")
+                }
+                output.write(buffer, 0, read)
+            }
+            output.toString(Charsets.UTF_8.name())
+        }
     }
 
     /**
@@ -258,5 +281,7 @@ class SafBackupTransfer(
         const val TEMP_PREFIX = ".tmp-import-"
         const val BUFFER_SIZE = 8 * 1024
         const val FREE_SPACE_MARGIN = 16L * 1024 * 1024
+        /** Checksum/manifest files are tiny; refuse a provider that streams gigabytes. */
+        const val MAX_TEXT_BYTES = 1 * 1024 * 1024
     }
 }

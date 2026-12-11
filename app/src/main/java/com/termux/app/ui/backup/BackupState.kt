@@ -36,6 +36,12 @@ data class BackupUiState(
     val verified: Map<String, Boolean> = emptyMap(),
     /** State of the SAF export/import, when one has run. */
     val transfer: TransferState? = null,
+    /**
+     * Whether the screen may offer Cancel for the current run. False for a run attached from the
+     * progress file: this process cannot stop it, and deleting its lock would let a second run
+     * start in parallel.
+     */
+    val canCancelRun: Boolean = false,
 )
 
 /** Outcome of one command, as the screen reports it. */

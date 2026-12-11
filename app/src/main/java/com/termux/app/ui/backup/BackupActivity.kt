@@ -47,6 +47,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
     private lateinit var viewModel: BackupViewModel
     private var bound = false
     private var pendingExport: BackupEntry? = null
+    @Volatile
     private var sweptImports = false
 
     private val coordinator: BackupTransferCoordinator by lazy { BackupTransferCoordinator.get(this) }
@@ -57,6 +58,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
             pendingExport = null
             val root = viewModel.state.value.status?.root ?: return@registerForActivityResult
             if (uri == null || entry == null) return@registerForActivityResult
+            persistTreePermission(uri)
             coordinator.startExport(File(root, entry.name), AndroidSafDocumentTree(this, uri))
         }
 
@@ -72,6 +74,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             val root = viewModel.state.value.status?.root ?: return@registerForActivityResult
             if (uri == null) return@registerForActivityResult
+            persistTreePermission(uri)
             coordinator.startImport(AndroidSafDocumentTree(this, uri), File(root))
         }
 
@@ -106,24 +109,42 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
 
         lifecycleScope.launch { runner.state.collect { viewModel.onProgress(it) } }
         lifecycleScope.launch {
-            coordinator.state.collect { transfer ->
-                viewModel.onTransfer(transfer)
-                val root = viewModel.state.value.status?.root
-                if (!sweptImports && root != null) {
-                    sweptImports = true
-                    coordinator.sweepStaleImports(File(root))
-                }
-            }
+            coordinator.state.collect { transfer -> viewModel.onTransfer(transfer) }
+        }
+        // Sweep stale import staging once the root is known, off the main thread and only when no
+        // transfer is running. The coordinator refuses a sweep during a live import.
+        lifecycleScope.launch {
+            viewModel.state.collect { state ->
+                val root = state.status?.root ?: return@collect
+                if (sweptImports || coordinator.state.value.running) return@collect
+                workScope.launch {
+                    if (coordinator.sweepStaleImports(File(root))) sweptImports = true
+                }            }
         }
 
         val intent = Intent(this, TermuxService::class.java)
         startService(intent)
         bound = bindService(intent, this, Context.BIND_AUTO_CREATE)
+        if (!bound) {
+            // Without a binder the hidden session cannot start, but status/list are disk reads;
+            // let the screen leave its spinner and show what it can.
+            viewModel.retry()
+        }
     }
 
     override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
         service = (binder as? TermuxService.LocalBinder)?.service
         viewModel.open()
+    }
+
+    /** Keeps the tree grant alive while the app-scoped transfer coordinator outlives this screen. */
+    private fun persistTreePermission(uri: android.net.Uri) {
+        runCatching {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
     }
 
     /**
@@ -143,13 +164,19 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
 
         workScope.launch {
             try {
-                val target = File(BackupArchive.cacheDir(this@BackupActivity), BackupArchive.archiveName(entry.name))
+                // Unique target: two Share taps must not overwrite the archive the first share
+                // sheet is still reading. The cache sweep removes old files later.
+                val target = File(
+                    BackupArchive.cacheDir(this@BackupActivity),
+                    "${BackupArchive.archiveName(entry.name)}-${System.nanoTime()}",
+                )
                 BackupArchive.write(source, target)
                 launch(Dispatchers.Main) {
                     startActivity(BackupArchive.shareIntent(this@BackupActivity, target))
                 }
             } catch (e: Exception) {
                 launch(Dispatchers.Main) {
+                    if (isDestroyed) return@launch
                     Toast.makeText(
                         this@BackupActivity, R.string.backup_share_failed, Toast.LENGTH_LONG,
                     ).show()
@@ -174,12 +201,14 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
                 latch.countDown()
             }
         }
-        latch.await()
+        latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
         return session
     }
 
     override fun onServiceDisconnected(name: ComponentName?) {
         service = null
+        // The screen may still be open; stop showing a spinner that can no longer resolve.
+        viewModel.retry()
     }
 
     override fun onDestroy() {
@@ -229,6 +258,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
             )
             finish()
         },
+        onRestartHandled = { viewModel.onRestartHandled() },
         onConfirmRestore = { entry, safety, packages -> viewModel.onConfirmRestore(entry, safety, packages) },
         onConfirmDelete = { viewModel.onConfirmDelete(it) },
         onDismissDialog = { viewModel.onDismissDialog() },

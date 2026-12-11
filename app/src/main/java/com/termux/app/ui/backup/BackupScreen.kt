@@ -35,7 +35,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.data.backup.ProvisionResult
 import com.termux.app.ui.theme.LocalChromeTransparency
+import com.termux.app.ui.theme.chromeSurfaceAlpha
 import com.termux.app.domain.backup.BackupCommand
 import com.termux.app.domain.backup.BackupEntry
 import com.termux.app.domain.backup.BackupPhase
@@ -64,6 +66,8 @@ data class BackupActions(
     val onReinstallScript: () -> Unit,
     val onGrantStorage: () -> Unit,
     val onRestart: () -> Unit,
+    /** Dismisses the restart prompt without restarting (it must not stay permanently open). */
+    val onRestartHandled: () -> Unit,
 )
 
 /**
@@ -76,10 +80,13 @@ fun BackupScreen(
     actions: BackupActions,
     modifier: Modifier = Modifier,
 ) {
-    val enabled = !state.busy && !state.loading && state.transfer?.running != true
+    val enabled = !state.busy && !state.loading && state.transfer?.running != true &&
+        state.provision !is ProvisionResult.Failed
+    // Reinstall is the recovery path for a failed install, so it must stay enabled then.
+    val reinstallEnabled = !state.busy && !state.loading && state.transfer?.running != true
     val context = androidx.compose.ui.platform.LocalContext.current
 
-    val surfaceAlpha = 1f - LocalChromeTransparency.current / 100f * 0.3f
+    val surfaceAlpha = chromeSurfaceAlpha(LocalChromeTransparency.current)
     LazyColumn(
         modifier = modifier
             .fillMaxWidth()
@@ -145,7 +152,11 @@ fun BackupScreen(
             if (run is BackupRunState.Running) {
                 item {
                     val strings = remember(context) { AndroidBackupStrings(context.resources) }
-                    RunningCard(state, onCancel = actions.onCancel) { phase -> strings.phase(phase) }
+                    RunningCard(
+                        state,
+                        canCancel = state.canCancelRun,
+                        onCancel = actions.onCancel,
+                    ) { phase -> strings.phase(phase) }
                 }
             }
         }
@@ -223,7 +234,7 @@ fun BackupScreen(
 
         item {
             Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                TextButton(onClick = actions.onReinstallScript) {
+                TextButton(onClick = actions.onReinstallScript, enabled = reinstallEnabled) {
                     Text(stringResource(R.string.backup_reinstall_action))
                 }
             }
@@ -249,7 +260,7 @@ fun BackupScreen(
     if (state.restartRequired) {
         RestartDialog(
             onRestart = actions.onRestart,
-            onDismiss = actions.onDismissDialog,
+            onDismiss = actions.onRestartHandled,
         )
     }
 }

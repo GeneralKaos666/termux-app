@@ -34,6 +34,13 @@ interface BackupSessionRunner {
     /** Stops the running command and releases the lock. */
     fun cancel()
 
+    /**
+     * Whether this runner owns the session of the current run. A false value means the run was
+     * attached from the progress file: cancelling it would delete another process's lock without
+     * stopping that process, so the screen must not offer cancel.
+     */
+    fun ownsRun(): Boolean = true
+
     /** Suspends until the started session ends and returns its transcript, or null. */
     suspend fun awaitResult(timeoutMs: Long = AWAIT_TIMEOUT_MS): String?
 

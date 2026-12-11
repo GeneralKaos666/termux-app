@@ -30,6 +30,7 @@ object BackupArchive {
      * Entries are stored under their path relative to [entryDir]'s parent, so the archive unpacks
      * into the same `<name>/…` layout the backup root uses.
      */
+    @Synchronized
     fun write(entryDir: File, target: File) {
         val root = entryDir.parentFile ?: entryDir
         GZIPOutputStream(FileOutputStream(target).buffered()).use { gzip ->
@@ -55,7 +56,7 @@ object BackupArchive {
         putOctal(header, 100, 8, if (name.endsWith("/")) 493 else 420)
         putOctal(header, 108, 8, 0)
         putOctal(header, 116, 8, 0)
-        putOctal(header, 124, 12, size)
+        putSize(header, 124, size)
         putOctal(header, 136, 12, 0)
         header.fill(' '.code.toByte(), 148, 156)
         header[156] = '0'.code.toByte()
@@ -80,6 +81,24 @@ object BackupArchive {
         header[offset + length - 1] = 0
     }
 
+    /**
+     * Tar stores sizes as 11 octal digits. Larger values use the GNU base-256 form: the top bit
+     * of the first byte marks it, and the remaining bytes hold the big-endian value. Writing
+     * octal for 8 GiB+ would silently overwrite the terminator and corrupt the member size.
+     */
+    private fun putSize(header: ByteArray, offset: Int, value: Long) {
+        val fieldLength = 12
+        val maxOctal = (1L shl 33) - 1 // 11 octal digits
+        if (value in 0..maxOctal) {
+            putOctal(header, offset, fieldLength, value)
+            return
+        }
+        for (index in 0 until fieldLength) {
+            header[offset + index] = ((value ushr (8 * (fieldLength - 1 - index))) and 0xFF).toByte()
+        }
+        header[offset] = (header[offset].toInt() or 0x80).toByte()
+    }
+
     private fun padToBlock(out: java.io.OutputStream, size: Long) {
         val remainder = (size % BLOCK_SIZE).toInt()
         if (remainder != 0) out.write(ByteArray(BLOCK_SIZE - remainder))
@@ -87,7 +106,14 @@ object BackupArchive {
 
     /** The cache directory the shared archives live in; it is the only exported provider path. */
     fun cacheDir(context: Context): File =
-        File(context.cacheDir, "backup-archives").apply { mkdirs() }
+        File(context.cacheDir, "backup-archives").apply {
+            mkdirs()
+            // Archives are transient share artifacts; drop copies old enough that no share sheet
+            // can still be reading them.
+            listFiles()?.forEach { file ->
+                if (System.currentTimeMillis() - file.lastModified() > CACHE_TTL_MS) file.delete()
+            }
+        }
 
     /** A chooser intent that shares [target] and grants the reader access to just that URI. */
     fun shareIntent(context: Context, target: File): Intent {
@@ -103,4 +129,5 @@ object BackupArchive {
     }
 
     private const val BLOCK_SIZE = 512
+    private const val CACHE_TTL_MS = 24L * 60 * 60 * 1000
 }

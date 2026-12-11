@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -51,26 +52,33 @@ class BackupViewModel(
      */
     private val inFlightCommands = AtomicInteger(0)
 
+    /** Synchronous gate: two taps must not dispatch two commands before `busy` is published. */
+    private val commandInFlight = AtomicBoolean(false)
+
     /** Provisions the script, then loads the status and the backup list. */
     fun open() = async {
         mutableState.update { it.copy(loading = true, busy = true, message = null) }
         val provision = provisioner.provision()
         mutableState.update { it.copy(provision = provision, loading = false) }
         if (provision is ProvisionResult.Failed) {
-            mutableState.update { it.copy(busy = true, message = provision.message, messageIsError = true) }
+            // Not busy: the screen must still allow Reinstall to recover from a failed install.
+            mutableState.update { it.copy(busy = false, message = provision.message, messageIsError = true) }
             return@async
         }
         runner.sweepStaleLock()
         val progress = runner.attach()
-        mutableState.update { it.copy(run = progress) }
+        mutableState.update { it.copy(run = progress, canCancelRun = runner.ownsRun()) }
         if (progress.state is BackupRunState.Running) {
-            // The run already in flight owns the lock; status and list would only be refused.
+            // Status and list are disk reads, so they work during a run too; only the controls
+            // stay disabled until the run finishes.
+            loadStatusNow()
+            loadListNow()
             mutableState.update { it.copy(busy = true) }
             return@async
         }
         loadStatusNow()
         loadListNow()
-        mutableState.update { it.copy(busy = false) }
+        mutableState.update { it.copy(busy = false, canCancelRun = false) }
     }
 
     /** Reloads the backup list. */
@@ -130,32 +138,51 @@ class BackupViewModel(
         mutableState.update { it.copy(restartRequired = false) }
     }
 
-    /** Stops the running command. */
+    /** Stops the running command. A run attached from another process cannot be stopped here. */
     fun cancel() {
+        if (!runner.ownsRun()) return
         runner.cancel()
         // The runner published the cancelled outcome; re-reading the progress file would report
         // the abandoned run again.
         mutableState.update {
-            it.copy(run = runner.state.value, result = RunResult.Cancelled, busy = false)
+            it.copy(run = runner.state.value, result = RunResult.Cancelled, busy = false, canCancelRun = false)
         }
     }
 
     /** Rewrites the installed script from the APK assets. */
-    fun reinstallScript() = async {
-        val provision = provisioner.provision(force = true)
-        mutableState.update {
-            it.copy(
-                provision = provision,
-                message = (provision as? ProvisionResult.Failed)?.message,
-                messageIsError = true,
-            )
+    fun reinstallScript() {
+        if (!commandInFlight.compareAndSet(false, true)) return
+        mutableState.update { it.copy(busy = true, message = null, messageIsError = true) }
+        async {
+            try {
+                val provision = provisioner.provision(force = true)
+                mutableState.update {
+                    it.copy(
+                        provision = provision,
+                        message = (provision as? ProvisionResult.Failed)?.message,
+                        messageIsError = true,
+                    )
+                }
+                if (provision !is ProvisionResult.Failed) {
+                    loadStatusNow()
+                    loadListNow()
+                }
+            } finally {
+                mutableState.update { it.copy(busy = false) }
+                commandInFlight.set(false)
+            }
         }
     }
 
     /** Publishes a transfer snapshot and reloads the list when one succeeds. */
     fun onTransfer(transfer: TransferState) {
         mutableState.update { it.copy(transfer = transfer) }
-        if (transfer.result is TransferResult.Success) refreshList()
+        if (transfer.result is TransferResult.Success) {
+            async {
+                loadStatusNow()
+                loadListNow()
+            }
+        }
     }
 
     /** Publishes a progress snapshot, called from the activity's collector. */
@@ -167,29 +194,62 @@ class BackupViewModel(
         // A terminal snapshot arrives while the run's own reloads still hold the session, so the
         // controls must stay disabled until `runCommand` returns.
         val idle = inFlightCommands.get() == 0
-        mutableState.update { it.copy(run = progress, busy = if (terminal && idle) false else it.busy) }
-    }
-
-    private fun runCommand(command: BackupCommand) = async {
-        inFlightCommands.incrementAndGet()
-        try {
-            mutableState.update { it.copy(busy = true, message = null, result = null) }
-            val outcome = execute(command)
-            if (outcome.exitCode != null) {
-                finish(command, outcome)
-                // A fresh backup is verified before the user is told it succeeded: a corrupt archive
-                // is only useful to discover at creation, not when a restore is already running.
-                if (command is BackupCommand.Backup && outcome.exitCode == 0) {
-                    createdName(outcome.transcript)?.let { name ->
-                        execute(BackupCommand.Verify(name))?.let { verify -> recordVerdict(name, verify) }
-                    }
-                }
+        mutableState.update {
+            it.copy(
+                run = progress,
+                busy = if (terminal && idle) false else it.busy,
+                canCancelRun = if (terminal) false else runner.ownsRun(),
+            )
+        }
+        // A run attached from another activity has no command coroutine to reload the screen, so
+        // publish its final disk state here. Skipped while our own command is still unwinding.
+        if (terminal && idle && state.value.result == null) {
+            async {
                 loadStatusNow()
                 loadListNow()
             }
-            mutableState.update { it.copy(busy = false) }
-        } finally {
-            inFlightCommands.decrementAndGet()
+        }
+    }
+
+    private fun runCommand(command: BackupCommand) {
+        // Two quick taps would otherwise both pass the `busy` check, which is only published from
+        // inside the async block, and both reach the runner before its lock is written.
+        if (!commandInFlight.compareAndSet(false, true)) return
+        mutableState.update {
+            it.copy(busy = true, message = null, result = null, undoSafety = null, partialSuccess = false)
+        }
+        async {
+            inFlightCommands.incrementAndGet()
+            try {
+                val outcome = try {
+                    execute(command)
+                } catch (e: Exception) {
+                    mutableState.update {
+                        it.copy(message = e.message ?: strings.commandFailed(), messageIsError = true)
+                    }
+                    Outcome(null, null)
+                }
+                if (outcome.exitCode != null) {
+                    finish(command, outcome)
+                    // A fresh backup is verified before the user is told it succeeded: a corrupt archive
+                    // is only useful to discover at creation, not when a restore is already running.
+                    if (command is BackupCommand.Backup && outcome.exitCode == 0) {
+                        createdName(outcome.transcript)?.let { name ->
+                            execute(BackupCommand.Verify(name))?.let { verify -> recordVerdict(name, verify) }
+                        }
+                    }
+                } else if (state.value.result !is RunResult.Cancelled && state.value.message == null) {
+                    // Killed session, lost run_end or an await timeout: do not leave the screen
+                    // without a result.
+                    mutableState.update { it.copy(message = strings.commandFailed(), messageIsError = true) }
+                }
+                loadStatusNow()
+                loadListNow()
+            } finally {
+                inFlightCommands.decrementAndGet()
+                mutableState.update { it.copy(busy = false) }
+                commandInFlight.set(false)
+            }
         }
     }
 
@@ -232,7 +292,9 @@ class BackupViewModel(
         mutableState.update {
             it.copy(
                 result = result,
-                undoSafety = safety ?: it.undoSafety,
+                // Only the restore that just ran may offer an undo: a non-restore success must not
+                // resurrect an older safety archive.
+                undoSafety = if (command is BackupCommand.Restore) safety else null,
                 partialSuccess = result is RunResult.Partial,
                 restartRequired = command is BackupCommand.Restore && exitCode in setOf(0, 3),
                 verified = verified,
@@ -324,9 +386,23 @@ class BackupViewModel(
         mutableState.update { it.copy(entries = entries) }
     }
 
-    /** Re-reads the status and the list after a failed read. */
+    /** Re-reads the status and the list after a failed read, repairing a failed install first. */
     fun retry() = async {
         mutableState.update { it.copy(busy = true, loading = true, message = null) }
+        if (state.value.provision is ProvisionResult.Failed) {
+            val provision = provisioner.provision(force = true)
+            mutableState.update {
+                it.copy(
+                    provision = provision,
+                    message = (provision as? ProvisionResult.Failed)?.message,
+                    messageIsError = true,
+                )
+            }
+            if (provision is ProvisionResult.Failed) {
+                mutableState.update { it.copy(busy = false, loading = false) }
+                return@async
+            }
+        }
         loadStatusNow()
         loadListNow()
         mutableState.update { it.copy(busy = false, loading = false) }

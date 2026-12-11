@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.data.backup.TransferResult
@@ -204,6 +205,7 @@ internal fun StatusCard(status: BackupStatus?, onGrantStorage: () -> Unit, onRet
 @Composable
 internal fun RunningCard(
     state: BackupUiState,
+    canCancel: Boolean,
     onCancel: () -> Unit,
     phaseLabel: (BackupPhase) -> String,
 ) {
@@ -217,9 +219,11 @@ internal fun RunningCard(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onCancel) {
-                    Text(stringResource(R.string.backup_cancel_action))
+            if (canCancel) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onCancel) {
+                        Text(stringResource(R.string.backup_cancel_action))
+                    }
                 }
             }
         }
@@ -233,8 +237,15 @@ internal fun LabeledValue(labelRes: Int, value: String) {
             text = stringResource(labelRes),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
         )
-        Text(text = value, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp),
+        )
     }
 }
 

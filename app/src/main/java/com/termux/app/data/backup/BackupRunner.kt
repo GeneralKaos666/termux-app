@@ -76,6 +76,8 @@ class BackupRunner(
     /** Clears a lock whose pid is dead or whose contents cannot be parsed. */
     override fun sweepStaleLock() {
         val lock = readLock() ?: run {
+            // Writes are atomic (temp + rename), so an unparsable file is a stale/corrupt lock,
+            // never a write in progress.
             if (lockFile.exists()) lockFile.delete()
             return
         }
@@ -126,6 +128,7 @@ class BackupRunner(
      *   count it took when creating it
      * @param startSession creates the hidden session; returns the terminal session or null on failure
      */
+    @Synchronized
     override fun start(
         command: BackupCommand,
         releaseSession: (TerminalSession) -> Unit,
@@ -151,24 +154,31 @@ class BackupRunner(
             false,
         ).apply { shellName = SUBCOMMAND_SHELL_NAME }
 
+        // Clear the previous snapshot and take the lock before the shell starts: the CLI rewrites
+        // the progress file as soon as it runs, and a second start must see the lock during the
+        // pid wait. The provisional pid (0) makes the lock live for a short grace period until the
+        // real pid is written.
+        progressFile.delete()
+        writeLock(RunLock(command.subcommand, 0, java.time.Instant.now().toString(), null))
+
         val newClient = BackupSessionClient()
         val newSession = startSession(executionCommand, newClient)
-            ?: return StartResult.Failed("Could not start the backup session")
+            ?: run {
+                lockFile.delete()
+                return StartResult.Failed("Could not start the backup session")
+            }
         if (!awaitShellPid(newClient)) {
             // The pty never started, so finishIfRunning() is a no-op and this session will never
             // report its finish: hand it back so its owner does not stay pinned to it.
             newSession.finishIfRunning()
             releaseSession(newSession)
+            lockFile.delete()
             return StartResult.Failed("The backup session did not start")
         }
 
         session = newSession
         client = newClient
         val pid = newClient.shellPid
-        // The previous command's snapshot is still in the file. Clear it before the first poll:
-        // the CLI rewrites it on start anyway, and a stale `run_end` would otherwise end the loop
-        // (and release the lock) before the new run has reported anything.
-        progressFile.delete()
         writeLock(RunLock(command.subcommand, pid, java.time.Instant.now().toString(), pidStart(pid)))
         startPolling()
         return StartResult.Started
@@ -176,9 +186,12 @@ class BackupRunner(
 
     /** Stops the running command and releases the lock. */
     override fun cancel() {
+        // Without an owned session there is nothing this process can stop. Deleting the lock and
+        // progress files would only unguard the CLI that is still running elsewhere.
+        if (session == null) return
         pollJob?.cancel()
         pollJob = null
-        lockFile.delete()
+        // Keep the lock until the killed process is gone; start() removes it once the pid is dead.
         // A cancelled run never writes `run_end`, so drop the snapshot instead of leaving a
         // `Running` state that nothing will ever resolve.
         progressFile.delete()
@@ -187,6 +200,8 @@ class BackupRunner(
         session = null
         client = null
     }
+
+    override fun ownsRun(): Boolean = session != null
 
     /**
      * Suspends until the started session ends and returns its transcript, or null on timeout or
@@ -233,6 +248,12 @@ class BackupRunner(
 
     /** True when the lock's pid is alive and, when recorded, is still the same process. */
     private fun isLockLive(lock: RunLock): Boolean {
+        if (lock.pid <= 0) {
+            // Provisional lock written while the session starts; live for a short grace period.
+            val started = runCatching { java.time.Instant.parse(lock.startedAt).toEpochMilli() }.getOrNull()
+                ?: return false
+            return System.currentTimeMillis() - started < PROVISIONAL_LOCK_TTL_MS
+        }
         if (!pidAlive(lock.pid)) return false
         val recorded = lock.startTime ?: return true
         return pidStart(lock.pid) == recorded
@@ -263,14 +284,19 @@ class BackupRunner(
     private fun writeLock(lock: RunLock) {
         runCatching {
             lockFile.parentFile?.mkdirs()
-            lockFile.writeText(
-                JSONObject().apply {
-                    put("command", lock.command)
-                    put("pid", lock.pid)
-                    put("started_at", lock.startedAt)
-                    lock.startTime?.let { put("start_time", it) }
-                }.toString(),
-            )
+            val text = JSONObject().apply {
+                put("command", lock.command)
+                put("pid", lock.pid)
+                put("started_at", lock.startedAt)
+                lock.startTime?.let { put("start_time", it) }
+            }.toString()
+            // Atomic replace: a reader must never see a half-written lock and treat it as stale.
+            val temporary = File(lockFile.parentFile, "${lockFile.name}.tmp")
+            temporary.writeText(text)
+            if (!temporary.renameTo(lockFile)) {
+                temporary.delete()
+                throw java.io.IOException("cannot replace ${lockFile.path}")
+            }
         }
     }
 
@@ -278,6 +304,8 @@ class BackupRunner(
         private const val SUBCOMMAND_SHELL_NAME = "backup"
         private const val SHELL_PID_TIMEOUT_MS = 2_000L
         private const val SHELL_PID_POLL_MS = 20L
+        /** How long a pid-less provisional lock blocks a second start. */
+        private const val PROVISIONAL_LOCK_TTL_MS = 60_000L
 
         /**
          * Whether the poll loop should run another iteration.
@@ -302,6 +330,28 @@ class BackupRunner(
                 // Fields after the parenthesised command name start at field 3; starttime is field 22.
                 stat.substringAfterLast(')').trim().split(' ')[19]
             }.getOrNull()
+        }
+
+        /** True when [lockFile] names a live run; a stale lock must not block transfers forever. */
+        fun hasLiveLock(lockFile: File): Boolean {
+            val lock = runCatching {
+                val json = JSONObject(lockFile.readText())
+                RunLock(
+                    json.optString("command"),
+                    json.optInt("pid"),
+                    json.optString("started_at"),
+                    json.optString("start_time").takeIf { it.isNotEmpty() },
+                )
+            }.getOrNull() ?: return false
+            if (lock.pid <= 0) {
+                // Provisional lock written while the session starts.
+                val started = runCatching { java.time.Instant.parse(lock.startedAt).toEpochMilli() }.getOrNull()
+                    ?: return false
+                return System.currentTimeMillis() - started < PROVISIONAL_LOCK_TTL_MS
+            }
+            if (!defaultPidAlive(lock.pid)) return false
+            val recorded = lock.startTime ?: return true
+            return defaultPidStart(lock.pid) == recorded
         }
 
         /** Default probe: true when [pid] names a live process. */
