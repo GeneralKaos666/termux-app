@@ -13,7 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -25,7 +24,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.customization.bubbleDiameterDp
-import com.termux.app.ui.materialIcon
+import com.termux.app.ui.ShellIcons
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.app.ui.theme.floatEnterScaleAndAlpha
@@ -78,21 +77,13 @@ fun FloatingBubble(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = BubbleIcons.Terminal,
+                imageVector = ShellIcons.TerminalWindow,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(24.dp),
             )
         }
     }
-}
-
-/** Vector icons for the bubble, drawn from 24x24 Material icon path data (Apache 2.0). */
-private object BubbleIcons {
-    val Terminal: ImageVector = materialIcon(
-        "Terminal",
-        "M20 4H4c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.89-2-2-2zm0 14H4V8h16v10zm-2-1h-6v-2h6v2zM7.5 17l-1.41-1.41L8.67 13l-2.59-2.59L7.5 9l4 4-4 4z",
-    )
 }
 
 private val BubbleDiameter = 56.dp

@@ -27,11 +27,8 @@ object SessionIcons {
         "M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z",
     )
 
-    /** The Material "picture_in_picture" glyph used by the floating-session action. */
-    val Float: ImageVector = materialIcon(
-        "Float",
-        "M19 11h-8v6h8v-6zm4 8V5c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 0H3V5h18v14z",
-    )
+    /** The terminal-window glyph used by the floating-session action. */
+    val Float: ImageVector = com.termux.app.ui.ShellIcons.TerminalWindow
 
     /** A shell prompt: chevron and cursor, matching the terminal's `>_` mark. */
     val Palette: ImageVector = materialIcon(
