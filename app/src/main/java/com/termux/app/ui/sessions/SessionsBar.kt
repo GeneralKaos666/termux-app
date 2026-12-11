@@ -419,13 +419,15 @@ fun SessionsBar(
                             onNewSession()
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text(newFloatSessionLabel) },
-                        onClick = {
-                            newSessionMenuExpanded = false
-                            onNewFloatSession()
-                        },
-                    )
+                    if (SessionAction.FLOAT in visibleActions) {
+                        DropdownMenuItem(
+                            text = { Text(newFloatSessionLabel) },
+                            onClick = {
+                                newSessionMenuExpanded = false
+                                onNewFloatSession()
+                            },
+                        )
+                    }
                 }
             }
 

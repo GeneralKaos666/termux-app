@@ -465,6 +465,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
     private var mTerminalToolbarDefaultHeight = 0f
 
+    /** Last layout values pushed into the extra-keys views, so onResume does not reload every time. */
+    private var mAppliedLayoutSettings: LayoutSettings? = null
+
     /**
      * The Compose-observable state of the bottom extra-keys bar.
      */
@@ -595,6 +598,10 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
         // Pick up snippets saved in the snippet editor.
         refreshSnippetChips()
+
+        // Pick up layout edits made in the Appearance screen while this activity was stopped.
+        setMargins()
+        applyCustomLayoutIfChanged()
 
         // Apply an extra-keys preset change made in Settings, for either key grid. A custom
         // extra-keys / extra-keys-page2 property in the properties file keeps winning over presets
@@ -1507,11 +1514,24 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     /** Reloads every live key grid with the layout of its own page. */
     private fun reloadExtraKeysViews() {
         val extraKeys = mTermuxTerminalExtraKeys
+        val scale = customizationLayout()?.extraKeysScalePercent ?: 100
         mShellChromeController?.reload(
             extraKeys?.getExtraKeysInfo(),
             extraKeys?.getExtraKeysInfoPage2(),
-            mTerminalToolbarDefaultHeight,
+            scaledExtraKeysHeight(mTerminalToolbarDefaultHeight.toInt(), scale).toFloat(),
         )
+    }
+
+    /** Applies layout values that need native view updates (extra-key height and keycap style). */
+    private fun applyCustomLayoutIfChanged() {
+        val layout = customizationLayout() ?: return
+        if (layout == mAppliedLayoutSettings) return
+        mAppliedLayoutSettings = layout
+        updateExtraKeysBar()
+        reloadExtraKeysViews()
+        mShellChromeController?.views()?.forEach {
+            it.setKeycapVisuals(keycapVisualsEnabled(layout.keycapStyle))
+        }
     }
 
     fun getTerminalToolbarDefaultHeight(): Float {
