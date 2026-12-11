@@ -75,9 +75,6 @@ class TermuxApplication : Application() {
         // Init app wide shell manager
         TermuxShellManager.init(context)
 
-        // Set NightMode.APP_NIGHT_MODE
-        TermuxThemeUtils.setAppNightMode(properties.getNightMode())
-
         // Check and create termux files directory. If failed to access it like in case of secondary
         // user or external sd card installation, then don't run files directory related code
         var error: Error? = TermuxFileUtils.isTermuxFilesDirectoryAccessible(this, true, true)
