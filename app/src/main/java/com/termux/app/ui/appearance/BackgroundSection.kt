@@ -1,6 +1,7 @@
 package com.termux.app.ui.appearance
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -38,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import com.termux.R
+import com.termux.app.domain.appearance.WallpaperFit
 
 @Composable
 internal fun BackgroundModeRow(mode: String, onSelect: (String) -> Unit) {
@@ -86,7 +89,13 @@ internal fun BackgroundModeChip(
 }
 
 @Composable
-internal fun BackgroundImagePreview(path: String, decoder: BackgroundPreviewDecoder) {
+internal fun BackgroundImagePreview(
+    path: String,
+    decoder: BackgroundPreviewDecoder,
+    fit: WallpaperFit = WallpaperFit.CROP,
+    tintColor: Int = 0xFF000000.toInt(),
+    tintAlpha: Int = 0,
+) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -105,9 +114,20 @@ internal fun BackgroundImagePreview(path: String, decoder: BackgroundPreviewDeco
             Image(
                 bitmap = loaded,
                 contentDescription = stringResource(R.string.termux_terminal_view_terminal_background_choose_image_title),
-                contentScale = ContentScale.Crop,
+                contentScale = when (fit) {
+                    WallpaperFit.CROP -> ContentScale.Crop
+                    WallpaperFit.FIT -> ContentScale.Fit
+                    WallpaperFit.FILL -> ContentScale.FillBounds
+                },
                 modifier = Modifier.fillMaxSize(),
             )
+            if (tintAlpha > 0) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(tintColor).copy(alpha = tintAlpha / 100f)),
+                )
+            }
         }
     }
 }

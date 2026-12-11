@@ -464,7 +464,13 @@ private fun TerminalTab(
                 }
             }
             if (backgroundMode == BACKGROUND_MODE_IMAGE) {
-                if (display.imagePath != null) BackgroundImagePreview(display.imagePath, backgroundPreviewDecoder)
+                if (display.imagePath != null) BackgroundImagePreview(
+                    display.imagePath,
+                    backgroundPreviewDecoder,
+                    display.fit,
+                    display.tintColor,
+                    display.tintAlpha,
+                )
                 BackgroundImageRow(
                     imagePresent = display.imagePresent,
                     onPick = onPickBackgroundImage,
