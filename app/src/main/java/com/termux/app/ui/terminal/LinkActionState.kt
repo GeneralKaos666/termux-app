@@ -27,6 +27,7 @@ class LinkActionState {
     /** Shows the sheet for [url]; a URL with no actions leaves it closed. */
     fun show(url: String) {
         val available = availableLinkActions(url)
+        // No actions means no openable handler and nothing useful to show.
         if (available.isEmpty()) return
         this.url = url
         actions = available

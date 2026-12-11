@@ -33,11 +33,12 @@ class SessionTabTest {
     private fun setContent(vararg items: SessionItem) {
         compose.setContent {
             Row {
-                items.forEach { item ->
+                items.forEachIndexed { index, item ->
                     SessionTab(
                         item = item,
                         unseen = false,
-                        allSessions = items.toList(),
+                        fromIndex = index,
+                        sessionCount = items.size,
                         onSelect = {},
                         onRename = {},
                         onClose = {},

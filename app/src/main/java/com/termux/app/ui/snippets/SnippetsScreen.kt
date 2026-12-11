@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.ui.theme.LocalChromeTransparency
+import com.termux.app.ui.theme.chromeSurfaceAlpha
 import com.termux.app.domain.snippets.MAX_SNIPPETS
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.materialIcon
@@ -54,7 +55,7 @@ fun SnippetsScreen(
     // Back must not silently throw edits away; Apply is the only save.
     BackHandler(enabled = state.dirty) { confirmDiscard = true }
 
-    val surfaceAlpha = 1f - LocalChromeTransparency.current / 100f * 0.3f
+    val surfaceAlpha = chromeSurfaceAlpha(LocalChromeTransparency.current)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -88,8 +89,8 @@ fun SnippetsScreen(
                 items(state.items, key = { it.id }) { snippet ->
                     SnippetRow(
                         snippet = snippet,
-                        onLabelChange = { state.update(snippet.id, it, snippet.command) },
-                        onCommandChange = { state.update(snippet.id, snippet.label, it) },
+                        onLabelChange = { state.updateLabel(snippet.id, it) },
+                        onCommandChange = { state.updateCommand(snippet.id, it) },
                         onDelete = { state.remove(snippet.id) },
                     )
                 }

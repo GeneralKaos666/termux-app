@@ -28,10 +28,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.termux.R
 import com.termux.app.ui.splash.TypewriterText
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.TermuxShellTheme
-import com.termux.app.ui.theme.shellAnimationsEnabled
 
 /**
  * The first-run onboarding overlay: a terminal-styled boot panel with the typed welcome, the
@@ -54,15 +56,21 @@ fun FirstRunOverlay(
     onInstall: () -> Unit,
     onSkip: () -> Unit,
 ) {
-    val animationsEnabled = shellAnimationsEnabled()
+    val animationsEnabled = LocalShellAnimationsEnabled.current
     val promptColor = MaterialTheme.colorScheme.primary
     val logStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
 
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
-    ) {
-        Column(
+    ) {        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
@@ -149,6 +157,7 @@ fun FirstRunOverlay(
                 }
             }
         }
+    }
     }
 }
 

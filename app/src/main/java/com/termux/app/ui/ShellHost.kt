@@ -2,19 +2,11 @@ package com.termux.app.ui
 
 import android.view.View
 import android.view.ViewGroup
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
@@ -26,51 +18,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.termux.R
-import com.termux.app.domain.background.BackgroundFx
-import com.termux.app.domain.palette.PaletteEntry
 import com.termux.app.domain.palette.PaletteLabels
 import com.termux.app.domain.palette.paletteEntries
-import com.termux.app.ui.background.BlurLayer
 import com.termux.app.ui.background.TerminalBackgroundState
-import com.termux.app.ui.firstrun.FirstRunOverlay
 import com.termux.app.ui.firstrun.FirstRunState
-import com.termux.app.ui.keys.ExtraKeysBar
-import com.termux.app.ui.keys.ExtraKeysHandle
 import com.termux.app.ui.keys.ExtraKeysState
-import com.termux.app.ui.palette.CommandPalette
 import com.termux.app.ui.snippets.SnippetChipsState
-import com.termux.app.ui.snippets.SnippetChipsRow
-import com.termux.app.ui.splash.IntroSplash
-import com.termux.app.ui.terminal.LinkActionSheet
 import com.termux.app.ui.terminal.LinkActionState
 import com.termux.app.ui.palette.PaletteState
-import com.termux.app.ui.search.SearchBar
 import com.termux.app.ui.search.SearchSession
-import com.termux.app.ui.sessions.SessionsBar
-import com.termux.app.ui.sessions.SessionsRestoreHandle
 import com.termux.app.ui.sessions.sessionsBarAboveTerminal
 import com.termux.app.ui.sessions.SessionsState
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.TermuxShellTheme
-import com.termux.app.ui.theme.shellAnimationsEnabled
 import com.termux.shared.termux.extrakeys.ExtraKeysView
 
 /**
@@ -210,7 +178,7 @@ private fun TerminalShellHost(
 ) {
     val hostView = LocalView.current
     val snackbarHostState = remember { SnackbarHostState() }
-    val animationsEnabled = shellAnimationsEnabled()
+    val animationsEnabled = LocalShellAnimationsEnabled.current
 
     // While the first-run overlay is up there are no sessions yet; it is the only content, so the
     // empty-state "start a session" button in the bar is not composed underneath it (it would be
@@ -303,6 +271,7 @@ private fun TerminalShellHost(
                 firstRunOverlayVisible = firstRunOverlayVisible,
                 sessionsBarExpanded = sessionsBarExpanded,
                 animationsEnabled = animationsEnabled,
+                atTop = sessionsBarAboveTerminal(LocalAppCustomization.current.layout.sessionBarPlacement),
                 onExpand = { sessionsBarExpanded = true },
                 chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
                 bellFlash = shellChromeState.bellFlash,

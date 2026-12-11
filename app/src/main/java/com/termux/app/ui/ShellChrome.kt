@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -54,13 +55,13 @@ internal fun ShellSessionsBar(
             onStarterCommand = callbacks::onStarterCommand,
             onOpenPalette = callbacks::onOpenPalette,
             backgroundAlpha = chromeAlpha,
-            unseen = sessionsState.sessions.filter { it.unseenOutput }.map { it.id }.toSet(),
             starterCommands = sessionsState.starterCommands,
             bellFlash = bellFlash,
             density = layout.sessionBarDensity,
-            visibleActions = layout.visibleSessionActions.filter {
-                it != com.termux.app.domain.customization.SessionAction.PALETTE ||
-                    paletteBarEnabled(layout.paletteTrigger)
+            visibleActions = remember(layout.visibleSessionActions, layout.paletteTrigger) {                layout.visibleSessionActions.filter {
+                    it != com.termux.app.domain.customization.SessionAction.PALETTE ||
+                        paletteBarEnabled(layout.paletteTrigger)
+                }
             },
         )
     }
@@ -85,7 +86,7 @@ internal fun ShellExtraKeys(
     ) {
         ExtraKeysBar(
             snippets = snippetChipsState.items,
-            snippetsRowVisible = snippetChipsState.rowVisible,
+            snippetsRowVisible = true,
             onInsertSnippet = callbacks::onInsertText,
             state = extraKeysState,
             keysVisible = extraKeysExpanded,
@@ -112,6 +113,7 @@ internal fun BoxScope.ShellRestoreHandle(
     firstRunOverlayVisible: Boolean,
     sessionsBarExpanded: Boolean,
     animationsEnabled: Boolean,
+    atTop: Boolean,
     onExpand: () -> Unit,
     chromeAlpha: Float,
     bellFlash: Boolean,
@@ -124,7 +126,7 @@ internal fun BoxScope.ShellRestoreHandle(
             EnterTransition.None
         },
         exit = if (animationsEnabled) fadeOut(tween(80, easing = ShellEaseOut)) else ExitTransition.None,
-        modifier = Modifier.align(Alignment.TopEnd),
+        modifier = Modifier.align(if (atTop) Alignment.TopEnd else Alignment.BottomEnd),
     ) {
         SessionsRestoreHandle(
             // Ignore a click during the 80 ms exit: expanding then would put the bar behind the

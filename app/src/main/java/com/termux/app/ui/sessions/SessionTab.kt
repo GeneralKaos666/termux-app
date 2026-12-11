@@ -59,11 +59,14 @@ import com.termux.app.ui.theme.shellSettleSpec
 import com.termux.app.ui.theme.shellSpringSpec
 import kotlin.math.roundToInt
 
+private val SessionTabShape = RoundedCornerShape(16.dp)
+
 @Composable
 internal fun SessionTab(
     item: SessionItem,
     unseen: Boolean,
-    allSessions: List<SessionItem>,
+    fromIndex: Int,
+    sessionCount: Int,
     onSelect: (Int) -> Unit,
     onRename: (Int) -> Unit,
     onClose: (Int) -> Unit,
@@ -108,10 +111,6 @@ internal fun SessionTab(
     val menuLabel = stringResource(R.string.action_session_menu)
     val unseenLabel = stringResource(R.string.session_unseen_output)
     val spokenState = if (unseen) "$stateLabel, $unseenLabel" else stateLabel
-
-    val fromIndex = remember(allSessions, item.id) {
-        allSessions.indexOfFirst { it.id == item.id }
-    }
 
     // The gesture handler is created once per session and outlives a composition, so read the
     // values it needs through rememberUpdatedState rather than capturing a stale snapshot of them.
@@ -158,7 +157,7 @@ internal fun SessionTab(
                 scaleX = lift
                 scaleY = lift
                 shadowElevation = if (isDragging) liftShadowPx else 0f
-                shape = RoundedCornerShape(16.dp)
+                shape = SessionTabShape
                 clip = false
             }
             .clickable { onSelect(item.id) }
@@ -170,7 +169,7 @@ internal fun SessionTab(
     ) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
+                .clip(SessionTabShape)
                 .background(containerColor)
                 // The tab is one 48dp touch target with a fixed width. A live terminal title, a
                 // subtitle appearing and the unseen-output halo must never resize the capsule:
@@ -279,7 +278,7 @@ internal fun SessionTab(
             onDismiss = { menuExpanded = false },
             sessionId = item.id,
             fromIndex = fromIndex,
-            sessionCount = allSessions.size,
+            sessionCount = sessionCount,
             onRename = onRename,
             onClose = onClose,
             onMove = onMove,

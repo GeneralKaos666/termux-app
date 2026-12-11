@@ -50,7 +50,7 @@ val ShellEaseOut: Easing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
  */
 @Composable
 fun floatEnterProgress(): Float {
-    val animationsEnabled = shellAnimationsEnabled()
+    val animationsEnabled = LocalShellAnimationsEnabled.current
     val progress = remember { Animatable(if (animationsEnabled) 0f else 1f) }
     LaunchedEffect(animationsEnabled) {
         if (animationsEnabled) progress.animateTo(1f, shellSpringSpec()) else progress.snapTo(1f)

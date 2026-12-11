@@ -10,14 +10,13 @@ import com.termux.terminal.TerminalSession
  * so this class holds the callback logic without exposing the activity's private state.
  */
 class ShellHostActions(private val host: Host) : ShellHostCallbacks {
-
     interface Host {
         fun closeSearchIfOpen()
         fun selectSession(id: Int)
         fun renameSession(id: Int)
         fun closeSession(id: Int)
         fun moveSession(id: Int, toIndex: Int)
-        fun addNewSession()
+        fun addNewSession(): TerminalSession?
         fun showNewFloatSession()
         fun currentSession(): TerminalSession?
         fun postDelayed(delayMs: Long, action: Runnable)
@@ -50,20 +49,28 @@ class ShellHostActions(private val host: Host) : ShellHostCallbacks {
 
     override fun onSessionMoved(id: Int, toIndex: Int) = host.moveSession(id, toIndex)
 
-    override fun onNewSession() = host.addNewSession()
+    override fun onNewSession() {
+        host.addNewSession()
+    }
 
     override fun onNewFloatSession() = host.showNewFloatSession()
 
     override fun onStarterCommand(command: String) {
-        host.addNewSession()
-        val session = host.currentSession() ?: return
-        // The shell process is created asynchronously; write once it is running, and only if the
-        // user has not switched away in the meantime.
-        host.postDelayed(300) {
-            if (host.currentSession() === session && session.isRunning()) {
-                host.writeToSession(session, command + "\r")
+        val session = host.addNewSession() ?: return
+        // The shell process starts asynchronously. Retry briefly instead of dropping the command
+        // when the first check lands before `isRunning()` flips.
+        var attempts = 0
+        val write = object : Runnable {
+            override fun run() {
+                if (host.currentSession() !== session) return
+                if (session.isRunning()) {
+                    host.writeToSession(session, command + "\r")
+                } else if (++attempts <= STARTER_COMMAND_ATTEMPTS) {
+                    host.postDelayed(STARTER_COMMAND_RETRY_MS, this)
+                }
             }
         }
+        host.postDelayed(STARTER_COMMAND_RETRY_MS, write)
     }
 
     override fun onInsertText(text: String) {
@@ -112,4 +119,10 @@ class ShellHostActions(private val host: Host) : ShellHostCallbacks {
     override fun onFirstRunInstall() = host.startFirstRunInstall()
 
     override fun onFirstRunSkip() = host.skipFirstRun()
+
+    private companion object {
+        /** 20 × 100 ms gives a cold shell two seconds to report that it is running. */
+        const val STARTER_COMMAND_ATTEMPTS = 20
+        const val STARTER_COMMAND_RETRY_MS = 100L
+    }
 }

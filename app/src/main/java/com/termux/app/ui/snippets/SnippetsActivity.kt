@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.termux.app.data.snippets.SnippetStore
 import com.termux.app.data.ui.AndroidUiPreferences
+import com.termux.app.domain.snippets.parseSnippets
+import com.termux.app.domain.snippets.serializeSnippets
 import com.termux.app.ui.theme.TermuxShellTheme
 
 /**
@@ -13,10 +15,15 @@ import com.termux.app.ui.theme.TermuxShellTheme
  */
 class SnippetsActivity : ComponentActivity() {
 
+    private lateinit var state: SnippetsState
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val state = SnippetsState(SnippetStore(AndroidUiPreferences(this)))
+        state = SnippetsState(SnippetStore(AndroidUiPreferences(this)))
+        // Edits live in memory until Apply; keep them across process death and font/ui mode
+        // recreation instead of silently dropping the draft.
+        savedInstanceState?.getString(STATE_DRAFT)?.let { state.restore(parseSnippets(it)) }
 
         setContent {
             TermuxShellTheme {
@@ -30,5 +37,14 @@ class SnippetsActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_DRAFT, serializeSnippets(state.items))
+    }
+
+    private companion object {
+        const val STATE_DRAFT = "snippets_draft"
     }
 }

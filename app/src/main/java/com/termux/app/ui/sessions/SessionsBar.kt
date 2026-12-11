@@ -31,7 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,8 +65,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.ShellEaseOut
-import com.termux.app.ui.theme.shellAnimationsEnabled
 import com.termux.app.ui.theme.shellSettleSpec
 import com.termux.app.ui.theme.shellSpringSpec
 import kotlin.math.roundToInt
@@ -102,7 +102,6 @@ fun SessionsBar(
     onStarterCommand: (String) -> Unit = {},
     onOpenPalette: () -> Unit = {},
     backgroundAlpha: Float = 1f,
-    unseen: Set<Int> = emptySet(),
     starterCommands: List<StarterCommand> = emptyList(),
     bellFlash: Boolean = false,
     density: SessionBarDensity = SessionBarDensity.REGULAR,
@@ -115,7 +114,6 @@ fun SessionsBar(
     val startSessionLabel = stringResource(R.string.action_start_session)
     val newSessionLabel = stringResource(R.string.action_new_session)
     val newTabSessionLabel = stringResource(R.string.action_new_tab_session)
-    val newFloatSessionLabel = stringResource(R.string.action_new_float_session)
     val collapseLabel = stringResource(R.string.action_hide_sessions_bar)
     var newSessionMenuExpanded by remember { mutableStateOf(false) }
 
@@ -167,7 +165,7 @@ fun SessionsBar(
         }
     }
 
-    val animationsEnabled = shellAnimationsEnabled()
+    val animationsEnabled = LocalShellAnimationsEnabled.current
 
     // Which tab is being dragged, so its own graphicsLayer translation is the only thing that moves
     // it: an item placement animation on top of the drag would fight it.
@@ -259,7 +257,16 @@ fun SessionsBar(
                             val atStart = listState.firstVisibleItemIndex == 0 &&
                                 listState.firstVisibleItemScrollOffset == 0
                             val atEnd = !listState.canScrollForward
-                            val scrollFraction = if (atStart) 0f else 1f
+                            val firstInfo = listState.layoutInfo.visibleItemsInfo
+                                .firstOrNull { it.index == listState.firstVisibleItemIndex }
+                            val scrollFraction = if (atStart) {
+                                0f
+                            } else if (firstInfo != null && firstInfo.size > 0) {
+                                (listState.firstVisibleItemScrollOffset.toFloat() / firstInfo.size)
+                                    .coerceIn(0f, 1f)
+                            } else {
+                                1f
+                            }
                             val edge = fadeWidth.toPx()
                             val leadingAlpha = edgeFadeAlpha(scrollFraction, atStart, atEnd, true)
                             val trailingAlpha = edgeFadeAlpha(scrollFraction, atStart, atEnd, false)
@@ -289,11 +296,12 @@ fun SessionsBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(sessions, key = { it.id }) { item ->
+                    itemsIndexed(sessions, key = { _, item -> item.id }) { index, item ->
                         SessionTab(
                             item = item,
-                            unseen = item.id in unseen,
-                            allSessions = sessions,
+                            unseen = item.unseenOutput,
+                            fromIndex = index,
+                            sessionCount = sessions.size,
                             onSelect = onSelect,
                             onRename = onRename,
                             onClose = onClose,
@@ -421,15 +429,6 @@ fun SessionsBar(
                             onNewSession()
                         },
                     )
-                    if (SessionAction.FLOAT in visibleActions) {
-                        DropdownMenuItem(
-                            text = { Text(newFloatSessionLabel) },
-                            onClick = {
-                                newSessionMenuExpanded = false
-                                onNewFloatSession()
-                            },
-                        )
-                    }
                 }
             }
 

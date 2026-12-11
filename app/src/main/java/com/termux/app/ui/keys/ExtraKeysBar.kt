@@ -121,10 +121,21 @@ fun ExtraKeysBar(
     val grid2Height = with(density) { state.grid2HeightPx.toDp() }
     val keyPages = LocalAppCustomization.current.layout.extraKeysPages.coerceIn(1, 2)
     val writingPage = if (keyPages == 1) 1 else 2
-    fun pagerPage(statePage: Int): Int =
-        if (keyPages == 1 && statePage == ExtraKeysState.PAGE_WRITING) 1 else statePage
-    fun statePage(pagerPage: Int): Int =
-        if (keyPages == 1 && pagerPage == 1) ExtraKeysState.PAGE_WRITING else pagerPage
+    fun pagerPage(statePage: Int): Int = when {
+        statePage == ExtraKeysState.PAGE_KEYS -> ExtraKeysState.PAGE_KEYS
+        keyPages == 2 && statePage == ExtraKeysState.PAGE_KEYS_2 -> ExtraKeysState.PAGE_KEYS_2
+        statePage == ExtraKeysState.PAGE_WRITING -> writingPage
+        // A stale second-grid page after the setting dropped to one keys page maps to the first
+        // grid instead of the writing page (which shares index 1 in a two-page pager).
+        else -> ExtraKeysState.PAGE_KEYS
+    }
+
+    fun statePage(pagerPage: Int): Int = when {
+        pagerPage == ExtraKeysState.PAGE_KEYS -> ExtraKeysState.PAGE_KEYS
+        keyPages == 2 && pagerPage == ExtraKeysState.PAGE_KEYS_2 -> ExtraKeysState.PAGE_KEYS_2
+        pagerPage == writingPage -> ExtraKeysState.PAGE_WRITING
+        else -> ExtraKeysState.PAGE_KEYS
+    }
 
     // Not rememberSaveable: the activity-owned state resets to the keys page when the activity is
     // recreated (rotation, process death — the draft text is restored separately through
@@ -165,7 +176,7 @@ fun ExtraKeysBar(
     // Java-initiated direction). Visibility is part of the key: the writing page can also be reached
     // while the keys are collapsed, so the page index alone does not change and the field would stay
     // unfocused behind the keyboard binding to the terminal.
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(pagerState, keysVisible) {
         var previousWriting = false
         snapshotFlow {
             pagerState.settledPage == writingPage && keysVisible
@@ -218,6 +229,9 @@ fun ExtraKeysBar(
         HorizontalPager(
             state = pagerState,
             userScrollEnabled = keysVisible,
+            // Keep every grid composed: the activity reads modifier state from page one while
+            // another page is showing, and the shared map must not be torn down on a swipe.
+            beyondViewportPageCount = writingPage,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(pagerHeight)

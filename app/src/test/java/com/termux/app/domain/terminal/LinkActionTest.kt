@@ -36,10 +36,18 @@ class LinkActionTest {
     }
 
     @Test
-    fun `unknown scheme still opens and copies`() {
+    fun `unknown scheme is copy only`() {
         assertEquals(
-            listOf(LinkAction.OPEN, LinkAction.COPY),
+            listOf(LinkAction.COPY),
             availableLinkActions("ssh://host"),
+        )
+    }
+
+    @Test
+    fun `file uri is copy only`() {
+        assertEquals(
+            listOf(LinkAction.COPY),
+            availableLinkActions("file:///data/data/com.termux/files"),
         )
     }
 }

@@ -66,6 +66,17 @@ class SnippetsState(private val store: SnippetStore) {
         dirty = true
     }
 
+    /** Edits one field only, so a stale sibling value cannot revert the other field. */
+    fun updateLabel(id: String, label: String) = updateField(id) { it.copy(label = label) }
+
+    fun updateCommand(id: String, command: String) = updateField(id) { it.copy(command = command) }
+
+    private fun updateField(id: String, transform: (Snippet) -> Snippet) {
+        if (items.none { it.id == id }) return
+        items = items.map { snippet -> if (snippet.id == id) transform(snippet) else snippet }
+        dirty = true
+    }
+
     fun remove(id: String) {
         if (items.none { it.id == id }) return
         items = items.filterNot { it.id == id }
@@ -80,6 +91,12 @@ class SnippetsState(private val store: SnippetStore) {
         reordered.add(to, moved)
         items = reordered
         dirty = true
+    }
+
+    /** Restores an unsaved draft after process recreation; marks it dirty so leaving still warns. */
+    fun restore(items: List<Snippet>) {
+        this.items = items
+        dirty = items.isNotEmpty()
     }
 
     /** Normalizes and persists the list, returning what was written. */

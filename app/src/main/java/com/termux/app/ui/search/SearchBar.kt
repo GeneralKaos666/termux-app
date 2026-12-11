@@ -34,7 +34,11 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -129,7 +133,9 @@ fun SearchBar(
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 12.dp, end = 6.dp),
+                        modifier = Modifier
+                            .padding(start = 12.dp, end = 6.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
                 ToggleButton("Aa", state.ignoreCase, onToggleCase, stringResource(R.string.search_case))
@@ -161,7 +167,9 @@ fun SearchBar(
                     text = error,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 12.dp, top = 2.dp),
+                    modifier = Modifier
+                        .padding(start = 12.dp, top = 2.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
@@ -175,6 +183,8 @@ private fun ToggleButton(label: String, active: Boolean, onClick: () -> Unit, de
         modifier = Modifier.semantics {
             contentDescription = description
             selected = active
+            role = androidx.compose.ui.semantics.Role.Checkbox
+            toggleableState = androidx.compose.ui.state.ToggleableState(active)
         },
         colors = ButtonDefaults.textButtonColors(
             contentColor = if (active) {

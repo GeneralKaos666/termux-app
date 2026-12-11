@@ -26,7 +26,15 @@ class SnippetStore(private val prefs: UiPreferences) {
     private fun normalize(items: List<Snippet>): List<Snippet> {
         val usedIds = HashSet<String>()
         return items.asSequence()
-            .map { it.copy(label = it.label.trim(), command = it.command.trim()) }
+            // The persisted form is one `label<TAB>command` row per line, so a tab in the label
+            // or a line break in either field would split/forge rows. Collapse them here instead
+            // of writing a value the reader cannot round-trip.
+            .map {
+                it.copy(
+                    label = it.label.trim().replace('\t', ' ').replace('\r', ' ').replace('\n', ' '),
+                    command = it.command.trim().replace('\r', ' ').replace('\n', ' '),
+                )
+            }
             .filter { it.label.isNotEmpty() && it.command.isNotEmpty() }
             .take(MAX_SNIPPETS)
             .map { snippet ->

@@ -3,7 +3,6 @@ package com.termux.app.ui.terminal
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +30,7 @@ fun LinkActionSheet(
     if (!state.visible) return
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.navigationBarsPadding()) {
+        Column(modifier = Modifier) {
             Text(
                 text = state.url,
                 style = MaterialTheme.typography.bodyMedium,
@@ -46,7 +45,7 @@ fun LinkActionSheet(
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onAction(action, state.url) }
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { onAction(action, state.url) }
                         .padding(horizontal = 24.dp, vertical = 14.dp),
                 )
             }

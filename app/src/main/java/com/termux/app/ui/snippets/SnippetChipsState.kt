@@ -14,7 +14,4 @@ import com.termux.app.domain.snippets.Snippet
 class SnippetChipsState {
 
     var items: List<Snippet> by mutableStateOf(emptyList())
-
-    /** Whether the chips row is shown above the extra-keys grid (`SNIPPETS_ROW`). */
-    var rowVisible: Boolean by mutableStateOf(true)
 }

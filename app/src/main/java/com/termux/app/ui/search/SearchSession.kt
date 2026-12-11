@@ -3,11 +3,12 @@ package com.termux.app.ui.search
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.termux.terminal.SearchMatch
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Find-bar behavior: owns the [SearchUiState] and drives a [SearchController]. Compose observes
@@ -24,12 +25,16 @@ class SearchSession(
 
     private var searchJob: Job? = null
 
+    /** Incremented per request; a background result for an older query is discarded. */
+    private var searchGeneration = 0
+
     fun open() {
         state = state.copy(visible = true)
     }
 
     fun close() {
         searchJob?.cancel()
+        searchGeneration++
         state = close(state)
         controller.clearHighlights()
     }
@@ -77,20 +82,45 @@ class SearchSession(
 
     private fun reSearch() {
         val query = state.query
+        val useRegex = state.useRegex
+        val ignoreCase = state.ignoreCase
+        val wholeWord = state.wholeWord
         if (query.isEmpty()) {
+            searchGeneration++
             state = withQuery(state, query, emptyList(), null)
             controller.clearHighlights()
             return
         }
-        val error = if (state.useRegex) controller.validateRegex(query) else null
+        val error = if (useRegex) controller.validateRegex(query) else null
         if (error != null) {
+            searchGeneration++
             state = withQuery(state, query, emptyList(), error)
             controller.clearHighlights()
             return
         }
-        val matches = controller.search(query, state.ignoreCase, state.useRegex, state.wholeWord)
-        state = withQuery(state, query, matches, null)
-        pushHighlights()
+
+        val generation = ++searchGeneration
+        fun publish(matches: List<com.termux.terminal.SearchMatch>) {
+            if (generation != searchGeneration) return
+            state = withQuery(state, query, matches, null)
+            pushHighlights()
+        }
+
+        val searchScope = scope
+        if (searchScope == null) {
+            // Plain JVM callers/tests drive the session synchronously.
+            publish(controller.search(query, ignoreCase, useRegex, wholeWord))
+            return
+        }
+        searchJob?.cancel()
+        searchJob = searchScope.launch {
+            // A large scrollback or catastrophic regex must not block the frame that drew the
+            // query. The engine read is read-only; generation guards against a late result.
+            val matches = withContext(Dispatchers.Default) {
+                controller.search(query, ignoreCase, useRegex, wholeWord)
+            }
+            publish(matches)
+        }
     }
 
     private fun pushHighlights() {

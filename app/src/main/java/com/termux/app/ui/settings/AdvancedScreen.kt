@@ -117,8 +117,6 @@ internal fun AdvancedScreen(
             onChange = state::updateCrashReportNotificationsEnabled,
         )
 
-        SettingsSectionHeader(R.string.termux_backup_preferences_title)
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()

@@ -51,13 +51,14 @@ internal fun ShellOverlays(
     )
 
     if (searchSession != null && searchSession.state.visible) {
+        val closeSearch = {
+            searchSession.close()
+            terminalView.isFocusable = true
+            terminalView.isFocusableInTouchMode = true
+            terminalView.requestFocus()
+        }
         Dialog(
-            onDismissRequest = {
-                searchSession.close()
-                terminalView.isFocusable = true
-                terminalView.isFocusableInTouchMode = true
-                terminalView.requestFocus()
-            },
+            onDismissRequest = { closeSearch() },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -69,12 +70,7 @@ internal fun ShellOverlays(
                     onToggleWord = { searchSession.setWholeWord(!searchSession.state.wholeWord) },
                     onPrevious = searchSession::previous,
                     onNext = searchSession::next,
-                    onClose = {
-                        searchSession.close()
-                        terminalView.isFocusable = true
-                        terminalView.isFocusableInTouchMode = true
-                        terminalView.requestFocus()
-                    },
+                    onClose = { closeSearch() },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(8.dp),

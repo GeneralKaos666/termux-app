@@ -29,9 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.ShellEaseOut
-import com.termux.app.ui.theme.shellAnimationsEnabled
 import kotlinx.coroutines.delay
 
 private const val WORD = "termux"
@@ -46,7 +48,7 @@ private const val TYPING_MS = 420
  */
 @Composable
 fun IntroSplash(visible: Boolean, onDone: () -> Unit) {
-    val animationsEnabled = shellAnimationsEnabled()
+    val animationsEnabled = LocalShellAnimationsEnabled.current
     val duration = splashDurationMs(animationsEnabled)
 
     AnimatedVisibility(
@@ -57,7 +59,7 @@ fun IntroSplash(visible: Boolean, onDone: () -> Unit) {
     ) {
         var typedCount by remember { mutableIntStateOf(if (duration == 0) WORD.length else 0) }
 
-        LaunchedEffect(Unit) {
+        LaunchedEffect(duration) {
             if (duration == 0) {
                 onDone()
                 return@LaunchedEffect
@@ -72,7 +74,16 @@ fun IntroSplash(visible: Boolean, onDone: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black),
+                .background(Color.Black)
+                // The intro is painted over the shell, so it must also consume touches or a tap
+                // during the animation reaches the Install/Skip buttons or the terminal below.
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                        }
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) {
             Row(

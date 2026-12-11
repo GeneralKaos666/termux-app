@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,9 +57,10 @@ internal fun SessionStateDot(state: SessionState, unseen: Boolean) {
     }
 }
 
-/** Status-dot color for a session state. */
+/** Status-dot color for a session state; each stays above 3:1 on the light and dark surfaces. */
+@Composable
 private fun sessionStateColor(state: SessionState): Color = when (state) {
-    SessionState.RUNNING -> Color(0xFF43A047)
-    SessionState.EXITED_SUCCESS -> Color(0xFF9E9E9E)
-    SessionState.EXITED_ERROR -> Color(0xFFE53935)
+    SessionState.RUNNING -> Color(0xFF2E7D32)
+    SessionState.EXITED_SUCCESS -> MaterialTheme.colorScheme.onSurfaceVariant
+    SessionState.EXITED_ERROR -> Color(0xFFC62828)
 }

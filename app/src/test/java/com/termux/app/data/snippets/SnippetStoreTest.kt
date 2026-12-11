@@ -67,6 +67,16 @@ class SnippetStoreTest {
     }
 
     @Test
+    fun `tabs and newlines cannot forge rows`() {
+        val saved = store.save(listOf(Snippet("", "a\tb", "echo one\necho two")))
+        assertEquals(1, saved.size)
+        val loaded = store.load()
+        assertEquals(1, loaded.size)
+        assertEquals("a b", loaded.single().label)
+        assertEquals("echo one echo two", loaded.single().command)
+    }
+
+    @Test
     fun `blank commands are dropped`() {
         assertEquals(emptyList<Snippet>(), store.save(listOf(Snippet("", "build", "   "))))
     }

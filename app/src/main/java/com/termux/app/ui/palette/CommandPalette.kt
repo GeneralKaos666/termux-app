@@ -2,15 +2,19 @@ package com.termux.app.ui.palette
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -30,8 +34,13 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -57,7 +66,16 @@ fun CommandPalette(
     if (!state.visible) return
 
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(state.visible) { focusRequester.requestFocus() }
+    val windowInfo = LocalWindowInfo.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    // A focus request made before the dialog window is focused is dropped, so gate it like the
+    // find bar does and ask for the IME explicitly.
+    LaunchedEffect(state.visible, windowInfo.isWindowFocused) {
+        if (state.visible && windowInfo.isWindowFocused) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -70,20 +88,28 @@ fun CommandPalette(
             modifier = modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.55f))
-                // A tap outside the card dismisses; the card itself consumes its own clicks.
-                .clickable(onClick = onDismiss),
+                // A tap outside the card dismisses. Pointer input, not clickable: the scrim is not
+                // an actionable control and must not appear as one to accessibility services.
+                .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
         ) {
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .imePadding()
                     .padding(horizontal = 16.dp, vertical = 64.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    // Consume taps inside the card so they do not reach the dismissing scrim; no
+                    // onClick semantics on a card that has no action of its own.
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                            }
+                        }
+                    },
                 shape = RoundedCornerShape(20.dp),
                 tonalElevation = 6.dp,
                 color = MaterialTheme.colorScheme.surface,
-                // Clicks inside the card must not fall through to the scrim behind it.
-                onClick = {},
             ) {
                 Column {
                     TextField(
@@ -91,6 +117,10 @@ fun CommandPalette(
                         onValueChange = state::updateQuery,
                         placeholder = { Text(stringResource(R.string.palette_hint)) },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = { state.selected()?.let(onChoose) },
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(focusRequester)
@@ -126,7 +156,18 @@ fun CommandPalette(
                             modifier = Modifier.padding(16.dp),
                         )
                     } else {
-                        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                        val listState = rememberLazyListState()
+                        LaunchedEffect(state.selectedIndex, state.filtered.size) {
+                            if (state.filtered.isNotEmpty()) {
+                                listState.animateScrollToItem(
+                                    state.selectedIndex.coerceIn(0, state.filtered.lastIndex),
+                                )
+                            }
+                        }
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                        ) {
                             itemsIndexed(state.filtered) { index, entry ->
                                 val selected = index == state.selectedIndex
                                 Column(
