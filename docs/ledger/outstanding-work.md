@@ -219,7 +219,8 @@ drag-to-reorder, rename and close have all since shipped.
 Static audit of the Compose shell and the secondary screens against the `ui-ux-pro-max`
 guidance (48dp Android targets, WCAG 2.2 target size, onboarding skip, Compose semantics).
 No device or emulator pass; line numbers are from `master` at audit time. Each item was a
-candidate; the resolutions are recorded below.
+candidate; the resolutions are recorded below. Re-verified against `master` on 2026-12-10: the
+lists now carry evidence pointers and only the items still open stay as findings.
 
 **Resolved 2026-12-04.** Design decisions and the per-file change list are in
 `docs/specs/2026-12-04-ui-ux-audit-fixes-design.md` and
@@ -237,103 +238,51 @@ and display strings moved to `strings.xml`. The app and terminal-emulator now bu
 physical LTR layouts, so enabling RTL without a translation and a device pass would be a
 regression, not a fix.
 
-**P1 — user-blocking or accessibility-breaking**
+**P1 — user-blocking or accessibility-breaking** — all verified fixed in `master` 2026-12-10
 
-- **First run has no failure or escape path.** `FirstRunState.installFailed()` silently returns
-  to the Install button (`ui/firstrun/FirstRunState.kt:32`), the overlay shows no error
-  (`ui/firstrun/FirstRunOverlay.kt:87`), cannot be cancelled, and cannot be dismissed while no
-  session exists. A failed ~180 MB bootstrap leaves the app unusable except for "retry" or the
-  undiscoverable failsafe shortcut. Needs an error line, retry, and an explicit skip/failsafe.
-- **First-run overlay clips at large font and in landscape.** The centred `Column` is not
-  scrollable (`ui/firstrun/FirstRunOverlay.kt:52`); at 200 % font or a short landscape viewport the
-  Install button and next steps run off-screen. Add `verticalScroll` + `imePadding`.
-- **Dense chrome misses the 48dp target on Android.** Collapse chevron and "+" are 28dp
-  (`ui/sessions/SessionsBar.kt:213`, `:380`), the tab menu is 24dp (`ui/sessions/SessionTab.kt:258`),
-  tabs are 32dp (`:174`), the empty-state action is ~24dp
-  (`ui/sessions/SessionsBarEmptyState.kt:45`), floating header buttons are 32dp and touching
-  (`ui/floating/FloatingWindow.kt:167`), the resize grip is 28dp (`:241`). This contradicts the
-  "every interactive control meets 48dp" success criterion in
-  `specs/2026-10-10-shell-and-sessions-ux-design.md:44`; the 2026-10-21 slimming note accepts the
-  deviation without a recorded accessibility exception. At minimum enlarge the hit boxes to
-  32dp and space adjacent targets by 8dp.
-- **The command palette is not modal to accessibility.** It is a plain `Box` over the shell with no
-  dialog semantics and no focus trap (`ui/palette/CommandPalette.kt:56`); TalkBack can still reach
-  the terminal and chrome underneath. Result rows are clickable `Column`s with no role and no
-  selected state (`:117`), so the highlighted row is not announced. Escape/back are handled, but
-  screen-reader focus is not.
-- **100 % interface transparency makes chrome text illegible.** Bar text and icons draw directly on
-  `surface.copy(alpha = backgroundAlpha)` over an arbitrary wallpaper
-  (`ui/ShellChromeState.kt:92`, `ui/sessions/SessionsBar.kt:195`, `ui/keys/ExtraKeysBar.kt:197`);
-  the preference allows 0–100 % (`strings.xml:277`). At 100 % a light/busy wallpaper leaves
-  `onSurfaceVariant` labels with no contrast. Clamp the maximum or add an opaque text scrim.
+- First run: a failed install shows an error with Retry, and Skip opens the failsafe session
+  (`FirstRunState.installFailed`, `ui/firstrun/FirstRunOverlay.kt:110`, `:128`, `:134`); the overlay
+  scrolls with `imePadding` (`:68-69`).
+- Touch targets: collapse chevron, "+", tab menus, tabs, empty-state actions, floating header buttons
+  and the resize grip are all 48dp (`SessionsBar.kt`, `SessionTab.kt`, `SessionsBarEmptyState.kt`,
+  `FloatingWindow.kt`).
+- The command palette is a `Dialog` with `selectable` rows (`ui/palette/CommandPalette.kt:62`,
+  `:143`), so the underlying shell is no longer reachable to TalkBack.
+- Chrome transparency is clamped to 70 % (`ShellChromeState.MAX_TRANSPARENCY_PERCENT`).
 
-**P2 — usability and consistency**
+**P2 — usability and consistency** — all verified fixed 2026-12-10
 
-- **256-colour grid is below the WCAG 2.2 target minimum.** 16 fixed columns on a 360dp screen give
-  ~18dp cells with 2dp gaps (`ui/appearance/AppearanceScreen.kt:507`), so adjacent targets overlap
-  the 24px spacing circle. The grid is also a `LazyVerticalGrid` nested in a `verticalScroll`
-  column (`:506`), so the two compete for the same vertical gesture.
-- **Palette action rows overflow.** The backup header packs Prune/Import/Refresh next to the title
-  (`ui/backup/BackupScreen.kt:139`) and every entry row packs Restore/Verify/Export/Delete
-  (`:559`). Long translations or large font will squeeze or clip; use an overflow menu/FlowRow.
-- **Backup feedback is not announced and is always red.** `state.message` is a plain `Text` in
-  `error` (`ui/backup/BackupScreen.kt:87`), including the informational "transfer running" message;
-  run phase changes (`:398`) have no `liveRegion`, so TalkBack users hear no progress.
-- **Snippets editor discards edits without asking.** Back leaves the screen silently while Apply is
-  the only save (`ui/snippets/SnippetsScreen.kt:42`); Appearance guards the same situation with a
-  discard dialog (`ui/appearance/AppearanceScreen.kt:197`). Apply is also only at the top, away from
-  the Add button at the bottom.
-- **Theme preset selection is visual-only.** `PresetCard` is a clickable `Column` with a border but
-  no `selected`/`selectable` semantics or role (`ui/appearance/ThemeGallery.kt:113`); the selected
-  scheme is not announced.
-- **Colour picker saturation/value square has no semantics.** It is a `Canvas` driven only by
-  tap/drag (`ui/appearance/ColorPicker.kt:176`); switch-access and TalkBack users cannot change
-  saturation/value, and there is no adjustable action on the square.
-- **Floating window drag/resize are gesture-only and Close is unguarded.** Header drag (`:135`) and
-  the resize grip (`:193`) expose no accessible actions, and Close sits flush against
-  Keyboard/Minimize (`:153`), so a mis-tap can end the floating session with no confirmation.
-- **Snackbar covers the extra-keys bar.** `SnackbarHost` is bottom-centred over the whole shell
-  (`ui/ShellHost.kt:397`) with no bar/IME inset, so an undo snackbar hides keys while it is shown.
-- **Unseen-output badge is not announced.** The tab announces title/state/selected only
-  (`ui/sessions/SessionTab.kt:161`); `unseenOutput` changes only the dot halo
-  (`ui/sessions/SessionStateDot.kt:28`), so screen readers cannot tell which session produced
-  output.
-- **Terminal text-input hint inherits a light-theme colour.** The inflated `EditText` hardcodes
-  white text but leaves `textColorHint` to the day theme
-  (`res/layout/view_terminal_toolbar_text_input.xml`), so in light system mode the hint can be dark
-  on the always-dark Compose bar. Set the hint colour explicitly.
-- **Tab width follows the live terminal title.** `[done 2026-12-10]` the tab capsule is now a fixed
-  142dp (`ui/sessions/SessionTab.kt`, `SessionTabWidth`) and the title/subtitle column is a fixed
-  44dp (`SessionTabTextWidth`) that marquees, so a live terminal title or a subtitle appearing
-  cannot reflow the strip. Covered by `SessionTabTest`.
-- **First run is a forced linear flow.** No Skip, consistent with the onboarding guidance. A skip
-  must still leave a working path, e.g. the failsafe session.
+- 256-colour palette is a wrapping `FlowRow` of 48dp swatches (`ui/appearance/ColorSection.kt:140`),
+  no nested lazy grid.
+- Backup header and entry actions live in overflow menus (`ui/backup/BackupScreen.kt:172`, `:335`);
+  messages carry `liveRegion`, and only errors use the error colour (`:103`).
+- Snippets guard unsaved edits on back (`ui/snippets/SnippetsScreen.kt:43`), and Apply sits with Add
+  at the bottom.
+- Theme cards expose `selected`/role (`ThemeGallery.kt:114`); the colour picker has labelled
+  saturation/value/hue sliders in addition to the square.
+- The floating window confirms close and exposes move/resize accessibility actions
+  (`FloatingWindow.kt:86`, `:214`, `:281`).
+- Snackbar is hosted inside the terminal pane, above the extra-keys bar (`ui/TerminalPane.kt:60`).
+- Unseen output is appended to the tab's `stateDescription` (`SessionTab.kt:109`).
+- The text-input hint colour is explicit (`res/layout/view_terminal_toolbar_text_input.xml:12`,
+  `@color/termux_toolbar_text_hint`).
+- Tab width is fixed: 142dp capsule with a 44dp marqueed text column (`SessionTabWidth`,
+  `SessionTabTextWidth`, 9e1c966d), so a live title cannot reflow the strip.
 
-**P3 — polish and i18n**
+**P3 — polish and i18n** — all verified fixed 2026-12-10 except the contrast item
 
-- Hardcoded display strings: `"Dark"`/`"Light"` (`ui/appearance/ThemeGallery.kt:35`), `" packages"`
-  (`ui/backup/BackupScreen.kt:247`), the preview sample (`ui/appearance/AppearanceScreen.kt:348`),
-  and the first-run log lines (`ui/firstrun/FirstRunCopy.kt`). No `values-*` translations exist and
-  the manifest keeps `android:supportsRtl="false"` (`AndroidManifest.xml:48`).
-- Selection chevrons are text glyphs (`"▾"`/`"▸"`, `ui/appearance/AppearanceScreen.kt:492`) while
-  the rest of the shell uses vector icons; use the same icon family.
-- `PreviewPane` clips preview lines with `maxLines = 1` and no ellipsis
-  (`ui/appearance/AppearanceScreen.kt:367`), hiding that output was truncated.
-- Placeholder "Use" buttons duplicate the whole-card click in `KeyLayoutGallery`
-  (`ui/keys/KeyLayoutGallery.kt:80` and `:101`), creating two focus targets for one action.
-- Screen-reader node for the floating bubble may be unlabeled or doubled
-  (`ui/floating/FloatingBubble.kt:57`): the parent has the click action, the child has the
-  description. Merge the semantics.
-- The splash fade-in animates even when animations are off
-  (`ui/splash/IntroSplash.kt:53`), so a reduced-motion launch still flashes for ~120 ms.
-- Status-bar chrome is inconsistent: secondary Compose screens use the red AppCompat status bar
-  (`AndroidManifest.xml:100`+) and follow system day/night, while the shell is always dark
-  (`ui/theme/Theme.kt:108`); the terminal screen also has no light-status-bar handling.
-- Solarized Light remains below WCAG AA for foreground/background (4.13, already measured in
-  `manual-checks.md` §D-5); the audit adds no new preset pass.
+- Display strings moved to `strings.xml`; section chevrons are vector icons; `PreviewPane`
+  ellipsizes instead of silently clipping (`FontSection.kt:110`); `KeyLayoutGallery` has one click
+  target per card; the floating bubble merges its semantics; the splash honours reduced motion;
+  secondary screens share the shell's black status bar.
+- RTL and translations remain out of scope while `android:supportsRtl="false"` and no `values-*`
+  locales exist; the terminal key grids are physical LTR layouts, so enabling RTL without a
+  translation and a device pass would be a regression, not a fix.
+- **Still open: Solarized Light is below WCAG AA.** Measured 4.13:1 in `manual-checks.md` §D-5.
+  Needs a darker foreground (or a documented exception); no preset pass since.
 
-**Test gap:** no Compose UI or semantics test exists (`createComposeRule` is not used), so target
-size, modal semantics and labels are unguarded by `./gradlew test`.
+**Test gap** — closed: Compose UI and semantics tests exist under `app/src/test/.../ui/`
+(`createComposeRule`), including `SessionTabTest` for the fixed tab width.
 
 ---
 
