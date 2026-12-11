@@ -1,0 +1,130 @@
+package com.termux.app.data.customization
+
+import com.termux.app.domain.customization.AppCustomization
+import com.termux.app.domain.customization.AppearanceMode
+import com.termux.app.domain.customization.BubbleSize
+import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.ChromeThemeSource
+import com.termux.app.domain.customization.KeycapStyle
+import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.MarginMode
+import com.termux.app.domain.customization.PaletteTrigger
+import com.termux.app.domain.customization.SessionAction
+import com.termux.app.domain.customization.SessionBarDensity
+import com.termux.app.domain.customization.SessionBarPlacement
+import com.termux.app.domain.customization.sanitized
+
+/** The persistence seam the repository and its tests use. */
+interface CustomizationStore {
+    fun load(defaultMode: AppearanceMode): AppCustomization
+    fun saveChrome(settings: ChromeThemeSettings)
+    fun saveLayout(settings: LayoutSettings)
+}
+
+/**
+ * Shared-preferences storage for chrome and layout. The keys live in the same app-local file as the
+ * terminal appearance so a backup of `termux_appearance` carries every look-related setting.
+ */
+class AndroidCustomizationStore(context: android.content.Context) : CustomizationStore {
+
+    private val preferences = context.applicationContext.getSharedPreferences(
+        com.termux.app.data.appearance.AppearancePreferenceKeys.PREFERENCES_FILE,
+        android.content.Context.MODE_PRIVATE,
+    )
+
+    override fun load(defaultMode: AppearanceMode): AppCustomization =
+        AppCustomization(
+            chrome = readChrome(defaultMode),
+            layout = readLayout(),
+        ).sanitized()
+
+    override fun saveChrome(settings: ChromeThemeSettings) {
+        val chrome = settings.sanitized()
+        val editor = preferences.edit()
+            .putString(KEY_SOURCE, chrome.source.name.lowercase())
+            .putString(KEY_MODE, chrome.mode.name.lowercase())
+            .putString(KEY_PRESET, chrome.presetName)
+        if (chrome.accent == null) editor.remove(KEY_ACCENT) else editor.putInt(KEY_ACCENT, chrome.accent)
+        editor.apply()
+    }
+
+    override fun saveLayout(settings: LayoutSettings) {
+        val layout = settings.sanitized()
+        val editor = preferences.edit()
+            .putString(KEY_PLACEMENT, layout.sessionBarPlacement.name.lowercase())
+            .putString(KEY_DENSITY, layout.sessionBarDensity.name.lowercase())
+            .putString(KEY_ACTIONS, layout.visibleSessionActions.joinToString(",") { it.name.lowercase() })
+            .putInt(KEY_EXTRA_KEYS_SCALE, layout.extraKeysScalePercent)
+            .putString(KEY_KEYCAP_STYLE, layout.keycapStyle.name.lowercase())
+            .putInt(KEY_EXTRA_KEYS_PAGES, layout.extraKeysPages)
+            .putString(KEY_MARGIN_MODE, layout.marginMode.name.lowercase())
+            .putString(KEY_PALETTE_TRIGGER, layout.paletteTrigger.name.lowercase())
+            .putString(KEY_BUBBLE_SIZE, layout.bubbleSize.name.lowercase())
+        if (layout.marginHorizontalDp == null) editor.remove(KEY_MARGIN_H) else
+            editor.putInt(KEY_MARGIN_H, layout.marginHorizontalDp)
+        if (layout.marginVerticalDp == null) editor.remove(KEY_MARGIN_V) else
+            editor.putInt(KEY_MARGIN_V, layout.marginVerticalDp)
+        editor.apply()
+    }
+
+    private fun readChrome(defaultMode: AppearanceMode): ChromeThemeSettings = ChromeThemeSettings(
+        source = enumValue(KEY_SOURCE, ChromeThemeSource.entries, ChromeThemeSource.FOLLOW_TERMINAL),
+        mode = enumValue(KEY_MODE, AppearanceMode.entries, defaultMode),
+        presetName = preferences.getString(KEY_PRESET, null)
+            ?: com.termux.app.domain.appearance.ColorSchemes.TERMUX_DEFAULT.name,
+        accent = if (preferences.contains(KEY_ACCENT)) preferences.getInt(KEY_ACCENT, 0) else null,
+    )
+
+    private fun readLayout(): LayoutSettings {
+        val defaults = LayoutSettings()
+        return LayoutSettings(
+            sessionBarPlacement = enumValue(
+                KEY_PLACEMENT, SessionBarPlacement.entries, defaults.sessionBarPlacement,
+            ),
+            sessionBarDensity = enumValue(KEY_DENSITY, SessionBarDensity.entries, defaults.sessionBarDensity),
+            visibleSessionActions = readActions(defaults.visibleSessionActions),
+            extraKeysScalePercent = preferences.getInt(KEY_EXTRA_KEYS_SCALE, defaults.extraKeysScalePercent),
+            keycapStyle = enumValue(KEY_KEYCAP_STYLE, KeycapStyle.entries, defaults.keycapStyle),
+            extraKeysPages = preferences.getInt(KEY_EXTRA_KEYS_PAGES, defaults.extraKeysPages),
+            marginMode = enumValue(KEY_MARGIN_MODE, MarginMode.entries, defaults.marginMode),
+            marginHorizontalDp = readOptionalInt(KEY_MARGIN_H),
+            marginVerticalDp = readOptionalInt(KEY_MARGIN_V),
+            paletteTrigger = enumValue(KEY_PALETTE_TRIGGER, PaletteTrigger.entries, defaults.paletteTrigger),
+            bubbleSize = enumValue(KEY_BUBBLE_SIZE, BubbleSize.entries, defaults.bubbleSize),
+        )
+    }
+
+    private fun readActions(defaults: List<SessionAction>): List<SessionAction> {
+        val raw = preferences.getString(KEY_ACTIONS, null) ?: return defaults
+        if (raw.isBlank()) return emptyList()
+        return raw.split(",").mapNotNull { name ->
+            SessionAction.entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+        }.distinct()
+    }
+
+    private fun readOptionalInt(key: String): Int? =
+        if (preferences.contains(key)) preferences.getInt(key, 0) else null
+
+    private fun <T> enumValue(key: String, values: List<T>, default: T): T where T : Enum<T> {
+        val raw = preferences.getString(key, null) ?: return default
+        return values.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: default
+    }
+
+    private companion object {
+        const val KEY_SOURCE = "chrome_source"
+        const val KEY_MODE = "chrome_mode"
+        const val KEY_PRESET = "chrome_preset"
+        const val KEY_ACCENT = "chrome_accent"
+        const val KEY_PLACEMENT = "layout_session_placement"
+        const val KEY_DENSITY = "layout_session_density"
+        const val KEY_ACTIONS = "layout_session_actions"
+        const val KEY_EXTRA_KEYS_SCALE = "layout_extra_keys_scale"
+        const val KEY_KEYCAP_STYLE = "layout_keycap_style"
+        const val KEY_EXTRA_KEYS_PAGES = "layout_extra_keys_pages"
+        const val KEY_MARGIN_MODE = "layout_margin_mode"
+        const val KEY_MARGIN_H = "layout_margin_h"
+        const val KEY_MARGIN_V = "layout_margin_v"
+        const val KEY_PALETTE_TRIGGER = "layout_palette_trigger"
+        const val KEY_BUBBLE_SIZE = "layout_bubble_size"
+    }
+}
