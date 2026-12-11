@@ -31,6 +31,9 @@ internal fun ShellBackground(
     // Reused across draws: the blur is recorded into this layer once per changed picture/size/
     // crop/radius/opacity and drawn as one layer. Below API 31 the load-time downscale is the blur.
     val blurLayer = remember { BlurLayer() }
+    // One ImageBitmap per picture, not one allocation per draw.
+    val picture = state.bitmap
+    val imageBitmap = remember(picture) { picture?.asImageBitmap() }
     // The picture is anchored to the tallest frame seen for this width. When the soft keyboard
     // shrinks the shell, the picture is clipped instead of re-cropped, so it does not zoom or slide
     // while the keyboard animates.
@@ -52,22 +55,47 @@ internal fun ShellBackground(
                     val crop = BackgroundFx.centerCrop(srcW, srcH, dstW, dstH)
                     val opacity = state.pictureOpacity
                     val blurRadius = state.blurRadius
-                    if (blurRadius > 0f && state.fit == WallpaperFit.CROP) {
+                    if (blurRadius > 0f) {
                         // Blur is a cached RenderEffect layer (API 31+); below that the filtered
                         // upscale of the already downscaled bitmap is the fallback blur.
                         drawIntoCanvas { canvas ->
-                            blurLayer.draw(
-                                canvas.nativeCanvas,
-                                picture,
-                                crop,
-                                dstW,
-                                dstH,
-                                blurRadius,
-                                opacity,
-                            )
+                            when (state.fit) {
+                                WallpaperFit.CROP -> blurLayer.draw(
+                                    canvas.nativeCanvas,
+                                    picture,
+                                    crop,
+                                    dstW,
+                                    dstH,
+                                    blurRadius,
+                                    opacity,
+                                )
+
+                                WallpaperFit.FIT -> {
+                                    val dest = BackgroundFx.fitCenter(srcW, srcH, dstW, dstH)
+                                    blurLayer.draw(
+                                        canvas.nativeCanvas,
+                                        picture,
+                                        0, 0, srcW, srcH,
+                                        dest.left, dest.top, dest.width, dest.height,
+                                        dstW, dstH,
+                                        blurRadius,
+                                        opacity,
+                                    )
+                                }
+
+                                WallpaperFit.FILL -> blurLayer.draw(
+                                    canvas.nativeCanvas,
+                                    picture,
+                                    0, 0, srcW, srcH,
+                                    0, 0, dstW, dstH,
+                                    dstW, dstH,
+                                    blurRadius,
+                                    opacity,
+                                )
+                            }
                         }
                     } else {
-                        val image = picture.asImageBitmap()
+                        val image = imageBitmap ?: return@drawBehind
                         when (state.fit) {
                             WallpaperFit.CROP -> drawImage(
                                 image = image,

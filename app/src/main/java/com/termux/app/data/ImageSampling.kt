@@ -36,14 +36,64 @@ internal fun decodeSampledBitmap(
     path: String,
     targetWidth: Int,
     targetHeight: Int,
-): Bitmap? {
+): Bitmap? = try {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(path, bounds)
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+        null
+    } else {
+        var sampleSize =
+            calculateInSampleSize(bounds.outWidth, bounds.outHeight, targetWidth, targetHeight)
+        // A very tall screenshot can pass the per-axis limits yet still decode to hundreds of
+        // megabytes. Cap the total pixel count as well; a sampled preview is better than a crash.
+        while ((bounds.outWidth.toLong() / sampleSize) * (bounds.outHeight.toLong() / sampleSize) >
+            MAX_DECODED_PIXELS
+        ) {
+            sampleSize *= 2
+        }
 
-    val options = BitmapFactory.Options().apply {
-        inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, targetWidth, targetHeight)
-        inPreferredConfig = Bitmap.Config.ARGB_8888
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        BitmapFactory.decodeFile(path, options)?.let { applyExifOrientation(path, it) }
     }
-    return BitmapFactory.decodeFile(path, options)
+} catch (_: OutOfMemoryError) {
+    null
+} catch (_: Exception) {
+    null
 }
+
+/** Applies the JPEG EXIF orientation so a camera photo is not shown sideways. */
+private fun applyExifOrientation(path: String, bitmap: Bitmap): Bitmap {
+    val orientation = runCatching {
+        android.media.ExifInterface(path)
+            .getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
+    }.getOrDefault(android.media.ExifInterface.ORIENTATION_NORMAL)
+    if (orientation == android.media.ExifInterface.ORIENTATION_NORMAL) return bitmap
+
+    val matrix = android.graphics.Matrix()
+    when (orientation) {
+        android.media.ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+        android.media.ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+        android.media.ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(270f)
+        android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+        android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+        android.media.ExifInterface.ORIENTATION_TRANSPOSE -> {
+            matrix.setRotate(90f)
+            matrix.postScale(-1f, 1f)
+        }
+        android.media.ExifInterface.ORIENTATION_TRANSVERSE -> {
+            matrix.setRotate(270f)
+            matrix.postScale(-1f, 1f)
+        }
+        else -> return bitmap
+    }
+    return runCatching {
+        Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+            .also { if (it !== bitmap) bitmap.recycle() }
+    }.getOrDefault(bitmap)
+}
+
+/** Upper bound for a preview decode: 4 MP ≈ 16 MiB at ARGB_8888. */
+internal const val MAX_DECODED_PIXELS = 4_000_000L

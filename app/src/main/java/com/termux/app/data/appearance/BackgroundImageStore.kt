@@ -18,8 +18,10 @@ class BackgroundImageStore(
         if (input == null) return null
         if (!directory.exists() && !directory.mkdirs()) return null
         val target = File(directory, fileName)
-        val temporary = File(directory, "$fileName.tmp")
-        temporary.delete()
+        // A unique temp per copy: two picks must not unlink or rename each other's partial file.
+        val temporary = runCatching {
+            File.createTempFile("$fileName.", ".tmp", directory)
+        }.getOrNull() ?: return null
         return try {
             temporary.outputStream().use { output ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -44,7 +46,14 @@ class BackgroundImageStore(
     }
 
     /** Deletes the stored picture, returning whether a file was removed. */
-    fun remove(path: String?): Boolean = path != null && File(path).delete()
+    fun remove(path: String?): Boolean {
+        if (path == null) return false
+        // Only a direct child of the store directory may be deleted; never an arbitrary path.
+        val file = runCatching { File(path).canonicalFile }.getOrNull() ?: return false
+        val parent = runCatching { directory.canonicalFile }.getOrNull() ?: return false
+        if (file.parentFile != parent) return false
+        return file.delete()
+    }
 
     companion object {
         const val DEFAULT_FILE_NAME = "terminal_background.jpg"

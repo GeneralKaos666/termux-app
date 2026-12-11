@@ -1,6 +1,5 @@
 package com.termux.app.domain.appearance
 
-import com.termux.terminal.TerminalEmulator
 import java.util.Locale
 
 /** The 16 named ANSI colours (indices 0..15), shown as the quick swatches. */
@@ -9,11 +8,11 @@ const val ANSI_COLOR_COUNT = 16
 /** Every indexed colour the terminal supports (0..255): the 16 ANSI colours plus the 240-colour extended palette. */
 const val INDEXED_COLOR_COUNT = 256
 
-/** Cursor shapes the terminal engine understands. */
+/** Cursor shapes the terminal engine understands (mirrors `TerminalEmulator.TERMINAL_CURSOR_STYLE_*`). */
 enum class CursorStyle(val value: Int) {
-    BLOCK(TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK),
-    UNDERLINE(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE),
-    BAR(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR);
+    BLOCK(0),
+    UNDERLINE(1),
+    BAR(2);
 
     companion object {
         /** Maps an engine or preference value to a style; anything unknown falls back to [BLOCK]. */

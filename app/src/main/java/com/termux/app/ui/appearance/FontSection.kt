@@ -224,7 +224,7 @@ internal fun FontRow(
         ) {
             Text(stringResource(R.string.appearance_action_choose_font))
         }
-        TextButton(onClick = onRemoveFont, enabled = fontFile != null) {
+        TextButton(onClick = onRemoveFont, enabled = enabled && fontFile != null) {
             Text(stringResource(R.string.appearance_action_remove_font))
         }
     }

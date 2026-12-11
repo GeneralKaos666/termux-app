@@ -22,7 +22,10 @@ class AndroidAppearancePreferences(context: Context) : AppearancePreferences {
     val fontSizeRange: IntRange =
         TermuxAppSharedPreferences.getDefaultFontSizes(context.applicationContext).let { it[1]..it[2] }
 
-    override fun getFontSize(): Int = appPreferences?.getFontSize() ?: DEFAULT_FONT_SIZE
+    /** Density-aware default for a missing preference; a literal 14 would be unreadable at 3x. */
+    private val defaultFontSize: Int = fontSizeRange.first
+
+    override fun getFontSize(): Int = appPreferences?.getFontSize() ?: defaultFontSize
 
     override fun setFontSize(size: Int) {
         appPreferences?.setFontSize(size)
@@ -61,9 +64,5 @@ class AndroidAppearancePreferences(context: Context) : AppearancePreferences {
 
     override fun setFontWeight(weight: Int) {
         appearancePreferences.edit().putInt(AppearancePreferenceKeys.FONT_WEIGHT, weight).apply()
-    }
-
-    private companion object {
-        const val DEFAULT_FONT_SIZE = 14
     }
 }

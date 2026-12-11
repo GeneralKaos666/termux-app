@@ -133,6 +133,7 @@
     <string name="appearance_extended_hint">Tap a swatch to edit it</string>
     <string name="appearance_display_applies_immediately">Background, margin and layout changes apply immediately</string>
     <string name="appearance_background_image_error">Failed to read the selected image</string>
+    <string name="appearance_apply_error">The appearance could not be saved</string>
     <string name="appearance_group_dark">Dark</string>
     <string name="appearance_group_light">Light</string>
     <string name="appearance_low_contrast">Low contrast</string>
@@ -202,6 +203,7 @@
     <string name="appearance_chrome_mode_system">System</string>
     <string name="appearance_chrome_gallery">App theme</string>
     <string name="appearance_chrome_accent">Accent colour</string>
+    <string name="appearance_chrome_contrast_title">Contrast</string>
     <string name="appearance_chrome_contrast_warning">This preset is below WCAG AA before adjustment; the app palette will correct it.</string>
     <string name="appearance_chrome_reset">Reset chrome</string>
     <string name="appearance_reset_title">Reset to defaults?</string>
@@ -262,6 +264,15 @@
     <string name="notification_action_wake_lock">Acquire wakelock</string>
     <string name="notification_action_wake_unlock">Release wakelock</string>
     <string name="notification_action_float">Float</string>
+    <plurals name="notification_sessions">
+        <item quantity="one">%d session</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
+    <plurals name="notification_tasks">
+        <item quantity="one">%d task</item>
+        <item quantity="other">%d tasks</item>
+    </plurals>
+    <string name="notification_wake_lock_held">wake lock held</string>
 
 
     <!-- Floating terminal -->

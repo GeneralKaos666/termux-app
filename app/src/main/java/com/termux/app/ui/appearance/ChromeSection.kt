@@ -31,6 +31,7 @@ import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
+import com.termux.app.ui.ShellChromeState
 
 /**
  * Chrome tab: the colour source, brightness mode, bundled gallery, accent override, contrast
@@ -122,7 +123,7 @@ internal fun ChromeSection(
             title = R.string.termux_display_interface_transparency_title,
             summary = R.string.termux_display_interface_transparency_summary,
             value = display.interfaceTransparency,
-            range = 0..70,
+            range = 0..ShellChromeState.MAX_TRANSPARENCY_PERCENT,
         ) { onDisplayChanged(display.copy(interfaceTransparency = it)) }
 
         Spacer(Modifier.height(16.dp))
@@ -141,7 +142,7 @@ internal fun ChromeSection(
                 TextButton(onClick = {
                     confirmReset = false
                     onChange(ChromeThemeSettings())
-                    onDisplayChanged(display.copy(interfaceTransparency = 30))
+                    onDisplayChanged(display.copy(interfaceTransparency = ShellChromeState.DEFAULT_TRANSPARENCY_PERCENT))
                 }) { Text(stringResource(R.string.appearance_reset_confirm)) }
             },
             dismissButton = {

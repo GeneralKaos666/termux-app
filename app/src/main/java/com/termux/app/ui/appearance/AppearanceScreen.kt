@@ -23,6 +23,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ import com.termux.app.domain.appearance.colorToHex
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.ui.theme.LocalChromeTransparency
+import com.termux.app.ui.theme.chromeSurfaceAlpha
 import java.io.File
 
 /** The three panes of the Appearance hub. */
@@ -252,16 +254,19 @@ internal fun AppearanceScreen(
     var tabIndex by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
     var colorTarget by remember { mutableStateOf<ColorTarget?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    // Kept above the tab switch: tapping Image launches the picker, and the request must survive a
+    // look at another tab while the picker is open.
+    var imageModeRequested by rememberSaveable { mutableStateOf(false) }
     val tab = AppearanceTab.entries[tabIndex.coerceIn(AppearanceTab.entries.indices)]
 
-    BackHandler(enabled = controller.hasUnsavedChanges) { confirmDiscard = true }
+    BackHandler(enabled = controller.hasUnsavedChanges && !state.busy) { confirmDiscard = true }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 MaterialTheme.colorScheme.background.copy(
-                    alpha = 1f - LocalChromeTransparency.current / 100f * 0.3f,
+                    alpha = chromeSurfaceAlpha(LocalChromeTransparency.current),
                 ),
             ),
     ) {
@@ -293,6 +298,8 @@ internal fun AppearanceScreen(
                 onApply = onApply,
                 onColorTarget = { colorTarget = it },
                 backgroundPreviewDecoder = backgroundPreviewDecoder,
+                imageModeRequested = imageModeRequested,
+                onImageModeRequestedChange = { imageModeRequested = it },
             )
 
             AppearanceTab.CHROME -> Column(
@@ -380,15 +387,23 @@ private fun TerminalTab(
     onApply: () -> Unit,
     onColorTarget: (ColorTarget?) -> Unit,
     backgroundPreviewDecoder: BackgroundPreviewDecoder,
+    imageModeRequested: Boolean,
+    onImageModeRequestedChange: (Boolean) -> Unit,
 ) {
     val state = controller.state
     val draft = state.draft
     var extendedExpanded by remember { mutableStateOf(false) }
     var selectedColorIndex by remember { mutableStateOf<Int?>(null) }
-    var imageModeRequested by remember { mutableStateOf(false) }
     var tintPicker by remember { mutableStateOf(false) }
     val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val display = state.display
+    // A pending "show image controls" request applies only while the user has not left image mode
+    // or already has an image; otherwise Remove image would leave the Image chip selected.
+    LaunchedEffect(display.mode, display.imagePresent) {
+        if (display.mode != BACKGROUND_MODE_IMAGE || display.imagePresent) {
+            onImageModeRequestedChange(false)
+        }
+    }
     val backgroundMode = when {
         imageModeRequested -> BACKGROUND_MODE_IMAGE
         display.mode == BACKGROUND_MODE_IMAGE && display.imagePresent -> BACKGROUND_MODE_IMAGE
@@ -467,9 +482,9 @@ private fun TerminalTab(
             )
             BackgroundModeRow(backgroundMode) { mode ->
                 if (mode == BACKGROUND_MODE_IMAGE && !display.imagePresent) {
-                    imageModeRequested = true
+                    onImageModeRequestedChange(true)
                 } else {
-                    imageModeRequested = false
+                    onImageModeRequestedChange(false)
                     onDisplayChanged(state.display.copy(mode = mode))
                 }
             }

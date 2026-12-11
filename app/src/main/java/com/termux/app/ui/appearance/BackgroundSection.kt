@@ -107,8 +107,13 @@ internal fun BackgroundImagePreview(
         // otherwise a 32 MiB source is decoded small, then upscaled and visibly soft.
         val targetWidthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
         val targetHeightPx = with(density) { BACKGROUND_PREVIEW_EDGE.toPx() }.toInt().coerceAtLeast(1)
-        val bitmap by produceState<ImageBitmap?>(null, path, targetWidthPx, targetHeightPx) {
-            value = withContext(Dispatchers.IO) { decoder.decode(path, targetWidthPx, targetHeightPx) }
+        // The store rewrites one fixed file name, so the path alone does not change when a new
+        // picture is picked; mtime and size make produceState re-decode it.
+        val stamp = File(path).let { it.lastModified() to it.length() }
+        val bitmap by produceState<ImageBitmap?>(null, path, stamp, targetWidthPx, targetHeightPx) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { decoder.decode(path, targetWidthPx, targetHeightPx) }.getOrNull()
+            }
         }
         bitmap?.let { loaded ->
             Image(

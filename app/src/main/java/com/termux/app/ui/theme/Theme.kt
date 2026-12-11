@@ -36,6 +36,7 @@ import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.domain.customization.ThemePalette
+import com.termux.app.ui.ShellChromeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -66,8 +67,20 @@ internal val TermuxFallbackColors: ColorScheme = darkColorScheme(
 /** The current app-wide customization; defaults keep previews and plain tests dark. */
 val LocalAppCustomization = staticCompositionLocalOf { AppCustomization() }
 
+/**
+ * Maps a chrome transparency percentage to the background alpha used by full-screen Compose
+ * surfaces: 0% is opaque, 70% leaves 79% alpha. The chrome bars fade further (see
+ * `chromeBackgroundAlpha`) because they sit directly over the terminal picture.
+ */
+fun chromeSurfaceAlpha(transparencyPercent: Int): Float =
+    1f - transparencyPercent.coerceIn(0, ShellChromeState.MAX_TRANSPARENCY_PERCENT) / 100f * 0.3f
+
+
 /** The chrome transparency, 0–70, provided to Compose app surfaces. */
 val LocalChromeTransparency = staticCompositionLocalOf { 30 }
+
+/** True when shell motion should animate; resolved once by [TermuxShellTheme]. */
+val LocalShellAnimationsEnabled = staticCompositionLocalOf { true }
 
 /**
  * True when system animations are enabled (i.e. the "remove animations" setting is off and the
@@ -138,8 +151,9 @@ private fun buildChromeScheme(
     if (needsDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         try {
             return if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } catch (t: Throwable) {
+        } catch (e: RuntimeException) {
             // Some OEMs throw while parsing the system palette; fall through to the derived one.
+            // Do not swallow OOM/StackOverflow.
         }
     }
     return ThemePalette.build(settings, terminalColors, dark).toColorScheme(dark)
@@ -186,13 +200,16 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
     val terminalColors = currentTerminalColors()
     val terminalAvailable = currentTerminalColorsAvailable()
     val transparency = currentTransparency()
+    val animationsEnabled = shellAnimationsEnabled()
     val dark = resolveDarkMode(customization.chrome.mode, isSystemInDarkTheme())
     val view = LocalView.current
     androidx.compose.runtime.SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
+        // The app's themes force a black status/navigation bar on every screen. Setting the light
+        // appearance flags here would draw dark icons on black, so keep the icons light.
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
         }
     }
     val colorScheme = remember(context, customization.chrome, terminalColors, terminalAvailable, dark) {
@@ -207,6 +224,7 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
             LocalContentColor provides colorScheme.onBackground,
             LocalAppCustomization provides customization,
             LocalChromeTransparency provides transparency,
+            LocalShellAnimationsEnabled provides animationsEnabled,
         ) {
             content()
         }

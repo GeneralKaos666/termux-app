@@ -27,7 +27,6 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,15 +34,14 @@ import androidx.compose.runtime.setValue
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.termux.R
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.app.TermuxApplication
-import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromeThemeSettings
-import com.termux.app.domain.customization.nightModeName
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import java.io.File
@@ -85,30 +83,30 @@ class AppearanceActivity : ComponentActivity() {
     private val pickBackgroundImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
 
-        Thread({
-            val path = runCatching {
-                contentResolver.openInputStream(uri)?.use { input ->
-                    backgroundImageStore.copyFrom(input, ::isDecodableImage)
-                }
-            }.getOrNull()
-            // Copying a 20 MiB recent image is disk work; keep it on this worker.
-            if (path != null) backgroundGalleryStore.add(File(path))
-            runOnUiThread {
-                if (path == null) {
-                    Toast.makeText(this, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
-                } else {
-                    displayPreferences?.setImagePath(path)
-                    galleryEntries = backgroundGalleryStore.list()
-                    updateDisplay(
-                        controller.state.display.copy(
-                            mode = BACKGROUND_MODE_IMAGE,
-                            imagePresent = true,
-                            imagePath = path,
-                        ),
-                    )
-                }
+        lifecycleScope.launch {
+            val path = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        backgroundImageStore.copyFrom(input, ::isDecodableImage)
+                    }
+                }.getOrNull()
             }
-        }, "background-image-copy").start()
+            if (isFinishing || isDestroyed) return@launch
+            if (path != null) backgroundGalleryStore.add(File(path))
+            if (path == null) {
+                Toast.makeText(this@AppearanceActivity, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
+            } else {
+                displayPreferences?.setImagePath(path)
+                galleryEntries = withContext(Dispatchers.IO) { backgroundGalleryStore.list() }
+                updateDisplay(
+                    controller.state.display.copy(
+                        mode = BACKGROUND_MODE_IMAGE,
+                        imagePresent = true,
+                        imagePath = path,
+                    ),
+                )
+            }
+        }
     }
 
     private val pickFont = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -150,13 +148,16 @@ class AppearanceActivity : ComponentActivity() {
         controller.state.markBusy(true)
         lifecycleScope.launch {
             try {
-                // Cancellation must not land between the write and the revision bump: that would
-                // leave the files updated with no reload signal for the terminal.
-                withContext(NonCancellable) {
-                    val staged = withContext(Dispatchers.IO) { controller.applyStaged(removingFont, fontSource, draft) }
-                    controller.completeApply(staged, expectedDraft = draft)
-                    onAppearanceApplied(staged.result)
-                }
+                // Not NonCancellable: if the screen is discarded while the write runs, cancelling
+                // must stop the follow-up publication instead of applying the discarded draft.
+                val staged = withContext(Dispatchers.IO) { controller.applyStaged(removingFont, fontSource, draft) }
+                currentCoroutineContext().ensureActive()
+                controller.completeApply(staged, expectedDraft = draft)
+                onAppearanceApplied(staged.result)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(this@AppearanceActivity, R.string.appearance_apply_error, Toast.LENGTH_LONG).show()
             } finally {
                 controller.state.markBusy(false)
             }
@@ -166,27 +167,37 @@ class AppearanceActivity : ComponentActivity() {
     /** Reads an iTerm2 `.itermcolors` file and stages its colours; Apply is still the user's call. */
     private val importColors = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@registerForActivityResult
-        val xml = runCatching {
-            contentResolver.openInputStream(uri)?.use { readBounded(it, FontValidator.MAX_ITERM_BYTES) }
-        }.getOrNull()
-        val colors = xml?.let(::parseItermColors)
-        if (colors == null) {
-            Toast.makeText(this, R.string.appearance_import_error, Toast.LENGTH_LONG).show()
-        } else {
-            controller.state.setColors(colors)
+        lifecycleScope.launch {
+            val xml = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)?.use { readBounded(it, FontValidator.MAX_ITERM_BYTES) }
+                }.getOrNull()
+            }
+            if (isFinishing || isDestroyed) return@launch
+            val colors = xml?.let(::parseItermColors)
+            if (colors == null) {
+                Toast.makeText(this@AppearanceActivity, R.string.appearance_import_error, Toast.LENGTH_LONG).show()
+            } else {
+                controller.state.setColors(colors)
+            }
         }
     }
 
     /** Writes the staged colours as an iTerm2 `.itermcolors` file. */
     private val exportColors = registerForActivityResult(ActivityResultContracts.CreateDocument("application/xml")) { uri ->
         if (uri == null) return@registerForActivityResult
-        val written = runCatching {
-            contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
-                writer.write(exportItermColors(controller.state.draft.colors))
-            } ?: error("no output stream")
-        }.isSuccess
-        if (!written) {
-            Toast.makeText(this, R.string.appearance_export_error, Toast.LENGTH_LONG).show()
+        val colors = controller.state.draft.colors
+        lifecycleScope.launch {
+            val written = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+                        writer.write(exportItermColors(colors))
+                    } ?: error("no output stream")
+                }.isSuccess
+            }
+            if (!written) {
+                Toast.makeText(this@AppearanceActivity, R.string.appearance_export_error, Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -199,15 +210,23 @@ class AppearanceActivity : ComponentActivity() {
             TermuxDisplayPreferences(it, AndroidUiPreferences(this))
         }
         displayPreferences = display
-        galleryEntries = backgroundGalleryStore.list()
-        controller = AppearanceController(
-            AppearanceStore(
-                colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE,
-                fontFile = TermuxConstants.TERMUX_FONT_FILE,
-                preferences = preferences,
-            ),
-            display,
-        )
+        lifecycleScope.launch {
+            galleryEntries = withContext(Dispatchers.IO) { backgroundGalleryStore.list() }
+        }
+        controller = runCatching {
+            AppearanceController(
+                AppearanceStore(
+                    colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE,
+                    fontFile = TermuxConstants.TERMUX_FONT_FILE,
+                    preferences = preferences,
+                ),
+                display,
+            )
+        }.getOrElse {
+            Toast.makeText(this, R.string.appearance_apply_error, Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         verifyBackgroundImage(display)
 
         val repository = (application as TermuxApplication).customizationRepository
@@ -252,20 +271,9 @@ class AppearanceActivity : ComponentActivity() {
         if (!controller.state.isDirty) finish()
     }
 
-    /** Writes chrome settings immediately and applies a brightness change to the activity. */
+    /** Writes chrome settings immediately; the Compose shell recomposes from the repository. */
     private fun updateChrome(settings: ChromeThemeSettings) {
-        val previous = (application as TermuxApplication).customizationRepository.state.value.chrome.mode
         (application as TermuxApplication).customizationRepository.updateChrome(settings)
-        if (settings.mode != previous) {
-            AppCompatDelegate.setDefaultNightMode(settings.mode.delegateMode())
-            recreate()
-        }
-    }
-
-    private fun AppearanceMode.delegateMode(): Int = when (this) {
-        AppearanceMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-        AppearanceMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
-        AppearanceMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
     }
 
     /** Persists background and margin values immediately; these are not part of Apply/Discard. */
@@ -280,10 +288,13 @@ class AppearanceActivity : ComponentActivity() {
     /** Checks the stored picture without touching the disk on the main thread. */
     private fun verifyBackgroundImage(display: DisplayPreferences?) {
         if (display == null) return
-        Thread({
-            val present = display.getImagePath()?.let(display::imageExists) == true
-            runOnUiThread { controller.state.setImagePresent(present) }
-        }, "background-image-check").start()
+        lifecycleScope.launch {
+            val path = withContext(Dispatchers.IO) { display.getImagePath() }
+            val present = path != null && withContext(Dispatchers.IO) { display.imageExists(path) }
+            // The user may have removed the image while the check ran.
+            if (isFinishing || isDestroyed || display.getImagePath() != path) return@launch
+            controller.state.setImagePresent(present)
+        }
     }
 
     /** A file the bitmap decoder cannot read must not become the terminal background. */
@@ -295,36 +306,38 @@ class AppearanceActivity : ComponentActivity() {
 
     /** Copies a recent picture over the active background. */
     private fun selectGalleryImage(file: File) {
-        Thread({
-            val path = runCatching {
-                file.inputStream().use { input -> backgroundImageStore.copyFrom(input, ::isDecodableImage) }
-            }.getOrNull()
-            runOnUiThread {
-                if (path == null) {
-                    Toast.makeText(this, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
-                } else {
-                    displayPreferences?.setImagePath(path)
-                    updateDisplay(
-                        controller.state.display.copy(
-                            mode = BACKGROUND_MODE_IMAGE,
-                            imagePresent = true,
-                            imagePath = path,
-                        ),
-                    )
-                }
+        lifecycleScope.launch {
+            val path = withContext(Dispatchers.IO) {
+                runCatching {
+                    file.inputStream().use { input -> backgroundImageStore.copyFrom(input, ::isDecodableImage) }
+                }.getOrNull()
             }
-        }, "background-gallery-select").start()
+            if (isFinishing || isDestroyed) return@launch
+            if (path == null) {
+                Toast.makeText(this@AppearanceActivity, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
+            } else {
+                displayPreferences?.setImagePath(path)
+                updateDisplay(
+                    controller.state.display.copy(
+                        mode = BACKGROUND_MODE_IMAGE,
+                        imagePresent = true,
+                        imagePath = path,
+                    ),
+                )
+            }
+        }
     }
 
     private fun removeGalleryImage(file: File) {
-        backgroundGalleryStore.remove(file)
-        galleryEntries = backgroundGalleryStore.list()
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { backgroundGalleryStore.remove(file) }
+            galleryEntries = withContext(Dispatchers.IO) { backgroundGalleryStore.list() }
+        }
     }
 
     /** Deletes the stored picture and falls back to the solid background. */
     private fun removeBackgroundImage() {
         val path = displayPreferences?.getImagePath()
-        backgroundImageStore.remove(path)
         displayPreferences?.setImagePath(null)
         updateDisplay(
             controller.state.display.copy(
@@ -333,6 +346,7 @@ class AppearanceActivity : ComponentActivity() {
                 imagePath = null,
             ),
         )
+        lifecycleScope.launch(Dispatchers.IO) { backgroundImageStore.remove(path) }
     }
 
     override fun onDestroy() {

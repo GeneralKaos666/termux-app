@@ -86,13 +86,25 @@ open class AppearanceStore(
         val colors = appearance.colors
         document.set("foreground", colorToHex(colors.foreground))
         document.set("background", colorToHex(colors.background))
-        document.set("cursor", colorToHex(colors.cursor))
+        // Write the cursor only when it is an explicit choice. The engine otherwise derives a
+        // contrast-safe cursor from the background, so persisting the derived value would make a
+        // later background change keep a stale (possibly invisible) cursor.
+        if (colors.cursor == cursorColorFor(colors.background)) {
+            document.remove("cursor")
+        } else {
+            document.set("cursor", colorToHex(colors.cursor))
+        }
         for (index in 0 until INDEXED_COLOR_COUNT) {
             document.set("color$index", colorToHex(colors.ansi[index]))
         }
 
         colorsFile.parentFile?.mkdirs()
-        colorsFile.writeText(document.render())
+        val temporary = File(colorsFile.parentFile, "${colorsFile.name}.tmp")
+        temporary.writeText(document.render())
+        if (!temporary.renameTo(colorsFile)) {
+            temporary.delete()
+            throw java.io.IOException("Cannot replace ${colorsFile.path}")
+        }
 
         preferences.setFontSize(appearance.fontSize)
         // A null cursor value clears the override, handing the cursor back to termux.properties.

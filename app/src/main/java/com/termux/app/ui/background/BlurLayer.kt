@@ -39,7 +39,8 @@ class BlurLayer {
     private var recordedPicture: Bitmap? = null
     private var recordedWidth = 0
     private var recordedHeight = 0
-    private var recordedCrop: Crop? = null
+    private var recordedSrc: Rect? = null
+    private var recordedDst: Rect? = null
     private var recordedRadius = Float.NaN
     private var recordedAlpha = -1
 
@@ -55,13 +56,50 @@ class BlurLayer {
         height: Int,
         radius: Float,
         opacity: Float,
+    ) = draw(
+        canvas,
+        picture,
+        crop.left,
+        crop.top,
+        crop.width,
+        crop.height,
+        0,
+        0,
+        width,
+        height,
+        width,
+        height,
+        radius,
+        opacity,
+    )
+
+    /**
+     * Draws the [srcWidth] x [srcHeight] source rectangle at ([srcLeft], [srcTop]) into the
+     * destination rectangle, inside a [width] x [height] node, with the blur and opacity applied.
+     * Used for FIT/FILL backgrounds whose destination is smaller or offset from the viewport.
+     */
+    fun draw(
+        canvas: Canvas,
+        picture: Bitmap,
+        srcLeft: Int,
+        srcTop: Int,
+        srcWidth: Int,
+        srcHeight: Int,
+        dstLeft: Int,
+        dstTop: Int,
+        dstWidth: Int,
+        dstHeight: Int,
+        width: Int,
+        height: Int,
+        radius: Float,
+        opacity: Float,
     ) {
         // The alpha is derived here rather than kept by the caller, so every mutation of the paint
         // happens in one place, close to the early return below.
         val alpha = (opacity * 255f).roundToInt().coerceIn(0, 255)
         paint.alpha = alpha
-        src.set(crop.left, crop.top, crop.left + crop.width, crop.top + crop.height)
-        dst.set(0, 0, width, height)
+        src.set(srcLeft, srcTop, srcLeft + srcWidth, srcTop + srcHeight)
+        dst.set(dstLeft, dstTop, dstLeft + dstWidth, dstTop + dstHeight)
 
         // The node path needs API 29 (`RenderNode`) and API 31 (`RenderEffect`); the version check is
         // spelled out here because lint cannot infer it from `node` being null below API 31.
@@ -76,7 +114,8 @@ class BlurLayer {
         if (picture !== recordedPicture
             || width != recordedWidth
             || height != recordedHeight
-            || crop != recordedCrop
+            || src != recordedSrc
+            || dst != recordedDst
             || radius != recordedRadius
             || alpha != recordedAlpha
         ) {
@@ -93,7 +132,8 @@ class BlurLayer {
             recordedPicture = picture
             recordedWidth = width
             recordedHeight = height
-            recordedCrop = crop
+            recordedSrc = Rect(src)
+            recordedDst = Rect(dst)
             recordedRadius = radius
             recordedAlpha = alpha
         }

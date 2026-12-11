@@ -17,8 +17,9 @@ class BackgroundGalleryStore(
 
     /** Recent pictures, newest first; missing files are removed from the list. */
     fun list(): List<File> {
-        val entries = readPaths().map(::File).filter { it.isFile }
-        if (entries.size != readPaths().size) writePaths(entries)
+        val paths = readPaths()
+        val entries = paths.map(::File).filter { it.isFile }
+        if (entries.size != paths.size) writePaths(entries)
         return entries
     }
 
@@ -30,8 +31,11 @@ class BackgroundGalleryStore(
         return try {
             source.copyTo(target, overwrite = false)
             val entries = (listOf(target) + list()).distinctBy { it.absolutePath }
-            writePaths(entries.take(maxEntries))
-            entries.drop(maxEntries).forEach { it.delete() }
+            // Only evict after the list write succeeded; otherwise list.txt would still point at
+            // files that were just deleted.
+            if (writePaths(entries.take(maxEntries))) {
+                entries.drop(maxEntries).forEach { it.delete() }
+            }
             target
         } catch (t: Throwable) {
             target.delete()
@@ -51,16 +55,19 @@ class BackgroundGalleryStore(
         return runCatching { listFile.readLines().filter { it.isNotBlank() } }.getOrDefault(emptyList())
     }
 
-    private fun writePaths(entries: List<File>) {
+    private fun writePaths(entries: List<File>): Boolean {
         directory.mkdirs()
-        runCatching { listFile.writeText(entries.joinToString("\n") { it.absolutePath }) }
+        return runCatching {
+            listFile.writeText(entries.joinToString("\n") { it.absolutePath })
+            true
+        }.getOrDefault(false)
     }
 
     companion object {
         const val MAX_ENTRIES = 8
 
-        /** The same 20 MiB ceiling the gallery UI advertises. */
-        const val MAX_BYTES = 20L * 1024 * 1024
+        /** Must match [BackgroundImageStore.MAX_BYTES], or an applied pick vanishes from recents. */
+        const val MAX_BYTES = 32L * 1024 * 1024
 
         private const val LIST_FILE_NAME = "list.txt"
     }

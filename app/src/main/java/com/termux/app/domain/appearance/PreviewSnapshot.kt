@@ -49,7 +49,10 @@ private fun stripSequences(line: String): String =
 
 private fun elide(line: String, maxColumns: Int): String {
     if (maxColumns <= 0) return ""
-    if (line.length <= maxColumns) return line
+    // Count code points, not UTF-16 units: take() could split a surrogate pair.
+    val codePoints = line.codePointCount(0, line.length)
+    if (codePoints <= maxColumns) return line
     if (maxColumns == 1) return ELLIPSIS
-    return line.take(maxColumns - 1) + ELLIPSIS
+    val end = line.offsetByCodePoints(0, maxColumns - 1)
+    return line.substring(0, end) + ELLIPSIS
 }

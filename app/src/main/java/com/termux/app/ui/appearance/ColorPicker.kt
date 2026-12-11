@@ -163,6 +163,7 @@ fun ColorPickerDialog(
                         parseColor(text)?.let { hsv = rgbToHsv(it) }
                     },
                     singleLine = true,
+                    isError = hexText.isNotBlank() && parseColor(hexText) == null,
                     label = { Text(stringResource(R.string.appearance_color_picker_hex)) },
                 )
                 Spacer(Modifier.height(8.dp))
@@ -176,7 +177,10 @@ fun ColorPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(hsvToRgb(hsv)) }) {
+            TextButton(
+                onClick = { onConfirm(parseColor(hexText) ?: hsvToRgb(hsv)) },
+                enabled = parseColor(hexText) != null,
+            ) {
                 Text(stringResource(R.string.appearance_action_confirm))
             }
         },

@@ -21,6 +21,7 @@ class PendingFontFileTest {
         assertFalse(first.exists())
         assertTrue(second.exists())
         assertNotNull(pending.file)
+        second.delete()
     }
 
     @Test

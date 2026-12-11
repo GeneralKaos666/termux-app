@@ -48,7 +48,7 @@ internal fun LabeledSlider(
         val summaryText = stringResource(summary)
         Text(
             text = if (summaryText.contains("%1\$s")) {
-                stringResource(summary, value.toString())
+                stringResource(summary, sliderValue.toInt().toString())
             } else {
                 summaryText
             },

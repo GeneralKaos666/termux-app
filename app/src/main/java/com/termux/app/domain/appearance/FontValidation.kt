@@ -55,17 +55,29 @@ internal class ColorPropertiesDocument(text: String) {
         if (text.isEmpty()) mutableListOf() else text.trimEnd('\n').split('\n').toMutableList()
 
     fun get(key: String): String? =
-        lines.firstNotNullOfOrNull { line -> parseLine(line)?.takeIf { it.first == key }?.second }
+        lines.lastOrNull { line -> parseLine(line)?.first == key }
+            ?.let { line -> parseLine(line)?.second }
 
     fun set(key: String, value: String) {
         val entry = "$key=$value"
+        var last = -1
         for (index in lines.indices) {
-            if (parseLine(lines[index])?.first == key) {
-                lines[index] = entry
-                return
-            }
+            if (parseLine(lines[index])?.first == key) last = index
         }
-        lines.add(entry)
+        if (last >= 0) {
+            lines[last] = entry
+            // `Properties.load` uses the last duplicate; drop the earlier ones so the file shows
+            // the same value the engine renders.
+            for (index in lines.indices.reversed()) {
+                if (index != last && parseLine(lines[index])?.first == key) lines.removeAt(index)
+            }
+        } else {
+            lines.add(entry)
+        }
+    }
+
+    fun remove(key: String) {
+        lines.removeAll { parseLine(it)?.first == key }
     }
 
     fun render(): String = if (lines.isEmpty()) "" else lines.joinToString("\n") + "\n"

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.customization.BubbleSize
 import com.termux.app.domain.customization.KeycapStyle
+import com.termux.app.domain.customization.LayoutLimits
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.MarginMode
 import com.termux.app.domain.customization.PaletteTrigger
@@ -129,7 +130,7 @@ internal fun LayoutSection(
             title = R.string.appearance_layout_scale,
             summary = R.string.appearance_layout_scale_summary,
             value = layout.extraKeysScalePercent,
-            range = 80..140,
+            range = LayoutLimits.MIN_EXTRA_KEYS_SCALE..LayoutLimits.MAX_EXTRA_KEYS_SCALE,
         ) { onChange(layout.copy(extraKeysScalePercent = it)) }
 
         Text(
@@ -184,14 +185,14 @@ internal fun LayoutSection(
                 title = R.string.appearance_layout_margin_horizontal,
                 summary = R.string.appearance_layout_margin_horizontal_summary,
                 value = layout.marginHorizontalDp ?: 0,
-                range = 0..64,
+                range = 0..LayoutLimits.MAX_MARGIN_DP,
             ) { onChange(layout.copy(marginHorizontalDp = it)) }
             LabeledSlider(
                 tag = "layout_margin_vertical",
                 title = R.string.appearance_layout_margin_vertical,
                 summary = R.string.appearance_layout_margin_vertical_summary,
                 value = layout.marginVerticalDp ?: 0,
-                range = 0..64,
+                range = 0..LayoutLimits.MAX_MARGIN_DP,
             ) { onChange(layout.copy(marginVerticalDp = it)) }
         }
 

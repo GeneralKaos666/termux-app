@@ -75,19 +75,15 @@ object ColorMath {
     @JvmStatic
     fun ensureContrast(foreground: Int, background: Int, minimum: Double): Int {
         if (contrastRatio(foreground, background) >= minimum) return foreground
-        var best = foreground
-        var bestRatio = contrastRatio(foreground, background)
+        val hsl = toHsl(foreground)
+        // Step relative to the original lightness, so the first passing candidate is the smallest
+        // visual change. Absolute 0.02/0.98 steps jump a mid-grey straight to near-black.
         for (step in 1..50) {
             val delta = step * 0.02f
-            val upward = withLightness(foreground, delta)
-            val downward = withLightness(foreground, 1f - delta)
-            for (candidate in listOf(upward, downward)) {
-                val ratio = contrastRatio(candidate, background)
-                if (ratio > bestRatio) {
-                    best = candidate
-                    bestRatio = ratio
-                }
-                if (ratio >= minimum) return candidate
+            for (lightness in floatArrayOf(hsl[2] + delta, hsl[2] - delta)) {
+                if (lightness !in 0f..1f) continue
+                val candidate = fromHsl(hsl[0], hsl[1], lightness)
+                if (contrastRatio(candidate, background) >= minimum) return candidate
             }
         }
         return onColor(background)

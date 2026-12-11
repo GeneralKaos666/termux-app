@@ -77,19 +77,7 @@ class AndroidWallpaperSource @JvmOverloads constructor(
         if (path.isNullOrEmpty()) return null
         return containImageFailure("custom terminal background image") {
             val displayMetrics: DisplayMetrics = resources.displayMetrics
-            val targetW = displayMetrics.widthPixels
-            val targetH = displayMetrics.heightPixels
-
-            val options = BitmapFactory.Options()
-            options.inJustDecodeBounds = true
-            BitmapFactory.decodeFile(path, options)
-            val srcW = max(options.outWidth, 1)
-            val srcH = max(options.outHeight, 1)
-
-            options.inJustDecodeBounds = false
-            options.inSampleSize = calculateInSampleSize(srcW, srcH, targetW, targetH)
-            options.inPreferredConfig = Bitmap.Config.ARGB_8888
-            BitmapFactory.decodeFile(path, options)
+            decodeSampledBitmap(path, displayMetrics.widthPixels, displayMetrics.heightPixels)
         }
     }
 
@@ -111,12 +99,10 @@ class AndroidWallpaperSource @JvmOverloads constructor(
             com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND]
         var colorsAvailable = false
         var primaryColor = terminalBackgroundColor
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            val colors: WallpaperColors? = wallpaperManager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
-            if (colors != null) {
-                colorsAvailable = true
-                primaryColor = colors.primaryColor.toArgb()
-            }
+        val colors: WallpaperColors? = wallpaperManager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+        if (colors != null) {
+            colorsAvailable = true
+            primaryColor = colors.primaryColor.toArgb()
         }
         val color = BackgroundFx.wallpaperFallbackColor(colorsAvailable, primaryColor, terminalBackgroundColor)
         com.termux.shared.logger.Logger.logDebug(LOG_TAG, "Live-wallpaper fallback colour: "
