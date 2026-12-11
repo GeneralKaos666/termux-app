@@ -41,12 +41,18 @@ class DebuggingPreferencesFragment : PreferenceFragmentCompat() {
 }
 
 @SuppressLint("StaticFieldLeak")
-class DebuggingPreferencesDataStore private constructor(context: Context) : PreferenceDataStore() {
+class DebuggingPreferencesDataStore private constructor(context: Context) :
+    com.termux.app.fragments.settings.LogLevelPreferenceDataStore(context) {
 
-    // Holds the application context: the store is a process-wide singleton, so an Activity here
-    // would leak. Lint only sees the field type, which is why the class suppresses its check.
-    private val mContext: Context = context
-    private val mPreferences: TermuxAPIAppSharedPreferences? = TermuxAPIAppSharedPreferences.build(context, true)
+    private val mPreferences: TermuxAPIAppSharedPreferences? =
+        TermuxAPIAppSharedPreferences.build(context, true)
+
+    override fun readLogLevel(): Int =
+        mPreferences?.getLogLevel(true) ?: com.termux.shared.logger.Logger.DEFAULT_LOG_LEVEL
+
+    override fun writeLogLevel(level: Int) {
+        mPreferences?.setLogLevel(context, level, true)
+    }
 
     companion object {
         private var mInstance: DebuggingPreferencesDataStore? = null
@@ -60,29 +66,4 @@ class DebuggingPreferencesDataStore private constructor(context: Context) : Pref
             return mInstance!!
         }
     }
-
-    override fun getString(key: String?, defValue: String?): String? {
-        val preferences = mPreferences ?: return null
-        if (key == null) return null
-
-        return when (key) {
-            "log_level" -> preferences.getLogLevel(true).toString()
-            else -> null
-        }
-    }
-
-    override fun putString(key: String?, value: String?) {
-        val preferences = mPreferences ?: return
-        if (key == null) return
-
-        when (key) {
-            "log_level" -> {
-                if (value != null) {
-                    preferences.setLogLevel(mContext, value.toInt(), true)
-                }
-            }
-            else -> {}
-        }
-    }
-
 }

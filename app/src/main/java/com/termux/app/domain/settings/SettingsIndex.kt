@@ -36,5 +36,5 @@ fun filterSettings(entries: List<SettingsEntry>, query: String): List<SettingsEn
     return entries.filter { entry ->
         entry.title.contains(needle, ignoreCase = true) ||
             entry.summary.contains(needle, ignoreCase = true)
-    }
+    }.distinctBy { it.title to it.target }
 }

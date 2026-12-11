@@ -24,9 +24,9 @@ class SettingsPreferencesXmlTest {
     @Test
     fun `plugin settings xml keeps referencing the shared termux strings`() {
         val pluginXmls = listOf(
-            R.xml.termux_api_preferences, R.xml.termux_float_preferences,
+            R.xml.termux_api_preferences,
             R.xml.termux_tasker_preferences, R.xml.termux_widget_preferences,
-            R.xml.termux_api_debugging_preferences, R.xml.termux_float_debugging_preferences,
+            R.xml.termux_api_debugging_preferences,
             R.xml.termux_tasker_debugging_preferences, R.xml.termux_widget_debugging_preferences,
         )
         // app:title comes back as "@<id>", so assert the resolved text, not the "@string/name" form.

@@ -1,7 +1,0 @@
-<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
-
-    <!-- The float is now in-app; its live position/size is edited by dragging (FloatWindowPrefs),
-         so the upstream Termux:Float debugging screen (log level / key logging) is out of scope and
-         intentionally left unreachable. -->
-
-</PreferenceScreen>

@@ -24,8 +24,10 @@ object LogLevelPreference {
         preference.setEntryValues(logLevels)
         preference.setEntries(logLevelLabels)
 
-        preference.setValue(logLevel.toString())
-        preference.setDefaultValue(Logger.DEFAULT_LOG_LEVEL)
+        val level = if (Logger.isLogLevelValid(logLevel)) logLevel else Logger.DEFAULT_LOG_LEVEL
+        preference.setValue(level.toString())
+        // ListPreference casts its default to String when applying the initial value.
+        preference.setDefaultValue(Logger.DEFAULT_LOG_LEVEL.toString())
 
         return preference
     }

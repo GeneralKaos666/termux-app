@@ -33,11 +33,16 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
     /** Every row the search can offer, captured once from the inflated screen. */
     private var mAllEntries: List<SettingsEntry> = emptyList()
 
+    /** Keys rendered by the last search; a keystroke with the same matches does not rebuild. */
+    private var lastMatchKeys: List<String>? = null
+
+    /** False until the first view exists; the initial screen is already inflated by onCreate. */
+    private var firstView = true
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         val context = this.context ?: return
 
         val preferenceManager: PreferenceManager = preferenceManager
-        preferenceManager.setPreferenceDataStore(TermuxPreferencesDataStore.getInstance(context))
 
         setPreferencesFromResource(R.xml.termux_preferences, rootKey)
         bindHubActions()
@@ -51,9 +56,14 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         // The search view is rebuilt with the view and starts collapsed and empty, so a filtered
-        // screen must not survive a return from a result row; show the real screen again.
-        setPreferencesFromResource(R.xml.termux_preferences, null)
-        bindHubActions()
+        // screen must not survive a return from a result row; show the real screen again. The
+        // first view already shows it from onCreatePreferences.
+        if (firstView) {
+            firstView = false
+        } else {
+            setPreferencesFromResource(R.xml.termux_preferences, null)
+            bindHubActions()
+        }
         super.onViewCreated(view, savedInstanceState)
     }
 
@@ -114,12 +124,18 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
         if (view == null) return
 
         if (query.trim().isEmpty()) {
+            lastMatchKeys = null
             setPreferencesFromResource(R.xml.termux_preferences, null)
             bindHubActions()
             return
         }
 
         val matches = filterSettings(mAllEntries, query)
+        val matchKeys = matches.map { it.key }
+        // The search view calls back on every keystroke; rebuilding ~40 preferences when the match
+        // set did not change is wasted work and a source of hierarchy churn.
+        if (matchKeys == lastMatchKeys) return
+        lastMatchKeys = matchKeys
         val screen: PreferenceScreen = preferenceManager.createPreferenceScreen(requireContext())
 
         if (matches.isEmpty()) {
@@ -163,27 +179,4 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
             "backup" to com.termux.app.ui.backup.BackupActivity::class.java,
         )
     }
-}
-
-@SuppressLint("StaticFieldLeak")
-class TermuxPreferencesDataStore private constructor(context: Context) : PreferenceDataStore() {
-
-    // Holds the application context: the store is a process-wide singleton, so an Activity here
-    // would leak. Lint only sees the field type, which is why the class suppresses its check.
-    private val mContext: Context = context
-    private val mPreferences: TermuxAppSharedPreferences? = TermuxAppSharedPreferences.build(context, true)
-
-    companion object {
-        private var mInstance: TermuxPreferencesDataStore? = null
-
-        @JvmStatic
-        @Synchronized
-        fun getInstance(context: Context): TermuxPreferencesDataStore {
-            if (mInstance == null) {
-                mInstance = TermuxPreferencesDataStore(context.applicationContext)
-            }
-            return mInstance!!
-        }
-    }
-
 }
