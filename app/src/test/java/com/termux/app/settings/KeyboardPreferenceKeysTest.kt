@@ -1,7 +1,7 @@
 package com.termux.app.settings
 
 import com.termux.app.domain.settings.ExtraKeysPreset
-import com.termux.app.ui.keys.ExtraKeysPage2Presets
+import com.termux.app.domain.keys.ExtraKeysPage2Presets
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -11,7 +11,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
  */
 class ExtraKeysPresetStore(context: Context) {
 
-    private val preferences = TermuxAppSharedPreferences.build(context, true)
+    private val preferences = TermuxAppSharedPreferences.build(context)
 
     /** The saved preset id, or the default preset when none is saved. */
     fun current(): String? = preferences?.extraKeysPreset

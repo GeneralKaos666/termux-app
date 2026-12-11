@@ -132,11 +132,11 @@ private fun MiniKeyRow(row: KeyPreviewRow) {
                         MaterialTheme.colorScheme.surface,
                         MaterialTheme.shapes.extraSmall,
                     )
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .padding(horizontal = 2.dp, vertical = 1.dp),
             ) {
                 Text(
                     text = key,
-                    fontSize = 10.sp,
+                    fontSize = 8.sp,
                     maxLines = 1,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

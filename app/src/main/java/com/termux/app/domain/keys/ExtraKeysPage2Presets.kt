@@ -1,8 +1,4 @@
-package com.termux.app.ui.keys
-
-import com.termux.app.domain.keys.ExtraKey
-import com.termux.app.domain.keys.KeySet
-import com.termux.app.domain.keys.KeySetPresets
+package com.termux.app.domain.keys
 
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
 
@@ -10,6 +6,9 @@ import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
  * Preset layouts for the *second* page of the extra-keys bar, serialised into the same
  * `extra-keys-page2` property syntax the properties file uses, so the shared `ExtraKeysView`
  * engine parses them unchanged (see [KeySetPresets] for the first page).
+ *
+ * This lives in the domain layer because the terminal integration reads it; the UI only renders
+ * the list.
  *
  * A preset only applies while the user has not set their own `extra-keys-page2` property in
  * `~/.termux/termux.properties` (see `TermuxTerminalExtraKeys.setExtraKeys()`); the custom
