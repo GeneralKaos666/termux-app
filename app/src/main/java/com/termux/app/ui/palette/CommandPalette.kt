@@ -34,7 +34,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -84,29 +83,21 @@ fun CommandPalette(
             decorFitsSystemWindows = false,
         ),
     ) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.55f))
-                // A tap outside the card dismisses. Pointer input, not clickable: the scrim is not
-                // an actionable control and must not appear as one to accessibility services.
-                .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
-        ) {
+        Box(modifier = modifier.fillMaxSize()) {
+            // Scrim behind card: tap outside dismisses. Separate layer so it does not steal taps
+            // from the card/content.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
+            )
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .imePadding()
                     .padding(horizontal = 16.dp, vertical = 64.dp)
-                    .fillMaxWidth()
-                    // Consume taps inside the card so they do not reach the dismissing scrim; no
-                    // onClick semantics on a card that has no action of its own.
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                            }
-                        }
-                    },
+                    .fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 tonalElevation = 6.dp,
                 color = MaterialTheme.colorScheme.surface,
