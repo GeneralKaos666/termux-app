@@ -381,7 +381,15 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             view.setExtraKeysViewClient(extraKeys)
             view.setButtonTextAllCaps(mProperties.shouldExtraKeysTextBeAllCaps())
             val layout = customizationLayout()
-            view.setKeycapVisuals(keycapVisualsEnabled(layout?.keycapStyle ?: KeycapStyle.FLAT))
+            val keycapStyle = layout?.keycapStyle ?: KeycapStyle.FLAT
+            view.setKeycapVisuals(keycapVisualsEnabled(keycapStyle))
+            view.setKeycapStyle(
+                when (keycapStyle) {
+                    KeycapStyle.FLAT -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_FLAT
+                    KeycapStyle.OUTLINED -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_OUTLINED
+                    KeycapStyle.ELEVATED -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_ELEVATED
+                },
+            )
             view.setSpecialButtons(mShellChromeController?.specialButtonsFor(view) ?: view.getDefaultSpecialButtons(view))
             view.reload(extraKeysInfoForPage(page), scaledExtraKeysHeight(mTerminalToolbarDefaultHeight.toInt(), layout?.extraKeysScalePercent ?: 100).toFloat())
 
@@ -1532,6 +1540,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         mShellChromeController?.views()?.forEach {
             it.setKeycapVisuals(keycapVisualsEnabled(layout.keycapStyle))
         }
+        getTermuxService()?.getFloatController()?.refreshBubbleSize()
     }
 
     fun getTerminalToolbarDefaultHeight(): Float {

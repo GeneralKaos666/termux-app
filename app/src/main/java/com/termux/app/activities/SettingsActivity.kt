@@ -24,15 +24,22 @@ import com.termux.shared.termux.settings.preferences.TermuxAPIAppSharedPreferenc
 import com.termux.shared.termux.settings.preferences.TermuxTaskerAppSharedPreferences
 import com.termux.shared.termux.settings.preferences.TermuxWidgetAppSharedPreferences
 import com.termux.shared.theme.NightMode
+import com.termux.app.domain.customization.nightModeName
 
 class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Settings is part of the always-dark shell: force night resources even when the
-        // system is in day mode, so the XML preference rows do not read as a light island.
-        AppCompatActivityUtils.setNightMode(this, NightMode.TRUE.getName(), true)
+        // The customization store owns brightness; the property is only the initial seed.
+        val mode = (application as? com.termux.app.TermuxApplication)?.customizationRepository
+            ?.state?.value?.chrome?.mode
+        AppCompatActivityUtils.setNightMode(
+            this,
+            mode?.nightModeName()
+                ?: NightMode.TRUE.getName(),
+            true,
+        )
 
         setContentView(R.layout.activity_settings)
         if (savedInstanceState == null) {

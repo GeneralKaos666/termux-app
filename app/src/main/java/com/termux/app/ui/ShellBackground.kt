@@ -52,7 +52,7 @@ internal fun ShellBackground(
                     val crop = BackgroundFx.centerCrop(srcW, srcH, dstW, dstH)
                     val opacity = state.pictureOpacity
                     val blurRadius = state.blurRadius
-                    if (blurRadius > 0f) {
+                    if (blurRadius > 0f && state.fit == WallpaperFit.CROP) {
                         // Blur is a cached RenderEffect layer (API 31+); below that the filtered
                         // upscale of the already downscaled bitmap is the fallback blur.
                         drawIntoCanvas { canvas ->

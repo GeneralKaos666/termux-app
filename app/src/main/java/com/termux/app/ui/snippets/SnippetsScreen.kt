@@ -2,6 +2,7 @@ package com.termux.app.ui.snippets
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.ui.theme.LocalChromeTransparency
 import com.termux.app.domain.snippets.MAX_SNIPPETS
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.materialIcon
@@ -52,7 +54,12 @@ fun SnippetsScreen(
     // Back must not silently throw edits away; Apply is the only save.
     BackHandler(enabled = state.dirty) { confirmDiscard = true }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    val surfaceAlpha = 1f - LocalChromeTransparency.current / 100f * 0.3f
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background.copy(alpha = surfaceAlpha)),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

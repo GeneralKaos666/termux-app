@@ -32,11 +32,14 @@ class AndroidCustomizationStore(context: android.content.Context) : Customizatio
         android.content.Context.MODE_PRIVATE,
     )
 
-    override fun load(defaultMode: AppearanceMode): AppCustomization =
+    override fun load(defaultMode: AppearanceMode): AppCustomization = runCatching {
         AppCustomization(
             chrome = readChrome(defaultMode),
             layout = readLayout(),
         ).sanitized()
+    }.getOrElse {
+        AppCustomization(chrome = ChromeThemeSettings(mode = defaultMode))
+    }
 
     override fun saveChrome(settings: ChromeThemeSettings) {
         val chrome = settings.sanitized()
@@ -97,9 +100,10 @@ class AndroidCustomizationStore(context: android.content.Context) : Customizatio
     private fun readActions(defaults: List<SessionAction>): List<SessionAction> {
         val raw = preferences.getString(KEY_ACTIONS, null) ?: return defaults
         if (raw.isBlank()) return emptyList()
-        return raw.split(",").mapNotNull { name ->
+        val parsed = raw.split(",").mapNotNull { name ->
             SessionAction.entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
         }.distinct()
+        return parsed.ifEmpty { defaults }
     }
 
     private fun readOptionalInt(key: String): Int? =

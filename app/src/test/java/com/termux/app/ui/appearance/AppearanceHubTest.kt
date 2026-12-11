@@ -10,6 +10,7 @@ import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.ui.theme.TermuxShellTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasClickAction
@@ -65,6 +66,34 @@ class AppearanceHubTest {
         compose.onNodeWithText("Terminal").performClick()
         assertTrue(controller.state.isDirty)
         assertEquals(0xFF123456.toInt(), controller.state.draft.colors.foreground)
+    }
+
+    @Test
+    fun `selected tab survives state restoration`() {
+        val controller = controller()
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            TermuxShellTheme {
+                AppearanceScreen(
+                    controller = controller,
+                    fontSizeRange = 10..30,
+                    onPickFont = {},
+                    onImport = {},
+                    onExport = {},
+                    onPickBackgroundImage = {},
+                    onRemoveBackgroundImage = {},
+                    onDisplayChanged = {},
+                    onApply = {},
+                    onDiscard = {},
+                    chrome = ChromeThemeSettings(),
+                    layout = LayoutSettings(),
+                    terminalColors = ColorSchemes.TERMUX_DEFAULT.colors,
+                )
+            }
+        }
+        compose.onNodeWithText("Chrome").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Colour source").assertIsDisplayed()
     }
 
     @Test

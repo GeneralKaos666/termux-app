@@ -91,12 +91,13 @@ class AppearanceActivity : ComponentActivity() {
                     backgroundImageStore.copyFrom(input, ::isDecodableImage)
                 }
             }.getOrNull()
+            // Copying a 20 MiB recent image is disk work; keep it on this worker.
+            if (path != null) backgroundGalleryStore.add(File(path))
             runOnUiThread {
                 if (path == null) {
                     Toast.makeText(this, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
                 } else {
                     displayPreferences?.setImagePath(path)
-                    backgroundGalleryStore.add(File(path))
                     galleryEntries = backgroundGalleryStore.list()
                     updateDisplay(
                         controller.state.display.copy(
@@ -298,7 +299,7 @@ class AppearanceActivity : ComponentActivity() {
     private fun selectGalleryImage(file: File) {
         Thread({
             val path = runCatching {
-                backgroundImageStore.copyFrom(file.inputStream(), ::isDecodableImage)
+                file.inputStream().use { input -> backgroundImageStore.copyFrom(input, ::isDecodableImage) }
             }.getOrNull()
             runOnUiThread {
                 if (path == null) {

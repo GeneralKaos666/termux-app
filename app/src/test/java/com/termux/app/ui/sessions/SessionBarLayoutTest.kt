@@ -4,6 +4,7 @@ import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.SessionAction
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
+import com.termux.app.domain.customization.sanitized
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,6 +27,9 @@ class SessionBarLayoutTest {
         val layout = LayoutSettings(
             visibleSessionActions = listOf(SessionAction.PALETTE, SessionAction.FLOAT, SessionAction.PALETTE),
         )
-        assertEquals(listOf(SessionAction.PALETTE, SessionAction.FLOAT), layout.visibleSessionActions.distinct())
+        assertEquals(
+            listOf(SessionAction.PALETTE, SessionAction.FLOAT),
+            layout.sanitized().visibleSessionActions,
+        )
     }
 }

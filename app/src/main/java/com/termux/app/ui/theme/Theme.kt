@@ -1,5 +1,6 @@
 package com.termux.app.ui.theme
 
+import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import android.database.ContentObserver
@@ -26,6 +27,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import com.termux.app.data.customization.CustomizationProvider
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.TerminalColorSet
@@ -184,6 +187,14 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
     val terminalAvailable = currentTerminalColorsAvailable()
     val transparency = currentTransparency()
     val dark = resolveDarkMode(customization.chrome.mode, isSystemInDarkTheme())
+    val view = LocalView.current
+    androidx.compose.runtime.SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
     val colorScheme = remember(context, customization.chrome, terminalColors, terminalAvailable, dark) {
         buildChromeScheme(context, customization.chrome, terminalColors, terminalAvailable, dark)
     }

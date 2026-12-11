@@ -192,10 +192,10 @@ internal fun BackgroundGalleryRow(
                     onClick = { onRemove(file) },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(28.dp)
+                        .size(48.dp)
                         .semantics { contentDescription = removeLabel },
                 ) {
-                    Text("×", color = MaterialTheme.colorScheme.onSurface)
+                    Text(stringResource(R.string.appearance_gallery_remove_glyph), color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }

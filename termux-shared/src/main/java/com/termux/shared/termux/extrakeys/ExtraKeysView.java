@@ -196,6 +196,12 @@ public final class ExtraKeysView extends GridLayout {
      */
     protected boolean mKeycapVisuals = true;
 
+    /** Flat keys draw no depth; outlined keeps the pressed stroke; elevated adds a fill. */
+    public static final int KEYCAP_STYLE_FLAT = 0;
+    public static final int KEYCAP_STYLE_OUTLINED = 1;
+    public static final int KEYCAP_STYLE_ELEVATED = 2;
+    protected int mKeycapStyle = KEYCAP_STYLE_FLAT;
+
 
     /**
      * Defines the duration in milliseconds before a press turns into a long press. The default
@@ -355,6 +361,11 @@ public final class ExtraKeysView extends GridLayout {
         mKeycapVisuals = keycapVisuals;
     }
 
+    /** Selects the keycap treatment; [KEYCAP_STYLE_ELEVATED] adds a subtle normal-state fill. */
+    public void setKeycapStyle(int keycapStyle) {
+        mKeycapStyle = keycapStyle;
+    }
+
 
     /** Get {@link #mLongPressTimeout}. */
     public int getLongPressTimeout() {
@@ -441,6 +452,16 @@ public final class ExtraKeysView extends GridLayout {
                 button.setTextColor(mButtonTextColor);
                 button.setAllCaps(mButtonTextAllCaps);
                 button.setPadding(0, 0, 0, 0);
+
+                if (mKeycapStyle == KEYCAP_STYLE_ELEVATED) {
+                    GradientDrawable elevated = new GradientDrawable();
+                    elevated.setShape(GradientDrawable.RECTANGLE);
+                    elevated.setCornerRadius(dpToPx(4));
+                    int base = mButtonActiveBackgroundColor;
+                    elevated.setColor(Color.argb(0x33, Color.red(base), Color.green(base), Color.blue(base)));
+                    button.setBackground(elevated);
+                    button.setBackgroundTintList(null);
+                }
 
                 if (mKeycapVisuals && ExtraKeysAffordance.showsPopupChevron(buttonInfo)) {
                     // A compound drawable, not a canvas overlay: the key is a MaterialButton and

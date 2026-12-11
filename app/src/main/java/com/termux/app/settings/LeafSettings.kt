@@ -59,6 +59,10 @@ val LEAF_SETTINGS: List<LeafSetting> = listOf(
         R.string.termux_display_preferences_title, appearance(),
     ),
     LeafSetting(
+        "leaf.display.font_weight", R.string.appearance_font_weight,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
         "leaf.display.palette", R.string.appearance_section_extended,
         R.string.termux_display_preferences_title, appearance(),
     ),

@@ -1,5 +1,6 @@
 package com.termux.app.ui.backup
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.ui.theme.LocalChromeTransparency
 import com.termux.app.domain.backup.BackupCommand
 import com.termux.app.domain.backup.BackupEntry
 import com.termux.app.domain.backup.BackupPhase
@@ -77,8 +79,12 @@ fun BackupScreen(
     val enabled = !state.busy && !state.loading && state.transfer?.running != true
     val context = androidx.compose.ui.platform.LocalContext.current
 
+    val surfaceAlpha = 1f - LocalChromeTransparency.current / 100f * 0.3f
     LazyColumn(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background.copy(alpha = surfaceAlpha))
+            .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {

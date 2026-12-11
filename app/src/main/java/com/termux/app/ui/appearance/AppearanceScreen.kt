@@ -1,6 +1,7 @@
 package com.termux.app.ui.appearance
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import com.termux.app.domain.appearance.colorLabel
 import com.termux.app.domain.appearance.colorToHex
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.ui.theme.LocalChromeTransparency
 import java.io.File
 
 /** The three panes of the Appearance hub. */
@@ -258,7 +260,11 @@ internal fun AppearanceScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(
+                MaterialTheme.colorScheme.background.copy(
+                    alpha = 1f - LocalChromeTransparency.current / 100f * 0.3f,
+                ),
+            ),
     ) {
         TabRow(selectedTabIndex = tab.ordinal) {
             AppearanceTab.entries.forEach { entry ->
@@ -291,7 +297,9 @@ internal fun AppearanceScreen(
             )
 
             AppearanceTab.CHROME -> Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                modifier = Modifier.weight(1f).verticalScroll(
+                    rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) },
+                ),
             ) {
                 ChromeSection(
                     chrome = chrome,
@@ -303,7 +311,9 @@ internal fun AppearanceScreen(
             }
 
             AppearanceTab.LAYOUT -> Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                modifier = Modifier.weight(1f).verticalScroll(
+                    rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) },
+                ),
             ) {
                 LayoutSection(layout = layout, onChange = onLayoutChanged)
             }
@@ -378,6 +388,7 @@ private fun TerminalTab(
     var selectedColorIndex by remember { mutableStateOf<Int?>(null) }
     var imageModeRequested by remember { mutableStateOf(false) }
     var tintPicker by remember { mutableStateOf(false) }
+    val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val display = state.display
     val backgroundMode = when {
         imageModeRequested -> BACKGROUND_MODE_IMAGE
@@ -397,7 +408,7 @@ private fun TerminalTab(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             SectionTitle(stringResource(R.string.appearance_section_scheme))

@@ -178,6 +178,7 @@
     <string name="appearance_background_fit_fill">Fill</string>
     <string name="appearance_background_recent">Recent pictures</string>
     <string name="appearance_gallery_remove">Remove from gallery</string>
+    <string name="appearance_gallery_remove_glyph">×</string>
     <string name="appearance_background_tint">Tint</string>
     <string name="appearance_background_tint_alpha">Tint opacity</string>
     <string name="appearance_background_tint_alpha_summary">Overlay strength from 0% to 100%.</string>

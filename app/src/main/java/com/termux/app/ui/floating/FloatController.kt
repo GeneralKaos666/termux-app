@@ -4,6 +4,9 @@ import com.termux.app.data.floating.FloatWindowState
 
 import com.termux.app.data.floating.FloatWindowPrefs
 
+import com.termux.app.data.customization.CustomizationProvider
+import com.termux.app.domain.customization.BubbleSize
+import com.termux.app.domain.customization.bubbleDiameterDp
 import com.termux.app.domain.floating.FloatWindowGeometry
 
 import android.content.Context
@@ -265,7 +268,7 @@ class FloatController @JvmOverloads constructor(
     private fun showBubble() {
         if (bubbleOverlay != null) return
 
-        val size = dp(BUBBLE_SIZE_DP)
+        val size = dp(currentBubbleDiameterDp())
         val params = WindowManager.LayoutParams(
             size,
             size,
@@ -288,6 +291,20 @@ class FloatController @JvmOverloads constructor(
         bubbleOverlay = overlay
         windowManager?.addView(overlay.view, params)
     }
+
+    /** Re-applies a changed bubble size to the window; safe when no bubble is shown. */
+    fun refreshBubbleSize() {
+        val params = bubbleParams ?: return
+        val size = dp(currentBubbleDiameterDp())
+        if (params.width == size && params.height == size) return
+        params.width = size
+        params.height = size
+        bubbleOverlay?.view?.let { windowManager?.updateViewLayout(it, params) }
+    }
+
+    private fun currentBubbleDiameterDp(): Int = bubbleDiameterDp(
+        CustomizationProvider.repository?.state?.value?.layout?.bubbleSize ?: BubbleSize.MEDIUM,
+    )
 
     private fun removeBubble() {
         bubbleOverlay?.let { overlay ->
