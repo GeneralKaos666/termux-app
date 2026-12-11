@@ -94,8 +94,14 @@ object ThemePalette {
         settings: ChromeThemeSettings,
         terminalColors: TerminalColorSet,
     ): TerminalColorSet {
-        if (settings.source != ChromeThemeSource.BUNDLED) return terminalColors
-        val preset: ColorSchemePreset = ColorSchemes.byName(settings.presetName) ?: ColorSchemes.TERMUX_DEFAULT
+        if (settings.source == ChromeThemeSource.FOLLOW_TERMINAL) return terminalColors
+        val preset: ColorSchemePreset = if (settings.source == ChromeThemeSource.BUNDLED) {
+            ColorSchemes.byName(settings.presetName) ?: ColorSchemes.TERMUX_DEFAULT
+        } else {
+            // System dynamic is handled by the UI adapter on API 31+; the domain fallback is the
+            // bundled Termux scheme so the palette is always defined.
+            ColorSchemes.TERMUX_DEFAULT
+        }
         return preset.colors
     }
 }

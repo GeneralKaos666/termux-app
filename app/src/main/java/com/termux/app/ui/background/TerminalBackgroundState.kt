@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.termux.app.domain.appearance.WallpaperFit
 
 /**
  * Compose-observable terminal background picture, mutated from the Java activity like the other
@@ -25,13 +26,36 @@ class TerminalBackgroundState {
     var pictureOpacity by mutableStateOf(1f)
         private set
 
+    /** How the picture maps into the shell area. */
+    var fit by mutableStateOf(WallpaperFit.CROP)
+        private set
+
+    /** Overlay tint drawn above the picture. */
+    var tintColor by mutableStateOf(0xFF000000.toInt())
+        private set
+
+    /** Tint alpha percentage, 0–100. */
+    var tintAlpha by mutableStateOf(0)
+        private set
+
     /** Keeps callers that predate blur/opacity working with today's sharp, opaque picture. */
     fun update(bitmap: Bitmap?, dimPercent: Int) = update(bitmap, dimPercent, 0f, 1f)
 
-    fun update(bitmap: Bitmap?, dimPercent: Int, blurRadius: Float, pictureOpacity: Float) {
+    fun update(
+        bitmap: Bitmap?,
+        dimPercent: Int,
+        blurRadius: Float,
+        pictureOpacity: Float,
+        fit: WallpaperFit = this.fit,
+        tintColor: Int = this.tintColor,
+        tintAlpha: Int = this.tintAlpha,
+    ) {
         this.bitmap = bitmap
         this.dimPercent = dimPercent.coerceIn(0, 90)
         this.blurRadius = blurRadius.coerceAtLeast(0f)
         this.pictureOpacity = pictureOpacity.coerceIn(0.1f, 1f)
+        this.fit = fit
+        this.tintColor = tintColor
+        this.tintAlpha = tintAlpha.coerceIn(0, 100)
     }
 }

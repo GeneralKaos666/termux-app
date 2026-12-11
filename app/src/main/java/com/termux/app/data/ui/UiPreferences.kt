@@ -15,6 +15,10 @@ interface UiPreferences {
     fun getString(key: String, def: String?): String?
 
     fun setString(key: String, value: String?)
+
+    fun getInt(key: String, def: Int): Int = def
+
+    fun setInt(key: String, value: Int) = Unit
 }
 
 /** Keys used with [UiPreferences]. Stored as strings so a key rename is a deliberate edit. */
@@ -24,4 +28,7 @@ object UiPreferenceKeys {
     const val SNIPPETS = "snippets"
     const val SNIPPETS_ROW = "snippets_row"
     const val LINK_ACTION_SHEET = "link_action_sheet"
+    const val BACKGROUND_FIT = "background_fit"
+    const val BACKGROUND_TINT = "background_tint"
+    const val BACKGROUND_TINT_ALPHA = "background_tint_alpha"
 }

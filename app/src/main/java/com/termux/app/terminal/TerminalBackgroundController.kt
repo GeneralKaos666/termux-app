@@ -20,6 +20,9 @@ data class TerminalBackgroundPrefs(
     val dim: Int,
     val blur: Int,
     val opacity: Int,
+    val fit: com.termux.app.domain.appearance.WallpaperFit = com.termux.app.domain.appearance.WallpaperFit.CROP,
+    val tintColor: Int = 0xFF000000.toInt(),
+    val tintAlpha: Int = 0,
 )
 
 /**
@@ -67,7 +70,7 @@ class TerminalBackgroundController(
             loadJob = null
             loadedBlur = 0f
             if (state.bitmap != null)
-                state.update(null, dim)
+                state.update(null, dim, 0f, 1f, snapshot.fit, snapshot.tintColor, snapshot.tintAlpha)
             return
         }
 
@@ -76,8 +79,8 @@ class TerminalBackgroundController(
         val blurChanged = state.bitmap != null && blur != loadedBlur
 
         if (forceReload || (blurChanged && Build.VERSION.SDK_INT < Build.VERSION_CODES.S))
-            state.update(null, dim)
-        else state.update(state.bitmap, dim, blur, opacity)
+            state.update(null, dim, 0f, 1f, snapshot.fit, snapshot.tintColor, snapshot.tintAlpha)
+        else state.update(state.bitmap, dim, blur, opacity, snapshot.fit, snapshot.tintColor, snapshot.tintAlpha)
 
         if (state.bitmap != null) return
 
@@ -100,7 +103,7 @@ class TerminalBackgroundController(
                 val currentDim = currentPrefsDim()
                 val currentOpacity = currentPrefsOpacity()
                 loadedBlur = blur
-                state.update(backgroundBitmap, currentDim, blur, currentOpacity)
+                state.update(backgroundBitmap, currentDim, blur, currentOpacity, snapshot.fit, snapshot.tintColor, snapshot.tintAlpha)
             } finally {
                 // A cancelled or failed decode must never leave the controller unable to reload.
                 if (request == generation) loadJob = null

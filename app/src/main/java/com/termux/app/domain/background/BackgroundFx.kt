@@ -73,6 +73,23 @@ object BackgroundFx {
     /** The source rectangle of a centre-crop, in source pixels. */
     data class Crop(val left: Int, val top: Int, val width: Int, val height: Int)
 
+    /** A destination rectangle for fit-centre drawing, in view pixels. */
+    data class Dest(val left: Int, val top: Int, val width: Int, val height: Int)
+
+    /** The centred destination rect that fits the whole source into the frame without cropping. */
+    @JvmStatic
+    fun fitCenter(srcW: Int, srcH: Int, dstW: Int, dstH: Int): Dest {
+        if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) return Dest(0, 0, 0, 0)
+        val scale = minOf(dstW.toFloat() / srcW, dstH.toFloat() / srcH)
+        val width = Math.round(srcW * scale).coerceIn(1, dstW)
+        val height = Math.round(srcH * scale).coerceIn(1, dstH)
+        return Dest((dstW - width) / 2, (dstH - height) / 2, width, height)
+    }
+
+    /** Tint alpha as a percentage clamped to 0–100. */
+    @JvmStatic
+    fun clampTintAlpha(percent: Int): Int = percent.coerceIn(0, 100)
+
     /**
      * The source rectangle that centre-crops a `srcW x srcH` picture into a `dstW x dstH` area. The
      * crop keeps the source aspect ratio, is centred, and is clamped to at least one pixel and at

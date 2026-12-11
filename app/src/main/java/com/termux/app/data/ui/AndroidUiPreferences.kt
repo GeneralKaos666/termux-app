@@ -27,6 +27,12 @@ class AndroidUiPreferences(context: Context) : UiPreferences {
         editor.apply()
     }
 
+    override fun getInt(key: String, def: Int): Int = preferences.getInt(key, def)
+
+    override fun setInt(key: String, value: Int) {
+        preferences.edit().putInt(key, value).apply()
+    }
+
     private companion object {
         const val PREFERENCES_FILE = "termux_ui"
     }

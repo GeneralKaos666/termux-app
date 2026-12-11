@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,6 +44,7 @@ import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.TerminalAppearance
 import com.termux.app.domain.appearance.TerminalBackgroundMode
 import com.termux.app.domain.appearance.TerminalColorSet
+import com.termux.app.domain.appearance.WallpaperFit
 import com.termux.app.domain.appearance.colorLabel
 import com.termux.app.domain.appearance.colorToHex
 import com.termux.app.domain.customization.ChromeThemeSettings
@@ -366,6 +368,7 @@ private fun TerminalTab(
     var extendedExpanded by remember { mutableStateOf(false) }
     var selectedColorIndex by remember { mutableStateOf<Int?>(null) }
     var imageModeRequested by remember { mutableStateOf(false) }
+    var tintPicker by remember { mutableStateOf(false) }
     val display = state.display
     val backgroundMode = when {
         imageModeRequested -> BACKGROUND_MODE_IMAGE
@@ -458,6 +461,39 @@ private fun TerminalTab(
                     onRemove = onRemoveBackgroundImage,
                 )
             }
+
+            Text(
+                text = stringResource(R.string.appearance_background_fit),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = display.fit == WallpaperFit.CROP,
+                    onClick = { onDisplayChanged(state.display.copy(fit = WallpaperFit.CROP)) },
+                    label = { Text(stringResource(R.string.appearance_background_fit_crop)) },
+                )
+                FilterChip(
+                    selected = display.fit == WallpaperFit.FIT,
+                    onClick = { onDisplayChanged(state.display.copy(fit = WallpaperFit.FIT)) },
+                    label = { Text(stringResource(R.string.appearance_background_fit_fit)) },
+                )
+                FilterChip(
+                    selected = display.fit == WallpaperFit.FILL,
+                    onClick = { onDisplayChanged(state.display.copy(fit = WallpaperFit.FILL)) },
+                    label = { Text(stringResource(R.string.appearance_background_fit_fill)) },
+                )
+            }
+            ColorRow(stringResource(R.string.appearance_background_tint), display.tintColor) {
+                tintPicker = true
+            }
+            LabeledSlider(
+                tag = "background_tint_alpha",
+                title = R.string.appearance_background_tint_alpha,
+                summary = R.string.appearance_background_tint_alpha_summary,
+                value = display.tintAlpha,
+                range = 0..100,
+            ) { onDisplayChanged(state.display.copy(tintAlpha = it)) }
             LabeledSlider(
                 tag = AppearanceTags.BACKGROUND_DIM,
                 title = R.string.termux_terminal_view_terminal_background_dim_title,
@@ -498,6 +534,18 @@ private fun TerminalTab(
             onReset = controller::resetToDefault,
             onApply = onApply,
             enabled = !state.busy,
+        )
+    }
+
+    if (tintPicker) {
+        ColorPickerDialog(
+            initialColor = display.tintColor,
+            title = stringResource(R.string.appearance_background_tint),
+            onDismiss = { tintPicker = false },
+            onConfirm = { picked ->
+                tintPicker = false
+                onDisplayChanged(state.display.copy(tintColor = picked))
+            },
         )
     }
 }

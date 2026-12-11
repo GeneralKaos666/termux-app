@@ -166,6 +166,13 @@
     <string name="appearance_action_remove_font">Remove</string>
     <string name="appearance_action_remove_image">Remove image</string>
 
+    <string name="appearance_background_fit">Picture fit</string>
+    <string name="appearance_background_fit_crop">Crop</string>
+    <string name="appearance_background_fit_fit">Fit</string>
+    <string name="appearance_background_fit_fill">Fill</string>
+    <string name="appearance_background_tint">Tint</string>
+    <string name="appearance_background_tint_alpha">Tint opacity</string>
+    <string name="appearance_background_tint_alpha_summary">Overlay strength from 0% to 100%.</string>
     <string name="appearance_action_reset">Reset to default</string>
     <string name="appearance_action_apply">Apply</string>
     <string name="appearance_action_confirm">OK</string>

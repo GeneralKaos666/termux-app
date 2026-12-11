@@ -1109,7 +1109,16 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         dim = mPreferences.getTerminalBackgroundDim(),
         blur = mPreferences.getTerminalBackgroundBlur(),
         opacity = mPreferences.getTerminalBackgroundOpacity(),
+        fit = displayPreferences()?.getFit() ?: com.termux.app.domain.appearance.WallpaperFit.CROP,
+        tintColor = displayPreferences()?.getTintColor() ?: 0xFF000000.toInt(),
+        tintAlpha = displayPreferences()?.getTintAlpha() ?: 0,
     )
+
+    private fun displayPreferences(): com.termux.app.data.appearance.TermuxDisplayPreferences? {
+        if (!this::mPreferences.isInitialized) return null
+        val ui = mUiPreferences ?: return null
+        return com.termux.app.data.appearance.TermuxDisplayPreferences(mPreferences, ui)
+    }
 
     /**
      * Applies the configured interface transparency (0-100) to the Compose shell chrome state, so

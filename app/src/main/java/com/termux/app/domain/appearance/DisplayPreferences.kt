@@ -14,7 +14,17 @@ data class DisplaySettings(
     val linkActionSheet: Boolean,
     val interfaceTransparency: Int,
     val imagePath: String? = null,
+    val fit: WallpaperFit = WallpaperFit.CROP,
+    val tintColor: Int = 0xFF000000.toInt(),
+    val tintAlpha: Int = 0,
 )
+
+/** How the background picture maps into the shell area. */
+enum class WallpaperFit {
+    CROP,
+    FIT,
+    FILL,
+}
 
 /** The persisted terminal background modes; values are shared with the plugin-preferences stack. */
 object TerminalBackgroundMode {
@@ -42,4 +52,14 @@ interface DisplayPreferences {
     fun getInterfaceTransparency(): Int
     fun setInterfaceTransparency(value: Int)
     fun imageExists(path: String): Boolean
+
+    /** Picture mapping; defaults keep the historical centre crop. */
+    fun getFit(): WallpaperFit = WallpaperFit.CROP
+    fun setFit(value: WallpaperFit) = Unit
+
+    /** Overlay tint drawn above the picture; transparent by default. */
+    fun getTintColor(): Int = 0xFF000000.toInt()
+    fun setTintColor(value: Int) = Unit
+    fun getTintAlpha(): Int = 0
+    fun setTintAlpha(value: Int) = Unit
 }

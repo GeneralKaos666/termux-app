@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.termux.app.domain.appearance.WallpaperFit
 import com.termux.app.domain.background.BackgroundFx
 import com.termux.app.ui.background.BlurLayer
 import com.termux.app.ui.background.TerminalBackgroundState
@@ -49,9 +50,6 @@ internal fun ShellBackground(
                     // Centre-crop the picture to fill the shell area. The crop is never empty,
                     // so a 1x1 live-wallpaper fallback still fills the screen.
                     val crop = BackgroundFx.centerCrop(srcW, srcH, dstW, dstH)
-                    val srcOffset = IntOffset(crop.left, crop.top)
-                    val cropW = crop.width
-                    val cropH = crop.height
                     val opacity = state.pictureOpacity
                     val blurRadius = state.blurRadius
                     if (blurRadius > 0f) {
@@ -69,16 +67,43 @@ internal fun ShellBackground(
                             )
                         }
                     } else {
-                        drawImage(
-                            image = picture.asImageBitmap(),
-                            srcOffset = srcOffset,
-                            srcSize = IntSize(cropW, cropH),
-                            dstOffset = IntOffset.Zero,
-                            dstSize = IntSize(dstW, dstH),
-                            alpha = opacity,
-                        )
+                        val image = picture.asImageBitmap()
+                        when (state.fit) {
+                            WallpaperFit.CROP -> drawImage(
+                                image = image,
+                                srcOffset = IntOffset(crop.left, crop.top),
+                                srcSize = IntSize(crop.width, crop.height),
+                                dstOffset = IntOffset.Zero,
+                                dstSize = IntSize(dstW, dstH),
+                                alpha = opacity,
+                            )
+
+                            WallpaperFit.FIT -> {
+                                val dest = BackgroundFx.fitCenter(srcW, srcH, dstW, dstH)
+                                drawImage(
+                                    image = image,
+                                    srcOffset = IntOffset.Zero,
+                                    srcSize = IntSize(srcW, srcH),
+                                    dstOffset = IntOffset(dest.left, dest.top),
+                                    dstSize = IntSize(dest.width, dest.height),
+                                    alpha = opacity,
+                                )
+                            }
+
+                            WallpaperFit.FILL -> drawImage(
+                                image = image,
+                                srcOffset = IntOffset.Zero,
+                                srcSize = IntSize(srcW, srcH),
+                                dstOffset = IntOffset.Zero,
+                                dstSize = IntSize(dstW, dstH),
+                                alpha = opacity,
+                            )
+                        }
                     }
 
+                    if (state.tintAlpha > 0) {
+                        drawRect(Color(state.tintColor).copy(alpha = state.tintAlpha / 100f))
+                    }
                     val dim = state.dimPercent
                     if (dim > 0) drawRect(Color.Black.copy(alpha = dim / 100f))
                 }

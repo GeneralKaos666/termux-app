@@ -12,6 +12,7 @@ import com.termux.app.domain.appearance.INDEXED_COLOR_COUNT
 import com.termux.app.domain.appearance.TerminalAppearance
 import com.termux.app.domain.appearance.TerminalBackgroundMode
 import com.termux.app.domain.appearance.TerminalColorSet
+import com.termux.app.domain.appearance.WallpaperFit
 
 /**
  * Compose-observable staged appearance edits. [loaded] is what was last read from (or written to)
@@ -63,6 +64,9 @@ class AppearanceState(
             linkActionSheet = preferences?.isLinkActionSheetEnabled() ?: true,
             interfaceTransparency = preferences?.getInterfaceTransparency() ?: 30,
             imagePath = path,
+            fit = preferences?.getFit() ?: WallpaperFit.CROP,
+            tintColor = preferences?.getTintColor() ?: 0xFF000000.toInt(),
+            tintAlpha = preferences?.getTintAlpha() ?: 0,
         )
     }
 
@@ -76,6 +80,9 @@ class AppearanceState(
             preferences.setMarginEnabled(settings.marginEnabled)
             preferences.setLinkActionSheetEnabled(settings.linkActionSheet)
             preferences.setInterfaceTransparency(settings.interfaceTransparency)
+            preferences.setFit(settings.fit)
+            preferences.setTintColor(settings.tintColor)
+            preferences.setTintAlpha(settings.tintAlpha)
         }
         display = settings
     }
