@@ -1,0 +1,86 @@
+package com.termux.app.domain.customization
+
+import com.termux.app.domain.appearance.ColorSchemes
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ThemePaletteTest {
+
+    @Test
+    fun `follow terminal dark uses the terminal background`() {
+        val palette = ThemePalette.build(
+            ChromeThemeSettings(source = ChromeThemeSource.FOLLOW_TERMINAL, mode = AppearanceMode.DARK),
+            ColorSchemes.NORD.colors,
+            dark = true,
+        )
+        assertEquals(ColorSchemes.NORD.colors.background, palette.background)
+        assertTrue(ColorMath.contrastRatio(palette.onBackground, palette.background) >= 4.5)
+    }
+
+    @Test
+    fun `forced light rebuilds neutrals from a dark terminal scheme`() {
+        val palette = ThemePalette.build(
+            ChromeThemeSettings(source = ChromeThemeSource.FOLLOW_TERMINAL, mode = AppearanceMode.LIGHT),
+            ColorSchemes.NORD.colors,
+            dark = false,
+        )
+        assertTrue(ColorMath.relativeLuminance(palette.background) > 0.5)
+        assertTrue(ColorMath.contrastRatio(palette.onBackground, palette.background) >= 4.5)
+    }
+
+    @Test
+    fun `low contrast accent is adjusted to three to one against background`() {
+        val palette = ThemePalette.build(
+            ChromeThemeSettings(
+                source = ChromeThemeSource.BUNDLED,
+                accent = 0xFF000000.toInt(),
+            ),
+            ColorSchemes.TERMUX_DEFAULT.colors,
+            dark = true,
+        )
+        assertTrue(ColorMath.contrastRatio(palette.primary, palette.background) >= 3.0)
+    }
+
+    @Test
+    fun `bundled palette uses the named preset background and ignores accent in follow mode`() {
+        val palette = ThemePalette.build(
+            ChromeThemeSettings(
+                source = ChromeThemeSource.BUNDLED,
+                presetName = ColorSchemes.DRACULA.name,
+            ),
+            ColorSchemes.NORD.colors,
+            dark = true,
+        )
+        assertEquals(ColorSchemes.DRACULA.colors.background, palette.background)
+
+        val follow = ThemePalette.build(
+            ChromeThemeSettings(
+                source = ChromeThemeSource.FOLLOW_TERMINAL,
+                accent = 0xFFFF00FF.toInt(),
+            ),
+            ColorSchemes.NORD.colors,
+            dark = true,
+        )
+        assertEquals(ColorSchemes.NORD.colors.ansi[4], follow.primary)
+    }
+
+    @Test
+    fun `surface roles stay distinct from the background`() {
+        val palette = ThemePalette.build(
+            ChromeThemeSettings(source = ChromeThemeSource.FOLLOW_TERMINAL),
+            ColorSchemes.TERMUX_DEFAULT.colors,
+            dark = true,
+        )
+        assertTrue(palette.surface != palette.background)
+        assertTrue(palette.surfaceVariant != palette.surface)
+        assertTrue(ColorMath.contrastRatio(palette.onSurface, palette.surface) >= 4.5)
+    }
+
+    @Test
+    fun `ensure contrast reaches the floor even for a near-identical pair`() {
+        val adjusted = ColorMath.ensureContrast(0xFF808080.toInt(), 0xFF7F7F7F.toInt(), 4.5)
+        val ratio = ColorMath.contrastRatio(adjusted, 0xFF7F7F7F.toInt())
+        assertTrue(ratio >= 4.5)
+    }
+}
