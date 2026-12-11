@@ -44,7 +44,11 @@ import com.termux.app.data.snippets.SnippetStore
 import com.termux.app.data.ui.UiPreferenceKeys
 import com.termux.app.domain.appearance.buildPreviewLines
 import com.termux.app.domain.appearance.isUsableBackgroundImage
+import com.termux.app.domain.customization.KeycapStyle
+import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.keycapVisualsEnabled
 import com.termux.app.domain.customization.nightModeName
+import com.termux.app.domain.customization.scaledExtraKeysHeight
 import com.termux.app.domain.palette.PaletteAction
 import com.termux.app.domain.sessions.SessionIdAllocator
 import com.termux.app.domain.sessions.SessionOutputTracker
@@ -374,9 +378,10 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             val extraKeys = mTermuxTerminalExtraKeys ?: return
             view.setExtraKeysViewClient(extraKeys)
             view.setButtonTextAllCaps(mProperties.shouldExtraKeysTextBeAllCaps())
-            view.setKeycapVisuals(mProperties.shouldKeycapVisualsBeEnabled())
+            val layout = customizationLayout()
+            view.setKeycapVisuals(keycapVisualsEnabled(layout?.keycapStyle ?: KeycapStyle.FLAT))
             view.setSpecialButtons(mShellChromeController?.specialButtonsFor(view) ?: view.getDefaultSpecialButtons(view))
-            view.reload(extraKeysInfoForPage(page), mTerminalToolbarDefaultHeight)
+            view.reload(extraKeysInfoForPage(page), scaledExtraKeysHeight(mTerminalToolbarDefaultHeight.toInt(), layout?.extraKeysScalePercent ?: 100).toFloat())
 
             // Applied once, only while the bar is shown, matching the old toolbar behaviour.
             if (!mFullScreenWorkAroundApplied && mProperties.isUsingFullScreen() && mProperties.isUsingFullScreenWorkAround()) {
@@ -1060,7 +1065,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     private fun updateExtraKeysBar() {
         val extraKeysState = mExtraKeysState ?: return
 
-        val rowHeight = mTerminalToolbarDefaultHeight * mProperties.getTerminalToolbarHeightScaleFactor()
+        val appScale = customizationLayout()?.extraKeysScalePercent ?: 100
+        val rowHeight = mTerminalToolbarDefaultHeight *
+            mProperties.getTerminalToolbarHeightScaleFactor() * appScale / 100f
 
         val rows = mTermuxTerminalExtraKeys?.getExtraKeysInfo()?.getMatrix()?.size ?: 0
         extraKeysState.gridHeightPx = Math.round(rowHeight * rows)
@@ -1068,6 +1075,10 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val rowsPage2 = mTermuxTerminalExtraKeys?.getExtraKeysInfoPage2()?.getMatrix()?.size ?: 0
         extraKeysState.grid2HeightPx = Math.round(rowHeight * rowsPage2)
     }
+
+    /** The current app layout settings, or null before the application repository exists. */
+    private fun customizationLayout(): LayoutSettings? =
+        (application as? TermuxApplication)?.customizationRepository?.state?.value?.layout
 
     /**
      * Applies the configured terminal background to the Compose state. In solid mode the picture is

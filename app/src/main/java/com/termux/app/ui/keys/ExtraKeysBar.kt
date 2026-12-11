@@ -50,6 +50,7 @@ import com.termux.app.domain.keys.shouldHandBackFocus
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.ShellHostCallbacks
 import com.termux.app.ui.snippets.SnippetChipsRow
+import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.shared.termux.extrakeys.ExtraKeysView
 import com.termux.shared.view.KeyboardUtils
@@ -118,12 +119,18 @@ fun ExtraKeysBar(
     val density = LocalDensity.current
     val gridHeight = with(density) { state.gridHeightPx.toDp() }
     val grid2Height = with(density) { state.grid2HeightPx.toDp() }
+    val keyPages = LocalAppCustomization.current.layout.extraKeysPages.coerceIn(1, 2)
+    val writingPage = if (keyPages == 1) 1 else 2
+    fun pagerPage(statePage: Int): Int =
+        if (keyPages == 1 && statePage == ExtraKeysState.PAGE_WRITING) 1 else statePage
+    fun statePage(pagerPage: Int): Int =
+        if (keyPages == 1 && pagerPage == 1) ExtraKeysState.PAGE_WRITING else pagerPage
 
     // Not rememberSaveable: the activity-owned state resets to the keys page when the activity is
     // recreated (rotation, process death — the draft text is restored separately through
     // initialText), so a pager that saved its own position would disagree with the state on the
     // first frame and animate back. Both sides always start on the keys page.
-    val pagerState = rememberPagerState(initialPage = state.page, pageCount = { ExtraKeysState.PAGE_WRITING + 1 })
+    val pagerState = rememberPagerState(initialPage = pagerPage(state.page), pageCount = { writingPage + 1 })
 
     // Collapsing returns to the first keys page: the pager is hidden behind the strip, and leaving
     // the writing page behind it would keep the IME bound to an invisible field. The settle effect
@@ -137,9 +144,10 @@ fun ExtraKeysBar(
     // External writes (Java's setExtraKeysTextInputVisible, the back arrow) move the pager. While
     // it is collapsed there is nothing to animate, so jump instead.
     LaunchedEffect(state.page) {
-        if (pagerState.settledPage != state.page) {
-            if (keysVisible) pagerState.animateScrollToPage(state.page)
-            else pagerState.scrollToPage(state.page)
+        val target = pagerPage(state.page)
+        if (pagerState.settledPage != target) {
+            if (keysVisible) pagerState.animateScrollToPage(target)
+            else pagerState.scrollToPage(target)
         }
     }
 
@@ -153,9 +161,9 @@ fun ExtraKeysBar(
     LaunchedEffect(pagerState) {
         var previousWriting = false
         snapshotFlow {
-            pagerState.settledPage == ExtraKeysState.PAGE_WRITING && keysVisible
+            pagerState.settledPage == writingPage && keysVisible
         }.collect { writing ->
-            val page = pagerState.settledPage
+            val page = statePage(pagerState.settledPage)
             if (state.page != page) state.page = page
             if (shouldHandBackFocus(previousWriting, writing)) {
                 onLeaveWritingPage()
@@ -180,7 +188,7 @@ fun ExtraKeysBar(
     // sibling of the terminal, so an animated height resizes the terminal every frame, and each
     // size change resizes the pty and repaints. The alpha still eases so the content does not cut
     // out.
-    val pagerHeight = extraKeysPageHeight(pagerState.settledPage, keysVisible, gridHeight, grid2Height)
+    val pagerHeight = extraKeysPageHeight(statePage(pagerState.settledPage), keysVisible, gridHeight, grid2Height)
     val pagerAlpha by animateFloatAsState(
         targetValue = if (keysVisible) 1f else 0f,
         animationSpec = if (animationsEnabled) tween(180, easing = ShellEaseOut) else snap(),
@@ -212,14 +220,14 @@ fun ExtraKeysBar(
                     if (pagerHeight > 0.dp) Modifier else Modifier.semantics { invisibleToUser() },
                 ),
         ) { page ->
-            when (page) {
-                ExtraKeysState.PAGE_KEYS -> KeysPage(
+            when {
+                page == ExtraKeysState.PAGE_KEYS -> KeysPage(
                     page = page,
                     gridHeight = gridHeight,
                     callbacks = callbacks,
                 )
 
-                ExtraKeysState.PAGE_KEYS_2 -> KeysPage(
+                keyPages == 2 && page == ExtraKeysState.PAGE_KEYS_2 -> KeysPage(
                     page = page,
                     gridHeight = grid2Height,
                     callbacks = callbacks,
