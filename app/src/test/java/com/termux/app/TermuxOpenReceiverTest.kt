@@ -2,6 +2,7 @@ package com.termux.app
 
 import android.database.Cursor
 import android.net.Uri
+import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
 import java.io.FileNotFoundException
@@ -49,7 +50,14 @@ class TermuxOpenReceiverTest {
 
     @Test
     fun largeFileSizeIsNotTruncated() {
-        val file = File.createTempFile("termux-open-receiver-large", ".bin")
+        // The provider only reports files under Termux's files dir or primary shared storage.
+        // Robolectric points the latter at a writable temp dir, so the JVM tmpdir (which is
+        // outside the allowed roots on CI) cannot be used here.
+        val file = File.createTempFile(
+            "termux-open-receiver-large",
+            ".bin",
+            Environment.getExternalStorageDirectory(),
+        )
         try {
             RandomAccessFile(file, "rw").use { it.setLength(3L * 1024 * 1024 * 1024) }
 
