@@ -142,7 +142,9 @@ class TermuxOpenReceiver : BroadcastReceiver() {
             )
 
             val cursor = MatrixCursor(columns)
-            val path = uri.path?.takeIf { it.isNotEmpty() } ?: return cursor
+            val uriPath = uri.path?.takeIf { it.isNotEmpty() } ?: return cursor
+            val path = runCatching { File(uriPath).canonicalPath }.getOrNull() ?: return cursor
+            if (!isAllowedPath(path)) return cursor
             val file = File(path)
 
             val row = arrayOfNulls<Any>(columns.size)
@@ -204,14 +206,8 @@ class TermuxOpenReceiver : BroadcastReceiver() {
                     LOG_TAG,
                     "Open file request received from $callingPackageName for \"$path\" with mode \"$openMode\"",
                 )
-                val termuxFilesPath = File(TermuxConstants.TERMUX_FILES_DIR_PATH).getCanonicalPath()
-                val storagePath = Environment.getExternalStorageDirectory().getCanonicalPath()
                 // See https://support.google.com/faqs/answer/7496913:
-                val inTermuxFiles = path == termuxFilesPath ||
-                    path.startsWith(termuxFilesPath + File.separator)
-                val inStorage = path == storagePath ||
-                    path.startsWith(storagePath + File.separator)
-                if (!inTermuxFiles && !inStorage) {
+                if (!isAllowedPath(path)) {
                     throw IllegalArgumentException("Invalid path: $path")
                 }
 
@@ -240,6 +236,21 @@ class TermuxOpenReceiver : BroadcastReceiver() {
             } catch (e: IOException) {
                 throw IllegalArgumentException(e)
             }
+        }
+
+        /** True when [path] is inside Termux's files directory or primary shared storage. */
+        private fun isAllowedPath(path: String): Boolean {
+            val termuxFilesPath = runCatching {
+                File(TermuxConstants.TERMUX_FILES_DIR_PATH).canonicalPath
+            }.getOrNull() ?: return false
+            val storagePath = runCatching {
+                Environment.getExternalStorageDirectory().canonicalPath
+            }.getOrNull() ?: return false
+            val inTermuxFiles = path == termuxFilesPath ||
+                path.startsWith(termuxFilesPath + File.separator)
+            val inStorage = path == storagePath ||
+                path.startsWith(storagePath + File.separator)
+            return inTermuxFiles || inStorage
         }
     }
 

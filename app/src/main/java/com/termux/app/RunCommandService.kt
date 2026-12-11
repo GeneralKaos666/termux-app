@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import androidx.core.content.IntentCompat
 import com.termux.R
 import com.termux.shared.data.DataUtils
 import com.termux.shared.data.IntentUtils
@@ -132,7 +133,11 @@ open class RunCommandService : Service() {
         executionCommand.commandHelp = IntentUtils.getStringExtraIfSet(intent, RUN_COMMAND_SERVICE.EXTRA_COMMAND_HELP, null)
         executionCommand.isPluginExecutionCommand = true
         executionCommand.resultConfig.resultPendingIntent =
-            intent.getParcelableExtra(RUN_COMMAND_SERVICE.EXTRA_PENDING_INTENT)
+            IntentCompat.getParcelableExtra(
+                intent,
+                RUN_COMMAND_SERVICE.EXTRA_PENDING_INTENT,
+                PendingIntent::class.java,
+            )
 
         // If "allow-external-apps" property to not set to "true", then just return
         // We enable force notifications if "allow-external-apps" policy is violated so that the
@@ -299,7 +304,8 @@ open class RunCommandService : Service() {
     private fun runStartForeground() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             setupNotificationChannel()
-            startForeground(TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_ID, buildNotification()!!)
+            val notification = buildNotification() ?: return
+            startForeground(TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_ID, notification)
         }
     }
 

@@ -155,7 +155,9 @@ class FloatController @JvmOverloads constructor(
     override fun onColorsChanged() = Unit
 
     override fun onSessionFinished() {
-        hide()
+        // Remove both overlays: leaving the bubble lets a tap re-open a finished TerminalView.
+        removeWindow()
+        removeBubble()
         floatSession = null
     }
 
@@ -176,7 +178,9 @@ class FloatController @JvmOverloads constructor(
             width,
             height,
             FloatWindowGeometry.windowType(Build.VERSION.SDK_INT),
-            0,
+            // Focusable for the IME, but touches outside the window must reach the activity and
+            // other apps instead of being swallowed by the overlay.
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -200,6 +204,24 @@ class FloatController @JvmOverloads constructor(
         windowOverlay = overlay
         windowManager?.addView(overlay.view, params)
         shown = true
+    }
+
+    /** Re-clamps both overlays after a rotation/density change without changing the session. */
+    fun refreshGeometry() {
+        if (windowOverlay == null && bubbleOverlay == null) return
+        val metrics = context.resources.displayMetrics
+        windowParams?.let { params ->
+            params.width = FloatWindowGeometry.clampWidth(params.width, dp(MIN_WIDTH_DP), metrics.widthPixels)
+            params.height = FloatWindowGeometry.clampHeight(params.height, dp(MIN_HEIGHT_DP), metrics.heightPixels)
+            params.x = FloatWindowGeometry.clampX(params.x, params.width, metrics.widthPixels)
+            params.y = FloatWindowGeometry.clampY(params.y, params.height, metrics.heightPixels)
+            windowOverlay?.view?.let { windowManager?.updateViewLayout(it, params) }
+        }
+        bubbleParams?.let { params ->
+            params.x = FloatWindowGeometry.clampX(params.x, params.width, metrics.widthPixels)
+            params.y = FloatWindowGeometry.clampY(params.y, params.height, metrics.heightPixels)
+            bubbleOverlay?.view?.let { windowManager?.updateViewLayout(it, params) }
+        }
     }
 
     private fun removeWindow() {
@@ -284,7 +306,7 @@ class FloatController @JvmOverloads constructor(
 
         val overlay = FloatOverlayView(context) {
             FloatingBubble(
-                onTap = { show() },
+                onTap = { if (floatSession == null) showNewSession() else show() },
                 onDrag = { onBubbleDrag(it) },
             )
         }
@@ -349,7 +371,6 @@ class FloatController @JvmOverloads constructor(
 
     companion object {
         const val DEFAULT_FONT_SIZE = 14
-        const val BUBBLE_SIZE_DP = 56
         const val MIN_WIDTH_DP = 200
         const val MIN_HEIGHT_DP = 200
     }

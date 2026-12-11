@@ -14,6 +14,7 @@ internal class ForegroundCommandCache(
     private var value: String? = null
     private var readAt = Long.MIN_VALUE
 
+    @Synchronized
     fun command(pid: Int): String? {
         val now = clock()
         if (pid == this.pid && now - readAt < ttlMillis) return value

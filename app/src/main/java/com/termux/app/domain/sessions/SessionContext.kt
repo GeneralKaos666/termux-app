@@ -19,6 +19,7 @@ fun cwdLabel(cwd: String?, home: String): String? {
     val normalized = path.trimEnd('/').ifEmpty { "/" }
     val homePath = home.trim().trimEnd('/').ifEmpty { "/" }
 
+    if (normalized == "/") return "/"
     if (normalized == homePath) return "~"
     if (homePath != "/" && normalized.startsWith("$homePath/")) {
         return "~/" + normalized.removePrefix("$homePath/")

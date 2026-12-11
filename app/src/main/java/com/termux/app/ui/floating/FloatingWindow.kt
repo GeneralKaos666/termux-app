@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -53,6 +54,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.termux.R
 import com.termux.app.ui.materialIcon
 import com.termux.app.ui.theme.LocalChromeTransparency
+import com.termux.app.ui.theme.chromeSurfaceAlpha
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.app.ui.theme.floatEnterScaleAndAlpha
 import kotlin.math.roundToInt
@@ -87,7 +89,7 @@ fun FloatingWindow(
     var confirmClose by remember { mutableStateOf(false) }
 
     TermuxShellTheme {
-        val surfaceAlpha = 1f - LocalChromeTransparency.current / 100f * 0.3f
+        val surfaceAlpha = chromeSurfaceAlpha(LocalChromeTransparency.current)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -100,7 +102,17 @@ fun FloatingWindow(
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = surfaceAlpha))
                 .border(1.dp, MaterialTheme.colorScheme.outline, WindowShape),
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (confirmClose) {
+                            Modifier.semantics { invisibleToUser() }
+                        } else {
+                            Modifier
+                        },
+                    ),
+            ) {
                 FloatingWindowHeader(
                     onDrag = onDrag,
                     onDragEnd = onDragEnd,

@@ -38,8 +38,6 @@ import com.termux.shared.view.ViewUtils
 import com.termux.terminal.KeyHandler
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
-import java.util.Arrays
-import java.util.Collections
 import java.util.LinkedHashSet
 
 class TermuxTerminalViewClient(
@@ -658,7 +656,7 @@ class TermuxTerminalViewClient(
         }
 
         val urls = urlSet.toTypedArray()
-        Collections.reverse(Arrays.asList(*urls)) // Latest first.
+        urls.reverse() // Latest first.
 
         // Click to copy url to clipboard:
         val dialog = AlertDialog.Builder(mActivity).setItems(urls) { di, which ->

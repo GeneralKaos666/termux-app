@@ -65,6 +65,16 @@ class FloatWindowGeometryTest {
     }
 
     @Test
+    fun `clampWidth tolerates a maximum below the minimum`() {
+        assertEquals(200, FloatWindowGeometry.clampWidth(150, 200, 120))
+    }
+
+    @Test
+    fun `clampHeight tolerates a maximum below the minimum`() {
+        assertEquals(100, FloatWindowGeometry.clampHeight(90, 100, 60))
+    }
+
+    @Test
     fun `clampHeight clamps below the minimum up to the minimum`() {
         assertEquals(100, FloatWindowGeometry.clampHeight(50, 100, 800))
     }

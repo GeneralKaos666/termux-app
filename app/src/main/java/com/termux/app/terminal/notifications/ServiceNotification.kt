@@ -1,4 +1,4 @@
-package com.termux.app.data.notifications
+package com.termux.app.terminal.notifications
 
 import android.app.Notification
 import android.app.NotificationManager
@@ -6,7 +6,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
-import android.os.Build
 import com.termux.R
 import com.termux.app.TermuxActivity
 import com.termux.app.TermuxService
@@ -17,8 +16,6 @@ import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE
 class ServiceNotification(private val context: Context) {
 
     fun setupChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         NotificationUtils.setupNotificationChannel(
             context,
             TermuxConstants.TERMUX_APP_NOTIFICATION_CHANNEL_ID,
@@ -35,12 +32,16 @@ class ServiceNotification(private val context: Context) {
         val contentIntent = PendingIntent.getActivity(context, 0, notificationIntent, PendingIntent.FLAG_IMMUTABLE)
 
         // Set notification text
-        var notificationText = sessionCount.toString() + " session" + if (sessionCount == 1) "" else "s"
+        var notificationText = res.getQuantityString(
+            R.plurals.notification_sessions, sessionCount, sessionCount,
+        )
         if (taskCount > 0) {
-            notificationText += ", " + taskCount + " task" + if (taskCount == 1) "" else "s"
+            notificationText += ", " + res.getQuantityString(
+                R.plurals.notification_tasks, taskCount, taskCount,
+            )
         }
 
-        if (wakeLockHeld) notificationText += " (wake lock held)"
+        if (wakeLockHeld) notificationText += " (" + res.getString(R.string.notification_wake_lock_held) + ")"
 
         // Set notification priority
         // If holding a wake or wifi lock consider the notification of high priority since it's using power,

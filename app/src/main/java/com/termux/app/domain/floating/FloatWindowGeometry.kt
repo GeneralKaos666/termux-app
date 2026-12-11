@@ -25,11 +25,11 @@ object FloatWindowGeometry {
     fun clampY(y: Int, height: Int, maxY: Int): Int =
         y.coerceIn(0, (maxY - height).coerceAtLeast(0))
 
-    /** Clamps a window width to `[minWidth, maxWidth]`. */
+    /** Clamps a window width to `[minWidth, maxWidth]`, tolerating a max below the minimum. */
     fun clampWidth(width: Int, minWidth: Int, maxWidth: Int): Int =
-        width.coerceIn(minWidth, maxWidth)
+        width.coerceIn(minWidth, maxWidth.coerceAtLeast(minWidth))
 
-    /** Clamps a window height to `[minHeight, maxHeight]`. */
+    /** Clamps a window height to `[minHeight, maxHeight]`, tolerating a max below the minimum. */
     fun clampHeight(height: Int, minHeight: Int, maxHeight: Int): Int =
-        height.coerceIn(minHeight, maxHeight)
+        height.coerceIn(minHeight, maxHeight.coerceAtLeast(minHeight))
 }

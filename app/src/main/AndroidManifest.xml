@@ -160,6 +160,7 @@
 
         <activity
             android:name=".app.api.file.FileReceiverActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:excludeFromRecents="true"
             android:exported="false"
             android:noHistory="true"

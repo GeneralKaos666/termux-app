@@ -21,7 +21,10 @@ fun readForegroundCommand(pid: Int, procRoot: File = File("/proc")): String? {
 
         for (raw in children.split(Regex("\\s+"))) {
             val childPid = raw.toIntOrNull() ?: continue
-            val childStat = File(procRoot, "$childPid/stat").readText()
+            // A child may exit between the children read and its stat read; skip it instead of
+            // losing the command of a later, still-running child.
+            val childStat = runCatching { File(procRoot, "$childPid/stat").readText() }.getOrNull()
+                ?: continue
             if (parsePgrp(childStat) == pgrp) return parseStatComm(childStat)
         }
         null

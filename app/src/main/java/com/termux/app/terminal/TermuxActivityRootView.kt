@@ -187,8 +187,8 @@ class TermuxActivityRootView : LinearLayout, ViewTreeObserver.OnGlobalLayoutList
                 // if its greater than 0, which was already above the keyboard creating x2x margin.
                 // Adding time check since moving split screen divider in landscape causes jitter
                 // and prevents some infinite loops
-                if ((System.currentTimeMillis() - lastMarginBottomTime) > 40) {
-                    lastMarginBottomTime = System.currentTimeMillis()
+                if ((android.os.SystemClock.elapsedRealtime() - lastMarginBottomTime) > 40) {
+                    lastMarginBottomTime = android.os.SystemClock.elapsedRealtime()
                     marginBottom = 0
                 } else {
                     if (root_view_logging_enabled)
@@ -205,10 +205,10 @@ class TermuxActivityRootView : LinearLayout, ViewTreeObserver.OnGlobalLayoutList
             // onGlobalLayout: Bottom margin already equals 0
             if (isVisibleBecauseExtraMargin) {
                 // Adding time check since prevents infinite loops, like in landscape mode in freeform mode in Taskbar
-                if ((System.currentTimeMillis() - lastMarginBottomExtraTime) > 40) {
+                if ((android.os.SystemClock.elapsedRealtime() - lastMarginBottomExtraTime) > 40) {
                     if (root_view_logging_enabled)
                         Logger.logVerbose(LOG_TAG, "Resetting margin since visible due to extra margin")
-                    lastMarginBottomExtraTime = System.currentTimeMillis()
+                    lastMarginBottomExtraTime = android.os.SystemClock.elapsedRealtime()
                     // lastMarginBottom must be invalid. May also happen when keyboards are changed.
                     lastMarginBottom = null
                     setMargin = true

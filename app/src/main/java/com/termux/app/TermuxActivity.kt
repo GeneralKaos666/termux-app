@@ -340,8 +340,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         override fun renameSession(id: Int) = renameSessionById(id)
         override fun closeSession(id: Int) = closeSessionById(id)
         override fun moveSession(id: Int, toIndex: Int) = moveSessionById(id, toIndex)
-        override fun addNewSession() {
-            mTermuxTerminalSessionActivityClient?.addNewSession(false, null)
+        override fun addNewSession(): TerminalSession? {
+            return mTermuxTerminalSessionActivityClient?.addNewSession(false, null)
         }
         override fun showNewFloatSession() {
             getTermuxService()?.getFloatController()?.showNewSession()
@@ -941,7 +941,6 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val snippetStore = mSnippetStore ?: return
         val uiPreferences = mUiPreferences ?: return
         chipsState.items = snippetStore.load()
-        chipsState.rowVisible = uiPreferences.getBoolean(UiPreferenceKeys.SNIPPETS_ROW, true)
     }
 
     /**
@@ -953,6 +952,20 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
         val sessions = mTermuxService?.getTermuxSessions()
         val currentSession = getCurrentSession()
+
+        // Sessions removed by the service (plugin exit, auto-close) never pass through
+        // removeFinishedSession, so prune any id whose session is no longer in the list.
+        val liveSessions = sessions?.mapNotNull { it.getTerminalSession() }?.toSet().orEmpty()
+        if (mSessionsById.isNotEmpty()) {
+            val stale = mSessionsById.filterValues { it.getTerminalSession() !in liveSessions }
+            for ((id, termuxSession) in stale) {
+                mSessionsById.remove(id)
+                mSessionLabels.remove(id)
+                mSessionLabelRequests.remove(id)
+                mSessionOutputTracker.remove(id)
+                termuxSession.getTerminalSession()?.let { mSessionIds.forget(it) }
+            }
+        }
 
         mSessionsById.clear()
         if (sessions == null) {
@@ -1018,6 +1031,15 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     /** Returns the session with the given stable bar id, or `null` if it was closed. */
     private fun getTermuxSessionById(id: Int): TermuxSession? {
         return mSessionsById[id]
+    }
+
+    /** Drops the stable id and cached label of a session that will no longer be shown. */
+    fun forgetSessionId(session: TerminalSession) {
+        val id = mSessionIds.forget(session) ?: return
+        mSessionsById.remove(id)
+        mSessionLabels.remove(id)
+        mSessionLabelRequests.remove(id)
+        mSessionOutputTracker.remove(id)
     }
 
     /**
@@ -1424,32 +1446,29 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      * if targeting targetSdkVersion 30 (android 11) and running on sdk 30 (android 11) and higher.
      */
     fun requestStoragePermission(isPermissionCallback: Boolean) {
-        object : Thread() {
-            override fun run() {
-                // Do not ask for permission again
-                val requestCode = if (isPermissionCallback) -1 else PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION
+        // Called on the main thread from the activity lifecycle; the permission API requires it.
+        // Symlink setup starts its own worker.
+        val requestCode = if (isPermissionCallback) -1 else PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION
 
-                // If permission is granted, then also setup storage symlinks.
-                if (PermissionUtils.checkAndRequestLegacyOrManageExternalStoragePermission(
-                        this@TermuxActivity, requestCode, !isPermissionCallback,
-                    )
-                ) {
-                    if (isPermissionCallback)
-                        Logger.logInfoAndShowToast(
-                            this@TermuxActivity, LOG_TAG,
-                            getString(com.termux.shared.R.string.msg_storage_permission_granted_on_request),
-                        )
+        // If permission is granted, then also setup storage symlinks.
+        if (PermissionUtils.checkAndRequestLegacyOrManageExternalStoragePermission(
+                this, requestCode, !isPermissionCallback,
+            )
+        ) {
+            if (isPermissionCallback)
+                Logger.logInfoAndShowToast(
+                    this, LOG_TAG,
+                    getString(com.termux.shared.R.string.msg_storage_permission_granted_on_request),
+                )
 
-                    TermuxInstaller.setupStorageSymlinks(this@TermuxActivity)
-                } else {
-                    if (isPermissionCallback)
-                        Logger.logInfoAndShowToast(
-                            this@TermuxActivity, LOG_TAG,
-                            getString(com.termux.shared.R.string.msg_storage_permission_not_granted_on_request),
-                        )
-                }
-            }
-        }.start()
+            TermuxInstaller.setupStorageSymlinks(this)
+        } else {
+            if (isPermissionCallback)
+                Logger.logInfoAndShowToast(
+                    this, LOG_TAG,
+                    getString(com.termux.shared.R.string.msg_storage_permission_not_granted_on_request),
+                )
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

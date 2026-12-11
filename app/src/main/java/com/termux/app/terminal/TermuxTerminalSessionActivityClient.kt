@@ -372,12 +372,14 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
         }
     }
 
-    fun addNewSession(isFailSafe: Boolean, sessionName: String?) {
-        val service = mActivity.getTermuxService() ?: return
+    /** Adds a session and makes it current; returns it, or null when the service is unavailable. */
+    fun addNewSession(isFailSafe: Boolean, sessionName: String?): TerminalSession? {
+        val service = mActivity.getTermuxService() ?: return null
 
         if (service.getTermuxSessionsSize() >= MAX_SESSIONS) {
             AlertDialog.Builder(mActivity).setTitle(R.string.title_max_terminals_reached).setMessage(R.string.msg_max_terminals_reached)
                 .setPositiveButton(android.R.string.ok, null).show()
+            return null
         } else {
             val currentSession = mActivity.getCurrentSession()
 
@@ -389,10 +391,11 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
             }
 
             val newTermuxSession: TermuxSession? = service.createTermuxSession(null, null, null, workingDirectory, isFailSafe, sessionName)
-            if (newTermuxSession == null) return
+            if (newTermuxSession == null) return null
 
             val newTerminalSession = newTermuxSession.terminalSession
             setCurrentSession(newTerminalSession)
+            return newTerminalSession
         }
     }
 
@@ -453,6 +456,8 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
         val service = mActivity.getTermuxService() ?: return
 
         var index = service.removeTermuxSession(finishedSession)
+        // The bar id and the allocator's reference must not outlive the session.
+        mActivity.forgetSessionId(finishedSession)
 
         val size = service.getTermuxSessionsSize()
         if (size == 0) {

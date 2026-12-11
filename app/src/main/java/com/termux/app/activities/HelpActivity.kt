@@ -72,4 +72,13 @@ class HelpActivity : AppCompatActivity() {
         }
     }
 
+    override fun onDestroy() {
+        // Release the WebView's native renderer; an Activity-held WebView otherwise survives GC
+        // until the process does.
+        if (this::mWebView.isInitialized) {
+            mWebView.stopLoading()
+            mWebView.destroy()
+        }
+        super.onDestroy()
+    }
 }

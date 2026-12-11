@@ -9,8 +9,9 @@ import android.content.Intent
 import android.os.Binder
 import android.os.Handler
 import android.os.IBinder
+import androidx.core.content.IntentCompat
 import com.termux.R
-import com.termux.app.data.notifications.ServiceNotification
+import com.termux.app.terminal.notifications.ServiceNotification
 import com.termux.app.data.wakelock.WakeLockController
 import com.termux.app.domain.notifications.shouldStopService
 import com.termux.app.domain.sessions.moveItemInPlace
@@ -201,6 +202,13 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
         return mBinder
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Pixel geometry stored in the overlay params is invalid after a rotation or density
+        // change; clamp it to the new display instead of leaving the window off-screen.
+        mFloatController?.refreshGeometry()
+    }
+
     override fun onUnbind(intent: Intent): Boolean {
         Logger.logVerbose(LOG_TAG, "onUnbind")
 
@@ -215,7 +223,11 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
     /** Make service run in foreground mode. */
     private fun runStartForeground() {
         setupNotificationChannel()
-        startForeground(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification())
+        val notification = buildNotification() ?: run {
+            Logger.logError(LOG_TAG, "Cannot build the service notification; leaving foreground state unchanged")
+            return
+        }
+        startForeground(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, notification)
     }
 
     /** Make service leave foreground mode. */
@@ -393,7 +405,8 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
         executionCommand.commandDescription = IntentUtils.getStringExtraIfSet(intent, TERMUX_SERVICE.EXTRA_COMMAND_DESCRIPTION, null)
         executionCommand.commandHelp = IntentUtils.getStringExtraIfSet(intent, TERMUX_SERVICE.EXTRA_COMMAND_HELP, null)
         executionCommand.pluginAPIHelp = IntentUtils.getStringExtraIfSet(intent, TERMUX_SERVICE.EXTRA_PLUGIN_API_HELP, null)
-        executionCommand.resultConfig.resultPendingIntent = intent.getParcelableExtra(TERMUX_SERVICE.EXTRA_PENDING_INTENT)
+        executionCommand.resultConfig.resultPendingIntent =
+            IntentCompat.getParcelableExtra(intent, TERMUX_SERVICE.EXTRA_PENDING_INTENT, android.app.PendingIntent::class.java)
         executionCommand.resultConfig.resultDirectoryPath = IntentUtils.getStringExtraIfSet(intent, TERMUX_SERVICE.EXTRA_RESULT_DIRECTORY, null)
         if (executionCommand.resultConfig.resultDirectoryPath != null) {
             executionCommand.resultConfig.resultSingleFile = intent.getBooleanExtra(TERMUX_SERVICE.EXTRA_RESULT_SINGLE_FILE, false)
@@ -722,7 +735,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
 
     /** Whether the in-app floating terminal currently has a running session. */
     private fun isFloatSessionRunning(): Boolean {
-        return mFloatController != null && mFloatController!!.isSessionRunning()
+        return mFloatController?.isSessionRunning() == true
     }
 
     /**
@@ -916,12 +929,12 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
     }
 
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(): Notification? {
         return mServiceNotification.build(
             getTermuxSessionsSize(),
             mShellManager.mTermuxTasks.size,
             mWakeLockController.isHeld,
-        )!!
+        )
     }
 
     private fun setupNotificationChannel() {
@@ -943,7 +956,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
             requestStopService()
         } else {
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-                .notify(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification())
+                .notify(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification() ?: return)
         }
     }
 
@@ -966,7 +979,8 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
 
     @Synchronized
     fun getTermuxSessions(): List<TermuxSession> {
-        return mShellManager.mTermuxSessions
+        // Copy: callers must not mutate the service's list outside its monitor.
+        return ArrayList(mShellManager.mTermuxSessions)
     }
 
     @Synchronized

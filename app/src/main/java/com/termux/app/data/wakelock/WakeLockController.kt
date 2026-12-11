@@ -37,7 +37,13 @@ open class WakeLockController @JvmOverloads constructor(
 
         Logger.logDebug(logTag, "Acquiring WakeLocks")
 
-        acquirePlatformLocks()
+        try {
+            acquirePlatformLocks()
+        } catch (e: RuntimeException) {
+            // A partial acquisition (power lock acquired, Wi-Fi lock failed) must not leak.
+            releasePlatformLocks()
+            throw e
+        }
         locksHeld = true
 
         requestBatteryOptimizationExemption()
@@ -85,12 +91,12 @@ open class WakeLockController @JvmOverloads constructor(
 
     protected open fun releasePlatformLocks() {
         if (wakeLock != null) {
-            wakeLock!!.release()
+            runCatching { wakeLock!!.release() }
             wakeLock = null
         }
 
         if (wifiLock != null) {
-            wifiLock!!.release()
+            runCatching { wifiLock!!.release() }
             wifiLock = null
         }
     }

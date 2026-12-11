@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.OpenableColumns
 import android.util.Patterns
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import com.termux.R
 import com.termux.app.TermuxService
@@ -74,7 +75,7 @@ class FileReceiverActivity : AppCompatActivity() {
 
         if (Intent.ACTION_SEND == action && type != null) {
             val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
-            val sharedUri: Uri? = intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            val sharedUri: Uri? = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
 
             if (sharedUri != null) {
                 handleContentUri(sharedUri, sharedTitle)
@@ -122,7 +123,7 @@ class FileReceiverActivity : AppCompatActivity() {
 
                 // A file:// URI comes from another app and is read with this app's privileges, so
                 // never let it point into /data, where all app-private storage lives.
-                if (file.path.startsWith("/data/")) {
+                if (file.path.startsWith("/data/") || file.path.startsWith("/data_mirror/")) {
                     showErrorDialogAndQuit("Cannot receive a file from app-private storage.")
                     return
                 }
@@ -151,35 +152,45 @@ class FileReceiverActivity : AppCompatActivity() {
     }
 
     fun handleContentUri(uri: Uri, subjectFromIntent: String?) {
-        try {
-            Logger.logVerbose(
-                LOG_TAG,
-                "uri: \"$uri\", path: \"${uri.path}\", fragment: \"${uri.fragment}\"",
-            )
-
-            var attachmentFileName: String? = null
-
-            val projection = arrayOf(OpenableColumns.DISPLAY_NAME)
-            (contentResolver.query(uri, projection, null, null, null) as Cursor?).use { c ->
-                if (c != null && c.moveToFirst()) {
-                    val fileNameColumnId = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (fileNameColumnId >= 0) attachmentFileName = c.getString(fileNameColumnId)
-                }
+        // The provider is chosen by another app. Its query and open can block on IPC or disk, so
+        // resolve both off the main thread and only then show the name dialog.
+        lifecycleScope.launch {
+            val opened = runCatching {
+                withContext(Dispatchers.IO) { openSharedContent(uri, subjectFromIntent) }
             }
-
-            if (attachmentFileName == null) attachmentFileName = subjectFromIntent
-            if (attachmentFileName == null) attachmentFileName = UriUtils.getUriFileBasename(uri, true)
-
-            val inputStream = contentResolver.openInputStream(uri)
-            if (inputStream == null) {
-                showErrorDialogAndQuit("Unable to open the shared content")
-                return
+            if (isFinishing || isDestroyed) {
+                opened.getOrNull()?.stream?.let { runCatching { it.close() } }
+                return@launch
             }
-            promptNameAndSave(inputStream, attachmentFileName)
-        } catch (e: Exception) {
-            showErrorDialogAndQuit("Unable to handle shared content:\n\n" + e.message)
-            Logger.logStackTraceWithMessage(LOG_TAG, "handleContentUri(uri=$uri) failed", e)
+            opened.onSuccess { promptNameAndSave(it.stream, it.fileName) }
+                .onFailure { showErrorDialogAndQuit("Unable to handle shared content:\n\n" + it.message) }
         }
+    }
+
+    private class SharedContent(val stream: InputStream, val fileName: String?)
+
+    private fun openSharedContent(uri: Uri, subjectFromIntent: String?): SharedContent {
+        Logger.logVerbose(
+            LOG_TAG,
+            "uri: \"$uri\", path: \"${uri.path}\", fragment: \"${uri.fragment}\"",
+        )
+
+        var attachmentFileName: String? = null
+
+        val projection = arrayOf(OpenableColumns.DISPLAY_NAME)
+        (contentResolver.query(uri, projection, null, null, null) as Cursor?).use { c ->
+            if (c != null && c.moveToFirst()) {
+                val fileNameColumnId = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (fileNameColumnId >= 0) attachmentFileName = c.getString(fileNameColumnId)
+            }
+        }
+
+        if (attachmentFileName == null) attachmentFileName = subjectFromIntent
+        if (attachmentFileName == null) attachmentFileName = UriUtils.getUriFileBasename(uri, true)
+
+        val inputStream = contentResolver.openInputStream(uri)
+            ?: throw FileNotFoundException("Unable to open the shared content")
+        return SharedContent(inputStream, attachmentFileName)
     }
 
     fun promptNameAndSave(inputStream: InputStream, attachmentFileName: String?) {
@@ -258,16 +269,6 @@ class FileReceiverActivity : AppCompatActivity() {
                     showErrorDialogAndQuit(result.message)
                     onResult(null)
                 }
-            }
-        }
-    }
-
-    fun saveStreamWithName(inputStream: InputStream, attachmentFileName: String?): File? {
-        return when (val result = copyStreamToFile(inputStream, attachmentFileName)) {
-            is SaveResult.Saved -> result.file
-            is SaveResult.Failed -> {
-                showErrorDialogAndQuit(result.message)
-                null
             }
         }
     }
