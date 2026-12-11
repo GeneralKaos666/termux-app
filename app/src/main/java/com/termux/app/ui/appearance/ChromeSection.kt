@@ -107,13 +107,13 @@ internal fun ChromeSection(
             ColorRow(stringResource(R.string.appearance_chrome_accent), accentColor(chrome, preset.colors)) {
                 accentPicker = true
             }
-            if (hasLowContrast(previewColors)) {
-                Text(
-                    text = stringResource(R.string.appearance_chrome_contrast_warning),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+        }
+        if (hasLowContrast(previewColors)) {
+            Text(
+                text = stringResource(R.string.appearance_chrome_contrast_warning),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
 
         SectionTitle(stringResource(R.string.termux_display_preferences_title))

@@ -91,6 +91,10 @@ val LEAF_SETTINGS: List<LeafSetting> = listOf(
         R.string.termux_display_preferences_title, appearance(),
     ),
     LeafSetting(
+        "leaf.chrome.contrast", R.string.appearance_chrome_contrast_warning,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
         "leaf.chrome.transparency", R.string.termux_display_interface_transparency_title,
         R.string.termux_display_preferences_title, appearance(),
     ),

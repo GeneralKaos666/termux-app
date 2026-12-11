@@ -69,6 +69,18 @@ class AppearanceHubTest {
     }
 
     @Test
+    fun `custom low contrast follow-terminal scheme warns`() {
+        val controller = controller()
+        controller.state.setBackground(0xFF000000.toInt())
+        controller.state.setForeground(0xFF111111.toInt())
+        setScreen(controller)
+        compose.onNodeWithText("Chrome").performClick()
+        compose.onNodeWithText(
+            "This preset is below WCAG AA before adjustment; the app palette will correct it.",
+        ).assertIsDisplayed()
+    }
+
+    @Test
     fun `selected tab survives state restoration`() {
         val controller = controller()
         val restoration = StateRestorationTester(compose)
@@ -87,7 +99,6 @@ class AppearanceHubTest {
                     onDiscard = {},
                     chrome = ChromeThemeSettings(),
                     layout = LayoutSettings(),
-                    terminalColors = ColorSchemes.TERMUX_DEFAULT.colors,
                 )
             }
         }
@@ -136,7 +147,6 @@ class AppearanceHubTest {
                     onDiscard = {},
                     chrome = ChromeThemeSettings(),
                     layout = layout,
-                    terminalColors = ColorSchemes.TERMUX_DEFAULT.colors,
                     onChromeChanged = onChromeChanged,
                     onLayoutChanged = onLayoutChanged,
                 )

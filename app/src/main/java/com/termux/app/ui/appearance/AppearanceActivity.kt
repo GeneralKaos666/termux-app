@@ -213,7 +213,6 @@ class AppearanceActivity : ComponentActivity() {
         val repository = (application as TermuxApplication).customizationRepository
         setContent {
             val customization by repository.state.collectAsState()
-            val terminalColors by repository.terminalColors.collectAsState()
             TermuxShellTheme {
                 AppearanceScreen(
                     controller = controller,
@@ -232,7 +231,6 @@ class AppearanceActivity : ComponentActivity() {
                     onDiscard = { finish() },
                     chrome = customization.chrome,
                     layout = customization.layout,
-                    terminalColors = terminalColors,
                     onChromeChanged = ::updateChrome,
                     onLayoutChanged = repository::updateLayout,
                 )

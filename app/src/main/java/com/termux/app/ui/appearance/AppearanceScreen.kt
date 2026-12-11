@@ -244,7 +244,6 @@ internal fun AppearanceScreen(
     initialTab: AppearanceTab = AppearanceTab.TERMINAL,
     chrome: ChromeThemeSettings = ChromeThemeSettings(),
     layout: LayoutSettings = LayoutSettings(),
-    terminalColors: TerminalColorSet = ColorSchemes.TERMUX_DEFAULT.colors,
     onChromeChanged: (ChromeThemeSettings) -> Unit = {},
     onLayoutChanged: (LayoutSettings) -> Unit = {},
     backgroundPreviewDecoder: BackgroundPreviewDecoder = DefaultBackgroundPreviewDecoder,
