@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.termux.R
 import com.termux.app.ui.materialIcon
+import com.termux.app.ui.theme.LocalChromeTransparency
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.app.ui.theme.floatEnterScaleAndAlpha
 import kotlin.math.roundToInt
@@ -86,6 +87,7 @@ fun FloatingWindow(
     var confirmClose by remember { mutableStateOf(false) }
 
     TermuxShellTheme {
+        val surfaceAlpha = 1f - LocalChromeTransparency.current / 100f * 0.3f
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -95,7 +97,7 @@ fun FloatingWindow(
                     alpha = enterAlpha
                 }
                 .clip(WindowShape)
-                .background(MaterialTheme.colorScheme.surface)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = surfaceAlpha))
                 .border(1.dp, MaterialTheme.colorScheme.outline, WindowShape),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {

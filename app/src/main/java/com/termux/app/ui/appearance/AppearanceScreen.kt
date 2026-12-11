@@ -296,7 +296,7 @@ internal fun AppearanceScreen(
                 ChromeSection(
                     chrome = chrome,
                     display = state.display,
-                    terminalColors = terminalColors,
+                    terminalColors = state.draft.colors,
                     onChange = onChromeChanged,
                     onDisplayChanged = onDisplayChanged,
                 )

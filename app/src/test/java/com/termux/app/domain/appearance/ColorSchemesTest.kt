@@ -41,6 +41,10 @@ class ColorSchemesTest {
                 "Catppuccin Mocha",
                 "Gruvbox Light",
                 "Rosé Pine",
+                "Catppuccin Latte",
+                "Tokyo Night Storm",
+                "Rosé Pine Moon",
+                "Gruvbox Light Hard",
             ),
             ColorSchemes.presets.map { it.name },
         )
