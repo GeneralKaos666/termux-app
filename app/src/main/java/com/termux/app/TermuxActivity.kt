@@ -47,6 +47,8 @@ import com.termux.app.domain.appearance.isUsableBackgroundImage
 import com.termux.app.domain.customization.KeycapStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.keycapVisualsEnabled
+import com.termux.app.domain.customization.paletteShortcutEnabled
+import com.termux.app.domain.customization.resolveMargins
 import com.termux.app.domain.customization.nightModeName
 import com.termux.app.domain.customization.scaledExtraKeysHeight
 import com.termux.app.domain.palette.PaletteAction
@@ -779,9 +781,17 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         // colour - above the sessions bar and below the extra-keys bar, i.e. a thin line of the
         // terminal colour over the chrome.
         ViewUtils.setLayoutMarginsInDp(relativeLayout, 0, 0, 0, 0)
-        mShellChromeState?.updateTerminalMargins(
-            mProperties.getTerminalMarginHorizontal(), mProperties.getTerminalMarginVertical(),
-        )
+        val layout = customizationLayout()
+        val (horizontal, vertical) = if (layout == null) {
+            mProperties.getTerminalMarginHorizontal() to mProperties.getTerminalMarginVertical()
+        } else {
+            resolveMargins(
+                layout,
+                mProperties.getTerminalMarginHorizontal(),
+                mProperties.getTerminalMarginVertical(),
+            )
+        }
+        mShellChromeState?.updateTerminalMargins(horizontal, vertical)
     }
 
 
@@ -1156,6 +1166,10 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         // the terminal or the extra-keys bar has focus.
         if (mPaletteState != null &&
             event.action == KeyEvent.ACTION_DOWN &&
+            paletteShortcutEnabled(
+                customizationLayout()?.paletteTrigger
+                    ?: com.termux.app.domain.customization.PaletteTrigger.BOTH,
+            ) &&
             isPaletteShortcut(
                 event.keyCode, event.isCtrlPressed,
                 event.isShiftPressed, event.isAltPressed,

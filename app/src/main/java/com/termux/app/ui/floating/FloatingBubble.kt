@@ -24,7 +24,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.domain.customization.bubbleDiameterDp
 import com.termux.app.ui.materialIcon
+import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.app.ui.theme.floatEnterScaleAndAlpha
 import kotlin.math.roundToInt
@@ -46,9 +48,10 @@ fun FloatingBubble(
     val (enterScale, enterAlpha) = floatEnterScaleAndAlpha()
     val openLabel = stringResource(R.string.float_open_terminal)
     TermuxShellTheme {
+        val diameter = bubbleDiameterDp(LocalAppCustomization.current.layout.bubbleSize).dp
         Box(
             modifier = Modifier
-                .size(BubbleDiameter)
+                .size(diameter)
                 .graphicsLayer {
                     scaleX = enterScale
                     scaleY = enterScale

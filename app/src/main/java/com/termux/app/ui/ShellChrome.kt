@@ -19,6 +19,7 @@ import com.termux.app.ui.sessions.SessionsBar
 import com.termux.app.ui.sessions.SessionsRestoreHandle
 import com.termux.app.ui.sessions.SessionsState
 import com.termux.app.ui.snippets.SnippetChipsState
+import com.termux.app.domain.customization.paletteBarEnabled
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.ShellEaseOut
 
@@ -57,7 +58,10 @@ internal fun ShellSessionsBar(
             starterCommands = sessionsState.starterCommands,
             bellFlash = bellFlash,
             density = layout.sessionBarDensity,
-            visibleActions = layout.visibleSessionActions,
+            visibleActions = layout.visibleSessionActions.filter {
+                it != com.termux.app.domain.customization.SessionAction.PALETTE ||
+                    paletteBarEnabled(layout.paletteTrigger)
+            },
         )
     }
 }
