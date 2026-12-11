@@ -34,9 +34,13 @@ class TerminalViewViewportIntegrationTest {
 
         view.setTopRow(-2)
 
-        assertEquals(6, scrollMetric(view, "computeVerticalScrollRange"))
+        // The range spans the whole transcript, not only the visible rows: the scrollbar and the
+        // selection drag both clamp against it.
+        val activeRows = emulator.screen.activeRows
+        assertEquals(emulator.mRows + emulator.screen.activeTranscriptRows, activeRows)
+        assertEquals(activeRows, scrollMetric(view, "computeVerticalScrollRange"))
         assertEquals(6, scrollMetric(view, "computeVerticalScrollExtent"))
-        assertEquals(-2, scrollMetric(view, "computeVerticalScrollOffset"))
+        assertEquals(activeRows - 2 - 6, scrollMetric(view, "computeVerticalScrollOffset"))
         assertEquals(-2, view.getTopRow())
     }
 

@@ -52,7 +52,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         @JvmField val spaceUsed: Int,
     )
 
-    val activeRows: Int get() = emulator.mRows
+    val activeRows: Int get() = emulator.mRows + activeTranscriptRows
     val activeTranscriptRows: Int get() = emulator.johNan.screenState.value.scrollback.size
 
     val changeCounter: Long get() = emulator.changeCounter.toLong()

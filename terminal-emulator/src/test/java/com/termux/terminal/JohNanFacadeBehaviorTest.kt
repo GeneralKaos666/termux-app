@@ -211,6 +211,17 @@ class JohNanFacadeBehaviorTest {
     }
 
     @Test
+    fun activeRowsCountsTheTranscript() {
+        val emu = newEmulator(columns = 10, rows = 4)
+        emu.feed("one\r\ntwo\r\nthree\r\nfour\r\nfive\r\nsix")
+
+        // Selection and the scrollbar clamp against the whole buffer: visible rows plus the rows
+        // that have scrolled off. Reporting only the visible rows caps a drag at the viewport.
+        assertEquals(2, emu.screen.activeTranscriptRows)
+        assertEquals(emu.mRows + emu.screen.activeTranscriptRows, emu.screen.activeRows)
+    }
+
+    @Test
     fun selectionReturnsVisibleText() {
         val emu = newEmulator(columns = 10, rows = 2)
         emu.feed("abc")
