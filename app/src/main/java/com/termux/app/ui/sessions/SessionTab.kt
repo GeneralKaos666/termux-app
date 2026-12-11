@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -171,9 +170,10 @@ internal fun SessionTab(
             modifier = Modifier
                 .clip(RoundedCornerShape(16.dp))
                 .background(containerColor)
-                // The tab itself is one 48dp touch target. The menu glyph inside is a plain
-                // clickable box rather than an IconButton so the two targets do not fight over
-                // the capsule's padding.
+                // The tab is one 48dp touch target with a fixed width. A live terminal title, a
+                // subtitle appearing and the unseen-output halo must never resize the capsule:
+                // tabs stay put and the text marquees inside the width it is given.
+                .width(SessionTabWidth)
                 .heightIn(min = 48.dp)
                 .onGloballyPositioned { coordinates ->
                     val bounds = coordinates.boundsInRoot()
@@ -233,10 +233,10 @@ internal fun SessionTab(
         ) {
             SessionStateDot(state, unseen)
             Spacer(Modifier.width(6.dp))
-            // A fixed maximum keeps a command that changes the terminal title from reflowing the
-            // whole strip; a title longer than that scrolls (marquee) instead of being ellipsized,
-            // so the full session name stays readable without widening the tab.
-            Column(modifier = Modifier.widthIn(max = 160.dp)) {
+            // Fills what is left of the fixed capsule width. A title longer than that scrolls
+            // (marquee) instead of being ellipsized, so the full session name stays readable
+            // without widening the tab.
+            Column(modifier = Modifier.width(SessionTabTextWidth)) {
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall,
@@ -284,3 +284,18 @@ internal fun SessionTab(
         )
     }
 }
+
+/**
+ * Fixed width of the title/subtitle column inside a tab. It deliberately does not follow the text,
+ * so a live terminal title cannot reflow the strip or shift its neighbours; longer text marquees.
+ */
+internal val SessionTabTextWidth = 44.dp
+
+/** Capsule padding (12dp x 2) + status dot (16dp) + its gap (6dp) + text gap (4dp) + menu (48dp). */
+private val SessionTabChromeWidth = 98.dp
+
+/**
+ * Fixed width of one session tab: the text column plus the dot, gaps, padding and the 48dp menu
+ * target.
+ */
+internal val SessionTabWidth = SessionTabTextWidth + SessionTabChromeWidth

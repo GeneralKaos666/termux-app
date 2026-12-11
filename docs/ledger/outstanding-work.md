@@ -302,9 +302,10 @@ regression, not a fix.
   white text but leaves `textColorHint` to the day theme
   (`res/layout/view_terminal_toolbar_text_input.xml`), so in light system mode the hint can be dark
   on the always-dark Compose bar. Set the hint colour explicitly.
-- **Tab width follows the live terminal title.** Both title lines are `maxLines = 1` with intrinsic
-  width (`ui/sessions/SessionTab.kt:233`), so a command changing the title reflows the whole strip.
-  Cap the tab width (or the title width) and ellipsize.
+- **Tab width follows the live terminal title.** `[done 2026-12-10]` the tab capsule is now a fixed
+  142dp (`ui/sessions/SessionTab.kt`, `SessionTabWidth`) and the title/subtitle column is a fixed
+  44dp (`SessionTabTextWidth`) that marquees, so a live terminal title or a subtitle appearing
+  cannot reflow the strip. Covered by `SessionTabTest`.
 - **First run is a forced linear flow.** No Skip, consistent with the onboarding guidance. A skip
   must still leave a working path, e.g. the failsafe session.
 
