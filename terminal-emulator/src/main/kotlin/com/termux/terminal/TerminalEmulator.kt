@@ -92,6 +92,40 @@ class TerminalEmulator(
      * Resolve them once per screen class: repeated reflection on every IME animation frame is
      * measurable, and a package rename must not retry (and fail) on every resize.
      */
+    /**
+     * The column count of an engine `TerminalRow`, read reflectively because the type is internal.
+     * A row that was created before a column change can still sit in the transcript; re-anchoring
+     * it into the live buffer makes the engine's next reflow read past its end.
+     */
+    internal fun rowColumnsOf(row: Any?): Int? {
+        if (row == null) return null
+        val rowClass = row.javaClass
+        val method = cachedRowColumnsMethod?.takeIf { cachedRowColumnsClass === rowClass }
+            ?: try {
+                rowClass.getMethod("getCols").also {
+                    cachedRowColumnsMethod = it
+                    cachedRowColumnsClass = rowClass
+                }
+            } catch (_: Throwable) {
+                return null
+            }
+        return try {
+            method.invoke(row) as? Int
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** Whether [row] is safe to place in a buffer that is [columns] wide. */
+    internal fun rowMatchesColumns(row: Any?, columns: Int): Boolean =
+        rowColumnsOf(row) == columns
+
+    @Volatile
+    private var cachedRowColumnsMethod: java.lang.reflect.Method? = null
+
+    @Volatile
+    private var cachedRowColumnsClass: Class<*>? = null
+
     private class ScreenBufferFields(
         val buffer: Field,
         val scrollback: Field,
@@ -409,6 +443,7 @@ class TerminalEmulator(
             } catch (_: Throwable) {
                 maxScrollbackRows
             }
+            val currentCols = screen.cols
 
             if (newRows < oldRows) {
                 // Drop blank rows below the cursor before moving content into the transcript, so the
@@ -429,29 +464,33 @@ class TerminalEmulator(
                 if (maxScrollback > 0) {
                     for (i in 0 until shift) {
                         val row = oldBuffer.getOrNull(i) ?: continue
+                        if (!rowMatchesColumns(row, currentCols)) continue
                         if (scrollback.size >= maxScrollback) scrollback.removeFirst()
                         scrollback.addLast(row)
                     }
                 }
                 for (i in 0 until newRows) {
-                    buffer[i] = oldBuffer.getOrNull(shift + i) ?: buffer[i]
+                    val row = oldBuffer.getOrNull(shift + i)
+                    buffer[i] = if (rowMatchesColumns(row, currentCols)) row!! else buffer[i]
                 }
                 screen.setCursorPosition((oldCursorRow - shift).coerceIn(0, newRows - 1), screen.cursorCol)
             } else {
                 val delta = newRows - oldRows
                 // Only rows that actually exist in the transcript can be revealed; the rest of the
                 // grown area stays blank below the old screen.
-                val actual = minOf(delta, scrollback.size)
                 val revealed = ArrayList<Any?>()
-                repeat(actual) {
-                    if (scrollback.isNotEmpty()) revealed.add(scrollback.removeLast())
+                while (revealed.size < delta && scrollback.isNotEmpty()) {
+                    val row = scrollback.removeLast()
+                    if (rowMatchesColumns(row, currentCols)) revealed.add(row)
                 }
                 revealed.reverse()
+                val actual = revealed.size
                 for (i in 0 until actual) {
-                    buffer[i] = revealed.getOrNull(i) ?: buffer[i]
+                    buffer[i] = revealed[i]
                 }
                 for (i in 0 until oldRows) {
-                    buffer[actual + i] = oldBuffer.getOrNull(i) ?: buffer[actual + i]
+                    val row = oldBuffer.getOrNull(i)
+                    buffer[actual + i] = if (rowMatchesColumns(row, currentCols)) row!! else buffer[actual + i]
                 }
                 screen.setCursorPosition((oldCursorRow + actual).coerceIn(0, newRows - 1), screen.cursorCol)
             }

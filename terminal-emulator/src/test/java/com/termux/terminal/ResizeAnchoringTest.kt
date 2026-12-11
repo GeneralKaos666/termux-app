@@ -1,6 +1,7 @@
 package com.termux.terminal
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Row-only resize must keep the cursor on its prompt line and never duplicate content. */
@@ -85,6 +86,30 @@ class ResizeAnchoringTest {
         assertEquals("history 8", rowText(emu, 0))
         assertEquals("MARK $", rowText(emu, 5))
         assertEquals("the cursor returns to the marker line", 5, emu.cursorRow)
+    }
+
+    /**
+     * A transcript row created at an old column width must never be pulled into the live buffer.
+     * The engine's reflow assumes every live row is exactly `cols` wide; a stale row made
+     * `ScreenBuffer.resize` throw from `TerminalRow.get(oldCols)` on the next column change.
+     */
+    @Test
+    fun staleWidthTranscriptRowIsNotReanchoredIntoTheLiveBuffer() {
+        val emu = overflowedEmulator()
+        emu.resize(COLUMNS, 3, 10, 20)
+
+        val screen = emu.johNan.getScreenBuffer()
+        val scrollbackField = screen.javaClass.getDeclaredField("scrollback").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val scrollback = scrollbackField.get(screen) as ArrayDeque<Any?>
+        val rowClass = Class.forName("com.johnan.terminal.core.TerminalRow")
+        val stale = rowClass.getConstructor(Int::class.javaPrimitiveType).newInstance(10)
+        scrollback.addLast(stale)
+
+        emu.resize(COLUMNS, 6, 10, 20)
+        emu.resize(COLUMNS + 1, 6, 10, 20)
+
+        assertTrue(emu.screen.activeTranscriptRows >= 6)
     }
 
     private fun overflowedEmulator(): TerminalEmulator {
