@@ -1,6 +1,7 @@
 package com.termux.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LayeringTest {
@@ -45,6 +46,29 @@ class LayeringTest {
     }
 
     @Test
+    fun `data may not import app root or the terminal layer`() {
+        val sources = mapOf(
+            "data/x/A.kt" to "package com.termux.app.data.x\nimport com.termux.app.TermuxActivity\n",
+            "data/x/B.kt" to "package com.termux.app.data.x\nimport com.termux.app.terminal.SessionActions\n",
+        )
+        assertEquals(
+            listOf(
+                "data/x/A.kt: com.termux.app.TermuxActivity",
+                "data/x/B.kt: com.termux.app.terminal.",
+            ),
+            findViolations(sources, LayerRules.ALL),
+        )
+    }
+
+    @Test
+    fun `ui may not import the terminal integration layer`() {
+        val sources = mapOf(
+            "ui/x/A.kt" to "package com.termux.app.ui.x\nimport com.termux.app.terminal.SessionActions\n",
+        )
+        assertEquals(listOf("ui/x/A.kt: com.termux.app.terminal."), findViolations(sources, LayerRules.ALL))
+    }
+
+    @Test
     fun `ui may not import the activity, service, application or installer`() {
         val sources = mapOf(
             "ui/x/A.kt" to "package com.termux.app.ui.x\nimport com.termux.app.TermuxService\n",
@@ -72,9 +96,11 @@ class LayeringTest {
     @Test
     fun `the real source tree is clean`() {
         val root = java.io.File("src/main/java")
+        assertTrue("source root missing: ${root.absolutePath}", root.isDirectory)
         val sources = root.walkTopDown()
             .filter { it.isFile && (it.extension == "kt" || it.extension == "java") }
             .associate { it.relativeTo(root).path to it.readText() }
+        assertTrue("walk found only ${sources.size} sources; wrong working directory?", sources.size > 100)
         assertEquals(emptyList<String>(), findViolations(sources, LayerRules.ALL))
     }
 }
@@ -90,11 +116,17 @@ internal object LayerRules {
     val ALL = listOf(
         LayerRule(
             "domain", "com.termux.app.domain",
-            listOf("android.", "androidx.", "com.termux.app.ui.", "com.termux.app.data."),
+            listOf(
+                "android.", "androidx.", "com.termux.app.ui.", "com.termux.app.data.",
+                "com.termux.app.terminal.", "com.termux.app.activities.", "com.termux.app.event.",
+            ),
         ),
         LayerRule(
             "data", "com.termux.app.data",
-            listOf("androidx.compose.", "com.termux.app.ui."),
+            listOf(
+                "androidx.compose.", "com.termux.app.ui.", "com.termux.app.TermuxActivity",
+                "com.termux.app.TermuxService", "com.termux.app.terminal.",
+            ),
         ),
         LayerRule(
             "ui", "com.termux.app.ui",
@@ -103,6 +135,12 @@ internal object LayerRules {
                 "com.termux.app.TermuxService",
                 "com.termux.app.TermuxApplication",
                 "com.termux.app.TermuxInstaller",
+                "com.termux.app.activities.",
+                "com.termux.app.event.",
+                "com.termux.app.api.",
+                "com.termux.app.terminal.",
+                "com.termux.app.settings.",
+                "com.termux.app.fragments.",
                 "getSharedPreferences(",
                 "TermuxAppSharedPreferences",
                 "TermuxPreferenceConstants",
