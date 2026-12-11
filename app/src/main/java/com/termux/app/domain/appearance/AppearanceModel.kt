@@ -60,7 +60,18 @@ data class TerminalAppearance(
     val cursorBlinkRate: Int?,
     /** Whether the terminal asks the font for ligatures. */
     val ligatures: Boolean = true,
+    /** Android font weight, one of 300..700 in steps of 100. */
+    val fontWeight: Int = DEFAULT_FONT_WEIGHT,
 )
+
+/** The default typeface weight. */
+const val DEFAULT_FONT_WEIGHT = 400
+
+/** Clamps a stored weight to 300..700 and snaps it to the nearest 100. */
+fun sanitizeFontWeight(value: Int): Int {
+    val clamped = value.coerceIn(300, 700)
+    return ((clamped + 50) / 100 * 100).coerceIn(300, 700)
+}
 
 /**
  * Parses a color the way the terminal engine does: `#RGB`, `#RRGGBB`, `#RRRGGGBBB`,

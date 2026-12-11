@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -67,6 +68,7 @@ internal fun PreviewPane(
     val density = LocalDensity.current
     // The engine's font size is in physical pixels; convert so the preview matches the terminal.
     val textSize = with(density) { appearance.fontSize.toFloat().toSp() }
+    val weight = FontWeight(appearance.fontWeight)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -82,6 +84,7 @@ internal fun PreviewPane(
                     color = Color(colors.foreground),
                     fontFamily = fontFamily,
                     fontSize = textSize,
+                    fontWeight = weight,
                 )
                 Cursor(style = cursorStyle, color = Color(colors.cursor), fontSize = appearance.fontSize)
             }
@@ -90,12 +93,14 @@ internal fun PreviewPane(
                 color = Color(colors.ansi[4]),
                 fontFamily = fontFamily,
                 fontSize = textSize,
+                fontWeight = weight,
             )
             Text(
                 text = stringResource(R.string.appearance_preview_error),
                 color = Color(colors.ansi[1]),
                 fontFamily = fontFamily,
                 fontSize = textSize,
+                fontWeight = weight,
             )
         } else {
             previewLines.forEach { line ->
@@ -104,6 +109,7 @@ internal fun PreviewPane(
                     color = Color(colors.foreground),
                     fontFamily = fontFamily,
                     fontSize = textSize,
+                    fontWeight = weight,
                     maxLines = 1,
                     // A single line is all the pane has room for, so mark the truncation instead
                     // of silently hiding the rest of the session output.
@@ -239,6 +245,30 @@ internal fun FontSizeRow(size: Int, range: IntRange, onChange: (Int) -> Unit) {
         valueRange = range.first.toFloat()..range.last.toFloat(),
         steps = (range.last - range.first - 1).coerceAtLeast(0),
     )
+}
+
+@Composable
+internal fun FontWeightRow(weight: Int, onChange: (Int) -> Unit) {
+    Text(
+        text = stringResource(R.string.appearance_font_weight),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(300 to R.string.appearance_font_weight_light, 400 to R.string.appearance_font_weight_regular,
+            500 to R.string.appearance_font_weight_medium, 600 to R.string.appearance_font_weight_semibold,
+            700 to R.string.appearance_font_weight_bold).forEach { (value, label) ->
+            FilterChip(
+                selected = weight == value,
+                onClick = { onChange(value) },
+                label = { Text(stringResource(label)) },
+            )
+        }
+    }
 }
 
 @Composable

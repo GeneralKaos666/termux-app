@@ -32,6 +32,11 @@ interface AppearancePreferences {
     fun getLigatures(): Boolean
 
     fun setLigatures(enabled: Boolean)
+
+    /** The terminal typeface weight; 400 when unset. */
+    fun getFontWeight(): Int = 400
+
+    fun setFontWeight(weight: Int) = Unit
 }
 
 /**
@@ -49,6 +54,9 @@ object AppearancePreferenceKeys {
     const val LIGATURES = "appearance_ligatures"
     /** Ligatures are on unless the user turns them off. */
     const val LIGATURES_DEFAULT = true
+
+    /** The terminal typeface weight, 300..700. */
+    const val FONT_WEIGHT = "appearance_font_weight"
 
     /** Bumped on every successful apply so the terminal can detect a change it has not shown. */
     const val STYLING_REVISION = "appearance_styling_revision"

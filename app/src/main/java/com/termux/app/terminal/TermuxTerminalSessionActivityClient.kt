@@ -13,6 +13,8 @@ import com.termux.R
 import com.termux.app.TermuxActivity
 import com.termux.app.TermuxService
 import com.termux.app.data.appearance.AppearancePreferenceKeys
+import com.termux.app.domain.appearance.DEFAULT_FONT_WEIGHT
+import com.termux.app.domain.appearance.sanitizeFontWeight
 import com.termux.app.data.appearance.CursorPreferences
 import com.termux.app.ui.theme.shellAccentColor
 import com.termux.shared.interact.ShareUtils
@@ -514,13 +516,27 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
             }
             updateBackgroundColor()
 
-            val newTypeface = if (fontFile.exists() && fontFile.length() > 0) Typeface.createFromFile(fontFile) else Typeface.MONOSPACE
+            val baseTypeface = if (fontFile.exists() && fontFile.length() > 0) {
+                Typeface.createFromFile(fontFile)
+            } else {
+                Typeface.MONOSPACE
+            }
+            val appearancePreferences = mActivity.getSharedPreferences(
+                AppearancePreferenceKeys.PREFERENCES_FILE,
+                Context.MODE_PRIVATE,
+            )
+            val weight = sanitizeFontWeight(
+                appearancePreferences.getInt(AppearancePreferenceKeys.FONT_WEIGHT, DEFAULT_FONT_WEIGHT),
+            )
+            val newTypeface = runCatching { Typeface.create(baseTypeface, weight, false) }
+                .getOrDefault(baseTypeface)
             mActivity.getTerminalView().setTypeface(newTypeface)
             // The appearance screen owns the ligature preference; the constants are the read-site contract.
             mActivity.getTerminalView().setLigaturesEnabled(
-                mActivity
-                    .getSharedPreferences(AppearancePreferenceKeys.PREFERENCES_FILE, Context.MODE_PRIVATE)
-                    .getBoolean(AppearancePreferenceKeys.LIGATURES, AppearancePreferenceKeys.LIGATURES_DEFAULT),
+                appearancePreferences.getBoolean(
+                    AppearancePreferenceKeys.LIGATURES,
+                    AppearancePreferenceKeys.LIGATURES_DEFAULT,
+                ),
             )
         } catch (e: Exception) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in checkForFontAndColors()", e)

@@ -437,6 +437,7 @@ private fun TerminalTab(
                 enabled = !state.busy,
             )
             FontSizeRow(draft.fontSize, fontSizeRange) { state.setFontSize(it) }
+            FontWeightRow(draft.fontWeight) { state.setFontWeight(it) }
             LigaturesRow(draft.ligatures) { state.setLigatures(it) }
 
             SectionTitle(stringResource(R.string.termux_terminal_view_terminal_background_title))

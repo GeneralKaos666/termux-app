@@ -54,6 +54,15 @@ class AndroidAppearancePreferences(context: Context) : AppearancePreferences {
         appearancePreferences.edit().putBoolean(AppearancePreferenceKeys.LIGATURES, enabled).apply()
     }
 
+    override fun getFontWeight(): Int = appearancePreferences.getInt(
+        AppearancePreferenceKeys.FONT_WEIGHT,
+        com.termux.app.domain.appearance.DEFAULT_FONT_WEIGHT,
+    )
+
+    override fun setFontWeight(weight: Int) {
+        appearancePreferences.edit().putInt(AppearancePreferenceKeys.FONT_WEIGHT, weight).apply()
+    }
+
     private companion object {
         const val DEFAULT_FONT_SIZE = 14
     }

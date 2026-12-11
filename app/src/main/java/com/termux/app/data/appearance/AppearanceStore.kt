@@ -6,7 +6,9 @@ import com.termux.app.domain.appearance.CursorBlink
 import com.termux.app.domain.appearance.CursorStyle
 import com.termux.app.domain.appearance.FontError
 import com.termux.app.domain.appearance.FontValidator
+import com.termux.app.domain.appearance.DEFAULT_FONT_WEIGHT
 import com.termux.app.domain.appearance.INDEXED_COLOR_COUNT
+import com.termux.app.domain.appearance.sanitizeFontWeight
 import com.termux.app.domain.appearance.TerminalAppearance
 import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.appearance.color
@@ -63,6 +65,7 @@ open class AppearanceStore(
             cursorStyle = preferences.getCursorStyleOverride()?.let(CursorStyle::fromValue),
             cursorBlinkRate = preferences.getCursorBlinkRateOverride()?.let(CursorBlink::sanitize),
             ligatures = preferences.getLigatures(),
+            fontWeight = sanitizeFontWeight(preferences.getFontWeight()),
         )
     }
 
@@ -96,6 +99,7 @@ open class AppearanceStore(
         preferences.setCursorStyle(appearance.cursorStyle?.value)
         preferences.setCursorBlinkRate(appearance.cursorBlinkRate?.let(CursorBlink::sanitize))
         preferences.setLigatures(appearance.ligatures)
+        preferences.setFontWeight(sanitizeFontWeight(appearance.fontWeight))
 
         var fontError: FontError? = null
         if (fontSource != null) {

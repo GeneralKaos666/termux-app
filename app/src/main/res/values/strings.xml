@@ -162,6 +162,12 @@
     <string name="appearance_font_none">Monospace (default)</string>
     <string name="appearance_font_size">Font size</string>
     <string name="appearance_ligatures">Ligatures</string>
+    <string name="appearance_font_weight">Font weight</string>
+    <string name="appearance_font_weight_light">Light</string>
+    <string name="appearance_font_weight_regular">Regular</string>
+    <string name="appearance_font_weight_medium">Medium</string>
+    <string name="appearance_font_weight_semibold">Semi-bold</string>
+    <string name="appearance_font_weight_bold">Bold</string>
     <string name="appearance_action_choose_font">Choose font</string>
     <string name="appearance_action_remove_font">Remove</string>
     <string name="appearance_action_remove_image">Remove image</string>

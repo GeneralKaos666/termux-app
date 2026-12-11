@@ -176,4 +176,8 @@ class AppearanceState(
     fun setLigatures(enabled: Boolean) {
         draft = draft.copy(ligatures = enabled)
     }
+
+    fun setFontWeight(weight: Int) {
+        draft = draft.copy(fontWeight = com.termux.app.domain.appearance.sanitizeFontWeight(weight))
+    }
 }
