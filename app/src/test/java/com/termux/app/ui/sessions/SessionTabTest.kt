@@ -9,9 +9,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 
+// A phone-width viewport: two fixed-width tabs must both fit on screen to be measured.
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp")
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class SessionTabTest {
 

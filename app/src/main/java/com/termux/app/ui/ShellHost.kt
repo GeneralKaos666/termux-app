@@ -65,8 +65,10 @@ import com.termux.app.ui.search.SearchBar
 import com.termux.app.ui.search.SearchSession
 import com.termux.app.ui.sessions.SessionsBar
 import com.termux.app.ui.sessions.SessionsRestoreHandle
+import com.termux.app.ui.sessions.sessionsBarAboveTerminal
 import com.termux.app.ui.sessions.SessionsState
 import com.termux.app.ui.theme.ShellEaseOut
+import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.app.ui.theme.shellAnimationsEnabled
 import com.termux.shared.termux.extrakeys.ExtraKeysView
@@ -246,17 +248,20 @@ private fun TerminalShellHost(
     // Termux palette fallback elsewhere; see the theme module.
     TermuxShellTheme {
         ShellBackground(terminalBackgroundState) {
+            val sessionsAbove = sessionsBarAboveTerminal(LocalAppCustomization.current.layout.sessionBarPlacement)
             Column(modifier = Modifier.fillMaxSize()) {
-                ShellSessionsBar(
-                    expanded = sessionsBarExpanded,
-                    animationsEnabled = animationsEnabled,
-                    firstRunOverlayVisible = firstRunOverlayVisible,
-                    sessionsState = sessionsState,
-                    callbacks = callbacks,
-                    chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
-                    bellFlash = shellChromeState.bellFlash,
-                    onCollapse = { sessionsBarExpanded = false },
-                )
+                if (sessionsAbove) {
+                    ShellSessionsBar(
+                        expanded = sessionsBarExpanded,
+                        animationsEnabled = animationsEnabled,
+                        firstRunOverlayVisible = firstRunOverlayVisible,
+                        sessionsState = sessionsState,
+                        callbacks = callbacks,
+                        chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
+                        bellFlash = shellChromeState.bellFlash,
+                        onCollapse = { sessionsBarExpanded = false },
+                    )
+                }
 
                 TerminalPane(
                     modifier = Modifier.fillMaxWidth().weight(1f),
@@ -268,6 +273,19 @@ private fun TerminalShellHost(
                     chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
                     shellChromeState = shellChromeState,
                 )
+
+                if (!sessionsAbove) {
+                    ShellSessionsBar(
+                        expanded = sessionsBarExpanded,
+                        animationsEnabled = animationsEnabled,
+                        firstRunOverlayVisible = firstRunOverlayVisible,
+                        sessionsState = sessionsState,
+                        callbacks = callbacks,
+                        chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
+                        bellFlash = shellChromeState.bellFlash,
+                        onCollapse = { sessionsBarExpanded = false },
+                    )
+                }
 
                 ShellExtraKeys(
                     extraKeysState = extraKeysState,

@@ -1,6 +1,9 @@
 package com.termux.app.ui.sessions
 
 import com.termux.app.domain.sessions.SessionItem
+import com.termux.app.domain.customization.SessionAction
+import com.termux.app.domain.customization.SessionBarDensity
+import com.termux.app.domain.customization.SessionBarPlacement
 import com.termux.app.domain.sessions.StarterCommand
 import com.termux.app.domain.sessions.TabBounds
 
@@ -102,6 +105,8 @@ fun SessionsBar(
     unseen: Set<Int> = emptySet(),
     starterCommands: List<StarterCommand> = emptyList(),
     bellFlash: Boolean = false,
+    density: SessionBarDensity = SessionBarDensity.REGULAR,
+    visibleActions: List<SessionAction> = emptyList(),
 ) {
     val view = LocalView.current
     val listState = rememberLazyListState()
@@ -296,6 +301,7 @@ fun SessionsBar(
                             onTabBoundsChanged = { id, bounds -> tabBounds[id] = bounds },
                             snapshotTabBounds = snapshotTabBounds,
                             animationsEnabled = animationsEnabled,
+                            density = density,
                             onDragStateChanged = { dragging ->
                                 draggingSessionId = if (dragging) {
                                     item.id
@@ -422,9 +428,38 @@ fun SessionsBar(
                     )
                 }
             }
+
+            visibleActions.forEach { action ->
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable {
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            when (action) {
+                                SessionAction.FLOAT -> onNewFloatSession()
+                                SessionAction.PALETTE -> onOpenPalette()
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (action == SessionAction.FLOAT) SessionIcons.Float else SessionIcons.Palette,
+                        contentDescription = stringResource(
+                            if (action == SessionAction.FLOAT) R.string.action_new_float_session
+                            else R.string.action_open_command_palette,
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
         }
     }
 }
+
+/** Whether the sessions bar is laid out above the terminal. */
+internal fun sessionsBarAboveTerminal(placement: SessionBarPlacement): Boolean =
+    placement == SessionBarPlacement.TOP
 
 /**
  * Floating handle shown while the sessions bar is collapsed: a circular button tucked into the

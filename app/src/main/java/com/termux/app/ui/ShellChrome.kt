@@ -19,6 +19,7 @@ import com.termux.app.ui.sessions.SessionsBar
 import com.termux.app.ui.sessions.SessionsRestoreHandle
 import com.termux.app.ui.sessions.SessionsState
 import com.termux.app.ui.snippets.SnippetChipsState
+import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.ShellEaseOut
 
 /** The sessions tab bar, hidden under the first-run overlay and while collapsed. */
@@ -34,6 +35,7 @@ internal fun ShellSessionsBar(
     onCollapse: () -> Unit,
 ) {
     if (firstRunOverlayVisible) return
+    val layout = LocalAppCustomization.current.layout
     AnimatedVisibility(
         visible = expanded,
         enter = if (animationsEnabled) fadeIn(ChromeFadeIn) else EnterTransition.None,
@@ -54,6 +56,8 @@ internal fun ShellSessionsBar(
             unseen = sessionsState.sessions.filter { it.unseenOutput }.map { it.id }.toSet(),
             starterCommands = sessionsState.starterCommands,
             bellFlash = bellFlash,
+            density = layout.sessionBarDensity,
+            visibleActions = layout.visibleSessionActions,
         )
     }
 }

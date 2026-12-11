@@ -54,6 +54,7 @@ import com.termux.app.domain.sessions.TabBounds
 import com.termux.app.domain.sessions.dropIndex
 import com.termux.app.domain.sessions.sessionState
 import com.termux.app.ui.theme.ShellEaseOut
+import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.ui.theme.shellSettleSpec
 import com.termux.app.ui.theme.shellSpringSpec
 import kotlin.math.roundToInt
@@ -72,6 +73,7 @@ internal fun SessionTab(
     animationsEnabled: Boolean,
     onDragStateChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    density: SessionBarDensity = SessionBarDensity.REGULAR,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val view = LocalView.current
@@ -173,7 +175,7 @@ internal fun SessionTab(
                 // The tab is one 48dp touch target with a fixed width. A live terminal title, a
                 // subtitle appearing and the unseen-output halo must never resize the capsule:
                 // tabs stay put and the text marquees inside the width it is given.
-                .width(SessionTabWidth)
+                .width(sessionTabWidth(density))
                 .heightIn(min = 48.dp)
                 .onGloballyPositioned { coordinates ->
                     val bounds = coordinates.boundsInRoot()
@@ -236,7 +238,7 @@ internal fun SessionTab(
             // Fills what is left of the fixed capsule width. A title longer than that scrolls
             // (marquee) instead of being ellipsized, so the full session name stays readable
             // without widening the tab.
-            Column(modifier = Modifier.width(SessionTabTextWidth)) {
+            Column(modifier = Modifier.width(sessionTabTextWidth(density))) {
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall,
@@ -289,7 +291,7 @@ internal fun SessionTab(
  * Fixed width of the title/subtitle column inside a tab. It deliberately does not follow the text,
  * so a live terminal title cannot reflow the strip or shift its neighbours; longer text marquees.
  */
-internal val SessionTabTextWidth = 44.dp
+internal val SessionTabTextWidth = 64.dp
 
 /** Capsule padding (12dp x 2) + status dot (16dp) + its gap (6dp) + text gap (4dp) + menu (48dp). */
 private val SessionTabChromeWidth = 98.dp
@@ -299,3 +301,13 @@ private val SessionTabChromeWidth = 98.dp
  * target.
  */
 internal val SessionTabWidth = SessionTabTextWidth + SessionTabChromeWidth
+
+/** Text-column width for each density. */
+internal fun sessionTabTextWidth(density: SessionBarDensity): androidx.compose.ui.unit.Dp = when (density) {
+    SessionBarDensity.COMPACT -> 40.dp
+    SessionBarDensity.REGULAR -> SessionTabTextWidth
+}
+
+/** Full capsule width for each density. */
+internal fun sessionTabWidth(density: SessionBarDensity): androidx.compose.ui.unit.Dp =
+    sessionTabTextWidth(density) + SessionTabChromeWidth
