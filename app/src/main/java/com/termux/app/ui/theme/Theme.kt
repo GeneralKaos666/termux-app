@@ -146,6 +146,14 @@ private fun currentCustomization(): AppCustomization {
     return (repository?.state ?: fallback).collectAsState().value
 }
 
+/** Collects interface transparency; defaults match the historical 30 percent. */
+@Composable
+private fun currentTransparency(): Int {
+    val repository = CustomizationProvider.repository
+    val fallback: StateFlow<Int> = remember { MutableStateFlow(30) }
+    return (repository?.transparency ?: fallback).collectAsState().value
+}
+
 /** Collects the applied terminal colors with the bundled default as the fallback. */
 @Composable
 private fun currentTerminalColors(): TerminalColorSet {
@@ -161,6 +169,7 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val customization = currentCustomization()
     val terminalColors = currentTerminalColors()
+    val transparency = currentTransparency()
     val dark = resolveDarkMode(customization.chrome.mode, isSystemInDarkTheme())
     val colorScheme = remember(context, customization.chrome, terminalColors, dark) {
         buildChromeScheme(context, customization.chrome, terminalColors, dark)
@@ -173,6 +182,7 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
         CompositionLocalProvider(
             LocalContentColor provides colorScheme.onBackground,
             LocalAppCustomization provides customization,
+            LocalChromeTransparency provides transparency,
         ) {
             content()
         }

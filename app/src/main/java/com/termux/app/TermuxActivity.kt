@@ -1126,6 +1126,10 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      */
     fun syncInterfaceTransparency() {
         mShellChromeController?.syncTransparency()
+        if (this::mPreferences.isInitialized) {
+            (application as? TermuxApplication)?.customizationRepository
+                ?.updateChromeTransparency(mPreferences.getInterfaceTransparency())
+        }
     }
 
 

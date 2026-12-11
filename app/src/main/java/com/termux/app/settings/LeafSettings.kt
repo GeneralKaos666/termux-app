@@ -70,6 +70,70 @@ val LEAF_SETTINGS: List<LeafSetting> = listOf(
         "leaf.display.snippets", R.string.termux_display_snippets_title,
         R.string.termux_display_preferences_title, SettingsTarget.Activity(SnippetsActivity::class.java),
     ),
+    LeafSetting(
+        "leaf.chrome.source", R.string.appearance_chrome_source,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.chrome.mode", R.string.appearance_chrome_mode,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.chrome.theme", R.string.appearance_chrome_gallery,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.chrome.accent", R.string.appearance_chrome_accent,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.chrome.transparency", R.string.termux_display_interface_transparency_title,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.layout.placement", R.string.appearance_layout_placement,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.layout.density", R.string.appearance_layout_density,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.layout.actions", R.string.appearance_layout_actions,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.layout.extra_keys_scale", R.string.appearance_layout_scale,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.layout.keycap_style", R.string.appearance_layout_keycap_style,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.layout.extra_keys_pages", R.string.appearance_layout_pages,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.layout.margins", R.string.appearance_layout_margins,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.layout.palette_trigger", R.string.appearance_layout_palette_trigger,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.layout.bubble_size", R.string.appearance_layout_bubble,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.terminal.fit", R.string.appearance_background_fit,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.terminal.tint", R.string.appearance_background_tint,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
 
     // Keyboard.
     LeafSetting(

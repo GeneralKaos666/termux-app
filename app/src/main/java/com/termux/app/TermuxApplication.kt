@@ -13,6 +13,8 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
 import com.termux.app.data.appearance.AndroidAppearancePreferences
+import com.termux.app.data.appearance.TermuxDisplayPreferences
+import com.termux.app.data.ui.AndroidUiPreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.customization.AndroidCustomizationStore
 import com.termux.app.data.customization.CustomizationProvider
@@ -62,6 +64,10 @@ class TermuxApplication : Application() {
                     preferences = AndroidAppearancePreferences(context),
                 ).read().colors
             },
+            initialTransparency = TermuxAppSharedPreferences.build(context)?.let { appPreferences ->
+                TermuxDisplayPreferences(appPreferences, AndroidUiPreferences(context))
+                    .getInterfaceTransparency()
+            } ?: 30,
         )
         CustomizationProvider.repository = customizationRepository
         TermuxThemeUtils.setAppNightMode(customizationRepository.state.value.chrome.mode.nightModeName())

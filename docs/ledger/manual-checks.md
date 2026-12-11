@@ -1515,3 +1515,35 @@ same pass.
       find bar and Report all render dark; no black-on-black text found.
 - [x] **No crashes.** `logcat -b crash` empty, and no `FATAL EXCEPTION` for
       `com.termux` in the main buffer after the pass.
+
+## 48. App customization (2026-12-10)
+
+Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizationStoreTest`,
+`CustomizationRepositoryTest`, `ChromeSchemeTest`, `AppearanceHubTest`, `SessionBarLayoutTest`,
+`ExtraKeysLayoutTest`, `UiControlPolicyTest`, `BackgroundFitTest`, `FontWeightTest`,
+`NewPresetsTest`, `BackgroundGalleryStoreTest`. Device checks still required:
+
+- [ ] **Follow terminal.** Chrome tab source Follow terminal; apply a dark terminal scheme, then a
+      light one. The session bar, extra keys, palette and dialogs recolor without a restart, and the
+      light scheme stays readable.
+- [ ] **Bundled theme and accent.** Pick Nord, then Dracula; pick a custom accent. Every Compose
+      surface follows; the XML Settings hub follows light/dark only.
+- [ ] **Brightness.** Light, Dark and System each recreate the activity and leave the selected tab
+      selected. System follows the device toggle while the screen is open.
+- [ ] **Contrast.** Solarized Light and Gruvbox Light Hard show no low-contrast warning, and body
+      labels stay at 4.5:1 or better in light mode.
+- [ ] **Layout.** Move the session bar to the bottom, compact density, hide float and palette actions,
+      reorder them. Each survives rotation and process death.
+- [ ] **Extra keys.** 80%, 100% and 140% heights; flat, outlined and elevated keycaps; one and two
+      key pages. Swiping never lands on a hidden second grid.
+- [ ] **Margins and palette.** Override margins 0/16/64 dp; become top/bottom inset correctly. Set the
+      palette trigger to bar-only, shortcut-only and both; the disabled input does nothing.
+- [ ] **Bubble size.** Small, medium and large bubbles stay circular and draggable; the tap target is
+      at least 48 dp.
+- [ ] **Wallpaper.** Crop, fit and fill with the same picture; tint at 0%, 50% and 100%. No crash on
+      rotation, keyboard resize or a missing image.
+- [ ] **Font weight.** 300, 400, 500, 600 and 700 on a custom font; the preview and the terminal agree.
+      Replace the font file with a corrupt one and confirm the previous font survives.
+- [ ] **Gallery.** Pick a picture, reopen Appearance, select a recent thumbnail, delete one, and
+      confirm missing files disappear. The gallery caps at eight.
+- [ ] **XML screens.** Settings root, plugin fragments and Report remain legible in both modes.

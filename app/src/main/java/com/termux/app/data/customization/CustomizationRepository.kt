@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.update
 class CustomizationRepository(
     private val store: CustomizationStore,
     defaultMode: AppearanceMode,
+    initialTransparency: Int = 30,
     private val readTerminalColors: () -> TerminalColorSet,
 ) {
 
@@ -32,6 +33,15 @@ class CustomizationRepository(
         runCatching(readTerminalColors).getOrDefault(ColorSchemes.TERMUX_DEFAULT.colors),
     )
     val terminalColors: StateFlow<TerminalColorSet> = _terminalColors.asStateFlow()
+
+    private val _transparency = MutableStateFlow(initialTransparency.coerceIn(0, 70))
+
+    /** Interface transparency, 0–70; provided to Compose app surfaces. */
+    val transparency: StateFlow<Int> = _transparency.asStateFlow()
+
+    fun updateChromeTransparency(percent: Int) {
+        _transparency.value = percent.coerceIn(0, 70)
+    }
 
     fun updateChrome(settings: ChromeThemeSettings) {
         val sanitized = settings.sanitized()

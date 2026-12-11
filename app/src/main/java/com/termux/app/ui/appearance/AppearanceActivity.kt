@@ -273,6 +273,8 @@ class AppearanceActivity : ComponentActivity() {
     private fun updateDisplay(settings: DisplaySettings) {
         if (settings == controller.state.display) return
         controller.state.updateDisplay(settings)
+        (application as TermuxApplication).customizationRepository
+            .updateChromeTransparency(settings.interfaceTransparency)
         AppearanceStyling.bumpRevision(this)
     }
 
