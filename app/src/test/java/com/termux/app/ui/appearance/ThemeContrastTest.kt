@@ -19,8 +19,10 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun `solarized light is flagged as low contrast`() {
-        assertTrue(hasLowContrast(ColorSchemes.SOLARIZED_LIGHT.colors))
+    fun `solarized light meets WCAG AA for body text`() {
+        val colors = ColorSchemes.SOLARIZED_LIGHT.colors
+        assertFalse(hasLowContrast(colors))
+        assertTrue(contrastRatio(colors.foreground, colors.background) >= 4.5)
     }
 
     @Test

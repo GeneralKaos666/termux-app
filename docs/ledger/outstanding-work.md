@@ -278,8 +278,9 @@ regression, not a fix.
 - RTL and translations remain out of scope while `android:supportsRtl="false"` and no `values-*`
   locales exist; the terminal key grids are physical LTR layouts, so enabling RTL without a
   translation and a device pass would be a regression, not a fix.
-- **Still open: Solarized Light is below WCAG AA.** Measured 4.13:1 in `manual-checks.md` §D-5.
-  Needs a darker foreground (or a documented exception); no preset pass since.
+- **Solarized Light contrast** `[done 2026-12-10]`: the 4.13:1 body colour was below WCAG AA
+  (`manual-checks.md` §D-5). Its foreground is now Solarized base01 `#586e75` (4.75:1) and
+  `ThemeContrastTest` asserts the preset is no longer flagged.
 
 **Test gap** — closed: Compose UI and semantics tests exist under `app/src/test/.../ui/`
 (`createComposeRule`), including `SessionTabTest` for the fixed tab width.

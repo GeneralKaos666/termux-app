@@ -56,9 +56,11 @@ object ColorSchemes {
 
     val SOLARIZED_LIGHT = preset(
         name = "Solarized Light",
-        foreground = "#657b83",
+        // base01 rather than the canonical base00 body colour: #657b83 on #fdf6e3 is 4.13:1, below
+        // WCAG AA for body text, while the official emphasized colour reaches 4.75:1.
+        foreground = "#586e75",
         background = "#fdf6e3",
-        cursor = "#657b83",
+        cursor = "#586e75",
         ansi = listOf(
             "#073642", "#dc322f", "#859900", "#b58900", "#268bd2", "#d33682", "#2aa198", "#eee8d5",
             "#002b36", "#cb4b16", "#586e75", "#657b83", "#839496", "#6c71c4", "#93a1a1", "#fdf6e3",
