@@ -44,6 +44,20 @@ class CustomizationRepositoryTest {
     }
 
     @Test
+    fun `missing terminal colors mark the palette unavailable and keep the last good value`() {
+        var available = true
+        val repository = CustomizationRepository(
+            FakeStore(),
+            AppearanceMode.DARK,
+            readTerminalColorsAvailable = { available },
+        ) { ColorSchemes.NORD.colors }
+        available = false
+        repository.refreshTerminalColors()
+        assertEquals(false, repository.terminalColorsAvailable.value)
+        assertEquals(ColorSchemes.NORD.colors, repository.terminalColors.value)
+    }
+
+    @Test
     fun `unreadable terminal colors keep the last good value`() {
         var fail = false
         val repository = CustomizationRepository(FakeStore(), AppearanceMode.DARK) {

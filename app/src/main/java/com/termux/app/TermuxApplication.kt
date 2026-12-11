@@ -57,6 +57,7 @@ class TermuxApplication : Application() {
             defaultMode = CustomizationRepository.modeForRawNightMode(
                 properties.getPropertyValue(TermuxPropertyConstants.KEY_NIGHT_MODE, null, true),
             ),
+            readTerminalColorsAvailable = { TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.isFile },
             readTerminalColors = {
                 AppearanceStore(
                     colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE,

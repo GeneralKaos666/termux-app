@@ -23,6 +23,7 @@ class CustomizationRepository(
     private val store: CustomizationStore,
     defaultMode: AppearanceMode,
     initialTransparency: Int = 30,
+    private val readTerminalColorsAvailable: () -> Boolean = { true },
     private val readTerminalColors: () -> TerminalColorSet,
 ) {
 
@@ -33,6 +34,13 @@ class CustomizationRepository(
         runCatching(readTerminalColors).getOrDefault(ColorSchemes.TERMUX_DEFAULT.colors),
     )
     val terminalColors: StateFlow<TerminalColorSet> = _terminalColors.asStateFlow()
+
+    private val _terminalColorsAvailable = MutableStateFlow(
+        runCatching(readTerminalColorsAvailable).getOrDefault(true),
+    )
+
+    /** False when the applied colors file is missing or unreadable. */
+    val terminalColorsAvailable: StateFlow<Boolean> = _terminalColorsAvailable.asStateFlow()
 
     private val _transparency = MutableStateFlow(initialTransparency.coerceIn(0, 70))
 
@@ -57,7 +65,11 @@ class CustomizationRepository(
 
     /** Re-reads the applied terminal palette; follow-terminal chrome redraws from this flow. */
     fun refreshTerminalColors() {
-        runCatching(readTerminalColors).onSuccess { _terminalColors.value = it }
+        val available = runCatching(readTerminalColorsAvailable).getOrDefault(true)
+        _terminalColorsAvailable.value = available
+        if (available) {
+            runCatching(readTerminalColors).onSuccess { _terminalColors.value = it }
+        }
     }
 
     companion object {

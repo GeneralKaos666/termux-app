@@ -112,8 +112,9 @@ fun shellAccentColor(context: Context): Int {
     val repository = CustomizationProvider.repository
     val customization = repository?.state?.value ?: AppCustomization()
     val terminalColors = repository?.terminalColors?.value ?: ColorSchemes.TERMUX_DEFAULT.colors
+    val terminalAvailable = repository?.terminalColorsAvailable?.value ?: true
     val dark = resolveDarkMode(customization.chrome.mode, isSystemNight(context))
-    return buildChromeScheme(context, customization.chrome, terminalColors, dark).primary.toArgb()
+    return buildChromeScheme(context, customization.chrome, terminalColors, terminalAvailable, dark).primary.toArgb()
 }
 
 /** Whether the device is currently in night mode, for non-Compose call sites. */
@@ -126,9 +127,12 @@ private fun buildChromeScheme(
     context: Context,
     settings: ChromeThemeSettings,
     terminalColors: TerminalColorSet,
+    terminalAvailable: Boolean,
     dark: Boolean,
 ): ColorScheme {
-    if (settings.source == ChromeThemeSource.SYSTEM_DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val needsDynamic = settings.source == ChromeThemeSource.SYSTEM_DYNAMIC ||
+        (settings.source == ChromeThemeSource.FOLLOW_TERMINAL && !terminalAvailable)
+    if (needsDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         try {
             return if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } catch (t: Throwable) {
@@ -144,6 +148,14 @@ private fun currentCustomization(): AppCustomization {
     val repository = CustomizationProvider.repository
     val fallback: StateFlow<AppCustomization> = remember { MutableStateFlow(AppCustomization()) }
     return (repository?.state ?: fallback).collectAsState().value
+}
+
+/** Whether the applied terminal palette could be read; false falls back to dynamic or bundled. */
+@Composable
+private fun currentTerminalColorsAvailable(): Boolean {
+    val repository = CustomizationProvider.repository
+    val fallback: StateFlow<Boolean> = remember { MutableStateFlow(true) }
+    return (repository?.terminalColorsAvailable ?: fallback).collectAsState().value
 }
 
 /** Collects interface transparency; defaults match the historical 30 percent. */
@@ -169,10 +181,11 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val customization = currentCustomization()
     val terminalColors = currentTerminalColors()
+    val terminalAvailable = currentTerminalColorsAvailable()
     val transparency = currentTransparency()
     val dark = resolveDarkMode(customization.chrome.mode, isSystemInDarkTheme())
-    val colorScheme = remember(context, customization.chrome, terminalColors, dark) {
-        buildChromeScheme(context, customization.chrome, terminalColors, dark)
+    val colorScheme = remember(context, customization.chrome, terminalColors, terminalAvailable, dark) {
+        buildChromeScheme(context, customization.chrome, terminalColors, terminalAvailable, dark)
     }
     MaterialTheme(colorScheme = colorScheme) {
         // MaterialTheme sets the palette but not the default text colour: Text falls back to
