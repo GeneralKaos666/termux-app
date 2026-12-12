@@ -1608,3 +1608,28 @@ fixes, so judge only the 2026-12-12 APK.
 - [ ] **Secondary screens.** Appearance, Snippets, Keyboard, Advanced, Backup and Key Gallery use the
       lifted surface backdrop, not a pure-black page, in every chrome mode.
 - [ ] **Back.** Predictive back returns from a plugin screen to the main list, then out of Settings.
+
+## 51. UI accessibility audit fixes (2026-12-12) — pending
+
+Code and unit tests for `docs/plans/2026-12-12-ui-audit-fixes.md` are on branch `ui-audit-fixes`.
+These device checks are still open; record the verdict here after running the branch build.
+
+- [ ] **TalkBack: session tab.** Reads the full title, state and unseen output; the menu button is a
+      separate named target.
+- [ ] **TalkBack: terminal More menu.** “Keep screen on” reads on/off and toggling updates it.
+- [ ] **TalkBack: colours.** Selected ANSI swatch reads selected; invalid hex shows and announces the
+      error message; Confirm is disabled until the text is valid.
+- [ ] **TalkBack: backup.** Tapping the label toggles each restore/include switch; an invalid backup
+      label is announced when Create is pressed.
+- [ ] **TalkBack: palette and links.** “No matching command” is announced; the link sheet reads the
+      complete URL.
+- [ ] **Font scale 200%.** Session tab capsules widen, titles ellipsize, tabs stay equal-width and
+      the bar does not reflow per title; Appearance and Backup forms still scroll.
+- [ ] **Light and dark chrome.** Accent section titles and error text stay readable at the worst
+      accent/preset; no hardcoded colour regressions.
+- [ ] **Transparency 70%.** With a bright terminal, inactive tabs keep a transparent interior inside
+      the thin outline, bar icon circles and handles stay readable, and the tabs still look inactive.
+- [ ] **First-run insets.** In landscape and with a display cutout, Install/Skip and the scroll area
+      stay clear of the status and navigation bars.
+- [ ] **320dp + hardware keyboard.** Swatch rows wrap, move buttons name their action, focus order
+      walks the palette, search and colour dialogs without traps.
