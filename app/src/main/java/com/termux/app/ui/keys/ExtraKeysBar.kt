@@ -118,7 +118,6 @@ fun ExtraKeysBar(
     modifier: Modifier = Modifier,
     snippets: List<Snippet> = emptyList(),
     onInsertSnippet: (String) -> Unit = {},
-    backgroundAlpha: Float = 1f,
 ) {
     // Hoisted above the pager so restored text is applied once when the writing page's view is
     // created, and not re-applied on every recomposition of the bar.
@@ -244,9 +243,9 @@ fun ExtraKeysBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            // Only the bar's own background fades (the pager and the floating chevron live under
-            // it); the icon and key tints stay opaque for readability.
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha)),
+            // The bar is opaque: the keys and their labels must never sit on arbitrary terminal
+            // pixels. Interface transparency is carried by the sessions bar and its gaps.
+            .background(MaterialTheme.colorScheme.surface),
     ) {
         AnimatedVisibility(
             visible = showSnippets,

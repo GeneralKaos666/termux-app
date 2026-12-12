@@ -93,7 +93,6 @@ internal fun ShellExtraKeys(
     animationsEnabled: Boolean,
     callbacks: ShellHostCallbacks,
     terminalView: View,
-    chromeAlpha: Float,
 ) {
     AnimatedVisibility(
         visible = extraKeysState.visible,
@@ -112,7 +111,6 @@ internal fun ShellExtraKeys(
             // mirroring setExtraKeysTextInputVisible(false) in TermuxActivity): the keyboard should
             // now follow the terminal again.
             onLeaveWritingPage = { terminalView.requestFocus() },
-            backgroundAlpha = chromeAlpha,
         )
     }
 }

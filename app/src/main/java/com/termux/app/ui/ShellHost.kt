@@ -273,7 +273,6 @@ private fun TerminalShellHost(
                     animationsEnabled = animationsEnabled,
                     callbacks = callbacks,
                     terminalView = terminalView,
-                    chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
                 )
             }
 
