@@ -24,20 +24,36 @@ import com.termux.app.domain.customization.paletteBarEnabled
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.ShellEaseOut
 
-/** The sessions tab bar, hidden under the first-run overlay and while collapsed. */
+/**
+ * The sessions tab bar, hidden under the first-run overlay and while collapsed.
+ *
+ * [firstRunOverlayVisible] is read here rather than by the shell root, so a session list change
+ * does not recompose the terminal and both bars.
+ */
 @Composable
 internal fun ShellSessionsBar(
     expanded: Boolean,
     animationsEnabled: Boolean,
-    firstRunOverlayVisible: Boolean,
+    firstRunOverlayVisible: () -> Boolean,
     sessionsState: SessionsState,
     callbacks: ShellHostCallbacks,
     chromeAlpha: Float,
     bellFlash: Boolean,
     onCollapse: () -> Unit,
 ) {
-    if (firstRunOverlayVisible) return
+    if (firstRunOverlayVisible()) return
     val layout = LocalAppCustomization.current.layout
+    // Method references capture the callbacks object; remembering them keeps the bar's parameters
+    // stable when nothing it renders changed. Without this every recomposition of the shell hands
+    // the bar new lambdas.
+    val onSelect = remember(callbacks) { callbacks::onSessionSelected }
+    val onRename = remember(callbacks) { callbacks::onSessionRename }
+    val onClose = remember(callbacks) { callbacks::onSessionClose }
+    val onMove = remember(callbacks) { callbacks::onSessionMoved }
+    val onNewSession = remember(callbacks) { callbacks::onNewSession }
+    val onNewFloatSession = remember(callbacks) { callbacks::onNewFloatSession }
+    val onStarterCommand = remember(callbacks) { callbacks::onStarterCommand }
+    val onOpenPalette = remember(callbacks) { callbacks::onOpenPalette }
     AnimatedVisibility(
         visible = expanded,
         enter = if (animationsEnabled) fadeIn(ChromeFadeIn) else EnterTransition.None,
@@ -45,15 +61,15 @@ internal fun ShellSessionsBar(
     ) {
         SessionsBar(
             sessions = sessionsState.sessions,
-            onSelect = callbacks::onSessionSelected,
-            onRename = callbacks::onSessionRename,
-            onClose = callbacks::onSessionClose,
-            onMove = callbacks::onSessionMoved,
-            onNewSession = callbacks::onNewSession,
-            onNewFloatSession = callbacks::onNewFloatSession,
+            onSelect = onSelect,
+            onRename = onRename,
+            onClose = onClose,
+            onMove = onMove,
+            onNewSession = onNewSession,
+            onNewFloatSession = onNewFloatSession,
             onCollapse = onCollapse,
-            onStarterCommand = callbacks::onStarterCommand,
-            onOpenPalette = callbacks::onOpenPalette,
+            onStarterCommand = onStarterCommand,
+            onOpenPalette = onOpenPalette,
             backgroundAlpha = chromeAlpha,
             starterCommands = sessionsState.starterCommands,
             bellFlash = bellFlash,
@@ -106,10 +122,13 @@ internal fun ShellExtraKeys(
  * Hidden with the bar under the first-run overlay. It fades in only after the bar has finished
  * leaving, so a control does not pop into the corner while the bar is still on screen; expanding is
  * immediate, since the user just asked for the bar.
+ *
+ * [firstRunOverlayVisible] is read here rather than by the shell root, so a session list change does
+ * not recompose the terminal and both bars.
  */
 @Composable
 internal fun BoxScope.ShellRestoreHandle(
-    firstRunOverlayVisible: Boolean,
+    firstRunOverlayVisible: () -> Boolean,
     sessionsBarExpanded: Boolean,
     animationsEnabled: Boolean,
     atTop: Boolean,
@@ -118,8 +137,9 @@ internal fun BoxScope.ShellRestoreHandle(
     chromeAlpha: Float,
     bellFlash: Boolean,
 ) {
+    val hiddenByFirstRun = firstRunOverlayVisible()
     AnimatedVisibility(
-        visible = !firstRunOverlayVisible && !sessionsBarExpanded,
+        visible = !hiddenByFirstRun && !sessionsBarExpanded,
         enter = if (animationsEnabled) {
             fadeIn(tween(120, delayMillis = 120, easing = ShellEaseOut))
         } else {
@@ -131,7 +151,7 @@ internal fun BoxScope.ShellRestoreHandle(
         SessionsRestoreHandle(
             // Ignore a click during the 80 ms exit: expanding then would put the bar behind the
             // first-run overlay.
-            onExpand = { if (!firstRunOverlayVisible) onExpand() },
+            onExpand = { if (!hiddenByFirstRun) onExpand() },
             pointsUp = !atTop,
             backgroundAlpha = chromeAlpha,
             bellFlash = bellFlash,

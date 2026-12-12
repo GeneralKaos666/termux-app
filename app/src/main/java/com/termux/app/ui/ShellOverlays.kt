@@ -25,10 +25,15 @@ import com.termux.app.ui.terminal.LinkActionSheet
 import com.termux.app.ui.terminal.LinkActionState
 import com.termux.app.ui.theme.AnimatedShellDialog
 
-/** First-run overlay, intro splash, search dialog, palette and link action sheet. */
+/**
+ * First-run overlay, intro splash, search dialog, palette and link action sheet.
+ *
+ * [firstRunOverlayVisible] is read here rather than by the shell root, so a session list change does
+ * not recompose the terminal and both bars.
+ */
 @Composable
 internal fun ShellOverlays(
-    firstRunOverlayVisible: Boolean,
+    firstRunOverlayVisible: () -> Boolean,
     firstRunState: FirstRunState,
     shellChromeState: ShellChromeState,
     searchSession: SearchSession?,
@@ -37,9 +42,10 @@ internal fun ShellOverlays(
     linkActionState: LinkActionState,
     callbacks: ShellHostCallbacks,
 ) {
+    val firstRunVisible = firstRunOverlayVisible()
     // First-run onboarding covers the whole shell until the first session exists.
     AnimatedShellDialog(
-        visible = firstRunOverlayVisible,
+        visible = firstRunVisible,
         onDismissRequest = {},
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
@@ -58,7 +64,7 @@ internal fun ShellOverlays(
     // The onboarding panel already covers the shell; running the intro underneath would only burn
     // its 560 ms unseen.
     IntroSplash(
-        visible = shellChromeState.splashVisible && !firstRunOverlayVisible,
+        visible = shellChromeState.splashVisible && !firstRunVisible,
         onDone = shellChromeState::dismissSplash,
     )
 

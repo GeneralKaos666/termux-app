@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,11 +42,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -129,9 +132,16 @@ fun SessionsBar(
     // Bounds in session order, for the drop-index maths. Tabs that have not been laid out yet are
     // skipped rather than guessed at, and the index is taken from the session order here because
     // that is the order a move is expressed in.
-    val snapshotTabBounds: () -> List<TabBounds> = {
-        sessions.mapIndexedNotNull { index, session ->
-            tabBounds[session.id]?.copy(index = index)
+    //
+    // The list is read through rememberUpdatedState so the lambda itself stays remembered: capturing
+    // the unstable List directly would make it a new instance on every composition, and every tab
+    // would then be handed a new parameter set and could never skip recomposition.
+    val currentSessions by rememberUpdatedState(sessions)
+    val snapshotTabBounds: () -> List<TabBounds> = remember {
+        {
+            currentSessions.mapIndexedNotNull { index, session ->
+                tabBounds[session.id]?.copy(index = index)
+            }
         }
     }
 
@@ -178,17 +188,21 @@ fun SessionsBar(
     // composition: that map is written from layout, so reading it there would schedule another
     // layout on every write. snapshotFlow also keeps the last known bounds until the newly active
     // tab has been measured, so switching tabs glides instead of blinking out and back.
-    var activeTabBounds by remember { mutableStateOf<TabBounds?>(null) }
+    //
+    // The state object is handed to the indicator rather than its value: it changes on every
+    // scroll frame, and reading it here would recompose the row (and re-derive its item content)
+    // once per frame.
+    val activeTabBounds = remember { mutableStateOf<TabBounds?>(null) }
     // Left edge of the tab row in root coordinates, so the indicator's root-relative bounds can be
     // turned into an offset inside the row. Guarded on write, so layout cannot invalidate in a loop.
     var rowLeftPx by remember { mutableIntStateOf(0) }
     val activeSessionId = sessions.firstOrNull { it.active }?.id
     LaunchedEffect(activeSessionId) {
         if (activeSessionId == null) {
-            activeTabBounds = null
+            activeTabBounds.value = null
         } else {
             snapshotFlow { tabBounds[activeSessionId] }.collect { bounds ->
-                if (bounds != null) activeTabBounds = bounds
+                if (bounds != null) activeTabBounds.value = bounds
             }
         }
     }
@@ -338,59 +352,17 @@ fun SessionsBar(
                     }
                 }
 
-                // A sibling of the row, not an item, so its slide never relayouts the tabs. Its
-                // position comes from the active tab's measured extent, animated in root pixels.
-                val bounds = activeTabBounds
-                if (bounds != null) {
-                    val density = LocalDensity.current
-                    // Inset by the tab's corner radius so the pill stays under the flat part of the
-                    // capsule instead of poking past its rounded ends.
-                    val insetPx = with(density) { TabIndicatorInset.toPx() }.roundToInt()
-                    val targetOffset = IntOffset(bounds.startPx - rowLeftPx + insetPx, 0)
-                    val targetWidth = (bounds.endPx - bounds.startPx - 2 * insetPx).coerceAtLeast(0)
-                    // While the row scrolls, the measured bounds move every frame: snap so the pill
-                    // stays glued to its tab instead of trailing behind the fling. The settle spring
-                    // is for the slide between tabs, which only happens once scrolling has settled;
-                    // critically damped, because a pill that overshoots its tab edge reads as a miss.
-                    val offsetSpec = if (animationsEnabled && !listState.isScrollInProgress) {
-                        shellSettleSpec<IntOffset>()
-                    } else {
-                        snap<IntOffset>()
-                    }
-                    val offsetX by animateIntOffsetAsState(
-                        targetValue = targetOffset,
-                        animationSpec = offsetSpec,
-                        label = "activeTabIndicatorOffset",
-                    )
-                    // Same spring as the offset, so the pill's left edge and its width move on one
-                    // beat and it never briefly straddles two tabs. Critically damped, so it cannot
-                    // grow wider than the tab.
-                    val indicatorWidth by animateDpAsState(
-                        targetValue = with(density) { targetWidth.toDp() },
-                        animationSpec = if (animationsEnabled) shellSettleSpec() else snap(),
-                        label = "activeTabIndicatorWidth",
-                    )
-                    // Clipped to the row so the pill never draws over the chevron or the "+" when
-                    // the active tab is scrolled out of view. Only this layer is clipped, not the
-                    // row: a dragged tab must still be drawn outside it while it is being moved.
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clipToBounds(),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .offset { offsetX }
-                                .width(indicatorWidth)
-                                .height(2.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.onSurfaceVariant,
-                                    RoundedCornerShape(1.dp),
-                                ),
-                        )
-                    }
-                }
+                // A sibling of the row, not an item, so its slide never relayouts the tabs. The
+                // indicator reads the active tab's measured extent inside its own composable: that
+                // state changes on every scroll frame, and reading it in this scope would
+                // re-execute the row content once per frame.
+                ActiveTabIndicator(
+                    bounds = activeTabBounds,
+                    rowLeftPx = rowLeftPx,
+                    listState = listState,
+                    animationsEnabled = animationsEnabled,
+                    modifier = Modifier.matchParentSize(),
+                )
             }
 
             Spacer(Modifier.width(8.dp))
@@ -450,6 +422,67 @@ fun SessionsBar(
 /** Whether the sessions bar is laid out above the terminal. */
 internal fun sessionsBarAboveTerminal(placement: SessionBarPlacement): Boolean =
     placement == SessionBarPlacement.TOP
+
+/**
+ * The pill under the active tab, in root pixels.
+ *
+ * Its input ([bounds]) is rewritten from layout on every scroll frame, so the read happens here
+ * and not in [SessionsBar]: reading it in the row's scope would re-execute the row content (and
+ * re-derive the LazyRow item content) once per frame while the strip is flung.
+ */
+@Composable
+private fun ActiveTabIndicator(
+    bounds: State<TabBounds?>,
+    rowLeftPx: Int,
+    listState: LazyListState,
+    animationsEnabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val tabBounds = bounds.value ?: return
+    val density = LocalDensity.current
+    // Inset by the tab's corner radius so the pill stays under the flat part of the capsule
+    // instead of poking past its rounded ends.
+    val insetPx = with(density) { TabIndicatorInset.toPx() }.roundToInt()
+    val targetOffset = IntOffset(tabBounds.startPx - rowLeftPx + insetPx, 0)
+    val targetWidth = (tabBounds.endPx - tabBounds.startPx - 2 * insetPx).coerceAtLeast(0)
+    // While the row scrolls, the measured bounds move every frame: snap so the pill stays glued to
+    // its tab instead of trailing behind the fling. The settle spring is for the slide between
+    // tabs, which only happens once scrolling has settled; critically damped, because a pill that
+    // overshoots its tab edge reads as a miss.
+    val offsetSpec = if (animationsEnabled && !listState.isScrollInProgress) {
+        shellSettleSpec<IntOffset>()
+    } else {
+        snap<IntOffset>()
+    }
+    val offsetX by animateIntOffsetAsState(
+        targetValue = targetOffset,
+        animationSpec = offsetSpec,
+        label = "activeTabIndicatorOffset",
+    )
+    // Same spring as the offset, so the pill's left edge and its width move on one beat and it
+    // never briefly straddles two tabs. Critically damped, so it cannot grow wider than the tab.
+    val indicatorWidth by animateDpAsState(
+        targetValue = with(density) { targetWidth.toDp() },
+        animationSpec = if (animationsEnabled) shellSettleSpec() else snap(),
+        label = "activeTabIndicatorWidth",
+    )
+    // Clipped to the row so the pill never draws over the chevron or the "+" when the active tab
+    // is scrolled out of view. Only this layer is clipped, not the row: a dragged tab must still
+    // be drawn outside it while it is being moved.
+    Box(modifier = modifier.clipToBounds()) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .offset { offsetX }
+                .width(indicatorWidth)
+                .height(2.dp)
+                .background(
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+                    RoundedCornerShape(1.dp),
+                ),
+        )
+    }
+}
 
 /**
  * Floating handle shown while the sessions bar is collapsed: a circular button tucked into the

@@ -161,7 +161,10 @@ fun CommandPalette(
                             state = listState,
                             modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
                         ) {
-                            itemsIndexed(state.filtered) { index, entry ->
+                            itemsIndexed(
+                                items = state.filtered,
+                                key = { _, entry -> entry.id },
+                            ) { index, entry ->
                                 val selected = index == state.selectedIndex
                                 Column(
                                     modifier = Modifier

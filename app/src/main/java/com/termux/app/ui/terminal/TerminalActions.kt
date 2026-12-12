@@ -72,7 +72,7 @@ internal fun TerminalActionsMenu(state: TerminalActionsState) {
                     .widthIn(min = 280.dp, max = 320.dp)
                     .heightIn(max = 480.dp),
             ) {
-                items(state.actions) { action ->
+                items(state.actions, key = { it.label }) { action ->
                     DropdownMenuItem(
                         text = { Text(action.label) },
                         enabled = action.enabled,

@@ -17,7 +17,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -185,10 +187,10 @@ private fun TerminalShellHost(
     val snackbarHostState = remember { SnackbarHostState() }
     val animationsEnabled = LocalShellAnimationsEnabled.current
 
-    // While the first-run overlay is up there are no sessions yet; it is the only content, so the
-    // empty-state "start a session" button in the bar is not composed underneath it (it would be
-    // an unreachable, focusable duplicate).
-    val firstRunOverlayVisible = firstRunState.visible && sessionsState.sessions.isEmpty()
+    // Deferred, so this composition never reads the session list: the list is reassigned on every
+    // title, active and unseen-output change, and reading it here would recompose the terminal and
+    // both bars with it. Each consumer reads it inside its own scope instead.
+    val firstRunOverlayVisible = { firstRunState.visible && sessionsState.sessions.isEmpty() }
 
     // Rows are rebuilt from localized labels; snippets join this list once their store exists.
     val paletteLabels = PaletteLabels(
@@ -200,13 +202,16 @@ private fun TerminalShellHost(
         paste = stringResource(R.string.palette_action_paste),
         findInTerminal = stringResource(R.string.palette_action_find),
     )
-    // Keyed on what a row is built from, not on the session objects: a title or active change
-    // rebuilds the rows, while an unrelated field of a session does not.
-    val paletteSessionKeys = sessionsState.sessions.map { Triple(it.id, it.title, it.active) }
-    val paletteRows = remember(paletteSessionKeys, snippetChipsState.items, paletteLabels) {
-        paletteEntries(sessionsState.sessions, snippetChipsState.items, paletteLabels)
+    // The session list is read inside the effect, not in composition, so a title or active change
+    // only rebuilds the palette rows. The rows are compared structurally, so an irrelevant field of
+    // a session does not republish them.
+    LaunchedEffect(paletteLabels) {
+        snapshotFlow {
+            paletteEntries(sessionsState.sessions, snippetChipsState.items, paletteLabels)
+        }
+            .distinctUntilChanged()
+            .collect { entries -> paletteState.updateEntries(entries) }
     }
-    LaunchedEffect(paletteRows) { paletteState.updateEntries(paletteRows) }
 
     // Whether the sessions bar is expanded. Persisted across rotation; when collapsed, only the
     // floating restore handle stays on screen.

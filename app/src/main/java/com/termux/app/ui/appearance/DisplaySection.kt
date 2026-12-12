@@ -35,8 +35,37 @@ internal fun LabeledSlider(
     range: IntRange,
     onChange: (Int) -> Unit,
 ) {
-    val titleText = stringResource(title)
     var sliderValue by remember(value) { mutableStateOf(value.toFloat()) }
+    // The slider and both labels read the drag value in [SliderBlock]'s own scope: a drag
+    // recomposes that block once per frame, and keeping the read out of this composable keeps the
+    // surrounding form still.
+    SliderBlock(
+        tag = tag,
+        title = title,
+        summary = summary,
+        currentValue = { sliderValue },
+        range = range,
+        onChange = { sliderValue = it },
+        onCommit = {
+            val chosen = sliderValue.toInt()
+            if (chosen != value) onChange(chosen)
+        },
+    )
+}
+
+/** The slider plus its live labels; recomposes per drag frame, independently of the form. */
+@Composable
+private fun SliderBlock(
+    tag: String,
+    title: Int,
+    summary: Int?,
+    currentValue: () -> Float,
+    range: IntRange,
+    onChange: (Float) -> Unit,
+    onCommit: () -> Unit,
+) {
+    val sliderValue = currentValue()
+    val titleText = stringResource(title)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -58,11 +87,8 @@ internal fun LabeledSlider(
     }
     Slider(
         value = sliderValue.coerceIn(range.first.toFloat(), range.last.toFloat()),
-        onValueChange = { sliderValue = it },
-        onValueChangeFinished = {
-            val chosen = sliderValue.toInt()
-            if (chosen != value) onChange(chosen)
-        },
+        onValueChange = onChange,
+        onValueChangeFinished = onCommit,
         valueRange = range.first.toFloat()..range.last.toFloat(),
         modifier = Modifier
             .testTag(tag)
