@@ -1549,7 +1549,8 @@ Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizati
 - [ ] **Extra keys.** 80%, 100% and 140% heights; flat, outlined and elevated keycaps; one and two
       key pages. Swiping never lands on a hidden second grid.
 - [ ] **Margins and palette.** Override margins 0/16/64 dp; become top/bottom inset correctly. Set the
-      palette trigger to bar-only, shortcut-only and both; the disabled input does nothing.
+      palette trigger to bar-only, shortcut-only and both; the bar action and hardware shortcut follow
+      the choice, while long-pressing the "+" always opens the palette.
 - [ ] **Bubble size.** Small, medium and large bubbles stay circular and draggable; the tap target is
       at least 48 dp.
 - [ ] **Wallpaper.** Crop, fit and fill with the same picture; tint at 0%, 50% and 100%. No crash on

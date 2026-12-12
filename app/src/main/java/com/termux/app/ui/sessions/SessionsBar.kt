@@ -35,8 +35,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +57,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -76,6 +75,11 @@ import kotlinx.coroutines.flow.first
 /** Upper bound on the one-viewport steps taken to reach a tab whose offset is not measured yet. */
 private const val MAX_ACTIVE_TAB_SCROLL_STEPS = 8
 
+/** Test tags exposed by the sessions bar. */
+object SessionsBarTags {
+    const val NEW_SESSION = "sessions_new_session"
+}
+
 /**
  * Top strip of terminal sessions.
  *
@@ -83,8 +87,9 @@ private const val MAX_ACTIVE_TAB_SCROLL_STEPS = 8
  * successfully / exited with an error). Tapping a tab switches to that session; long-pressing one
  * and dragging reorders it. Every tab carries a menu button for rename / close / move, so those
  * actions reach background sessions too. A leading chevron collapses the whole bar (a floating
- * [SessionsRestoreHandle] brings it back), a trailing "+" starts a new session. With many
- * sessions the row scrolls, and the active tab is always scrolled into view.
+ * [SessionsRestoreHandle] brings it back), a trailing "+" starts a new session on tap and opens
+ * the command palette on long-press. With many sessions the row scrolls, and the active tab is
+ * always scrolled into view.
  *
  * This replaces the old navigation drawer session list.
  */
@@ -113,9 +118,7 @@ fun SessionsBar(
 
     val startSessionLabel = stringResource(R.string.action_start_session)
     val newSessionLabel = stringResource(R.string.action_new_session)
-    val newTabSessionLabel = stringResource(R.string.action_new_tab_session)
     val collapseLabel = stringResource(R.string.action_hide_sessions_bar)
-    var newSessionMenuExpanded by remember { mutableStateOf(false) }
 
     // Horizontal extent of each tab in the root coordinate space, keyed by session id, recorded by
     // the tab itself once it has been laid out. Never read during composition — only from gesture
@@ -393,43 +396,27 @@ fun SessionsBar(
             Spacer(Modifier.width(8.dp))
 
             // A plain clickable icon rather than an IconButton: the 48dp box is explicit here so
-            // the bar height stays exactly one target. Tapping the "+" opens a menu offering a new
-            // tab session or a new floating session; long-press opens the command palette.
-            Box {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .combinedClickable(
-                            onClick = { newSessionMenuExpanded = true },
-                            onLongClick = {
-                                if (SessionAction.PALETTE in visibleActions) {
-                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                    onOpenPalette()
-                                }
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = SessionIcons.Plus,
-                        contentDescription = newSessionLabel,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-
-                DropdownMenu(
-                    expanded = newSessionMenuExpanded,
-                    onDismissRequest = { newSessionMenuExpanded = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(newTabSessionLabel) },
-                        onClick = {
-                            newSessionMenuExpanded = false
-                            onNewSession()
+            // the bar height stays exactly one target. Tap starts a session immediately; long-press
+            // always opens the command palette, even when its bar action is hidden.
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag(SessionsBarTags.NEW_SESSION)
+                    .combinedClickable(
+                        onClick = onNewSession,
+                        onLongClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            onOpenPalette()
                         },
-                    )
-                }
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = SessionIcons.Plus,
+                    contentDescription = newSessionLabel,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
             }
 
             visibleActions.forEach { action ->

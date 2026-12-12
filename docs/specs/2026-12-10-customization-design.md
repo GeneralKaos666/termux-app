@@ -214,6 +214,8 @@ mode change may recreate activities; `AppearanceActivity` saves the selected tab
 - Chrome transparency: reuse `DisplaySettings.interfaceTransparency`; extend it to Compose app
   surfaces (Appearance, Snippets, Backup, floating window) through a `LocalChromeTransparency`
   composition local. Keep the existing 0–70 clamp.
+- New-session button: tapping "+" starts a session immediately; long-pressing it always opens the
+  command palette, independent of `paletteTrigger`. The one-item dropdown is gone.
 - Terminal More menu: the platform context menu is replaced by the Compose `DropdownMenu` driven by
   `TerminalActionsState`. Long-press, the MENU key and the selection toolbar's More… row route
   through `TerminalViewClient.onShowContextMenu`, so the menu uses the chrome scheme. The rename,
