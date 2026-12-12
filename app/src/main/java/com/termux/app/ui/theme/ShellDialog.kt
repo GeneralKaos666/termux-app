@@ -24,6 +24,10 @@ object ShellDialogTheming {
         val decor = dialog.window?.decorView ?: return
         if (flatBackground) {
             decor.setBackgroundColor(colors.surface)
+            // AppCompat's dialog window background is a nine-patch with 24dp horizontal and 80dp
+            // vertical transparent shadow insets. They become decor padding, so painting the decor
+            // flat while keeping them leaves a short confirmation dialog inside a tall empty card.
+            decor.setPadding(0, 0, 0, 0)
         } else {
             decor.background?.setTintList(ColorStateList.valueOf(colors.surface))
         }
