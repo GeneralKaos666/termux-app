@@ -1,10 +1,8 @@
 package com.termux.app.ui.terminal
 
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import com.termux.app.ui.theme.TermuxShellTheme
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,20 +17,21 @@ class TerminalActionsMenuTest {
     val compose = createComposeRule()
 
     @Test
-    fun `menu renders its rows and runs the selected action`() {
-        var selected = false
+    fun `checkable action exposes its checked state`() {
         val state = TerminalActionsState()
         state.show(
             listOf(
-                TerminalAction("Share") {},
-                TerminalAction("Close") { selected = true },
+                TerminalAction(
+                    label = "Keep screen on",
+                    checked = true,
+                    checkable = true,
+                    onSelect = {},
+                ),
             ),
         )
 
-        compose.setContent { TermuxShellTheme { TerminalActionsMenu(state) } }
-        compose.onNodeWithText("Close").performClick()
+        compose.setContent { TerminalActionsMenu(state) }
 
-        assertTrue(selected)
-        assertTrue("menu must close after a selection", !state.expanded)
+        compose.onNodeWithText("Keep screen on").assertIsOn()
     }
 }

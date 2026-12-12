@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -159,7 +160,7 @@ fun CommandPalette(
                         }
                         LazyColumn(
                             state = listState,
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).selectableGroup(),
                         ) {
                             itemsIndexed(
                                 items = state.filtered,
@@ -179,7 +180,7 @@ fun CommandPalette(
                                         )
                                         .selectable(
                                             selected = selected,
-                                            role = Role.Button,
+                                            role = Role.RadioButton,
                                             onClick = { onChoose(entry) },
                                         )
                                         .padding(horizontal = 16.dp, vertical = 10.dp),

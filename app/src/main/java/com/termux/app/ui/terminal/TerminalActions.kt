@@ -15,6 +15,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.termux.app.ui.ShellIcons
@@ -25,6 +28,7 @@ data class TerminalAction(
     val label: String,
     val enabled: Boolean = true,
     val checked: Boolean = false,
+    val checkable: Boolean = false,
     val onSelect: () -> Unit,
 )
 
@@ -76,6 +80,15 @@ internal fun TerminalActionsMenu(state: TerminalActionsState) {
                     DropdownMenuItem(
                         text = { Text(action.label) },
                         enabled = action.enabled,
+                        modifier = Modifier.semantics {
+                            if (action.checkable) {
+                                toggleableState = if (action.checked) {
+                                    ToggleableState.On
+                                } else {
+                                    ToggleableState.Off
+                                }
+                            }
+                        },
                         leadingIcon = if (action.checked) {
                             { Icon(ShellIcons.Check, contentDescription = null) }
                         } else {

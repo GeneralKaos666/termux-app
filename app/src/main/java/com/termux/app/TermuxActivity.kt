@@ -1315,8 +1315,14 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val session = getCurrentSession() ?: return false
         val actions = mutableListOf<TerminalAction>()
 
-        fun add(label: String, id: Int, enabled: Boolean = true, checked: Boolean = false) {
-            actions += TerminalAction(label, enabled, checked) { handleContextAction(id) }
+        fun add(
+            label: String,
+            id: Int,
+            enabled: Boolean = true,
+            checked: Boolean = false,
+            checkable: Boolean = false,
+        ) {
+            actions += TerminalAction(label, enabled, checked, checkable) { handleContextAction(id) }
         }
 
         add(getString(R.string.action_select_url), CONTEXT_MENU_SELECT_URL_ID)
@@ -1339,6 +1345,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             getString(R.string.action_toggle_keep_screen_on),
             CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON,
             checked = mPreferences.shouldKeepScreenOn(),
+            checkable = true,
         )
         add(getString(R.string.action_open_help), CONTEXT_MENU_HELP_ID)
         add(getString(R.string.action_open_settings), CONTEXT_MENU_SETTINGS_ID)
