@@ -4,7 +4,6 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
-import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
@@ -180,7 +179,7 @@ class FileReceiverActivity : AppCompatActivity() {
         var attachmentFileName: String? = null
 
         val projection = arrayOf(OpenableColumns.DISPLAY_NAME)
-        (contentResolver.query(uri, projection, null, null, null) as Cursor?).use { c ->
+        contentResolver.query(uri, projection, null, null, null).use { c ->
             if (c != null && c.moveToFirst()) {
                 val fileNameColumnId = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (fileNameColumnId >= 0) attachmentFileName = c.getString(fileNameColumnId)

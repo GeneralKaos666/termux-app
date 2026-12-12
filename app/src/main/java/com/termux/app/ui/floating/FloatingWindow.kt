@@ -50,7 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -113,7 +113,7 @@ fun FloatingWindow(
                     .fillMaxSize()
                     .then(
                         if (confirmClose) {
-                            Modifier.semantics { invisibleToUser() }
+                            Modifier.semantics { hideFromAccessibility() }
                         } else {
                             Modifier
                         },

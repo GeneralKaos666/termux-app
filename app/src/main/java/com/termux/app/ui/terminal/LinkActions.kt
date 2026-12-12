@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
  * one row per action that applies to it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
+@Suppress("DEPRECATION")
 @Composable
 fun LinkActionSheet(
     state: LinkActionState,
