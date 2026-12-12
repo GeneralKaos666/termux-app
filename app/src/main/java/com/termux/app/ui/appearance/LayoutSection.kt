@@ -97,6 +97,7 @@ internal fun LayoutSection(
         )
         SessionAction.entries.forEach { action ->
             val selected = action in layout.visibleSessionActions
+            val actionLabel = stringResource(action.labelRes())
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 FilterChip(
                     selected = selected,
@@ -108,7 +109,7 @@ internal fun LayoutSection(
                         }
                         onChange(layout.copy(visibleSessionActions = next))
                     },
-                    label = { Text(stringResource(action.labelRes())) },
+                    label = { Text(actionLabel) },
                 )
                 if (selected) {
                     val index = layout.visibleSessionActions.indexOf(action)
@@ -116,13 +117,25 @@ internal fun LayoutSection(
                         onClick = { onChange(layout.copy(visibleSessionActions = layout.visibleSessionActions.moved(index, -1))) },
                         enabled = index > 0,
                     ) {
-                        Icon(SessionIcons.ChevronUp, contentDescription = stringResource(R.string.appearance_layout_move_up))
+                        Icon(
+                            SessionIcons.ChevronUp,
+                            contentDescription = stringResource(
+                                R.string.appearance_layout_move_up_action,
+                                actionLabel,
+                            ),
+                        )
                     }
                     IconButton(
                         onClick = { onChange(layout.copy(visibleSessionActions = layout.visibleSessionActions.moved(index, 1))) },
                         enabled = index in 0 until layout.visibleSessionActions.lastIndex,
                     ) {
-                        Icon(SessionIcons.ChevronDown, contentDescription = stringResource(R.string.appearance_layout_move_down))
+                        Icon(
+                            SessionIcons.ChevronDown,
+                            contentDescription = stringResource(
+                                R.string.appearance_layout_move_down_action,
+                                actionLabel,
+                            ),
+                        )
                     }
                 }
             }

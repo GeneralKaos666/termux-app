@@ -18,7 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -69,13 +71,18 @@ internal fun SessionsBarEmptyState(
             }
         } else {
             starterCommands.forEach { starter ->
+                val runLabel = stringResource(R.string.starter_command_run, starterLabel(starter.command))
                 Box(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.secondaryContainer)
                         .clickable { onStarterCommand(starter.command) }
-                        .padding(horizontal = 10.dp),
+                        .padding(horizontal = 10.dp)
+                        .semantics {
+                            contentDescription = runLabel
+                            role = Role.Button
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
