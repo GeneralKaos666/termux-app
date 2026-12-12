@@ -1,21 +1,36 @@
 package com.termux.app.activities
 
-import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.view.View
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
-import androidx.preference.Preference
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.termux.R
 import com.termux.app.TermuxService
+import com.termux.app.data.settings.AndroidPluginPreferences
 import com.termux.app.domain.customization.nightModeName
+import com.termux.app.domain.settings.PluginKind
+import com.termux.app.domain.settings.SettingsDestination
+import com.termux.app.domain.settings.SettingsEntry
+import com.termux.app.domain.settings.SettingsTarget
+import com.termux.app.domain.settings.settingsCatalog
 import com.termux.app.models.UserAction
-import com.termux.app.ui.settings.ThemedPreferenceFragment
-import com.termux.app.ui.theme.ShellColors
-import com.termux.app.ui.theme.shellColors
+import com.termux.app.settings.leafSettings
+import com.termux.app.ui.appearance.AppearanceActivity
+import com.termux.app.ui.appearance.AppearanceTab
+import com.termux.app.ui.backup.BackupActivity
+import com.termux.app.ui.settings.PluginSettingsScreen
+import com.termux.app.ui.settings.PluginSettingsState
+import com.termux.app.ui.settings.SettingsScreen
+import com.termux.app.ui.settings.SettingsState
+import com.termux.app.ui.snippets.SnippetsActivity
+import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.activities.ReportActivity
 import com.termux.shared.activity.media.AppCompatActivityUtils
 import com.termux.shared.android.AndroidUtils
@@ -25,194 +40,169 @@ import com.termux.shared.interact.ShareUtils
 import com.termux.shared.models.ReportInfo
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.TermuxUtils
-import com.termux.shared.termux.settings.preferences.TermuxAPIAppSharedPreferences
-import com.termux.shared.termux.settings.preferences.TermuxTaskerAppSharedPreferences
-import com.termux.shared.termux.settings.preferences.TermuxWidgetAppSharedPreferences
 import com.termux.shared.theme.NightMode
 
+/**
+ * The single Settings entry: one Compose screen, its companion app sub-screens, and the About and
+ * Donate actions. Every row persists immediately; there is no Apply step.
+ */
 class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // The customization store owns brightness; the property is only the initial seed.
-        val mode = (application as? com.termux.app.TermuxApplication)?.customizationRepository
-            ?.state?.value?.chrome?.mode
+        val customization = (application as? com.termux.app.TermuxApplication)?.customizationRepository
         AppCompatActivityUtils.setNightMode(
             this,
-            mode?.nightModeName()
+            customization?.state?.value?.chrome?.mode?.nightModeName()
                 ?: NightMode.TRUE.getName(),
             true,
         )
 
-        setContentView(R.layout.activity_settings)
-        if (savedInstanceState == null) {
-            supportFragmentManager
-                .beginTransaction()
-                .replace(R.id.settings, RootPreferencesFragment())
-                .commit()
-        }
+        val plugins = AndroidPluginPreferences(this)
+        val state = SettingsState(
+            plugins = plugins.available(),
+            showDonate = showDonate(),
+            searchEntries = searchEntries(plugins.available()),
+        )
 
-        AppCompatActivityUtils.setToolbar(this, com.termux.shared.R.id.toolbar)
-        AppCompatActivityUtils.setShowBackButtonInActionBar(this, true)
-        applyShellBackground()
+        setContent {
+            TermuxShellTheme {
+                var pluginScreen by remember { mutableStateOf<PluginKind?>(null) }
+
+                BackHandler(enabled = pluginScreen != null) { pluginScreen = null }
+
+                val current = pluginScreen
+                if (current == null) {
+                    SettingsScreen(
+                        state = state,
+                        sections = settingsCatalog(state.plugins),
+                        onNavigate = { target, key ->
+                            handleTarget(target, key, plugins) { pluginScreen = it }
+                        },
+                        onBack = { finish() },
+                    )
+                } else {
+                    PluginSettingsScreen(
+                        state = PluginSettingsState(current, plugins.preferences(current)),
+                        onBack = { pluginScreen = null },
+                    )
+                }
+            }
+        }
     }
 
-    override fun onResume() {
-        super.onResume()
-        // A scheme change made in Appearance must not wait for the next process start.
-        applyShellBackground()
+    private fun handleTarget(
+        target: SettingsTarget,
+        key: String,
+        plugins: AndroidPluginPreferences,
+        openPlugin: (PluginKind) -> Unit,
+    ) {
+        when (target) {
+            is SettingsTarget.Plugin -> openPlugin(target.kind)
+            is SettingsTarget.Destination -> handleDestination(target.kind)
+            is SettingsTarget.Activity -> {
+                val intent = Intent(this, target.type)
+                if (target.type == AppearanceActivity::class.java) {
+                    intent.putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, appearanceTabExtra(key).name)
+                }
+                startActivity(intent)
+            }
+        }
+    }
+
+    private fun handleDestination(destination: SettingsDestination) {
+        when (destination) {
+            SettingsDestination.APPEARANCE -> openActivity(AppearanceActivity::class.java)
+            SettingsDestination.SNIPPETS -> openActivity(SnippetsActivity::class.java)
+            SettingsDestination.KEYBOARD -> openActivity(KeyboardActivity::class.java)
+            SettingsDestination.ADVANCED -> openActivity(AdvancedActivity::class.java)
+            SettingsDestination.BACKUP -> openActivity(BackupActivity::class.java)
+            SettingsDestination.FLOAT -> toggleFloat()
+            SettingsDestination.ABOUT -> openAbout()
+            SettingsDestination.DONATE -> ShareUtils.openUrl(this, TermuxConstants.TERMUX_DONATE_URL)
+        }
+    }
+
+    private fun openActivity(type: Class<*>) {
+        startActivity(Intent(this, type))
+    }
+
+    private fun toggleFloat() {
+        val toggleIntent = Intent(applicationContext, TermuxService::class.java)
+            .setAction(TermuxService.ACTION_TOGGLE_FLOAT)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            applicationContext.startForegroundService(toggleIntent)
+        } else {
+            applicationContext.startService(toggleIntent)
+        }
     }
 
     /**
-     * Paints the XML preference host with the same chrome colours as the Compose screens.
+     * The search catalog: every section row plus the leaf controls, resolved once.
      *
-     * The preference rows are transparent, so the decor background shows through them. The row
-     * contents and the toolbar are re-tinted separately (see [ThemedPreferenceFragment]).
+     * Leaf entries keep their activity target and gain the Appearance tab extra, so searching
+     * "font size" lands on the right tab rather than the default one.
      */
-    private fun applyShellBackground() {
-        val colors = shellColors(this)
-        window.decorView.setBackgroundColor(colors.background)
-        findViewById<View>(R.id.settings)?.setBackgroundColor(colors.background)
-        findViewById<Toolbar>(com.termux.shared.R.id.toolbar)?.apply {
-            setBackgroundColor(colors.background)
-            setTitleTextColor(colors.onBackground)
-            navigationIcon?.setTint(colors.onBackground)
-            overflowIcon?.setTint(colors.onBackground)
+    private fun searchEntries(plugins: Set<PluginKind>): List<SettingsEntry> {
+        val rows = settingsCatalog(plugins).flatMap { section ->
+            section.rows.map { row ->
+                SettingsEntry(
+                    key = row.key,
+                    title = getString(row.titleRes),
+                    summary = getString(row.summaryRes),
+                    target = row.target,
+                )
+            }
         }
+        return rows + leafSettings { getString(it) }
     }
 
-    override fun onSupportNavigateUp(): Boolean {
-        onBackPressedDispatcher.onBackPressed()
-        return true
+    private fun showDonate(): Boolean {
+        val digest = PackageUtils.getSigningCertificateSHA256DigestForPackage(this) ?: return true
+        val apkRelease = TermuxUtils.getAPKRelease(digest)
+        // Google Play does not allow donation links in the app.
+        return apkRelease != null &&
+            apkRelease != TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE_SIGNING_CERTIFICATE_SHA256_DIGEST
     }
 
-    class RootPreferencesFragment : ThemedPreferenceFragment() {
-        override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-            val context = this.context ?: return
+    private fun openAbout() {
+        Thread {
+            val title = "About"
 
-            setPreferencesFromResource(R.xml.root_preferences, rootKey)
+            val aboutString = StringBuilder()
+            aboutString.append(
+                TermuxUtils.getAppInfoMarkdownString(
+                    this,
+                    TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES,
+                ),
+            )
+            aboutString.append("\n\n").append(AndroidUtils.getDeviceInfoMarkdownString(this, true))
+            aboutString.append("\n\n").append(TermuxUtils.getImportantLinksMarkdownString(this))
 
-            // Preference state is UI state: mutate it on the main thread, where the fragment and the
-            // PreferenceManager live.
-            configureTermuxAPIPreference(context)
-            configureTermuxFloatPreference(context)
-            configureTermuxTaskerPreference(context)
-            configureTermuxWidgetPreference(context)
-            configureAboutPreference(context)
-            configureDonatePreference(context)
-        }
+            val userActionName = UserAction.ABOUT.getName()
 
-        private fun configureTermuxAPIPreference(context: Context) {
-            val termuxAPIPreference = findPreference<Preference>("termux_api")
-            if (termuxAPIPreference != null) {
-                val preferences = TermuxAPIAppSharedPreferences.build(context, false)
-                // If failed to get app preferences, then likely app is not installed, so do not show its preference
-                termuxAPIPreference.isVisible = preferences != null
-            }
-        }
+            val reportInfo = ReportInfo(
+                userActionName,
+                TermuxConstants.TERMUX_APP.TERMUX_SETTINGS_ACTIVITY_NAME, title,
+            )
+            reportInfo.setReportString(aboutString.toString())
+            reportInfo.setReportSaveFileLabelAndPath(
+                userActionName,
+                Environment.getExternalStorageDirectory().toString() + "/" +
+                    FileUtils.sanitizeFileName(
+                        TermuxConstants.TERMUX_APP_NAME + "-" + userActionName + ".log", true, true,
+                    ),
+            )
 
-        private fun configureTermuxFloatPreference(context: Context) {
-            val termuxFloatPreference = findPreference<Preference>("termux_float")
-            if (termuxFloatPreference != null) {
-                // The float is now in-app (no com.termux.window dependency): always show its entry, and make
-                // it toggle the floating terminal rather than open a (now-empty) preferences screen.
-                termuxFloatPreference.isVisible = true
-                termuxFloatPreference.setOnPreferenceClickListener {
-                    val appContext = context.applicationContext
-                    val toggleIntent = Intent(appContext, TermuxService::class.java)
-                        .setAction(TermuxService.ACTION_TOGGLE_FLOAT)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        appContext.startForegroundService(toggleIntent)
-                    } else {
-                        appContext.startService(toggleIntent)
-                    }
-                    true
-                }
-            }
-        }
-
-        private fun configureTermuxTaskerPreference(context: Context) {
-            val termuxTaskerPreference = findPreference<Preference>("termux_tasker")
-            if (termuxTaskerPreference != null) {
-                val preferences = TermuxTaskerAppSharedPreferences.build(context, false)
-                // If failed to get app preferences, then likely app is not installed, so do not show its preference
-                termuxTaskerPreference.isVisible = preferences != null
-            }
-        }
-
-        private fun configureTermuxWidgetPreference(context: Context) {
-            val termuxWidgetPreference = findPreference<Preference>("termux_widget")
-            if (termuxWidgetPreference != null) {
-                val preferences = TermuxWidgetAppSharedPreferences.build(context, false)
-                // If failed to get app preferences, then likely app is not installed, so do not show its preference
-                termuxWidgetPreference.isVisible = preferences != null
-            }
-        }
-
-        private fun configureAboutPreference(context: Context) {
-            val aboutPreference = findPreference<Preference>("about")
-            if (aboutPreference != null) {
-                aboutPreference.setOnPreferenceClickListener {
-                    Thread {
-                        val title = "About"
-
-                        val aboutString = StringBuilder()
-                        aboutString.append(
-                            TermuxUtils.getAppInfoMarkdownString(
-                                context,
-                                TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES,
-                            ),
-                        )
-                        aboutString.append("\n\n").append(AndroidUtils.getDeviceInfoMarkdownString(context, true))
-                        aboutString.append("\n\n").append(TermuxUtils.getImportantLinksMarkdownString(context))
-
-                        val userActionName = UserAction.ABOUT.getName()
-
-                        val reportInfo = ReportInfo(
-                            userActionName,
-                            TermuxConstants.TERMUX_APP.TERMUX_SETTINGS_ACTIVITY_NAME, title,
-                        )
-                        reportInfo.setReportString(aboutString.toString())
-                        reportInfo.setReportSaveFileLabelAndPath(
-                            userActionName,
-                            Environment.getExternalStorageDirectory().toString() + "/" +
-                                FileUtils.sanitizeFileName(
-                                    TermuxConstants.TERMUX_APP_NAME + "-" + userActionName + ".log", true, true,
-                                ),
-                        )
-
-                        ReportActivity.startReportActivity(context, reportInfo)
-                    }.start()
-
-                    true
-                }
-            }
-        }
-
-        private fun configureDonatePreference(context: Context) {
-            val donatePreference = findPreference<Preference>("donate")
-            if (donatePreference != null) {
-                val signingCertificateSHA256Digest = PackageUtils.getSigningCertificateSHA256DigestForPackage(context)
-                if (signingCertificateSHA256Digest != null) {
-                    // If APK is a Google Playstore release, then do not show the donation link
-                    // since Termux isn't exempted from the playstore policy donation links restriction
-                    // Check Fund solicitations: https://pay.google.com/intl/en_in/about/policy/
-                    val apkRelease = TermuxUtils.getAPKRelease(signingCertificateSHA256Digest)
-                    if (apkRelease == null || apkRelease == TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE_SIGNING_CERTIFICATE_SHA256_DIGEST) {
-                        donatePreference.isVisible = false
-                        return
-                    } else {
-                        donatePreference.isVisible = true
-                    }
-                }
-
-                donatePreference.setOnPreferenceClickListener {
-                    ShareUtils.openUrl(context, TermuxConstants.TERMUX_DONATE_URL)
-                    true
-                }
-            }
-        }
+            ReportActivity.startReportActivity(this, reportInfo)
+        }.start()
     }
 
+    private fun appearanceTabExtra(key: String): AppearanceTab = when {
+        key.startsWith("leaf.chrome.") -> AppearanceTab.CHROME
+        key.startsWith("leaf.layout.") -> AppearanceTab.LAYOUT
+        else -> AppearanceTab.TERMINAL
+    }
 }

@@ -1,0 +1,125 @@
+package com.termux.app.ui.settings
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import com.termux.R
+import com.termux.app.domain.settings.PluginKind
+import com.termux.app.domain.settings.SettingsDestination
+import com.termux.app.domain.settings.SettingsEntry
+import com.termux.app.domain.settings.SettingsTarget
+import com.termux.app.domain.settings.settingsCatalog
+import com.termux.app.settings.leafSettings
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.ConscryptMode
+
+@RunWith(RobolectricTestRunner::class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+class SettingsScreenTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun state(
+        plugins: Set<PluginKind> = setOf(PluginKind.API),
+        showDonate: Boolean = true,
+    ): SettingsState {
+        val context = RuntimeEnvironment.getApplication()
+        val entries = settingsCatalog(plugins).flatMap { section ->
+            section.rows.map {
+                SettingsEntry(
+                    key = it.key,
+                    title = context.getString(it.titleRes),
+                    summary = context.getString(it.summaryRes),
+                    target = it.target,
+                )
+            }
+        } + leafSettings { context.getString(it) }.filter { it.key == "leaf.display.font_size" }
+        return SettingsState(plugins = plugins, showDonate = showDonate, searchEntries = entries)
+    }
+
+    private fun screen(
+        state: SettingsState,
+        onNavigate: (SettingsTarget, String) -> Unit = { _, _ -> },
+    ) {
+        compose.setContent {
+            SettingsScreen(
+                state = state,
+                sections = settingsCatalog(state.plugins),
+                onNavigate = onNavigate,
+                onBack = {},
+            )
+        }
+    }
+
+    @Test
+    fun `main list renders every section and row`() {
+        screen(state())
+
+        listOf("display", "snippets", "keyboard", "advanced", "backup", "termux_api", "about", "donate")
+            .forEach { compose.onNodeWithTag(SettingsTags.row(it)).assertExists() }
+        // "Advanced" and "About" appear as both a header and a row, so the plain-text check covers
+        // only the headers whose text is unique.
+        listOf("Appearance", "Input", "Data", "Companion apps")
+            .forEach { compose.onNodeWithText(it).assertExists() }
+    }
+
+    @Test
+    fun `an absent plugin contributes no row`() {
+        screen(state(plugins = emptySet()))
+
+        val api = RuntimeEnvironment.getApplication().getString(R.string.termux_api_preferences_title)
+        compose.onNodeWithText(api).assertDoesNotExist()
+    }
+
+    @Test
+    fun `search narrows to matching rows and blank restores every row`() {
+        screen(state())
+
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("font")
+
+        compose.onNodeWithText("Font size").assertIsDisplayed()
+        compose.onNodeWithText("Snippets").assertDoesNotExist()
+
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextClearance()
+
+        compose.onNodeWithText("Snippets").assertIsDisplayed()
+    }
+
+    @Test
+    fun `clicking a row carries its target`() {
+        var navigated: SettingsTarget? = null
+        screen(state(), onNavigate = { target, _ -> navigated = target })
+
+        compose.onNodeWithTag(SettingsTags.row("display")).performClick()
+
+        assertEquals(SettingsTarget.Destination(SettingsDestination.APPEARANCE), navigated)
+    }
+
+    @Test
+    fun `a plugin row carries the plugin target`() {
+        var navigated: SettingsTarget? = null
+        screen(state(), onNavigate = { target, _ -> navigated = target })
+
+        compose.onNodeWithTag(SettingsTags.row("termux_api")).performScrollTo().performClick()
+
+        assertEquals(SettingsTarget.Plugin(PluginKind.API), navigated)
+    }
+
+    @Test
+    fun `donate row is hidden when showDonate is false`() {
+        screen(state(showDonate = false))
+
+        compose.onNodeWithText("Donate").assertDoesNotExist()
+    }
+}
