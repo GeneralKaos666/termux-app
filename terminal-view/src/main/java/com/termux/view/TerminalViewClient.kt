@@ -50,6 +50,14 @@ interface TerminalViewClient {
 
     fun onLongPress(event: MotionEvent): Boolean
 
+    /**
+     * Called when the terminal wants to show its context menu.
+     *
+     * Return `true` when the client showed its own menu; the default `false` lets the platform
+     * context menu show instead.
+     */
+    fun onShowContextMenu(): Boolean = false
+
     fun readControlKey(): Boolean
 
     fun readAltKey(): Boolean

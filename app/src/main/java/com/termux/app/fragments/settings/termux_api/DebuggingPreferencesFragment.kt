@@ -7,13 +7,13 @@ import androidx.annotation.Keep
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceDataStore
-import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import com.termux.R
+import com.termux.app.ui.settings.ThemedPreferenceFragment
 import com.termux.shared.termux.settings.preferences.TermuxAPIAppSharedPreferences
 
 @Keep
-class DebuggingPreferencesFragment : PreferenceFragmentCompat() {
+class DebuggingPreferencesFragment : ThemedPreferenceFragment() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         val context = this.context ?: return

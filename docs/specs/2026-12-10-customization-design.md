@@ -214,6 +214,11 @@ mode change may recreate activities; `AppearanceActivity` saves the selected tab
 - Chrome transparency: reuse `DisplaySettings.interfaceTransparency`; extend it to Compose app
   surfaces (Appearance, Snippets, Backup, floating window) through a `LocalChromeTransparency`
   composition local. Keep the existing 0–70 clamp.
+- Terminal More menu: the platform context menu is replaced by the Compose `DropdownMenu` driven by
+  `TerminalActionsState`. Long-press, the MENU key and the selection toolbar's More… row route
+  through `TerminalViewClient.onShowContextMenu`, so the menu uses the chrome scheme. The rename,
+  kill, close, URL and max-terminal dialogs re-tint their framework dialog (including the input
+  field) with `ShellDialogTheming`.
 
 ## UI
 
@@ -261,8 +266,10 @@ Behavior:
 ## Limits
 
 - One `Typeface` per renderer: no multi-font glyph fallback chain.
-- Custom chrome colors reach Compose surfaces only. XML Settings root, plugin fragments, and Report
-  activity get light/dark through AppCompat but keep the default accent.
+- Custom chrome colours reach Compose surfaces and the XML Settings host (root and the plugin
+  fragments it displays): window, toolbar, row titles, summaries, icons and ripple follow the
+  scheme, and list-preference dialog text and choices are re-tinted. Report activity still gets
+  light/dark only.
 - Extra-keys page count is 1 or 2; keycap style is global.
 - Session-bar actions are limited to float and palette, plus fixed collapse and new-session.
 - `termux.properties` remains the fallback for terminal margins and key layouts.
@@ -309,7 +316,8 @@ Manual/device checks go to `docs/ledger/manual-checks.md` when implementation st
 - Wallpaper crop/fit/fill, tint, and gallery delete.
 - Extra-keys scale and keycap style.
 - Session bar at bottom; bubble sizes; palette triggers.
-- XML Settings root in light and dark.
+- XML Settings host follows the chrome palette in light and dark: window, toolbar, rows and
+  list-preference dialogs.
 
 ## Phases
 

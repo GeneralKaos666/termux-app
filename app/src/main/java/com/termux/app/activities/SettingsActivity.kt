@@ -5,12 +5,17 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
 import androidx.preference.Preference
-import androidx.preference.PreferenceFragmentCompat
 import com.termux.R
 import com.termux.app.TermuxService
+import com.termux.app.domain.customization.nightModeName
 import com.termux.app.models.UserAction
+import com.termux.app.ui.settings.ThemedPreferenceFragment
+import com.termux.app.ui.theme.ShellColors
+import com.termux.app.ui.theme.shellColors
 import com.termux.shared.activities.ReportActivity
 import com.termux.shared.activity.media.AppCompatActivityUtils
 import com.termux.shared.android.AndroidUtils
@@ -24,7 +29,6 @@ import com.termux.shared.termux.settings.preferences.TermuxAPIAppSharedPreferenc
 import com.termux.shared.termux.settings.preferences.TermuxTaskerAppSharedPreferences
 import com.termux.shared.termux.settings.preferences.TermuxWidgetAppSharedPreferences
 import com.termux.shared.theme.NightMode
-import com.termux.app.domain.customization.nightModeName
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -51,6 +55,31 @@ class SettingsActivity : AppCompatActivity() {
 
         AppCompatActivityUtils.setToolbar(this, com.termux.shared.R.id.toolbar)
         AppCompatActivityUtils.setShowBackButtonInActionBar(this, true)
+        applyShellBackground()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // A scheme change made in Appearance must not wait for the next process start.
+        applyShellBackground()
+    }
+
+    /**
+     * Paints the XML preference host with the same chrome colours as the Compose screens.
+     *
+     * The preference rows are transparent, so the decor background shows through them. The row
+     * contents and the toolbar are re-tinted separately (see [ThemedPreferenceFragment]).
+     */
+    private fun applyShellBackground() {
+        val colors = shellColors(this)
+        window.decorView.setBackgroundColor(colors.background)
+        findViewById<View>(R.id.settings)?.setBackgroundColor(colors.background)
+        findViewById<Toolbar>(com.termux.shared.R.id.toolbar)?.apply {
+            setBackgroundColor(colors.background)
+            setTitleTextColor(colors.onBackground)
+            navigationIcon?.setTint(colors.onBackground)
+            overflowIcon?.setTint(colors.onBackground)
+        }
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -58,7 +87,7 @@ class SettingsActivity : AppCompatActivity() {
         return true
     }
 
-    class RootPreferencesFragment : PreferenceFragmentCompat() {
+    class RootPreferencesFragment : ThemedPreferenceFragment() {
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             val context = this.context ?: return
 

@@ -87,6 +87,10 @@ import com.termux.app.ui.sessions.SessionsState
 import com.termux.app.ui.sessions.presentSessionsBar
 import com.termux.app.ui.snippets.SnippetChipsState
 import com.termux.app.ui.terminal.LinkActionState
+import com.termux.app.ui.terminal.TerminalAction
+import com.termux.app.ui.terminal.TerminalActionsState
+import com.termux.app.ui.theme.ShellDialogTheming
+import com.termux.app.ui.theme.shellColors
 import com.termux.shared.activities.ReportActivity
 import com.termux.shared.activity.ActivityUtils
 import com.termux.shared.activity.media.AppCompatActivityUtils
@@ -265,6 +269,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
     /** The link action sheet, shown when a tapped link asks the user what to do with it. */
     private var mLinkActionState: LinkActionState? = null
+
+    /** The terminal More menu, replacing the platform context menu. */
+    private var mTerminalActionsState: TerminalActionsState? = null
     private var mUiPreferences: AndroidUiPreferences? = null
     private var mSnippetStore: SnippetStore? = null
 
@@ -917,6 +924,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         mSnippetChipsState = snippetChipsState
         val linkActionState = LinkActionState()
         mLinkActionState = linkActionState
+        val terminalActionsState = TerminalActionsState()
+        mTerminalActionsState = terminalActionsState
         refreshSnippetChips()
 
         val savedTextInput = savedInstanceState?.getString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT)
@@ -927,7 +936,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             terminalShellHost, mTerminalView, sessionsState,
             extraKeysState, snackbarState, terminalBackgroundState, shellChromeState, firstRunState,
             paletteState, snippetChipsState, linkActionState, savedTextInput, mShellHostCallbacks,
-            mSearchSession,
+            mSearchSession, terminalActionsState,
         )
 
         mTermuxTerminalViewClient?.onCreate()
@@ -1290,10 +1299,57 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         return false
     }
 
-    override fun onContextItemSelected(item: MenuItem): Boolean {
+    override fun onContextItemSelected(item: MenuItem): Boolean =
+        handleContextAction(item.itemId) || super.onContextItemSelected(item)
+
+    /**
+     * Opens the terminal's More menu in the Compose shell.
+     *
+     * Returns false when the shell is not ready or there is no session, so the terminal view falls
+     * back to the platform context menu during startup.
+     */
+    fun showTerminalActionsMenu(): Boolean {
+        val state = mTerminalActionsState ?: return false
+        val session = getCurrentSession() ?: return false
+        val actions = mutableListOf<TerminalAction>()
+
+        fun add(label: String, id: Int, enabled: Boolean = true, checked: Boolean = false) {
+            actions += TerminalAction(label, enabled, checked) { handleContextAction(id) }
+        }
+
+        add(getString(R.string.action_select_url), CONTEXT_MENU_SELECT_URL_ID)
+        add(getString(R.string.action_share_transcript), CONTEXT_MENU_SHARE_TRANSCRIPT_ID)
+        if (!DataUtils.isNullOrEmpty(mTerminalView.getStoredSelectedText())) {
+            add(getString(R.string.action_share_selected_text), CONTEXT_MENU_SHARE_SELECTED_TEXT)
+        }
+        if (mTerminalView.isAutoFillEnabled()) {
+            add(getString(R.string.action_autofill_username), CONTEXT_MENU_AUTOFILL_USERNAME)
+            add(getString(R.string.action_autofill_password), CONTEXT_MENU_AUTOFILL_PASSWORD)
+        }
+        add(getString(R.string.action_reset_terminal), CONTEXT_MENU_RESET_TERMINAL_ID)
+        add(
+            getString(R.string.action_kill_process, session.getPid()),
+            CONTEXT_MENU_KILL_PROCESS_ID,
+            enabled = session.isRunning(),
+        )
+        add(getString(R.string.action_style_terminal), CONTEXT_MENU_STYLING_ID)
+        add(
+            getString(R.string.action_toggle_keep_screen_on),
+            CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON,
+            checked = mPreferences.shouldKeepScreenOn(),
+        )
+        add(getString(R.string.action_open_help), CONTEXT_MENU_HELP_ID)
+        add(getString(R.string.action_open_settings), CONTEXT_MENU_SETTINGS_ID)
+        add(getString(R.string.action_report_issue), CONTEXT_MENU_REPORT_ID)
+
+        state.show(actions)
+        return true
+    }
+
+    private fun handleContextAction(itemId: Int): Boolean {
         val session = getCurrentSession()
 
-        return when (item.itemId) {
+        return when (itemId) {
             CONTEXT_MENU_SELECT_URL_ID -> {
                 mTermuxTerminalViewClient!!.showUrlSelection()
                 true
@@ -1342,7 +1398,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                 mTermuxTerminalViewClient!!.reportIssueFromTranscript()
                 true
             }
-            else -> super.onContextItemSelected(item)
+            else -> false
         }
     }
 
@@ -1363,7 +1419,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             session.finishIfRunning()
         }
         b.setNegativeButton(android.R.string.no, null)
-        b.show()
+        val dialog = b.show()
+        ShellDialogTheming.apply(dialog, shellColors(this), flatBackground = true)
     }
 
     private fun showCloseSessionDialog(session: TerminalSession?) {
@@ -1378,7 +1435,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             mSnackbarState?.post(getString(R.string.msg_session_closed))
         }
         b.setNegativeButton(android.R.string.no, null)
-        b.show()
+        val dialog = b.show()
+        ShellDialogTheming.apply(dialog, shellColors(this), flatBackground = true)
     }
 
     private fun onResetTerminalSession(session: TerminalSession?) {

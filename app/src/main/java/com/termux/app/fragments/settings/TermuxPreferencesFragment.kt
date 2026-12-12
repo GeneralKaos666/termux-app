@@ -12,7 +12,6 @@ import androidx.annotation.Keep
 import androidx.appcompat.widget.SearchView
 import androidx.preference.Preference
 import androidx.preference.PreferenceDataStore
-import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import androidx.preference.PreferenceScreen
 import com.termux.R
@@ -24,11 +23,14 @@ import com.termux.app.domain.settings.SettingsTarget
 import com.termux.app.settings.leafSettings
 import com.termux.app.settings.settingsIndex
 import com.termux.app.ui.appearance.AppearanceActivity
+import com.termux.app.ui.settings.PreferenceTheming
+import com.termux.app.ui.settings.ThemedPreferenceFragment
 import com.termux.app.ui.snippets.SnippetsActivity
+import com.termux.app.ui.theme.shellColors
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 
 @Keep
-class TermuxPreferencesFragment : PreferenceFragmentCompat() {
+class TermuxPreferencesFragment : ThemedPreferenceFragment() {
 
     /** Every row the search can offer, captured once from the inflated screen. */
     private var mAllEntries: List<SettingsEntry> = emptyList()
@@ -87,6 +89,7 @@ class TermuxPreferencesFragment : PreferenceFragmentCompat() {
         val searchView = SearchView(context)
         searchView.queryHint = getString(R.string.settings_search_hint)
         searchView.setIconifiedByDefault(false)
+        PreferenceTheming.applySearchView(searchView, shellColors(context))
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String): Boolean {
                 return true

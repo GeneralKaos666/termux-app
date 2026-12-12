@@ -118,20 +118,50 @@ private fun animatorScaleEnabled(context: Context): Boolean =
     ) > 0f
 
 /**
- * The shell's primary colour for [context], resolved outside composition.
+ * The shell scheme for [context], resolved outside composition.
  *
- * The Java activity needs the same accent the Compose chrome uses (for the text-selection handle
- * tint), and it cannot call [TermuxShellTheme]. This mirrors the palette choice above so both paths
- * agree.
+ * Activities that cannot call [TermuxShellTheme] (the Java terminal client and the XML settings
+ * host) use this so their colours agree with the Compose chrome.
  */
-fun shellAccentColor(context: Context): Int {
+private fun shellColorScheme(context: Context): ColorScheme {
     val repository = CustomizationProvider.repository
     val customization = repository?.state?.value ?: AppCustomization()
     val terminalColors = repository?.terminalColors?.value ?: ColorSchemes.TERMUX_DEFAULT.colors
     val terminalAvailable = repository?.terminalColorsAvailable?.value ?: true
     val dark = resolveDarkMode(customization.chrome.mode, isSystemNight(context))
-    return buildChromeScheme(context, customization.chrome, terminalColors, terminalAvailable, dark).primary.toArgb()
+    return buildChromeScheme(context, customization.chrome, terminalColors, terminalAvailable, dark)
 }
+
+/** ARGB colours the XML (non-Compose) screens need to mirror the shell scheme. */
+data class ShellColors(
+    val background: Int,
+    val onBackground: Int,
+    val surface: Int,
+    val onSurface: Int,
+    val onSurfaceVariant: Int,
+    val primary: Int,
+    val onPrimary: Int,
+)
+
+/** Resolves the current shell colours for [context] outside composition. */
+fun shellColors(context: Context): ShellColors {
+    val scheme = shellColorScheme(context)
+    return ShellColors(
+        background = scheme.background.toArgb(),
+        onBackground = scheme.onBackground.toArgb(),
+        surface = scheme.surface.toArgb(),
+        onSurface = scheme.onSurface.toArgb(),
+        onSurfaceVariant = scheme.onSurfaceVariant.toArgb(),
+        primary = scheme.primary.toArgb(),
+        onPrimary = scheme.onPrimary.toArgb(),
+    )
+}
+
+/** The shell's primary colour for [context], used for the text-selection handle tint. */
+fun shellAccentColor(context: Context): Int = shellColors(context).primary
+
+/** The shell's background colour for [context], used by the XML preference host. */
+fun shellBackgroundColor(context: Context): Int = shellColors(context).background
 
 /** Whether the device is currently in night mode, for non-Compose call sites. */
 private fun isSystemNight(context: Context): Boolean =

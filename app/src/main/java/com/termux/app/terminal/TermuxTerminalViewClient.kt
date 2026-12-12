@@ -16,6 +16,8 @@ import com.termux.app.TermuxActivity
 import com.termux.app.data.appearance.CursorPreferences
 import com.termux.app.models.UserAction
 import com.termux.app.terminal.io.KeyboardShortcut
+import com.termux.app.ui.theme.ShellDialogTheming
+import com.termux.app.ui.theme.shellColors
 import com.termux.shared.activities.ReportActivity
 import com.termux.shared.android.AndroidUtils
 import com.termux.shared.data.DataUtils
@@ -336,6 +338,9 @@ class TermuxTerminalViewClient(
         return false
     }
 
+    /** Shows the themed More menu; false keeps the platform context menu during startup. */
+    override fun onShowContextMenu(): Boolean = mActivity.showTerminalActionsMenu()
+
 
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean {
         if (mVirtualFnKeyDown) {
@@ -651,7 +656,10 @@ class TermuxTerminalViewClient(
 
         val urlSet: LinkedHashSet<CharSequence> = TermuxUrlUtils.extractUrls(text)
         if (urlSet.isEmpty()) {
-            AlertDialog.Builder(mActivity).setMessage(R.string.title_select_url_none_found).show()
+            val dialog = AlertDialog.Builder(mActivity)
+                .setMessage(R.string.title_select_url_none_found)
+                .show()
+            ShellDialogTheming.apply(dialog, shellColors(mActivity), flatBackground = true)
             return
         }
 
@@ -676,6 +684,7 @@ class TermuxTerminalViewClient(
         }
 
         dialog.show()
+        ShellDialogTheming.apply(dialog, shellColors(mActivity), flatBackground = true)
     }
 
     fun reportIssueFromTranscript() {

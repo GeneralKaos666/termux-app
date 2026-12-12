@@ -16,7 +16,9 @@ import com.termux.app.data.appearance.AppearancePreferenceKeys
 import com.termux.app.domain.appearance.DEFAULT_FONT_WEIGHT
 import com.termux.app.domain.appearance.sanitizeFontWeight
 import com.termux.app.data.appearance.CursorPreferences
+import com.termux.app.ui.theme.ShellDialogTheming
 import com.termux.app.ui.theme.shellAccentColor
+import com.termux.app.ui.theme.shellColors
 import com.termux.shared.interact.ShareUtils
 import com.termux.shared.logger.Logger
 import com.termux.shared.termux.TermuxConstants
@@ -354,11 +356,17 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
     fun renameSession(sessionToRename: TerminalSession?, onRenamed: Runnable?) {
         if (sessionToRename == null) return
 
-        TextInputDialogUtils.textInput(mActivity, R.string.title_rename_session, sessionToRename.mSessionName, R.string.action_rename_session_confirm, { text ->
-            renameSession(sessionToRename, text)
-            termuxSessionListNotifyUpdated()
-            onRenamed?.run()
-        }, -1, null, -1, null, null)
+        val dialog = TextInputDialogUtils.textInputDialog(
+            mActivity, R.string.title_rename_session, sessionToRename.mSessionName,
+            R.string.action_rename_session_confirm,
+            { text ->
+                renameSession(sessionToRename, text)
+                termuxSessionListNotifyUpdated()
+                onRenamed?.run()
+            },
+            -1, null, -1, null, null,
+        )
+        ShellDialogTheming.apply(dialog, shellColors(mActivity), flatBackground = true)
     }
 
     fun renameSession(sessionToRename: TerminalSession?, text: String?) {
@@ -377,8 +385,12 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
         val service = mActivity.getTermuxService() ?: return null
 
         if (service.getTermuxSessionsSize() >= MAX_SESSIONS) {
-            AlertDialog.Builder(mActivity).setTitle(R.string.title_max_terminals_reached).setMessage(R.string.msg_max_terminals_reached)
-                .setPositiveButton(android.R.string.ok, null).show()
+            val dialog = AlertDialog.Builder(mActivity)
+                .setTitle(R.string.title_max_terminals_reached)
+                .setMessage(R.string.msg_max_terminals_reached)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            ShellDialogTheming.apply(dialog, shellColors(mActivity), flatBackground = true)
             return null
         } else {
             val currentSession = mActivity.getCurrentSession()

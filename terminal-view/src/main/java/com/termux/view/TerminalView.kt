@@ -271,6 +271,13 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         this.mClient = client
     }
 
+    /** Lets the client replace the platform context menu; falls back to the platform one. */
+    override fun showContextMenu(): Boolean {
+        val client = if (this::mClient.isInitialized) mClient else null
+        if (client?.onShowContextMenu() == true) return true
+        return super.showContextMenu()
+    }
+
     /**
      * Sets whether terminal view key logging is enabled or not.
      *

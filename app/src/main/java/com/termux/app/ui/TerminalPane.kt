@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.termux.app.ui.keys.ExtraKeysHandle
 import com.termux.app.ui.keys.ExtraKeysState
+import com.termux.app.ui.terminal.TerminalActionsMenu
+import com.termux.app.ui.terminal.TerminalActionsState
 
 /** The weighted terminal area: the embedded view, the extra-keys handle and the snackbar host. */
 @Composable
@@ -24,6 +26,7 @@ internal fun TerminalPane(
     snackbarHostState: SnackbarHostState,
     chromeAlpha: Float,
     shellChromeState: ShellChromeState,
+    actionsState: TerminalActionsState,
 ) {
     // The terminal view is painted transparent (its default background is the window decor colour
     // behind the Compose host), so the background picture drawn behind the whole shell shows
@@ -39,6 +42,10 @@ internal fun TerminalPane(
             ),
     ) {
         AndroidView(factory = { terminalView })
+
+        // Anchored inside the terminal area, so the More menu opens over the terminal instead of
+        // the platform's unthemed context-menu window.
+        TerminalActionsMenu(actionsState)
 
         // The extra-keys collapse handle floats over the terminal at the bottom-end corner instead
         // of inside the bar, so it never covers the last key of the grid; collapsed, it sits at the
