@@ -2,6 +2,8 @@ package com.termux.app
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.ui.ComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import com.termux.BuildConfig
 import com.termux.shared.errors.Error
 import com.termux.shared.logger.Logger
@@ -31,7 +33,14 @@ class TermuxApplication : Application() {
     lateinit var customizationRepository: CustomizationRepository
         private set
 
+    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
+        // Upstream Compose bug 469958424: removing an AndroidView while it owns focus can start a
+        // focus search that remeasures a LazyLayout after its owner is detached, crashing activity
+        // destruction with "LayoutNode should be attached to an owner". The flag must be set before
+        // super.onCreate() so the Compose runtime sees it.
+        ComposeUiFlags.isBypassUnfocusableComposeViewEnabled = false
+
         super.onCreate()
 
         val context = applicationContext
