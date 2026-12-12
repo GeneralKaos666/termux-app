@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -194,10 +196,12 @@ internal fun BlinkRow(rate: Int?, onChange: (Int?) -> Unit) {
         )
     }
     if (blinking) {
+        val blinkLabel = stringResource(R.string.appearance_cursor_blink_rate)
         Slider(
             value = rate.toFloat().coerceIn(CursorBlink.MIN_RATE.toFloat(), CursorBlink.MAX_RATE.toFloat()),
             onValueChange = { onChange(it.toInt()) },
             valueRange = CursorBlink.MIN_RATE.toFloat()..CursorBlink.MAX_RATE.toFloat(),
+            modifier = Modifier.semantics { contentDescription = blinkLabel },
         )
     }
 }
@@ -232,6 +236,7 @@ internal fun FontRow(
 
 @Composable
 internal fun FontSizeRow(size: Int, range: IntRange, onChange: (Int) -> Unit) {
+    val fontSizeLabel = stringResource(R.string.appearance_font_size)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -244,6 +249,7 @@ internal fun FontSizeRow(size: Int, range: IntRange, onChange: (Int) -> Unit) {
         onValueChange = { onChange(it.toInt()) },
         valueRange = range.first.toFloat()..range.last.toFloat(),
         steps = (range.last - range.first - 1).coerceAtLeast(0),
+        modifier = Modifier.semantics { contentDescription = fontSizeLabel },
     )
 }
 

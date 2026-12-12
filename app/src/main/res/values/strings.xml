@@ -152,6 +152,7 @@
     <string name="appearance_color_picker_brightness">Brightness</string>
 
     <string name="appearance_cursor_blink">Blinking</string>
+    <string name="appearance_cursor_blink_rate">Cursor blink rate</string>
     <string name="appearance_cursor_style_default">Default</string>
     <string name="appearance_cursor_style_block">Block</string>
     <string name="appearance_cursor_style_underline">Underline</string>
