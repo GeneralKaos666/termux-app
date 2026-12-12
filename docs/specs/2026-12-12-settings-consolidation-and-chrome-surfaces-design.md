@@ -68,7 +68,11 @@ result navigates exactly as its row would, including the `AppearanceActivity.EXT
 extra for leaf entries under `leaf.chrome.*` / `leaf.layout.*`.
 
 `SettingsEntry.fragment` is removed (nothing navigates by fragment name anymore).
-`SettingsTarget` gains `Plugin(kind)`; `SettingsTarget.Activity` is unchanged.
+`SettingsTarget` gains `Destination(kind: SettingsDestination)` for the app's own screens and
+`Plugin(kind: PluginKind)` for companion screens; `SettingsTarget.Activity` is unchanged.
+The catalog is built in the activity (composition root), which resolves the resource ids and the
+search entries, because `ui` may not import `com.termux.app.settings` and `domain` may not import
+activities.
 
 ## New and changed files
 
@@ -79,10 +83,14 @@ New:
 - `ui/settings/LogLevelControl.kt` — `LogLevelRow` and `LogLevelDialog` moved out of
   `AdvancedScreen`.
 - `domain/settings/SettingsCatalog.kt` — sectioned, declarative rows (`SettingsEntry` values) for
-  Main, replacing the XML index. Domain code, no Android imports beyond the existing
-  `Class<*>` targets.
+  Main, replacing the XML index. Domain code: plain resource ids and destination enums, no Android
+  or activity imports.
+- `domain/settings/PluginPreferences.kt` — the two-method read/write contract for a plugin's log
+  level.
+- `data/settings/AndroidPluginPreferences.kt` — maps `PluginKind` to the companion app shared
+  preference wrappers and exposes availability.
 - `ui/settings/SettingsState.kt` — Compose state for the query plus the resolved plugin and
-  donation visibility. Preference reads go through `data/settings`.
+  donation visibility; the search entries are passed in, already resolved.
 
 Changed:
 
