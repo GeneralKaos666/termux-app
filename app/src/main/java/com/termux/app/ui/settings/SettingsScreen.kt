@@ -11,13 +11,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.termux.R
-import com.termux.app.domain.settings.SettingsCatalogRow
 import com.termux.app.domain.settings.SettingsEntry
 import com.termux.app.domain.settings.SettingsSection
 import com.termux.app.domain.settings.SettingsTarget
@@ -44,6 +47,8 @@ internal fun SettingsScreen(
     onNavigate: (SettingsTarget, String) -> Unit,
     onBack: () -> Unit,
 ) {
+    var query by rememberSaveable { mutableStateOf("") }
+
     ScreenScaffold(
         title = stringResource(R.string.title_activity_termux_settings),
         onBack = onBack,
@@ -55,8 +60,8 @@ internal fun SettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             OutlinedTextField(
-                value = state.query,
-                onValueChange = { state.query = it },
+                value = query,
+                onValueChange = { query = it },
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.settings_search_hint)) },
                 modifier = Modifier
@@ -64,8 +69,15 @@ internal fun SettingsScreen(
                     .testTag(SettingsTags.SEARCH),
             )
 
-            if (state.query.isNotBlank()) {
-                state.matches().forEach { entry ->
+            if (query.isNotBlank()) {
+                val matches = state.matches(query)
+                if (matches.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.settings_search_no_results),
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    )
+                }
+                matches.forEach { entry ->
                     SettingsRow(
                         key = entry.key,
                         title = entry.title,
@@ -76,8 +88,10 @@ internal fun SettingsScreen(
                 }
             } else {
                 sections.forEach { section ->
+                    val rows = state.visibleRows(section.rows)
+                    if (rows.isEmpty()) return@forEach
                     SettingsSectionHeader(section.headerRes)
-                    state.visibleRows(section.rows).forEach { row ->
+                    rows.forEach { row ->
                         SettingsRow(
                             key = row.key,
                             title = stringResource(row.titleRes),

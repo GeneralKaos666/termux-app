@@ -1,8 +1,5 @@
 package com.termux.app.ui.settings
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.termux.app.domain.settings.PluginKind
 import com.termux.app.domain.settings.SettingsCatalogRow
 import com.termux.app.domain.settings.SettingsEntry
@@ -20,10 +17,8 @@ class SettingsState(
     private val searchEntries: List<SettingsEntry>,
 ) {
 
-    var query: String by mutableStateOf("")
-
-    /** The rows matching the current query, with hidden rows removed. */
-    fun matches(): List<SettingsEntry> =
+    /** The rows matching [query], with hidden rows removed. */
+    fun matches(query: String): List<SettingsEntry> =
         filterSettings(searchEntries.filter(::isVisible), query)
 
     /** A row is rendered only when its feature is available. */

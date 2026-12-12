@@ -2,6 +2,10 @@ package com.termux.app.api.file
 
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
 import android.os.Looper
 import com.termux.app.data.customization.CustomizationProvider
 import com.termux.app.data.customization.CustomizationRepository
@@ -16,6 +20,7 @@ import com.termux.shared.theme.TermuxThemeProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,17 +36,22 @@ import java.io.ByteArrayInputStream
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class FileReceiverThemeTest {
 
-    @Before
-    fun setUp() {
+    private fun installRepository(chrome: ChromeThemeSettings, light: Boolean) {
         CustomizationProvider.repository = CustomizationRepository(
             store = object : CustomizationStore {
-                override fun load(defaultMode: AppearanceMode) = AppCustomization()
+                override fun load(defaultMode: AppearanceMode) =
+                    AppCustomization(chrome = chrome)
                 override fun saveChrome(settings: ChromeThemeSettings) = Unit
                 override fun saveLayout(settings: LayoutSettings) = Unit
             },
-            defaultMode = AppearanceMode.DARK,
+            defaultMode = if (light) AppearanceMode.LIGHT else AppearanceMode.DARK,
             readTerminalColors = { ColorSchemes.TOKYO_NIGHT.colors },
         )
+    }
+
+    @Before
+    fun setUp() {
+        installRepository(ChromeThemeSettings(), light = false)
     }
 
     @After
@@ -65,5 +75,42 @@ class FileReceiverThemeTest {
             (dialog.window!!.decorView.background as ColorDrawable).color,
         )
         assertNotEquals("the dialog must not fall back to the fixed black theme", Color.BLACK, expected)
+    }
+
+    @Test
+    fun `light chrome keeps the input and buttons readable`() {
+        installRepository(
+            ChromeThemeSettings(mode = AppearanceMode.LIGHT, source = com.termux.app.domain.customization.ChromeThemeSource.FOLLOW_TERMINAL),
+            light = true,
+        )
+        val activity = Robolectric.buildActivity(FileReceiverActivity::class.java).setup().get()
+        val colors = shellColors(activity)
+        assertTrue(
+            "the test must exercise a light chrome scheme",
+            androidx.core.graphics.ColorUtils.calculateLuminance(colors.background) > 0.5,
+        )
+
+        activity.promptNameAndSave(ByteArrayInputStream(ByteArray(1)), "a.txt")
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val dialog = ShadowDialog.getLatestDialog()
+        val input = dialog.findFirst(EditText::class.java)!!
+        val positive = dialog.findViewById<Button>(android.R.id.button1)!!
+
+        assertEquals(colors.onSurface, input.currentTextColor)
+        assertEquals(colors.primary, positive.currentTextColor)
+    }
+
+    private fun <T : View> android.app.Dialog.findFirst(type: Class<T>): T? {
+        fun search(view: View): T? {
+            if (type.isInstance(view)) return type.cast(view)
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) {
+                    search(view.getChildAt(index))?.let { return it }
+                }
+            }
+            return null
+        }
+        return search(window!!.decorView)
     }
 }

@@ -1,9 +1,11 @@
 package com.termux.app.activities
 
+import android.os.Bundle
 import android.os.Looper
 import android.view.ViewGroup
 import androidx.compose.ui.platform.ComposeView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +32,22 @@ class SettingsActivityTest {
             "the settings Compose host was not installed",
             content.getChildAt(0) is ComposeView,
         )
+    }
+
+    @Test
+    fun `the activity restores from saved instance state`() {
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val state = Bundle()
+        controller.saveInstanceState(state)
+
+        val restored = Robolectric.buildActivity(SettingsActivity::class.java, controller.get().intent)
+            .setup(state)
+            .get()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(restored.isFinishing)
+        val content = restored.findViewById<ViewGroup>(android.R.id.content)
+        assertTrue(content.getChildAt(0) is ComposeView)
     }
 
     @Test

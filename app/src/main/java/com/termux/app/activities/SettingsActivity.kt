@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.termux.R
 import com.termux.app.TermuxService
@@ -69,7 +70,7 @@ class SettingsActivity : AppCompatActivity() {
 
         setContent {
             TermuxShellTheme {
-                var pluginScreen by remember { mutableStateOf<PluginKind?>(null) }
+                var pluginScreen by rememberSaveable { mutableStateOf<PluginKind?>(null) }
 
                 BackHandler(enabled = pluginScreen != null) { pluginScreen = null }
 
@@ -84,8 +85,11 @@ class SettingsActivity : AppCompatActivity() {
                         onBack = { finish() },
                     )
                 } else {
+                    val pluginState = remember(current) {
+                        PluginSettingsState(current, plugins.preferences(current))
+                    }
                     PluginSettingsScreen(
-                        state = PluginSettingsState(current, plugins.preferences(current)),
+                        state = pluginState,
                         onBack = { pluginScreen = null },
                     )
                 }

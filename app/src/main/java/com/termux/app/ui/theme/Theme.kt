@@ -120,8 +120,8 @@ private fun animatorScaleEnabled(context: Context): Boolean =
 /**
  * The shell scheme for [context], resolved outside composition.
  *
- * Activities that cannot call [TermuxShellTheme] (the Java terminal client and the XML settings
- * host) use this so their colours agree with the Compose chrome.
+ * Activities that cannot call [TermuxShellTheme] (the Java terminal client and the non-Compose
+ * report/text/dialog surfaces) use this so their colours agree with the Compose chrome.
  */
 private fun shellColorScheme(context: Context): ColorScheme {
     val repository = CustomizationProvider.repository
@@ -132,7 +132,7 @@ private fun shellColorScheme(context: Context): ColorScheme {
     return buildChromeScheme(context, customization.chrome, terminalColors, terminalAvailable, dark)
 }
 
-/** ARGB colours the XML (non-Compose) screens need to mirror the shell scheme. */
+/** ARGB colours the non-Compose surfaces need to mirror the shell scheme. */
 data class ShellColors(
     val background: Int,
     val onBackground: Int,
@@ -161,9 +161,6 @@ fun shellColors(context: Context): ShellColors {
 
 /** The shell's primary colour for [context], used for the text-selection handle tint. */
 fun shellAccentColor(context: Context): Int = shellColors(context).primary
-
-/** The shell's background colour for [context], used by the XML preference host. */
-fun shellBackgroundColor(context: Context): Int = shellColors(context).background
 
 /** Whether the device is currently in night mode, for non-Compose call sites. */
 private fun isSystemNight(context: Context): Boolean =

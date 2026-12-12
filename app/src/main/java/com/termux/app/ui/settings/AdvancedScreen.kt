@@ -23,7 +23,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.termux.R
-import com.termux.app.domain.settings.LogLevels
 import com.termux.app.ui.ScreenScaffold
 import com.termux.shared.logger.Logger
 

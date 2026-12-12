@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import com.termux.R
 import com.termux.app.domain.settings.PluginKind
 import com.termux.app.domain.settings.SettingsDestination
@@ -94,6 +95,41 @@ class SettingsScreenTest {
         compose.onNodeWithTag(SettingsTags.SEARCH).performTextClearance()
 
         compose.onNodeWithText("Snippets").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an empty section does not render a dangling header`() {
+        screen(state(plugins = emptySet()))
+
+        compose.onNodeWithText("Companion apps").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a search with no matches says so`() {
+        screen(state())
+
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("zzzzz")
+
+        compose.onNodeWithText("No settings match").assertExists()
+    }
+
+    @Test
+    fun `the search query survives state restoration`() {
+        val restorer = StateRestorationTester(compose)
+        val state = state()
+        restorer.setContent {
+            SettingsScreen(
+                state = state,
+                sections = settingsCatalog(state.plugins),
+                onNavigate = { _, _ -> },
+                onBack = {},
+            )
+        }
+
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("font")
+        restorer.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Font size").assertExists()
     }
 
     @Test
