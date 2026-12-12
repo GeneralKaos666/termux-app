@@ -30,7 +30,7 @@ class ThemePaletteTest {
     }
 
     @Test
-    fun `low contrast accent is adjusted to three to one against background`() {
+    fun `low contrast accent and error are adjusted for body text`() {
         val palette = ThemePalette.build(
             ChromeThemeSettings(
                 source = ChromeThemeSource.BUNDLED,
@@ -39,7 +39,10 @@ class ThemePaletteTest {
             ColorSchemes.TERMUX_DEFAULT.colors,
             dark = true,
         )
-        assertTrue(ColorMath.contrastRatio(palette.primary, palette.background) >= 3.0)
+        assertTrue(ColorMath.contrastRatio(palette.primary, palette.background) >= 4.5)
+        assertTrue(ColorMath.contrastRatio(palette.primary, palette.surfaceVariant) >= 4.5)
+        assertTrue(ColorMath.contrastRatio(palette.error, palette.background) >= 4.5)
+        assertTrue(ColorMath.contrastRatio(palette.error, palette.surfaceVariant) >= 4.5)
     }
 
     @Test
@@ -62,7 +65,13 @@ class ThemePaletteTest {
             ColorSchemes.NORD.colors,
             dark = true,
         )
-        assertEquals(ColorSchemes.NORD.colors.ansi[4], follow.primary)
+        val followWithoutAccent = ThemePalette.build(
+            ChromeThemeSettings(source = ChromeThemeSource.FOLLOW_TERMINAL),
+            ColorSchemes.NORD.colors,
+            dark = true,
+        )
+        // Follow mode ignores the accent; the contrast adjustment applies to both equally.
+        assertEquals(followWithoutAccent.primary, follow.primary)
     }
 
     @Test

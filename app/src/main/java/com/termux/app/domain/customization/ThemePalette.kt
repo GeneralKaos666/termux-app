@@ -49,7 +49,7 @@ object ThemePalette {
             settings.source == ChromeThemeSource.BUNDLED && accent != null -> accent
             else -> source.ansi[4]
         }
-        val primary = ColorMath.ensureContrast(primaryBase, background, UI_CONTRAST)
+        val primary = ColorMath.ensureContrast(primaryBase, surfaceVariant, BODY_CONTRAST)
         val primaryContainer = ColorMath.blend(background, primary, 0.28f)
         val onPrimaryContainer = ColorMath.ensureContrast(
             ColorMath.onColor(primaryContainer),
@@ -65,7 +65,7 @@ object ThemePalette {
             BODY_CONTRAST,
         )
         val tertiary = ColorMath.ensureContrast(source.ansi[6], background, UI_CONTRAST)
-        val error = ColorMath.ensureContrast(source.ansi[1], background, UI_CONTRAST)
+        val error = ColorMath.ensureContrast(source.ansi[1], surfaceVariant, BODY_CONTRAST)
 
         return ChromePalette(
             background = background,
