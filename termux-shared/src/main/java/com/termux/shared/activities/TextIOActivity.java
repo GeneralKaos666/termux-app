@@ -28,6 +28,9 @@ import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.R;
 import com.termux.shared.models.TextIOInfo;
+import com.termux.shared.theme.TermuxActivityTheming;
+import com.termux.shared.theme.TermuxThemeColors;
+import com.termux.shared.theme.TermuxThemeProvider;
 import com.termux.shared.view.KeyboardUtils;
 
 import org.jetbrains.annotations.NotNull;
@@ -58,6 +61,9 @@ public class TextIOActivity extends AppCompatActivity {
 
     private static final String LOG_TAG = "TextIOActivity";
 
+    private Toolbar mToolbar;
+    private final TermuxThemeProvider.Listener mThemeListener = colors -> runOnUiThread(this::applyTermuxTheme);
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -72,9 +78,9 @@ public class TextIOActivity extends AppCompatActivity {
         mTextIOTextLinearLayout = findViewById(R.id.text_io_text_linear_layout);
         mTextIOTextCharacterUsage = findViewById(R.id.text_io_text_character_usage);
 
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        if (toolbar != null) {
-            setSupportActionBar(toolbar);
+        mToolbar = findViewById(R.id.toolbar);
+        if (mToolbar != null) {
+            setSupportActionBar(mToolbar);
         }
 
         mBundle = null;
@@ -85,6 +91,32 @@ public class TextIOActivity extends AppCompatActivity {
             mBundle = savedInstanceState;
 
         updateUI();
+        applyTermuxTheme();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        TermuxThemeProvider.addListener(mThemeListener);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applyTermuxTheme();
+    }
+
+    @Override
+    protected void onStop() {
+        TermuxThemeProvider.removeListener(mThemeListener);
+        super.onStop();
+    }
+
+    private void applyTermuxTheme() {
+        TermuxThemeColors colors = TermuxThemeProvider.getColors();
+        if (colors == null) return;
+        TermuxActivityTheming.apply(this, mToolbar, colors);
+        TermuxActivityTheming.tintTextViews(findViewById(android.R.id.content), colors);
     }
 
     @Override

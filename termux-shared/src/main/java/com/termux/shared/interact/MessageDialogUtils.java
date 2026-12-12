@@ -9,6 +9,9 @@ import android.view.View;
 import android.widget.TextView;
 
 import com.termux.shared.R;
+import com.termux.shared.theme.TermuxActivityTheming;
+import com.termux.shared.theme.TermuxThemeColors;
+import com.termux.shared.theme.TermuxThemeProvider;
 
 public class MessageDialogUtils {
 
@@ -77,6 +80,11 @@ public class MessageDialogUtils {
         AlertDialog dialog = builder.create();
 
         dialog.show();
+
+        TermuxThemeColors colors = TermuxThemeProvider.getColors();
+        if (colors != null) {
+            TermuxActivityTheming.applyDialog(dialog, colors);
+        }
     }
 
     public static void exitAppWithErrorMessage(Context context, String titleText, String messageText) {

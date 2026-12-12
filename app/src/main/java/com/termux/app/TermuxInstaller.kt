@@ -11,6 +11,8 @@ import android.util.Pair
 import android.view.WindowManager
 import com.termux.R
 import com.termux.app.ui.firstrun.BootstrapStage
+import com.termux.app.ui.theme.ShellDialogTheming
+import com.termux.app.ui.theme.shellColors
 import com.termux.shared.android.PackageUtils
 import com.termux.shared.errors.Error
 import com.termux.shared.file.FileUtils
@@ -342,7 +344,9 @@ class TermuxInstaller private constructor() {
 
             activity.runOnUiThread {
                 try {
-                    MaterialAlertDialogBuilder(activity).setTitle(R.string.bootstrap_error_title).setMessage(R.string.bootstrap_error_body)
+                    val dialog = MaterialAlertDialogBuilder(activity)
+                        .setTitle(R.string.bootstrap_error_title)
+                        .setMessage(R.string.bootstrap_error_body)
                         .setNegativeButton(R.string.bootstrap_error_abort) { dialog, which ->
                             dialog.dismiss()
                             activity.finish()
@@ -351,7 +355,9 @@ class TermuxInstaller private constructor() {
                             dialog.dismiss()
                             FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true)
                             setupBootstrapIfNeeded(activity, whenDone)
-                        }.show()
+                        }
+                        .show()
+                    ShellDialogTheming.apply(dialog, shellColors(activity), flatBackground = true)
                 } catch (e1: WindowManager.BadTokenException) {
                     // Activity already dismissed - ignore.
                 }

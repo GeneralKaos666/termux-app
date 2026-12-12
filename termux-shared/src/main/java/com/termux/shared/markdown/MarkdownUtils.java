@@ -32,6 +32,7 @@ import java.util.regex.Pattern;
 
 import io.noties.markwon.AbstractMarkwonPlugin;
 import io.noties.markwon.Markwon;
+import io.noties.markwon.core.MarkwonTheme;
 import io.noties.markwon.MarkwonSpansFactory;
 import io.noties.markwon.MarkwonVisitor;
 import io.noties.markwon.ext.strikethrough.StrikethroughPlugin;
@@ -138,7 +139,22 @@ public class MarkdownUtils {
      * https://github.com/noties/Markwon/blob/v4.6.2/app-sample/src/main/java/io/noties/markwon/app/readme/ReadMeActivity.kt
      */
     public static Markwon getRecyclerMarkwonBuilder(Context context) {
+        return getRecyclerMarkwonBuilder(context, null);
+    }
+
+    /**
+     * Same as {@link #getRecyclerMarkwonBuilder(Context)} but tints links with {@code linkColor}.
+     *
+     * The nullable overload keeps the published one-argument signature unchanged.
+     */
+    public static Markwon getRecyclerMarkwonBuilder(Context context, Integer linkColor) {
         return Markwon.builder(context)
+            .usePlugin(new AbstractMarkwonPlugin() {
+                @Override
+                public void configureTheme(@NonNull MarkwonTheme.Builder builder) {
+                    if (linkColor != null) builder.linkColor(linkColor);
+                }
+            })
             .usePlugin(LinkifyPlugin.create(Linkify.EMAIL_ADDRESSES | Linkify.WEB_URLS))
             .usePlugin(new AbstractMarkwonPlugin() {
                 @Override

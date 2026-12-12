@@ -17,6 +17,7 @@ import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
+import android.view.View;
 
 import com.termux.shared.R;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
@@ -30,6 +31,9 @@ import com.termux.shared.markdown.MarkdownUtils;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.models.ReportInfo;
 import com.termux.shared.theme.NightMode;
+import com.termux.shared.theme.TermuxActivityTheming;
+import com.termux.shared.theme.TermuxThemeColors;
+import com.termux.shared.theme.TermuxThemeProvider;
 
 import org.commonmark.node.FencedCodeBlock;
 import org.jetbrains.annotations.NotNull;
@@ -71,6 +75,10 @@ public class ReportActivity extends AppCompatActivity {
 
     private static final String LOG_TAG = "ReportActivity";
 
+    private Toolbar mToolbar;
+    private RecyclerView mRecyclerView;
+    private final TermuxThemeProvider.Listener mThemeListener = colors -> runOnUiThread(this::applyTermuxTheme);
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -80,9 +88,26 @@ public class ReportActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_report);
 
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        if (toolbar != null) {
-            setSupportActionBar(toolbar);
+        mToolbar = findViewById(R.id.toolbar);
+        if (mToolbar != null) {
+            setSupportActionBar(mToolbar);
+        }
+        mRecyclerView = findViewById(R.id.recycler_view);
+        if (mRecyclerView != null) {
+            mRecyclerView.addOnChildAttachStateChangeListener(
+                new RecyclerView.OnChildAttachStateChangeListener() {
+                    @Override
+                    public void onChildViewAttachedToWindow(@NonNull View view) {
+                        TermuxThemeColors colors = TermuxThemeProvider.getColors();
+                        if (colors != null) {
+                            TermuxActivityTheming.tintTextViews(view, colors);
+                        }
+                    }
+
+                    @Override
+                    public void onChildViewDetachedFromWindow(@NonNull View view) {
+                    }
+                });
         }
 
         mBundle = null;
@@ -93,7 +118,7 @@ public class ReportActivity extends AppCompatActivity {
             mBundle = savedInstanceState;
 
         updateUI();
-
+        applyTermuxTheme();
     }
 
     @Override
@@ -107,6 +132,34 @@ public class ReportActivity extends AppCompatActivity {
             deleteReportInfoFile(this, mReportInfoFilePath);
             mBundle = intent.getExtras();
             updateUI();
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        TermuxThemeProvider.addListener(mThemeListener);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applyTermuxTheme();
+    }
+
+    @Override
+    protected void onStop() {
+        TermuxThemeProvider.removeListener(mThemeListener);
+        super.onStop();
+    }
+
+    /** Repaints the report with the palette the app currently publishes. */
+    private void applyTermuxTheme() {
+        TermuxThemeColors colors = TermuxThemeProvider.getColors();
+        if (colors == null) return;
+        TermuxActivityTheming.apply(this, mToolbar, colors);
+        if (mRecyclerView != null) {
+            TermuxActivityTheming.tintTextViews(mRecyclerView, colors);
         }
     }
 
@@ -163,7 +216,9 @@ public class ReportActivity extends AppCompatActivity {
 
         RecyclerView recyclerView = findViewById(R.id.recycler_view);
 
-        final Markwon markwon = MarkdownUtils.getRecyclerMarkwonBuilder(this);
+        final TermuxThemeColors colors = TermuxThemeProvider.getColors();
+        final Markwon markwon = MarkdownUtils.getRecyclerMarkwonBuilder(
+            this, colors == null ? null : colors.primary);
 
         final MarkwonAdapter adapter = MarkwonAdapter.builderTextViewIsRoot(R.layout.markdown_adapter_node_default)
             .include(FencedCodeBlock.class, SimpleEntry.create(R.layout.markdown_adapter_node_code_block, R.id.code_text_view))
