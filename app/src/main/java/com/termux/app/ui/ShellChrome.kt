@@ -86,7 +86,6 @@ internal fun ShellExtraKeys(
     ) {
         ExtraKeysBar(
             snippets = snippetChipsState.items,
-            snippetsRowVisible = true,
             onInsertSnippet = callbacks::onInsertText,
             state = extraKeysState,
             keysVisible = extraKeysExpanded,
@@ -114,6 +113,7 @@ internal fun BoxScope.ShellRestoreHandle(
     sessionsBarExpanded: Boolean,
     animationsEnabled: Boolean,
     atTop: Boolean,
+    bottomInsetDp: Int = 0,
     onExpand: () -> Unit,
     chromeAlpha: Float,
     bellFlash: Boolean,
@@ -132,9 +132,10 @@ internal fun BoxScope.ShellRestoreHandle(
             // Ignore a click during the 80 ms exit: expanding then would put the bar behind the
             // first-run overlay.
             onExpand = { if (!firstRunOverlayVisible) onExpand() },
+            pointsUp = !atTop,
             backgroundAlpha = chromeAlpha,
             bellFlash = bellFlash,
-            modifier = Modifier.padding(4.dp),
+            modifier = Modifier.padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = (4 + bottomInsetDp).dp),
         )
     }
 }

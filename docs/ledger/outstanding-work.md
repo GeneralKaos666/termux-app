@@ -137,14 +137,14 @@ drag-to-reorder, rename and close have all since shipped.
   time-based easing (a 26 ms half-life, so the glide speed is the same at any refresh rate), and the
   cursor is static (no fade, no glide) when the system animator scale is 0. Device pass:
   `manual-checks.md` D-14.
-- `[shipped 2026-11-14]` shell UI motion in `:app` Compose: both chrome bars spring open and closed
-  (`theme/Motion.kt#shellSpringSpec`), session tabs slide/fade on add, close and reorder
-  (`Modifier.animateItem`), the active tab's colours fade in and a rounded pill glides between tabs,
-  and the float bubble/window grows and fades in on first composition. Everything collapses to
-  instant when `shellAnimationsEnabled()` is false. `[corrected 2026-11-15]` the chrome bars
-  expand/collapse on a tween (no height or alpha overshoot), the float overlay enters from 92 %
-  instead of a point, and `shellAnimationsEnabled()` follows the setting while the app runs (a
-  `ContentObserver`). Device pass: `manual-checks.md` D-15.
+- `[shipped 2026-11-14, expanded 2026-12-11]` shell UI motion in `:app` Compose follows one
+  contract in `theme/Motion.kt`: `ShellMotion` durations (120/200/300 ms), `ShellEaseOut`, and the
+  existing pop/settle springs. Activity navigation uses `Animation.Termux.Activity` (fade + 24 dp
+  slide); dialogs use `AnimatedShellDialog` (scale/fade with a real exit); Appearance tabs use
+  `AnimatedContent` + `SaveableStateHolder`; changing lists use `Modifier.animateItem`; chrome,
+  handles, snippet chips, state dots and the float overlay fade/scale. Everything collapses to
+  instant when `shellAnimationsEnabled()` is false. Device pass: `manual-checks.md` D-15 and the UI
+  motion checks.
 - `[shipped 2026-11-14]` acrylic terminal background in `:app`: the wallpaper/custom-image picture
   behind the shell can be blurred (0–25 px; a cached `BlurLayer` with a `RenderEffect` on its
   `RenderNode` on API 31+, a load-time downscale with filtered upscale below it) and lightened

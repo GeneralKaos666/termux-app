@@ -23,6 +23,7 @@ import com.termux.app.domain.settings.SettingsTarget
 import com.termux.app.settings.leafSettings
 import com.termux.app.settings.settingsIndex
 import com.termux.app.ui.appearance.AppearanceActivity
+import com.termux.app.ui.appearance.AppearanceTab
 import com.termux.app.ui.settings.PreferenceTheming
 import com.termux.app.ui.settings.ThemedPreferenceFragment
 import com.termux.app.ui.snippets.SnippetsActivity
@@ -156,7 +157,19 @@ class TermuxPreferencesFragment : ThemedPreferenceFragment() {
                 val target = entry.target
                 if (target is SettingsTarget.Activity) {
                     row.setOnPreferenceClickListener {
-                        openActivity(target.type)
+                        if (target.type == AppearanceActivity::class.java) {
+                            val tab = when {
+                                entry.key.startsWith("leaf.chrome.") -> AppearanceTab.CHROME
+                                entry.key.startsWith("leaf.layout.") -> AppearanceTab.LAYOUT
+                                else -> AppearanceTab.TERMINAL
+                            }
+                            startActivity(
+                                Intent(requireContext(), target.type)
+                                    .putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, tab.name),
+                            )
+                        } else {
+                            openActivity(target.type)
+                        }
                         true
                     }
                 } else ACTIVITY_ROWS[entry.key]?.let { type ->

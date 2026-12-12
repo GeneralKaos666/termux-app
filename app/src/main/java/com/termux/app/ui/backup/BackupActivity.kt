@@ -103,7 +103,11 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
         setContent {
             TermuxShellTheme {
                 val state by viewModel.state.collectAsState()
-                BackupScreen(state = state, actions = actions())
+                BackupScreen(
+                    state = state,
+                    actions = actions(),
+                    onBack = { finish() },
+                )
             }
         }
 

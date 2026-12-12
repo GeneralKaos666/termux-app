@@ -7,13 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -32,7 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.settings.LogLevels
-import com.termux.app.ui.keys.QuickActionIcons
+import com.termux.app.ui.ScreenScaffold
 import com.termux.shared.logger.Logger
 
 /** Test tags for the advanced settings screen. */
@@ -56,26 +53,16 @@ internal fun AdvancedScreen(
     var showLogLevelDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag(AdvancedTags.BACK)) {
-                Icon(
-                    imageVector = QuickActionIcons.ArrowBack,
-                    contentDescription = stringResource(R.string.settings_back),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            Text(
-                text = stringResource(R.string.termux_advanced_preferences_title),
-                style = MaterialTheme.typography.titleLarge,
-            )
-        }
-
+    ScreenScaffold(
+        title = stringResource(R.string.termux_advanced_preferences_title),
+        onBack = onBack,
+        backTestTag = AdvancedTags.BACK,
+    ) { bodyModifier ->
+        Column(
+            modifier = bodyModifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
         SettingsSectionHeader(R.string.termux_logging_header)
 
         LogLevelRow(
@@ -134,13 +121,14 @@ internal fun AdvancedScreen(
                 )
             }
         }
+        }
     }
 
     if (showLogLevelDialog) {
         LogLevelDialog(
             selected = state.logLevel,
             label = { logLevelLabel(context, it) },
-            onSelect = {
+            onConfirm = {
                 state.chooseLogLevel(it)
                 showLogLevelDialog = false
             },
@@ -175,9 +163,11 @@ private fun LogLevelRow(value: Int, label: (Int) -> String, onClick: () -> Unit)
 private fun LogLevelDialog(
     selected: Int,
     label: (Int) -> String,
-    onSelect: (Int) -> Unit,
+    onConfirm: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var choice by remember(selected) { mutableStateOf(selected) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.termux_log_level_title)) },
@@ -188,21 +178,21 @@ private fun LogLevelDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .selectable(
-                                selected = value == selected,
+                                selected = value == choice,
                                 role = Role.RadioButton,
-                                onClick = { onSelect(value) },
+                                onClick = { choice = value },
                             )
                             .testTag(AdvancedTags.logLevelOption(value)),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = value == selected, onClick = null)
+                        RadioButton(selected = value == choice, onClick = null)
                         Text(label(value))
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = { onConfirm(choice) }) {
                 Text(stringResource(android.R.string.ok))
             }
         },

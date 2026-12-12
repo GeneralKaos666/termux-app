@@ -2,14 +2,16 @@ package com.termux.app.ui
 
 import android.view.View
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.termux.app.domain.palette.PaletteEntry
 import com.termux.app.ui.firstrun.FirstRunOverlay
@@ -21,6 +23,7 @@ import com.termux.app.ui.search.SearchSession
 import com.termux.app.ui.splash.IntroSplash
 import com.termux.app.ui.terminal.LinkActionSheet
 import com.termux.app.ui.terminal.LinkActionState
+import com.termux.app.ui.theme.AnimatedShellDialog
 
 /** First-run overlay, intro splash, search dialog, palette and link action sheet. */
 @Composable
@@ -35,7 +38,14 @@ internal fun ShellOverlays(
     callbacks: ShellHostCallbacks,
 ) {
     // First-run onboarding covers the whole shell until the first session exists.
-    if (firstRunOverlayVisible) {
+    AnimatedShellDialog(
+        visible = firstRunOverlayVisible,
+        onDismissRequest = {},
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
         FirstRunOverlay(
             installing = firstRunState.installing,
             stage = firstRunState.stage,
@@ -45,37 +55,49 @@ internal fun ShellOverlays(
         )
     }
 
+    // The onboarding panel already covers the shell; running the intro underneath would only burn
+    // its 560 ms unseen.
     IntroSplash(
-        visible = shellChromeState.splashVisible,
+        visible = shellChromeState.splashVisible && !firstRunOverlayVisible,
         onDone = shellChromeState::dismissSplash,
     )
 
-    if (searchSession != null && searchSession.state.visible) {
-        val closeSearch = {
-            searchSession.close()
-            terminalView.isFocusable = true
-            terminalView.isFocusableInTouchMode = true
-            terminalView.requestFocus()
-        }
-        Dialog(
-            onDismissRequest = { closeSearch() },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+    val searchVisible = searchSession?.state?.visible == true
+    val closeSearch = {
+        searchSession?.close()
+        terminalView.isFocusable = true
+        terminalView.isFocusableInTouchMode = true
+        terminalView.requestFocus()
+        Unit
+    }
+    AnimatedShellDialog(
+        visible = searchVisible,
+        onDismissRequest = closeSearch,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        val session = searchSession ?: return@AnimatedShellDialog
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                SearchBar(
-                    state = searchSession.state,
-                    onQueryChange = searchSession::updateQuery,
-                    onToggleCase = { searchSession.setIgnoreCase(!searchSession.state.ignoreCase) },
-                    onToggleRegex = { searchSession.setUseRegex(!searchSession.state.useRegex) },
-                    onToggleWord = { searchSession.setWholeWord(!searchSession.state.wholeWord) },
-                    onPrevious = searchSession::previous,
-                    onNext = searchSession::next,
-                    onClose = { closeSearch() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                )
-            }
+            SearchBar(
+                state = session.state,
+                onQueryChange = session::updateQuery,
+                onToggleCase = { session.setIgnoreCase(!session.state.ignoreCase) },
+                onToggleRegex = { session.setUseRegex(!session.state.useRegex) },
+                onToggleWord = { session.setWholeWord(!session.state.wholeWord) },
+                onPrevious = session::previous,
+                onNext = session::next,
+                onClose = { closeSearch() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+            )
         }
     }
 

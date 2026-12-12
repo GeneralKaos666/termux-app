@@ -460,6 +460,7 @@ internal fun sessionsBarAboveTerminal(placement: SessionBarPlacement): Boolean =
 internal fun SessionsRestoreHandle(
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
+    pointsUp: Boolean = false,
     backgroundAlpha: Float = 1f,
     bellFlash: Boolean = false,
 ) {
@@ -482,7 +483,7 @@ internal fun SessionsRestoreHandle(
             .semantics { contentDescription = expandLabel },
     ) {
         Icon(
-            imageVector = SessionIcons.ChevronDown,
+            imageVector = if (pointsUp) SessionIcons.ChevronUp else SessionIcons.ChevronDown,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
         )

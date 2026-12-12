@@ -12,7 +12,17 @@
       this override the base theme followed the system and showed a red day-mode bar above the
       dark Compose screens.
     -->
+    <!-- One activity transition for the whole app: the new screen fades and slides in from the
+         end; the old screens fade out. Return plays the exact reverse. -->
+    <style name="Animation.Termux.Activity" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/termux_slide_in_end</item>
+        <item name="android:activityOpenExitAnimation">@anim/termux_fade_out</item>
+        <item name="android:activityCloseEnterAnimation">@anim/termux_fade_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/termux_slide_out_end</item>
+    </style>
+
     <style name="Theme.TermuxApp.DayNight.DarkActionBar" parent="Theme.BaseActivity.DayNight.DarkActionBar">
+        <item name="android:windowAnimationStyle">@style/Animation.Termux.Activity</item>
         <item name="android:statusBarColor">@color/black</item>
         <item name="colorPrimaryDark">@color/black</item>
         <item name="android:windowLightStatusBar">false</item>
@@ -23,6 +33,7 @@
     <!-- TermuxApp DayNight NoActionBar theme: same always-dark status bar and dialogs as the
          DarkActionBar variant, because every secondary Compose screen is dark too. -->
     <style name="Theme.TermuxApp.DayNight.NoActionBar" parent="Theme.BaseActivity.DayNight.NoActionBar">
+        <item name="android:windowAnimationStyle">@style/Animation.Termux.Activity</item>
         <item name="android:statusBarColor">@color/black</item>
         <item name="colorPrimaryDark">@color/black</item>
         <item name="android:windowLightStatusBar">false</item>

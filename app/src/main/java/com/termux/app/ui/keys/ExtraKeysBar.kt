@@ -18,6 +18,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -28,7 +35,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,12 +55,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.termux.R
+import kotlinx.coroutines.delay
 import com.termux.app.domain.keys.shouldHandBackFocus
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.ShellHostCallbacks
 import com.termux.app.ui.snippets.SnippetChipsRow
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.ShellEaseOut
+import com.termux.app.ui.theme.ShellMotion
 import com.termux.shared.termux.extrakeys.ExtraKeysView
 import com.termux.shared.view.KeyboardUtils
 
@@ -106,7 +117,6 @@ fun ExtraKeysBar(
     onLeaveWritingPage: () -> Unit,
     modifier: Modifier = Modifier,
     snippets: List<Snippet> = emptyList(),
-    snippetsRowVisible: Boolean = false,
     onInsertSnippet: (String) -> Unit = {},
     backgroundAlpha: Float = 1f,
 ) {
@@ -206,15 +216,30 @@ fun ExtraKeysBar(
     // sibling of the terminal, so an animated height resizes the terminal every frame, and each
     // size change resizes the pty and repaints. The alpha still eases so the content does not cut
     // out.
-    val pagerHeight = extraKeysPageHeight(statePage(pagerState.settledPage), keysVisible, gridHeight, grid2Height)
+    // Fade first, then collapse once: an animated height would resize the pty every frame.
+    var collapsePager by remember { mutableStateOf(!keysVisible) }
+    LaunchedEffect(keysVisible) {
+        if (keysVisible) {
+            collapsePager = false
+        } else {
+            delay(if (animationsEnabled) ShellMotion.SHORT_MS.toLong() else 0L)
+            collapsePager = true
+        }
+    }
+    val pagerHeight = extraKeysPageHeight(
+        statePage(pagerState.settledPage),
+        keysVisible || !collapsePager,
+        gridHeight,
+        grid2Height,
+    )
     val pagerAlpha by animateFloatAsState(
         targetValue = if (keysVisible) 1f else 0f,
-        animationSpec = if (animationsEnabled) tween(180, easing = ShellEaseOut) else snap(),
+        animationSpec = if (animationsEnabled) tween(ShellMotion.SHORT_MS, easing = ShellEaseOut) else snap(),
         label = "extraKeysPagerAlpha",
     )
 
     val backLabel = stringResource(R.string.action_back_to_keys)
-    val showSnippets = snippetsRowVisible && snippets.isNotEmpty()
+    val showSnippets = snippets.isNotEmpty()
 
     Column(
         modifier = modifier
@@ -223,7 +248,21 @@ fun ExtraKeysBar(
             // it); the icon and key tints stay opaque for readability.
             .background(MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha)),
     ) {
-        if (showSnippets) {
+        AnimatedVisibility(
+            visible = showSnippets,
+            enter = if (animationsEnabled) {
+                fadeIn(tween(ShellMotion.SHORT_MS, easing = ShellEaseOut)) +
+                    expandVertically(tween(ShellMotion.MEDIUM_MS, easing = ShellEaseOut))
+            } else {
+                EnterTransition.None
+            },
+            exit = if (animationsEnabled) {
+                fadeOut(tween(ShellMotion.SHORT_MS, easing = ShellEaseOut)) +
+                    shrinkVertically(tween(ShellMotion.MEDIUM_MS, easing = ShellEaseOut))
+            } else {
+                ExitTransition.None
+            },
+        ) {
             SnippetChipsRow(items = snippets, onInsert = onInsertSnippet)
         }
         HorizontalPager(

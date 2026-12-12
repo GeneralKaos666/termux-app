@@ -129,7 +129,7 @@ class FloatController @JvmOverloads constructor(
 
     /** Removes the expanded window (collapse). */
     fun hide() {
-        removeWindow()
+        animateWindowOut { removeWindow() }
     }
 
     /** Removes both overlays and finishes the session. */
@@ -283,14 +283,39 @@ class FloatController @JvmOverloads constructor(
     // --- collapsed bubble --------------------------------------------------------------------
 
     private fun collapseToBubble() {
-        hide()
-        showBubble()
+        val at = windowParams?.let { it.x to it.y }
+        animateWindowOut {
+            removeWindow()
+            showBubble(at?.first, at?.second)
+        }
     }
 
-    private fun showBubble() {
+    /** Plays the window shrink/fade, then runs [after]. */
+    private fun animateWindowOut(after: () -> Unit) {
+        val view = windowOverlay?.view
+        if (view == null || !view.isAttachedToWindow) {
+            after()
+            return
+        }
+        view.animate()
+            .alpha(0f)
+            .scaleX(0.92f)
+            .scaleY(0.92f)
+            .setDuration(120)
+            .withEndAction {
+                view.alpha = 1f
+                view.scaleX = 1f
+                view.scaleY = 1f
+                after()
+            }
+            .start()
+    }
+
+    private fun showBubble(x: Int? = null, y: Int? = null) {
         if (bubbleOverlay != null) return
 
         val size = dp(currentBubbleDiameterDp())
+        val metrics = context.resources.displayMetrics
         val params = WindowManager.LayoutParams(
             size,
             size,
@@ -299,8 +324,12 @@ class FloatController @JvmOverloads constructor(
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 0
-            y = context.resources.displayMetrics.heightPixels / 2
+            this.x = FloatWindowGeometry.clampX(x ?: 0, size, metrics.widthPixels)
+            this.y = FloatWindowGeometry.clampY(
+                y ?: (metrics.heightPixels / 2),
+                size,
+                metrics.heightPixels,
+            )
         }
         bubbleParams = params
 

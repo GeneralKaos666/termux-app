@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
@@ -272,11 +273,20 @@ private fun TerminalShellHost(
                 )
             }
 
+            val restoreAtTop = sessionsBarAboveTerminal(
+                LocalAppCustomization.current.layout.sessionBarPlacement,
+            )
+            val extraKeysInsetDp = if (!restoreAtTop && extraKeysState.visible) {
+                with(LocalDensity.current) { extraKeysState.gridHeightPx.toDp().value.toInt() }
+            } else {
+                0
+            }
             ShellRestoreHandle(
                 firstRunOverlayVisible = firstRunOverlayVisible,
                 sessionsBarExpanded = sessionsBarExpanded,
                 animationsEnabled = animationsEnabled,
-                atTop = sessionsBarAboveTerminal(LocalAppCustomization.current.layout.sessionBarPlacement),
+                atTop = restoreAtTop,
+                bottomInsetDp = extraKeysInsetDp,
                 onExpand = { sessionsBarExpanded = true },
                 chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
                 bellFlash = shellChromeState.bellFlash,

@@ -1,6 +1,5 @@
 package com.termux.app
 
-import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -23,6 +22,7 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.RelativeLayout
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
@@ -510,6 +510,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         setActivityTheme()
 
         super.onCreate(savedInstanceState)
+        registerBackHandling()
 
         setContentView(R.layout.activity_termux)
 
@@ -1242,16 +1243,17 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         return super.dispatchKeyEvent(event)
     }
 
-    // Deliberately does not call super.onBackPressed(): the finish-if-not-finishing guard below is
-    // the intended back behavior and calling super would finish() unconditionally.
-    @SuppressLint("MissingSuperCall")
-    override fun onBackPressed() {
-        // Back dismisses the palette instead of leaving the activity while it is up.
-        if (mPaletteState?.visible == true) {
-            mPaletteState?.close()
-            return
-        }
-        finishActivityIfNotFinishing()
+    private fun registerBackHandling() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                // Back dismisses the palette instead of leaving the activity while it is up.
+                if (mPaletteState?.visible == true) {
+                    mPaletteState?.close()
+                    return
+                }
+                finishActivityIfNotFinishing()
+            }
+        })
     }
 
     fun finishActivityIfNotFinishing() {

@@ -96,6 +96,7 @@ class AdvancedScreenTest {
 
         compose.onNodeWithTag(AdvancedTags.LOG_LEVEL).performClick()
         compose.onNodeWithTag(AdvancedTags.logLevelOption(LogLevels.DEBUG)).performClick()
+        compose.onNodeWithText("OK").performClick()
         shadowOf(Looper.getMainLooper()).idle()
 
         assertEquals(LogLevels.DEBUG, preferences.storedLogLevel)

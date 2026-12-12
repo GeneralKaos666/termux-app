@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -42,10 +45,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.termux.R
 import com.termux.app.domain.palette.PaletteEntry
+import com.termux.app.ui.theme.AnimatedShellDialog
 
 /**
  * The command palette: a query field and a ranked list of actions, sessions and snippets.
@@ -62,8 +65,6 @@ fun CommandPalette(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!state.visible) return
-
     val focusRequester = remember { FocusRequester() }
     val windowInfo = LocalWindowInfo.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -76,7 +77,8 @@ fun CommandPalette(
         }
     }
 
-    Dialog(
+    AnimatedShellDialog(
+        visible = state.visible,
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
@@ -84,19 +86,19 @@ fun CommandPalette(
         ),
     ) {
         Box(modifier = modifier.fillMaxSize()) {
-            // Scrim behind card: tap outside dismisses. Separate layer so it does not steal taps
-            // from the card/content.
+            // Transparent tap catcher; the dialog window provides the dim, so the app does not
+            // stack a second scrim on top of it.
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
                     .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
             )
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
                     .imePadding()
-                    .padding(horizontal = 16.dp, vertical = 64.dp)
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
                     .fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 tonalElevation = 6.dp,

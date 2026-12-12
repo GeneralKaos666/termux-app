@@ -5,9 +5,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,18 +26,25 @@ import com.termux.app.domain.sessions.SessionState
  */
 @Composable
 internal fun SessionStateDot(state: SessionState, unseen: Boolean) {
-    val color = sessionStateColor(state)
+    val color by animateColorAsState(
+        targetValue = sessionStateColor(state),
+        animationSpec = tween(200),
+        label = "sessionStateColor",
+    )
+    val haloAlpha by animateFloatAsState(
+        targetValue = if (unseen) 0.28f else 0f,
+        animationSpec = tween(200),
+        label = "sessionUnseenHalo",
+    )
     // The wrapper keeps every tab the same width whether or not the halo is drawn, so a badge
     // appearing cannot shift the neighbouring tabs.
     Box(modifier = Modifier.size(16.dp), contentAlignment = Alignment.Center) {
-        if (unseen) {
-            Box(
-                modifier = Modifier
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(color.copy(alpha = 0.28f))
-            )
-        }
+        Box(
+            modifier = Modifier
+                .size(16.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = haloAlpha))
+        )
         when (state) {
             SessionState.RUNNING -> Box(
                 modifier = Modifier

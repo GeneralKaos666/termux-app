@@ -16,8 +16,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.termux.app.ui.ShellIcons
+import com.termux.app.ui.theme.AnimatedShellDialog
 
 /** One row in the terminal's More menu. */
 data class TerminalAction(
@@ -55,9 +56,11 @@ class TerminalActionsState {
  */
 @Composable
 internal fun TerminalActionsMenu(state: TerminalActionsState) {
-    if (!state.expanded) return
-
-    Dialog(onDismissRequest = state::dismiss) {
+    AnimatedShellDialog(
+        visible = state.expanded,
+        onDismissRequest = state::dismiss,
+        properties = DialogProperties(dismissOnClickOutside = true),
+    ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,

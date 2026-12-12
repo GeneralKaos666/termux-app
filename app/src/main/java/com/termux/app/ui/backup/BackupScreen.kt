@@ -36,8 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.data.backup.ProvisionResult
-import com.termux.app.ui.theme.LocalChromeTransparency
-import com.termux.app.ui.theme.chromeSurfaceAlpha
+import com.termux.app.ui.ScreenScaffold
 import com.termux.app.domain.backup.BackupCommand
 import com.termux.app.domain.backup.BackupEntry
 import com.termux.app.domain.backup.BackupPhase
@@ -78,6 +77,7 @@ data class BackupActions(
 fun BackupScreen(
     state: BackupUiState,
     actions: BackupActions,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val enabled = !state.busy && !state.loading && state.transfer?.running != true &&
@@ -86,22 +86,15 @@ fun BackupScreen(
     val reinstallEnabled = !state.busy && !state.loading && state.transfer?.running != true
     val context = androidx.compose.ui.platform.LocalContext.current
 
-    val surfaceAlpha = chromeSurfaceAlpha(LocalChromeTransparency.current)
+    ScreenScaffold(
+        title = stringResource(R.string.title_activity_backup),
+        onBack = onBack,
+        modifier = modifier,
+    ) { bodyModifier ->
     LazyColumn(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background.copy(alpha = surfaceAlpha))
-            .padding(horizontal = 16.dp),
+        modifier = bodyModifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Text(
-                text = stringResource(R.string.title_activity_backup),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(top = 16.dp),
-            )
-        }
-
         state.message?.let { message ->
             item {
                 Text(
@@ -225,11 +218,13 @@ fun BackupScreen(
         }
 
         items(state.entries, key = { it.name }) { entry ->
-            EntryCard(
-                entry = entry,
-                enabled = enabled,
-                actions = actions,
-            )
+            Box(modifier = Modifier.animateItem()) {
+                EntryCard(
+                    entry = entry,
+                    enabled = enabled,
+                    actions = actions,
+                )
+            }
         }
 
         item {
@@ -239,6 +234,7 @@ fun BackupScreen(
                 }
             }
         }
+    }
     }
 
     state.restoreDialog?.let { entry ->

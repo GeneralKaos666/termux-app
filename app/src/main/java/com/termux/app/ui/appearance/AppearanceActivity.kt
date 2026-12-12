@@ -205,6 +205,9 @@ class AppearanceActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val previewLines = intent.getStringArrayListExtra(EXTRA_PREVIEW_LINES).orEmpty()
+        val initialTab = intent.getStringExtra(EXTRA_INITIAL_TAB)
+            ?.let { runCatching { AppearanceTab.valueOf(it) }.getOrNull() }
+            ?: AppearanceTab.TERMINAL
         preferences = AndroidAppearancePreferences(this)
         val display = TermuxAppSharedPreferences.build(this)?.let {
             TermuxDisplayPreferences(it, AndroidUiPreferences(this))
@@ -248,6 +251,8 @@ class AppearanceActivity : ComponentActivity() {
                     onDisplayChanged = ::updateDisplay,
                     onApply = ::applyAppearance,
                     onDiscard = { finish() },
+                    onBack = { finish() },
+                    initialTab = initialTab,
                     chrome = customization.chrome,
                     layout = customization.layout,
                     onChromeChanged = ::updateChrome,
@@ -417,6 +422,7 @@ class AppearanceActivity : ComponentActivity() {
     companion object {
         /** The active terminal's last lines, passed by the terminal so the preview shows real output. */
         const val EXTRA_PREVIEW_LINES = "com.termux.app.extra.PREVIEW_LINES"
+        const val EXTRA_INITIAL_TAB = "com.termux.app.extra.INITIAL_TAB"
 
         const val FONT_CANDIDATE_PREFIX = "appearance-font-"
         const val FONT_CANDIDATE_SUFFIX = ".ttf"

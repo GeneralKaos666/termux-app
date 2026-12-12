@@ -3,27 +3,22 @@ package com.termux.app.ui.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.settings.ExtraKeysPreset
-import com.termux.app.ui.keys.QuickActionIcons
+import com.termux.app.ui.ScreenScaffold
 
 /** Test tags for the keyboard settings screen. */
 object KeyboardTags {
@@ -43,26 +38,16 @@ internal fun KeyboardScreen(
     onBack: () -> Unit,
     onOpenKeyLayouts: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag(KeyboardTags.BACK)) {
-                Icon(
-                    imageVector = QuickActionIcons.ArrowBack,
-                    contentDescription = stringResource(R.string.settings_back),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            Text(
-                text = stringResource(R.string.termux_keyboard_preferences_title),
-                style = MaterialTheme.typography.titleLarge,
-            )
-        }
-
+    ScreenScaffold(
+        title = stringResource(R.string.termux_keyboard_preferences_title),
+        onBack = onBack,
+        backTestTag = KeyboardTags.BACK,
+    ) { bodyModifier ->
+        Column(
+            modifier = bodyModifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
         SettingsSectionHeader(R.string.termux_keyboard_soft_keyboard_header)
 
         SettingsSwitchRow(
@@ -128,6 +113,7 @@ internal fun KeyboardScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        }
     }
 }
 

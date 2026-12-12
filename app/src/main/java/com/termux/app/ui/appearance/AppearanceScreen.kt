@@ -1,8 +1,16 @@
 package com.termux.app.ui.appearance
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -29,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -51,8 +59,10 @@ import com.termux.app.domain.appearance.colorLabel
 import com.termux.app.domain.appearance.colorToHex
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
-import com.termux.app.ui.theme.LocalChromeTransparency
-import com.termux.app.ui.theme.chromeSurfaceAlpha
+import com.termux.app.ui.ScreenScaffold
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
+import com.termux.app.ui.theme.ShellEaseOut
+import com.termux.app.ui.theme.ShellMotion
 import java.io.File
 
 /** The three panes of the Appearance hub. */
@@ -243,6 +253,7 @@ internal fun AppearanceScreen(
     onDisplayChanged: (DisplaySettings) -> Unit,
     onApply: () -> Unit,
     onDiscard: () -> Unit,
+    onBack: () -> Unit = onDiscard,
     initialTab: AppearanceTab = AppearanceTab.TERMINAL,
     chrome: ChromeThemeSettings = ChromeThemeSettings(),
     layout: LayoutSettings = LayoutSettings(),
@@ -261,15 +272,13 @@ internal fun AppearanceScreen(
 
     BackHandler(enabled = controller.hasUnsavedChanges && !state.busy) { confirmDiscard = true }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                MaterialTheme.colorScheme.background.copy(
-                    alpha = chromeSurfaceAlpha(LocalChromeTransparency.current),
-                ),
-            ),
-    ) {
+    ScreenScaffold(
+        title = stringResource(R.string.title_activity_appearance),
+        onBack = {
+            if (controller.hasUnsavedChanges && !state.busy) confirmDiscard = true else onBack()
+        },
+    ) { bodyModifier ->
+    Column(modifier = bodyModifier) {
         TabRow(selectedTabIndex = tab.ordinal) {
             AppearanceTab.entries.forEach { entry ->
                 Tab(
@@ -280,9 +289,33 @@ internal fun AppearanceScreen(
             }
         }
 
-        when (tab) {
+        val saveableStateHolder = rememberSaveableStateHolder()
+        val animationsEnabled = LocalShellAnimationsEnabled.current
+        AnimatedContent(
+            targetState = tab,
+            modifier = Modifier.weight(1f),
+            transitionSpec = {
+                if (!animationsEnabled) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    val forward = targetState.ordinal >= initialState.ordinal
+                    val enter = fadeIn(tween(ShellMotion.MEDIUM_MS, easing = ShellEaseOut)) +
+                        slideInHorizontally(
+                            animationSpec = tween(ShellMotion.MEDIUM_MS, easing = ShellEaseOut),
+                        ) { width -> if (forward) width / 12 else -width / 12 }
+                    val exit = fadeOut(tween(ShellMotion.SHORT_MS, easing = ShellEaseOut)) +
+                        slideOutHorizontally(
+                            animationSpec = tween(ShellMotion.SHORT_MS, easing = ShellEaseOut),
+                        ) { width -> if (forward) -width / 12 else width / 12 }
+                    enter togetherWith exit
+                }
+            },
+            label = "appearanceTab",
+        ) { target ->
+        saveableStateHolder.SaveableStateProvider(target) {
+        when (target) {
             AppearanceTab.TERMINAL -> TerminalTab(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxSize(),
                 controller = controller,
                 fontSizeRange = fontSizeRange,
                 previewLines = previewLines,
@@ -303,7 +336,7 @@ internal fun AppearanceScreen(
             )
 
             AppearanceTab.CHROME -> Column(
-                modifier = Modifier.weight(1f).verticalScroll(
+                modifier = Modifier.fillMaxSize().verticalScroll(
                     rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) },
                 ),
             ) {
@@ -317,13 +350,16 @@ internal fun AppearanceScreen(
             }
 
             AppearanceTab.LAYOUT -> Column(
-                modifier = Modifier.weight(1f).verticalScroll(
+                modifier = Modifier.fillMaxSize().verticalScroll(
                     rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) },
                 ),
             ) {
                 LayoutSection(layout = layout, onChange = onLayoutChanged)
             }
         }
+        }
+        }
+    }
     }
 
     colorTarget?.let { target ->

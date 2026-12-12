@@ -8,13 +8,16 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.terminal.LinkAction
+import kotlinx.coroutines.launch
 
 /**
  * The bottom sheet shown when a link is tapped and the user asked to confirm first: the URL, then
@@ -27,9 +30,11 @@ fun LinkActionSheet(
     onAction: (LinkAction, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    if (!state.visible) return
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    if (!state.visible && !sheetState.isVisible) return
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(modifier = Modifier) {
             Text(
                 text = state.url,
@@ -45,7 +50,12 @@ fun LinkActionSheet(
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { onAction(action, state.url) }
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                            scope.launch {
+                                sheetState.hide()
+                                onAction(action, state.url)
+                            }
+                        }
                         .padding(horizontal = 24.dp, vertical = 14.dp),
                 )
             }

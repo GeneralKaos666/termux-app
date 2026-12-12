@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,8 +32,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
-import com.termux.app.ui.theme.LocalChromeTransparency
-import com.termux.app.ui.theme.chromeSurfaceAlpha
+import com.termux.app.ui.ScreenScaffold
 import com.termux.app.domain.snippets.MAX_SNIPPETS
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.materialIcon
@@ -48,6 +46,7 @@ fun SnippetsScreen(
     state: SnippetsState,
     onApply: () -> Unit,
     onDiscard: () -> Unit,
+    onBack: () -> Unit = onDiscard,
     modifier: Modifier = Modifier,
 ) {
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -55,24 +54,14 @@ fun SnippetsScreen(
     // Back must not silently throw edits away; Apply is the only save.
     BackHandler(enabled = state.dirty) { confirmDiscard = true }
 
-    val surfaceAlpha = chromeSurfaceAlpha(LocalChromeTransparency.current)
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background.copy(alpha = surfaceAlpha)),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.snippets_title),
-                style = MaterialTheme.typography.titleLarge,
-            )
-        }
-
+    ScreenScaffold(
+        title = stringResource(R.string.snippets_title),
+        onBack = {
+            if (state.dirty) confirmDiscard = true else onBack()
+        },
+        modifier = modifier,
+    ) { bodyModifier ->
+        Column(modifier = bodyModifier) {
         if (state.items.isEmpty()) {
             Text(
                 text = stringResource(R.string.snippets_empty),
@@ -92,6 +81,7 @@ fun SnippetsScreen(
                         onLabelChange = { state.updateLabel(snippet.id, it) },
                         onCommandChange = { state.updateCommand(snippet.id, it) },
                         onDelete = { state.remove(snippet.id) },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -121,6 +111,7 @@ fun SnippetsScreen(
             Button(onClick = onApply, enabled = state.dirty) {
                 Text(stringResource(R.string.snippets_apply))
             }
+        }
         }
     }
 
@@ -152,9 +143,10 @@ private fun SnippetRow(
     onLabelChange: (String) -> Unit,
     onCommandChange: (String) -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

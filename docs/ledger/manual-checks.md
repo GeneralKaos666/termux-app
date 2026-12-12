@@ -1560,3 +1560,29 @@ Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizati
 - [ ] **Gallery.** Pick a picture, reopen Appearance, select a recent thumbnail, delete one, and
       confirm missing files disappear. The gallery caps at eight.
 - [ ] **XML screens.** Settings root, plugin fragments and Report remain legible in both modes.
+
+## 49. UI motion and consistency (2026-12-11)
+
+- [ ] **Activity transitions.** Open Settings, Appearance, Snippets, Backup, Keyboard, Advanced,
+      Key Gallery and Help. Each fades/slides in from the end and returns in reverse; no black or
+      light flash.
+- [ ] **Secondary chrome.** Every secondary screen shows a fixed back control; it does not scroll
+      away, and unsaved Appearance/Snippets edits still prompt on Back.
+- [ ] **Tabs.** Switch Appearance Terminal/Chrome/Layout; content slides in the travel direction and
+      each tab keeps its scroll position. Settings search for a Chrome or Layout control opens the
+      matching tab.
+- [ ] **Dialogs.** Open and close the terminal More menu, palette, search, first run and link sheet.
+      They scale/fade in and play a visible exit; the More menu is centred, not at the screen edge.
+- [ ] **Reduced motion.** Turn system animations off. Every new transition snaps, with no delayed
+      dismissal or blank frame.
+- [ ] **Chrome.** Collapse extra keys: their content fades before the single height collapse. Both
+      floating handles fade, the bottom-bar restore handle points up and sits above the keys, and
+      snippet chips expand/collapse smoothly.
+- [ ] **Bottom bar.** Place the sessions bar at the bottom, collapse it, and confirm the restore
+      handle does not cover the key grid.
+- [ ] **Float.** Collapse and restore the floating terminal: the window shrinks/fades, the bubble
+      appears at the window position, and the close confirmation fades over a scrim.
+- [ ] **Dialog behaviour.** Advanced log level: changing the radio does not persist until OK; Cancel
+      leaves the old value. Key Gallery shows the picked card briefly and has a back control.
+- [ ] **Received file.** Share a file into Termux; the save dialog is dark immediately, with no light
+      ActionBar window behind it, and its field/buttons use the chrome scheme.

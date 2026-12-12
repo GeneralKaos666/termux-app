@@ -1,11 +1,18 @@
 package com.termux.app.ui.theme
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -37,6 +44,42 @@ fun <T> shellSettleSpec(): SpringSpec<T> = spring(
  * standard strong UI ease-out.
  */
 val ShellEaseOut: Easing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+
+/** The one timing scale for shell motion. */
+object ShellMotion {
+    /** Micro exits and state reversals. */
+    const val SHORT_MS = 120
+
+    /** Surface enters and standard transitions. */
+    const val MEDIUM_MS = 200
+
+    /** Larger screen or list changes. */
+    const val LONG_MS = 300
+}
+
+/** A small scale-up + fade for dialogs, sheets and other floating surfaces. */
+@Composable
+fun shellEnterTransition(): EnterTransition = if (LocalShellAnimationsEnabled.current) {
+    fadeIn(tween(ShellMotion.MEDIUM_MS, easing = ShellEaseOut)) +
+        scaleIn(
+            initialScale = 0.96f,
+            animationSpec = tween(ShellMotion.MEDIUM_MS, easing = ShellEaseOut),
+        )
+} else {
+    EnterTransition.None
+}
+
+/** The reverse of [shellEnterTransition], shorter so dismissal feels immediate. */
+@Composable
+fun shellExitTransition(): ExitTransition = if (LocalShellAnimationsEnabled.current) {
+    fadeOut(tween(ShellMotion.SHORT_MS, easing = ShellEaseOut)) +
+        scaleOut(
+            targetScale = 0.96f,
+            animationSpec = tween(ShellMotion.SHORT_MS, easing = ShellEaseOut),
+        )
+} else {
+    ExitTransition.None
+}
 
 /**
  * Drives the float overlay's enter animation: `0f` on first composition, animated to `1f` with the
