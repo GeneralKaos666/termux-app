@@ -42,6 +42,7 @@ import com.termux.app.ui.sessions.SessionIcons
 internal fun LayoutSection(
     layout: LayoutSettings,
     onChange: (LayoutSettings) -> Unit,
+    targetKey: String? = null,
 ) {
     var confirmReset by remember { mutableStateOf(false) }
     Column(
@@ -49,6 +50,9 @@ internal fun LayoutSection(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
+        TargetAnchor(targetKey, "leaf.layout.placement")
+        TargetAnchor(targetKey, "leaf.layout.density")
+        TargetAnchor(targetKey, "leaf.layout.actions")
         SectionTitle(stringResource(R.string.appearance_layout_session_bar))
         Text(
             text = stringResource(R.string.appearance_layout_placement),
@@ -124,6 +128,9 @@ internal fun LayoutSection(
             }
         }
 
+        TargetAnchor(targetKey, "leaf.layout.extra_keys_scale")
+        TargetAnchor(targetKey, "leaf.layout.keycap_style")
+        TargetAnchor(targetKey, "leaf.layout.extra_keys_pages")
         SectionTitle(stringResource(R.string.appearance_layout_extra_keys))
         LabeledSlider(
             tag = "layout_extra_keys_scale",
@@ -166,6 +173,7 @@ internal fun LayoutSection(
             )
         }
 
+        TargetAnchor(targetKey, "leaf.layout.margins")
         SectionTitle(stringResource(R.string.appearance_layout_margins))
         ChipRow {
             FilterChip(
@@ -196,6 +204,7 @@ internal fun LayoutSection(
             ) { onChange(layout.copy(marginVerticalDp = it)) }
         }
 
+        TargetAnchor(targetKey, "leaf.layout.palette_trigger")
         SectionTitle(stringResource(R.string.appearance_layout_palette))
         Text(
             text = stringResource(R.string.appearance_layout_palette_trigger),
@@ -220,6 +229,7 @@ internal fun LayoutSection(
             )
         }
 
+        TargetAnchor(targetKey, "leaf.layout.bubble_size")
         Text(
             text = stringResource(R.string.appearance_layout_bubble),
             style = MaterialTheme.typography.bodySmall,

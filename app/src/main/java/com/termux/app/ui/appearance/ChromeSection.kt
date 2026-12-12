@@ -45,6 +45,7 @@ internal fun ChromeSection(
     dynamicAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     onChange: (ChromeThemeSettings) -> Unit,
     onDisplayChanged: (DisplaySettings) -> Unit,
+    targetKey: String? = null,
 ) {
     var accentPicker by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
@@ -60,6 +61,7 @@ internal fun ChromeSection(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
+        TargetAnchor(targetKey, "leaf.chrome.source")
         SectionTitle(stringResource(R.string.appearance_chrome_source))
         ChipRow {
             SourceChip(R.string.appearance_chrome_source_follow, chrome.source == ChromeThemeSource.FOLLOW_TERMINAL) {
@@ -84,6 +86,7 @@ internal fun ChromeSection(
             )
         }
 
+        TargetAnchor(targetKey, "leaf.chrome.mode")
         SectionTitle(stringResource(R.string.appearance_chrome_mode))
         ChipRow {
             ModeChip(R.string.appearance_chrome_mode_light, AppearanceMode.LIGHT, chrome.mode) { onChange(chrome.copy(mode = it)) }
@@ -92,6 +95,7 @@ internal fun ChromeSection(
         }
 
         if (chrome.source == ChromeThemeSource.BUNDLED) {
+            TargetAnchor(targetKey, "leaf.chrome.theme")
             SectionTitle(stringResource(R.string.appearance_chrome_gallery))
             ThemeGallery(
                 selected = previewColors,
@@ -105,10 +109,12 @@ internal fun ChromeSection(
                     )
                 },
             )
+            TargetAnchor(targetKey, "leaf.chrome.accent")
             ColorRow(stringResource(R.string.appearance_chrome_accent), accentColor(chrome, preset.colors)) {
                 accentPicker = true
             }
         }
+        TargetAnchor(targetKey, "leaf.chrome.contrast")
         if (hasLowContrast(previewColors)) {
             Text(
                 text = stringResource(R.string.appearance_chrome_contrast_warning),
@@ -117,6 +123,7 @@ internal fun ChromeSection(
             )
         }
 
+        TargetAnchor(targetKey, "leaf.chrome.transparency")
         SectionTitle(stringResource(R.string.termux_display_preferences_title))
         LabeledSlider(
             tag = AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY,

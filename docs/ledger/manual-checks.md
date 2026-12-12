@@ -1569,8 +1569,8 @@ Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizati
 - [ ] **Secondary chrome.** Every secondary screen shows a fixed back control; it does not scroll
       away, and unsaved Appearance/Snippets edits still prompt on Back.
 - [ ] **Tabs.** Switch Appearance Terminal/Chrome/Layout; content slides in the travel direction and
-      each tab keeps its scroll position. Settings search for a Chrome or Layout control opens the
-      matching tab.
+      each tab keeps its scroll position. Settings search for a Chrome, Layout or Terminal control
+      opens the matching tab and scrolls to the target control.
 - [ ] **Dialogs.** Open and close the terminal More menu, palette, search, first run and link sheet.
       They scale/fade in and play a visible exit; the More menu is centred, not at the screen edge.
 - [ ] **Reduced motion.** Turn system animations off. Every new transition snaps, with no delayed

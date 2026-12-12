@@ -1,7 +1,7 @@
 package com.termux.app
 
 import android.app.Activity
-import android.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.app.ProgressDialog
 import android.content.Context
 import android.os.Build
@@ -342,7 +342,7 @@ class TermuxInstaller private constructor() {
 
             activity.runOnUiThread {
                 try {
-                    AlertDialog.Builder(activity).setTitle(R.string.bootstrap_error_title).setMessage(R.string.bootstrap_error_body)
+                    MaterialAlertDialogBuilder(activity).setTitle(R.string.bootstrap_error_title).setMessage(R.string.bootstrap_error_body)
                         .setNegativeButton(R.string.bootstrap_error_abort) { dialog, which ->
                             dialog.dismiss()
                             activity.finish()

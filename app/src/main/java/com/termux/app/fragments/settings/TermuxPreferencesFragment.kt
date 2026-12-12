@@ -165,7 +165,8 @@ class TermuxPreferencesFragment : ThemedPreferenceFragment() {
                             }
                             startActivity(
                                 Intent(requireContext(), target.type)
-                                    .putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, tab.name),
+                                    .putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, tab.name)
+                                    .putExtra(AppearanceActivity.EXTRA_TARGET_KEY, entry.key),
                             )
                         } else {
                             openActivity(target.type)

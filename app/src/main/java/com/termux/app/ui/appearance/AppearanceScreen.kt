@@ -255,6 +255,7 @@ internal fun AppearanceScreen(
     onDiscard: () -> Unit,
     onBack: () -> Unit = onDiscard,
     initialTab: AppearanceTab = AppearanceTab.TERMINAL,
+    initialTargetKey: String? = null,
     chrome: ChromeThemeSettings = ChromeThemeSettings(),
     layout: LayoutSettings = LayoutSettings(),
     onChromeChanged: (ChromeThemeSettings) -> Unit = {},
@@ -333,6 +334,7 @@ internal fun AppearanceScreen(
                 backgroundPreviewDecoder = backgroundPreviewDecoder,
                 imageModeRequested = imageModeRequested,
                 onImageModeRequestedChange = { imageModeRequested = it },
+                targetKey = initialTargetKey,
             )
 
             AppearanceTab.CHROME -> Column(
@@ -346,6 +348,7 @@ internal fun AppearanceScreen(
                     terminalColors = state.draft.colors,
                     onChange = onChromeChanged,
                     onDisplayChanged = onDisplayChanged,
+                    targetKey = initialTargetKey,
                 )
             }
 
@@ -354,7 +357,11 @@ internal fun AppearanceScreen(
                     rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) },
                 ),
             ) {
-                LayoutSection(layout = layout, onChange = onLayoutChanged)
+                LayoutSection(
+                    layout = layout,
+                    onChange = onLayoutChanged,
+                    targetKey = initialTargetKey,
+                )
             }
         }
         }
@@ -425,6 +432,7 @@ private fun TerminalTab(
     backgroundPreviewDecoder: BackgroundPreviewDecoder,
     imageModeRequested: Boolean,
     onImageModeRequestedChange: (Boolean) -> Unit,
+    targetKey: String? = null,
 ) {
     val state = controller.state
     val draft = state.draft
@@ -461,6 +469,7 @@ private fun TerminalTab(
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
+            TargetAnchor(targetKey, "leaf.display.scheme")
             SectionTitle(stringResource(R.string.appearance_section_scheme))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onImport) {
@@ -473,6 +482,7 @@ private fun TerminalTab(
             Spacer(Modifier.height(8.dp))
             ThemeGallery(selected = draft.colors, onSelect = { state.setColors(it) })
 
+            TargetAnchor(targetKey, "leaf.display.colors")
             SectionTitle(stringResource(R.string.appearance_section_colors))
             ColorRow(stringResource(R.string.appearance_color_background), draft.colors.background) {
                 onColorTarget(BackgroundTarget)
@@ -484,6 +494,7 @@ private fun TerminalTab(
                 onColorTarget(CursorColorTarget)
             }
             AnsiSwatches(draft.colors) { onColorTarget(AnsiTarget(it)) }
+            TargetAnchor(targetKey, "leaf.display.palette")
             ExtendedPalette(
                 colors = draft.colors,
                 expanded = extendedExpanded,
@@ -495,10 +506,14 @@ private fun TerminalTab(
                 },
             )
 
+            TargetAnchor(targetKey, "leaf.display.cursor")
             SectionTitle(stringResource(R.string.appearance_section_cursor))
             CursorStyleRow(draft.cursorStyle) { state.setCursorStyle(it) }
             BlinkRow(draft.cursorBlinkRate) { state.setCursorBlinkRate(it) }
 
+            TargetAnchor(targetKey, "leaf.display.font")
+            TargetAnchor(targetKey, "leaf.display.font_size")
+            TargetAnchor(targetKey, "leaf.display.font_weight")
             SectionTitle(stringResource(R.string.appearance_section_font))
             FontRow(
                 fontFile = draft.fontPath?.let(::File),
@@ -544,6 +559,7 @@ private fun TerminalTab(
                 )
             }
 
+            TargetAnchor(targetKey, "leaf.terminal.fit")
             Text(
                 text = stringResource(R.string.appearance_background_fit),
                 style = MaterialTheme.typography.bodySmall,
@@ -566,6 +582,7 @@ private fun TerminalTab(
                     label = { Text(stringResource(R.string.appearance_background_fit_fill)) },
                 )
             }
+            TargetAnchor(targetKey, "leaf.terminal.tint")
             ColorRow(stringResource(R.string.appearance_background_tint), display.tintColor) {
                 tintPicker = true
             }
@@ -598,6 +615,7 @@ private fun TerminalTab(
                 range = OPACITY_RANGE,
             ) { onDisplayChanged(state.display.copy(opacity = it)) }
 
+            TargetAnchor(targetKey, "leaf.display.margin")
             SectionTitle(stringResource(R.string.termux_display_preferences_title))
             MarginRow(display.marginEnabled) { onDisplayChanged(state.display.copy(marginEnabled = it)) }
             SectionTitle(stringResource(R.string.termux_display_layout_header))

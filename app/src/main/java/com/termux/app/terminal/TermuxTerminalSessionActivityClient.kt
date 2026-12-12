@@ -2,7 +2,6 @@ package com.termux.app.terminal
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Typeface
@@ -16,6 +15,7 @@ import com.termux.app.data.appearance.AppearancePreferenceKeys
 import com.termux.app.domain.appearance.DEFAULT_FONT_WEIGHT
 import com.termux.app.domain.appearance.sanitizeFontWeight
 import com.termux.app.data.appearance.CursorPreferences
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.termux.app.ui.theme.ShellDialogTheming
 import com.termux.app.ui.theme.shellAccentColor
 import com.termux.app.ui.theme.shellColors
@@ -385,7 +385,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
         val service = mActivity.getTermuxService() ?: return null
 
         if (service.getTermuxSessionsSize() >= MAX_SESSIONS) {
-            val dialog = AlertDialog.Builder(mActivity)
+            val dialog = MaterialAlertDialogBuilder(mActivity)
                 .setTitle(R.string.title_max_terminals_reached)
                 .setMessage(R.string.msg_max_terminals_reached)
                 .setPositiveButton(android.R.string.ok, null)

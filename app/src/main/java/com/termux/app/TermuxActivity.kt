@@ -1,6 +1,6 @@
 package com.termux.app
 
-import android.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -1413,7 +1413,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     private fun showKillSessionDialog(session: TerminalSession?) {
         if (session == null) return
 
-        val b = AlertDialog.Builder(this)
+        val b = MaterialAlertDialogBuilder(this)
         b.setIcon(android.R.drawable.ic_dialog_alert)
         b.setMessage(R.string.title_confirm_kill_process)
         b.setPositiveButton(android.R.string.yes) { dialog, id ->
@@ -1428,7 +1428,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     private fun showCloseSessionDialog(session: TerminalSession?) {
         if (session == null) return
 
-        val b = AlertDialog.Builder(this)
+        val b = MaterialAlertDialogBuilder(this)
         b.setIcon(android.R.drawable.ic_dialog_alert)
         b.setMessage(R.string.title_confirm_close_session)
         b.setPositiveButton(android.R.string.yes) { dialog, id ->

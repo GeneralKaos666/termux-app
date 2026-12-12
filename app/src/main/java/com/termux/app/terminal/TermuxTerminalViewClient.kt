@@ -1,7 +1,6 @@
 package com.termux.app.terminal
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.Context
 import android.media.AudioManager
 import android.os.Environment
@@ -14,6 +13,7 @@ import android.widget.ListView
 import com.termux.R
 import com.termux.app.TermuxActivity
 import com.termux.app.data.appearance.CursorPreferences
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.termux.app.models.UserAction
 import com.termux.app.terminal.io.KeyboardShortcut
 import com.termux.app.ui.theme.ShellDialogTheming
@@ -656,7 +656,7 @@ class TermuxTerminalViewClient(
 
         val urlSet: LinkedHashSet<CharSequence> = TermuxUrlUtils.extractUrls(text)
         if (urlSet.isEmpty()) {
-            val dialog = AlertDialog.Builder(mActivity)
+            val dialog = MaterialAlertDialogBuilder(mActivity)
                 .setMessage(R.string.title_select_url_none_found)
                 .show()
             ShellDialogTheming.apply(dialog, shellColors(mActivity), flatBackground = true)
@@ -667,7 +667,7 @@ class TermuxTerminalViewClient(
         urls.reverse() // Latest first.
 
         // Click to copy url to clipboard:
-        val dialog = AlertDialog.Builder(mActivity).setItems(urls) { di, which ->
+        val dialog = MaterialAlertDialogBuilder(mActivity).setItems(urls) { di, which ->
             val url = urls[which] as String
             ShareUtils.copyTextToClipboard(mActivity, url, mActivity.getString(R.string.msg_select_url_copied_to_clipboard))
         }.setTitle(R.string.title_select_url_dialog).create()

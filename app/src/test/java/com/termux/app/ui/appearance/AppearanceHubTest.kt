@@ -108,6 +108,13 @@ class AppearanceHubTest {
     }
 
     @Test
+    fun `settings search target opens the requested tab`() {
+        val controller = controller()
+        setScreen(controller, initialTab = AppearanceTab.CHROME)
+        compose.onNodeWithText("Colour source").assertIsDisplayed()
+    }
+
+    @Test
     fun `layout reset asks for confirmation and writes defaults`() {
         val controller = controller()
         var layout = LayoutSettings(extraKeysScalePercent = 120)
@@ -129,6 +136,7 @@ class AppearanceHubTest {
     private fun setScreen(
         controller: AppearanceController,
         layout: LayoutSettings = LayoutSettings(),
+        initialTab: AppearanceTab = AppearanceTab.TERMINAL,
         onChromeChanged: (ChromeThemeSettings) -> Unit = {},
         onLayoutChanged: (LayoutSettings) -> Unit = {},
     ) {
@@ -145,6 +153,7 @@ class AppearanceHubTest {
                     onDisplayChanged = {},
                     onApply = {},
                     onDiscard = {},
+                    initialTab = initialTab,
                     chrome = ChromeThemeSettings(),
                     layout = layout,
                     onChromeChanged = onChromeChanged,
