@@ -493,7 +493,10 @@ private fun TerminalTab(
             ColorRow(stringResource(R.string.appearance_color_cursor), draft.colors.cursor) {
                 onColorTarget(CursorColorTarget)
             }
-            AnsiSwatches(draft.colors) { onColorTarget(AnsiTarget(it)) }
+            AnsiSwatches(draft.colors, selectedIndex = selectedColorIndex) { index ->
+                selectedColorIndex = index
+                onColorTarget(AnsiTarget(index))
+            }
             TargetAnchor(targetKey, "leaf.display.palette")
             ExtendedPalette(
                 colors = draft.colors,

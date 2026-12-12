@@ -1,6 +1,7 @@
 package com.termux.app.ui.appearance
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,10 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -57,33 +60,52 @@ internal fun ColorRow(label: String, color: Int, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AnsiSwatches(colors: TerminalColorSet, onSelect: (Int) -> Unit) {
+internal fun AnsiSwatches(
+    colors: TerminalColorSet,
+    selectedIndex: Int? = null,
+    onSelect: (Int) -> Unit,
+) {
     Spacer(Modifier.height(8.dp))
-    for (row in 0 until 2) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            for (column in 0 until 8) {
-                val index = row * 8 + column
-                val swatchColor = colors.ansi[index]
-                val description = stringResource(R.string.appearance_color_ansi, index, colorToHex(swatchColor))
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clip(RectangleShape)
-                        .background(Color(swatchColor))
-                        .clickable { onSelect(index) }
-                        .semantics {
-                            contentDescription = description
-                            role = Role.Button
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (index in 0 until 16) {
+            val swatchColor = colors.ansi[index]
+            val swatchSelected = index == selectedIndex
+            val description = stringResource(
+                R.string.appearance_color_ansi,
+                index,
+                colorToHex(swatchColor),
+            )
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RectangleShape)
+                    .background(Color(swatchColor))
+                    .then(
+                        if (swatchSelected) {
+                            Modifier.border(
+                                width = 2.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                                shape = RectangleShape,
+                            )
+                        } else {
+                            Modifier
                         },
-                )
-            }
+                    )
+                    .clickable { onSelect(index) }
+                    .testTag("ansi_swatch_$index")
+                    .semantics {
+                        contentDescription = description
+                        selected = swatchSelected
+                        role = Role.Button
+                    },
+            )
         }
-        Spacer(Modifier.height(6.dp))
     }
 }
 
