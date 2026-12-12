@@ -41,6 +41,20 @@ class ColorSchemeDirectoryTest {
     }
 
     @Test
+    fun `loads files from subdirectories with relative names`() {
+        val directory = temp.newFolder("colors")
+        File(directory, "gruvbox").mkdirs()
+        File(directory, "gruvbox/dark.properties").writeText("background=#282828")
+        File(directory, "gruvbox/light.properties").writeText("background=#fbf1c7")
+        File(directory, "top.properties").writeText("background=#000000")
+
+        val presets = ColorSchemeDirectory.load(directory)
+
+        assertEquals(listOf("gruvbox/dark", "gruvbox/light", "top"), presets.map { it.name })
+        assertEquals(0xff282828.toInt(), presets[0].colors.background)
+    }
+
+    @Test
     fun `missing keys fall back to the Termux default scheme`() {
         val directory = temp.newFolder("colors")
         File(directory, "partial.properties").writeText("background=#ffffff")
