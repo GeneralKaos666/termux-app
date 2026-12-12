@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.termux.app.data.customization.CustomizationProvider
+import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.customization.AppCustomization
@@ -128,8 +129,16 @@ private fun shellColorScheme(context: Context): ColorScheme {
     val customization = repository?.state?.value ?: AppCustomization()
     val terminalColors = repository?.terminalColors?.value ?: ColorSchemes.TERMUX_DEFAULT.colors
     val terminalAvailable = repository?.terminalColorsAvailable?.value ?: true
+    val customPresets = repository?.colorSchemes?.value ?: emptyList()
     val dark = resolveDarkMode(customization.chrome.mode, isSystemNight(context))
-    return buildChromeScheme(context, customization.chrome, terminalColors, terminalAvailable, dark)
+    return buildChromeScheme(
+        context,
+        customization.chrome,
+        terminalColors,
+        terminalAvailable,
+        dark,
+        customPresets,
+    )
 }
 
 /** ARGB colours the non-Compose surfaces need to mirror the shell scheme. */
@@ -174,6 +183,7 @@ private fun buildChromeScheme(
     terminalColors: TerminalColorSet,
     terminalAvailable: Boolean,
     dark: Boolean,
+    customPresets: List<ColorSchemePreset> = emptyList(),
 ): ColorScheme {
     val needsDynamic = settings.source == ChromeThemeSource.SYSTEM_DYNAMIC ||
         (settings.source == ChromeThemeSource.FOLLOW_TERMINAL && !terminalAvailable)
@@ -185,7 +195,7 @@ private fun buildChromeScheme(
             // Do not swallow OOM/StackOverflow.
         }
     }
-    return ThemePalette.build(settings, terminalColors, dark).toColorScheme(dark)
+    return ThemePalette.build(settings, terminalColors, dark, customPresets).toColorScheme(dark)
 }
 
 /** Collects the app customization, falling back to defaults when no repository exists. */
@@ -222,12 +232,21 @@ private fun currentTerminalColors(): TerminalColorSet {
     return (repository?.terminalColors ?: fallback).collectAsState().value
 }
 
+/** Collects the user's own colour schemes, empty until loaded or when none exist. */
+@Composable
+private fun currentColorSchemes(): List<ColorSchemePreset> {
+    val repository = CustomizationProvider.repository
+    val fallback: StateFlow<List<ColorSchemePreset>> = remember { MutableStateFlow(emptyList()) }
+    return (repository?.colorSchemes ?: fallback).collectAsState().value
+}
+
 @Composable
 fun TermuxShellTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val customization = currentCustomization()
     val terminalColors = currentTerminalColors()
     val terminalAvailable = currentTerminalColorsAvailable()
+    val customPresets = currentColorSchemes()
     val transparency = currentTransparency()
     val animationsEnabled = shellAnimationsEnabled()
     val dark = resolveDarkMode(customization.chrome.mode, isSystemInDarkTheme())
@@ -241,8 +260,15 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
             isAppearanceLightNavigationBars = false
         }
     }
-    val colorScheme = remember(context, customization.chrome, terminalColors, terminalAvailable, dark) {
-        buildChromeScheme(context, customization.chrome, terminalColors, terminalAvailable, dark)
+    val colorScheme = remember(context, customization.chrome, terminalColors, terminalAvailable, dark, customPresets) {
+        buildChromeScheme(
+            context,
+            customization.chrome,
+            terminalColors,
+            terminalAvailable,
+            dark,
+            customPresets,
+        )
     }
     MaterialTheme(colorScheme = colorScheme) {
         // MaterialTheme sets the palette but not the default text colour: Text falls back to

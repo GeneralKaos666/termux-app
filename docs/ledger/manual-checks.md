@@ -1637,12 +1637,14 @@ These device checks are still open; record the verdict here after running the br
 ## 52. User colour schemes from `~/.termux/colors` (2026-12-12) — pending
 
 Each `~/.termux/colors/**` `*.properties` file becomes a preset named after its relative path
-without the extension, in the terminal tab's Dark/Light gallery.
+without the extension, in the terminal tab and the Chrome tab's Bundled gallery.
 
 - [ ] **Listed.** Create `~/.termux/colors/nord-mine.properties` with a few keys; reopen Appearance
       and the card appears under the brightness group its background implies.
 - [ ] **Subdirectories.** A file at `~/.termux/colors/gruvbox/dark.properties` appears as card
       `gruvbox/dark`.
+- [ ] **Chrome gallery.** With Colour source = Bundled, the same card appears in the Chrome tab and
+      selecting it repaints the app chrome from that palette; it survives a restart.
 - [ ] **Staged, not applied.** Tapping the card updates the preview and the colour rows; Discard
       leaves `colors.properties` and the scheme file unchanged.
 - [ ] **Applied.** Apply writes the palette to `colors.properties` and the terminal reloads with it.

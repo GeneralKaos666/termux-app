@@ -21,8 +21,9 @@ object ThemePalette {
         settings: ChromeThemeSettings,
         terminalColors: TerminalColorSet,
         dark: Boolean,
+        customPresets: List<ColorSchemePreset> = emptyList(),
     ): ChromePalette {
-        val source = sourceColors(settings, terminalColors)
+        val source = sourceColors(settings, terminalColors, customPresets)
         val sourceIsDark = ColorMath.relativeLuminance(source.background) <= 0.5
         val background: Int
         val foreground: Int
@@ -93,10 +94,13 @@ object ThemePalette {
     private fun sourceColors(
         settings: ChromeThemeSettings,
         terminalColors: TerminalColorSet,
+        customPresets: List<ColorSchemePreset>,
     ): TerminalColorSet {
         if (settings.source == ChromeThemeSource.FOLLOW_TERMINAL) return terminalColors
         val preset: ColorSchemePreset = if (settings.source == ChromeThemeSource.BUNDLED) {
-            ColorSchemes.byName(settings.presetName) ?: ColorSchemes.TERMUX_DEFAULT
+            ColorSchemes.byName(settings.presetName)
+                ?: customPresets.firstOrNull { it.name == settings.presetName }
+                ?: ColorSchemes.TERMUX_DEFAULT
         } else {
             // System dynamic is handled by the UI adapter on API 31+; the domain fallback is the
             // bundled Termux scheme so the palette is always defined.

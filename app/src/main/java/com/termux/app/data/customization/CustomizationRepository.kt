@@ -1,5 +1,6 @@
 package com.termux.app.data.customization
 
+import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.customization.AppCustomization
@@ -24,11 +25,18 @@ class CustomizationRepository(
     defaultMode: AppearanceMode,
     initialTransparency: Int = 30,
     private val readTerminalColorsAvailable: () -> Boolean = { true },
+    private val readColorSchemes: () -> List<ColorSchemePreset> = { emptyList() },
     private val readTerminalColors: () -> TerminalColorSet,
 ) {
 
     private val _state = MutableStateFlow(store.load(defaultMode))
     val state: StateFlow<AppCustomization> = _state.asStateFlow()
+
+    /** The user's own schemes from `~/.termux/colors`, offered by the chrome gallery too. */
+    private val _colorSchemes = MutableStateFlow(
+        runCatching(readColorSchemes).getOrDefault(emptyList()),
+    )
+    val colorSchemes: StateFlow<List<ColorSchemePreset>> = _colorSchemes.asStateFlow()
 
     private val _terminalColors = MutableStateFlow(
         runCatching(readTerminalColors).getOrDefault(ColorSchemes.TERMUX_DEFAULT.colors),
@@ -61,6 +69,11 @@ class CustomizationRepository(
         val sanitized = settings.sanitized()
         store.saveLayout(sanitized)
         _state.update { it.copy(layout = sanitized) }
+    }
+
+    /** Re-reads the user's colour schemes after the colors directory may have changed. */
+    fun refreshColorSchemes() {
+        runCatching(readColorSchemes).onSuccess { _colorSchemes.value = it }
     }
 
     /** Re-reads the applied terminal palette; follow-terminal chrome redraws from this flow. */

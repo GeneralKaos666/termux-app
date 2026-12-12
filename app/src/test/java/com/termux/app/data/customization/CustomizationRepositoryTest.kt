@@ -1,5 +1,6 @@
 package com.termux.app.data.customization
 
+import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.customization.AppCustomization
@@ -66,6 +67,28 @@ class CustomizationRepositoryTest {
         fail = true
         repository.refreshTerminalColors()
         assertEquals(ColorSchemes.NORD.colors, repository.terminalColors.value)
+    }
+
+    @Test
+    fun `refresh color schemes emits the new list and keeps the old one when unreadable`() {
+        var schemes = listOf(ColorSchemePreset("mine", ColorSchemes.NORD.colors))
+        var fail = false
+        val repository = CustomizationRepository(
+            FakeStore(),
+            AppearanceMode.DARK,
+            readColorSchemes = {
+                if (fail) error("unreadable") else schemes
+            },
+        ) { ColorSchemes.NORD.colors }
+        assertEquals(listOf("mine"), repository.colorSchemes.value.map { it.name })
+
+        schemes = listOf(ColorSchemePreset("gruvbox/dark", ColorSchemes.DRACULA.colors))
+        repository.refreshColorSchemes()
+        assertEquals(listOf("gruvbox/dark"), repository.colorSchemes.value.map { it.name })
+
+        fail = true
+        repository.refreshColorSchemes()
+        assertEquals(listOf("gruvbox/dark"), repository.colorSchemes.value.map { it.name })
     }
 
     @Test

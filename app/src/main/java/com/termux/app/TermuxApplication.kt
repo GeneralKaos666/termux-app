@@ -19,6 +19,7 @@ import com.termux.app.data.appearance.AndroidAppearancePreferences
 import com.termux.app.data.appearance.TermuxDisplayPreferences
 import com.termux.app.data.ui.AndroidUiPreferences
 import com.termux.app.data.appearance.AppearanceStore
+import com.termux.app.data.appearance.ColorSchemeDirectory
 import com.termux.app.data.customization.AndroidCustomizationStore
 import com.termux.app.data.customization.CustomizationProvider
 import com.termux.app.data.customization.CustomizationRepository
@@ -34,6 +35,7 @@ import com.termux.shared.termux.shell.TermuxShellManager
 import com.termux.shared.termux.shell.am.TermuxAmSocketServer
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
 import com.termux.shared.termux.theme.TermuxThemeUtils
+import java.io.File
 
 class TermuxApplication : Application() {
 
@@ -78,6 +80,14 @@ class TermuxApplication : Application() {
                 properties.getPropertyValue(TermuxPropertyConstants.KEY_NIGHT_MODE, null, true),
             ),
             readTerminalColorsAvailable = { TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.isFile },
+            readColorSchemes = {
+                ColorSchemeDirectory.load(
+                    File(
+                        TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.parentFile,
+                        ColorSchemeDirectory.DIRECTORY_NAME,
+                    ),
+                )
+            },
             readTerminalColors = {
                 AppearanceStore(
                     colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE,

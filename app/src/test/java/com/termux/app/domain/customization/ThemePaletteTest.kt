@@ -1,5 +1,6 @@
 package com.termux.app.domain.customization
 
+import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.ColorSchemes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -72,6 +73,21 @@ class ThemePaletteTest {
         )
         // Follow mode ignores the accent; the contrast adjustment applies to both equally.
         assertEquals(followWithoutAccent.primary, follow.primary)
+    }
+
+    @Test
+    fun `bundled palette resolves a user scheme by name`() {
+        val custom = ColorSchemePreset("gruvbox/dark", ColorSchemes.GRUVBOX_DARK.colors)
+        val palette = ThemePalette.build(
+            ChromeThemeSettings(
+                source = ChromeThemeSource.BUNDLED,
+                presetName = custom.name,
+            ),
+            ColorSchemes.NORD.colors,
+            dark = true,
+            customPresets = listOf(custom),
+        )
+        assertEquals(ColorSchemes.GRUVBOX_DARK.colors.background, palette.background)
     }
 
     @Test

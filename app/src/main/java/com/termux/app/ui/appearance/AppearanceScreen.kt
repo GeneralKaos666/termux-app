@@ -349,6 +349,7 @@ internal fun AppearanceScreen(
                     chrome = chrome,
                     display = state.display,
                     terminalColors = state.draft.colors,
+                    customPresets = customPresets,
                     onChange = onChromeChanged,
                     onDisplayChanged = onDisplayChanged,
                     targetKey = initialTargetKey,

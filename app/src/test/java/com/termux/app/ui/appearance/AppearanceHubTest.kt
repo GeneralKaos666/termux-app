@@ -2,6 +2,7 @@ package com.termux.app.ui.appearance
 
 import com.termux.app.data.appearance.AppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
+import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.app.domain.appearance.DisplaySettings
@@ -115,6 +116,24 @@ class AppearanceHubTest {
     }
 
     @Test
+    fun `chrome gallery offers a user scheme and selects its name`() {
+        val custom = ColorSchemePreset(
+            "gruvbox/mine",
+            ColorSchemes.GRUVBOX_DARK.colors.copy(background = 0xFF123456.toInt()),
+        )
+        var changed: ChromeThemeSettings? = null
+        setScreen(
+            controller(),
+            initialTab = AppearanceTab.CHROME,
+            chrome = ChromeThemeSettings(source = ChromeThemeSource.BUNDLED),
+            customPresets = listOf(custom),
+            onChromeChanged = { changed = it },
+        )
+        compose.onNodeWithText("gruvbox/mine").performScrollTo().performClick()
+        assertEquals("gruvbox/mine", changed?.presetName)
+    }
+
+    @Test
     fun `layout reset asks for confirmation and writes defaults`() {
         val controller = controller()
         var layout = LayoutSettings(extraKeysScalePercent = 120)
@@ -137,6 +156,8 @@ class AppearanceHubTest {
         controller: AppearanceController,
         layout: LayoutSettings = LayoutSettings(),
         initialTab: AppearanceTab = AppearanceTab.TERMINAL,
+        chrome: ChromeThemeSettings = ChromeThemeSettings(),
+        customPresets: List<ColorSchemePreset> = emptyList(),
         onChromeChanged: (ChromeThemeSettings) -> Unit = {},
         onLayoutChanged: (LayoutSettings) -> Unit = {},
     ) {
@@ -154,8 +175,9 @@ class AppearanceHubTest {
                     onApply = {},
                     onDiscard = {},
                     initialTab = initialTab,
-                    chrome = ChromeThemeSettings(),
+                    chrome = chrome,
                     layout = layout,
+                    customPresets = customPresets,
                     onChromeChanged = onChromeChanged,
                     onLayoutChanged = onLayoutChanged,
                 )

@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import android.os.Build
 import com.termux.R
+import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.TerminalColorSet
@@ -42,6 +43,7 @@ internal fun ChromeSection(
     chrome: ChromeThemeSettings,
     display: DisplaySettings,
     terminalColors: TerminalColorSet,
+    customPresets: List<ColorSchemePreset> = emptyList(),
     dynamicAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     onChange: (ChromeThemeSettings) -> Unit,
     onDisplayChanged: (DisplaySettings) -> Unit,
@@ -49,7 +51,9 @@ internal fun ChromeSection(
 ) {
     var accentPicker by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
-    val preset = ColorSchemes.byName(chrome.presetName) ?: ColorSchemes.TERMUX_DEFAULT
+    val preset = ColorSchemes.byName(chrome.presetName)
+        ?: customPresets.firstOrNull { it.name == chrome.presetName }
+        ?: ColorSchemes.TERMUX_DEFAULT
     val previewColors = when (chrome.source) {
         ChromeThemeSource.FOLLOW_TERMINAL -> terminalColors
         ChromeThemeSource.BUNDLED -> preset.colors
@@ -100,7 +104,8 @@ internal fun ChromeSection(
             ThemeGallery(
                 selected = previewColors,
                 onSelect = { colors ->
-                    val match = ColorSchemes.presets.firstOrNull { it.colors == colors }
+                    val match = (ColorSchemes.presets + customPresets)
+                        .firstOrNull { it.colors == colors }
                     onChange(
                         chrome.copy(
                             source = ChromeThemeSource.BUNDLED,
@@ -108,6 +113,7 @@ internal fun ChromeSection(
                         ),
                     )
                 },
+                customPresets = customPresets,
             )
             TargetAnchor(targetKey, "leaf.chrome.accent")
             ColorRow(stringResource(R.string.appearance_chrome_accent), accentColor(chrome, preset.colors)) {
