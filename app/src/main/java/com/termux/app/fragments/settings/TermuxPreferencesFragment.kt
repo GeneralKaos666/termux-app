@@ -153,7 +153,6 @@ class TermuxPreferencesFragment : ThemedPreferenceFragment() {
                 row.key = entry.key
                 row.title = entry.title
                 row.summary = entry.summary
-                row.fragment = entry.fragment
                 val target = entry.target
                 if (target is SettingsTarget.Activity) {
                     row.setOnPreferenceClickListener {

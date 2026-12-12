@@ -1,0 +1,153 @@
+package com.termux.app.domain.settings
+
+import com.termux.R
+
+/**
+ * One row of the Settings screen, with its strings unresolved.
+ *
+ * The Compose screen resolves [titleRes]/[summaryRes], so this catalog stays free of Android and
+ * activity imports (the activity layer maps [SettingsTarget.Destination] to intents).
+ */
+data class SettingsCatalogRow(
+    val key: String,
+    val titleRes: Int,
+    val summaryRes: Int,
+    val target: SettingsTarget?,
+)
+
+/** A titled group of settings rows. */
+data class SettingsSection(
+    val headerRes: Int,
+    val rows: List<SettingsCatalogRow>,
+)
+
+/**
+ * The single settings list, in display order.
+ *
+ * Companion rows are emitted only for the plugins in [plugins], which the caller derives from the
+ * installed companion apps.
+ */
+fun settingsCatalog(plugins: Set<PluginKind>): List<SettingsSection> = listOf(
+    SettingsSection(
+        R.string.settings_section_appearance,
+        listOf(
+            row(
+                "display",
+                R.string.termux_display_preferences_title,
+                R.string.termux_display_preferences_summary,
+                SettingsDestination.APPEARANCE,
+            ),
+            row(
+                "snippets",
+                R.string.termux_display_snippets_title,
+                R.string.termux_display_snippets_summary,
+                SettingsDestination.SNIPPETS,
+            ),
+        ),
+    ),
+    SettingsSection(
+        R.string.settings_section_input,
+        listOf(
+            row(
+                "keyboard",
+                R.string.termux_keyboard_preferences_title,
+                R.string.termux_keyboard_preferences_summary,
+                SettingsDestination.KEYBOARD,
+            ),
+        ),
+    ),
+    SettingsSection(
+        R.string.settings_section_advanced,
+        listOf(
+            row(
+                "advanced",
+                R.string.termux_advanced_preferences_title,
+                R.string.termux_advanced_preferences_summary,
+                SettingsDestination.ADVANCED,
+            ),
+        ),
+    ),
+    SettingsSection(
+        R.string.settings_section_data,
+        listOf(
+            row(
+                "backup",
+                R.string.termux_backup_preferences_title,
+                R.string.termux_backup_preferences_summary,
+                SettingsDestination.BACKUP,
+            ),
+            row(
+                "termux_float",
+                R.string.termux_float_preferences_title,
+                R.string.termux_float_preferences_summary,
+                SettingsDestination.FLOAT,
+            ),
+        ),
+    ),
+    SettingsSection(
+        R.string.settings_section_companions,
+        pluginRows(plugins),
+    ),
+    SettingsSection(
+        R.string.settings_section_about,
+        listOf(
+            SettingsCatalogRow(
+                "about",
+                R.string.about_preference_title,
+                R.string.settings_about_summary,
+                SettingsTarget.Destination(SettingsDestination.ABOUT),
+            ),
+            SettingsCatalogRow(
+                "donate",
+                R.string.donate_preference_title,
+                R.string.settings_donate_summary,
+                SettingsTarget.Destination(SettingsDestination.DONATE),
+            ),
+        ),
+    ),
+)
+
+private fun pluginRows(plugins: Set<PluginKind>): List<SettingsCatalogRow> = buildList {
+    if (PluginKind.API in plugins) {
+        add(
+            SettingsCatalogRow(
+                "termux_api",
+                R.string.termux_api_preferences_title,
+                R.string.termux_api_preferences_summary,
+                SettingsTarget.Plugin(PluginKind.API),
+            ),
+        )
+    }
+    if (PluginKind.TASKER in plugins) {
+        add(
+            SettingsCatalogRow(
+                "termux_tasker",
+                R.string.termux_tasker_preferences_title,
+                R.string.termux_tasker_preferences_summary,
+                SettingsTarget.Plugin(PluginKind.TASKER),
+            ),
+        )
+    }
+    if (PluginKind.WIDGET in plugins) {
+        add(
+            SettingsCatalogRow(
+                "termux_widget",
+                R.string.termux_widget_preferences_title,
+                R.string.termux_widget_preferences_summary,
+                SettingsTarget.Plugin(PluginKind.WIDGET),
+            ),
+        )
+    }
+}
+
+private fun row(
+    key: String,
+    titleRes: Int,
+    summaryRes: Int,
+    destination: SettingsDestination,
+): SettingsCatalogRow = SettingsCatalogRow(
+    key,
+    titleRes,
+    summaryRes,
+    SettingsTarget.Destination(destination),
+)

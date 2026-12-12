@@ -59,8 +59,8 @@ class SettingsIndexBuilderTest {
 
         assertEquals(
             listOf(
-                SettingsEntry("display", "Display", "Colours", "DisplayFragment"),
-                SettingsEntry("keyboard", "Keyboard", "Extra keys", "KeyboardFragment"),
+                SettingsEntry("display", "Display", "Colours"),
+                SettingsEntry("keyboard", "Keyboard", "Extra keys"),
             ),
             settingsIndex(root),
         )

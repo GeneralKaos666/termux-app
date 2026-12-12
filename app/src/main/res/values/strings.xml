@@ -327,6 +327,14 @@
 
     <!-- Termux Settings -->
     <string name="title_activity_termux_settings">&TERMUX_APP_NAME; Settings</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_input">Input</string>
+    <string name="settings_section_advanced">Advanced</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_section_companions">Companion apps</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_about_summary">App info and device details</string>
+    <string name="settings_donate_summary">Support Termux development</string>
 
     <!-- Termux App Preferences -->
     <string name="termux_preferences_title">&TERMUX_APP_NAME;</string>

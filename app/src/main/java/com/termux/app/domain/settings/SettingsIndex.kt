@@ -1,9 +1,30 @@
 package com.termux.app.domain.settings
 
+/** A Termux companion app whose settings live behind a plugin row. */
+enum class PluginKind { API, TASKER, WIDGET }
+
+/** An app screen a settings row opens. The activity is resolved by the composition root. */
+enum class SettingsDestination {
+    APPEARANCE,
+    SNIPPETS,
+    KEYBOARD,
+    ADVANCED,
+    BACKUP,
+    FLOAT,
+    ABOUT,
+    DONATE,
+}
+
 /** Where a settings row leads when it is opened. */
 sealed interface SettingsTarget {
     /** An activity that owns the setting, such as the Display screen. */
     data class Activity(val type: Class<*>) : SettingsTarget
+
+    /** One of the app's own screens, resolved to an activity by the composition root. */
+    data class Destination(val kind: SettingsDestination) : SettingsTarget
+
+    /** A companion app's settings screen. */
+    data class Plugin(val kind: PluginKind) : SettingsTarget
 }
 
 /**
@@ -12,14 +33,12 @@ sealed interface SettingsTarget {
  * @property key the preference key, which identifies the row.
  * @property title the row's title, as shown in the settings list.
  * @property summary the row's summary, or an empty string when it has none.
- * @property fragment the settings fragment the row navigates to, or `null` for a leaf row.
- * @property target the activity a leaf row opens, or `null` for a row that is itself a screen.
+ * @property target what opening the row does, or `null` for a row that is not clickable.
  */
 data class SettingsEntry(
     val key: String,
     val title: String,
     val summary: String,
-    val fragment: String?,
     val target: SettingsTarget? = null,
 )
 

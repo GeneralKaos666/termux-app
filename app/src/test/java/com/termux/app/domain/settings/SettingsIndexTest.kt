@@ -9,7 +9,7 @@ import org.junit.Test
 class SettingsIndexTest {
 
     private fun entry(key: String, title: String, summary: String) =
-        SettingsEntry(key, title, summary, fragment = null, target = null)
+        SettingsEntry(key, title, summary, target = null)
 
     @Test
     fun aRowMatchesByTitle() {
@@ -28,7 +28,7 @@ class SettingsIndexTest {
     @Test
     fun aLeafRowCarriesItsTarget() {
         val target = SettingsTarget.Activity(Any::class.java)
-        val leaf = SettingsEntry("leaf", "Font size", "Display", fragment = null, target = target)
+        val leaf = SettingsEntry("leaf", "Font size", "Display", target = target)
 
         assertEquals(target, leaf.target)
     }

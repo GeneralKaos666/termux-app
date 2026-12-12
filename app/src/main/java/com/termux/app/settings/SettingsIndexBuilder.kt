@@ -26,7 +26,6 @@ private fun collect(group: PreferenceGroup, into: MutableList<SettingsEntry>) {
                     key = key,
                     title = preference.title?.toString().orEmpty(),
                     summary = preference.summary?.toString().orEmpty(),
-                    fragment = preference.fragment,
                 )
             }
         }

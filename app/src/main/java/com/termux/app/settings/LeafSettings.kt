@@ -199,7 +199,6 @@ fun leafSettings(resolve: (Int) -> String): List<SettingsEntry> = LEAF_SETTINGS.
         key = leaf.key,
         title = resolve(leaf.titleRes),
         summary = resolve(leaf.summaryRes),
-        fragment = null,
         target = leaf.target,
     )
 }
