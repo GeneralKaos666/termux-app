@@ -56,9 +56,9 @@
     <!-- Framework AlertDialog theme, used by android.app.AlertDialog in shared code. -->
     <style name="Theme.TermuxDialog.Framework" parent="@android:style/Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">@color/white</item>
-        <item name="android:textColorPrimary">@color/white</item>
-        <item name="android:textColorSecondary">@color/grey_400</item>
-        <item name="android:windowBackground">@color/black</item>
+        <item name="android:textColorPrimary">#ECECEC</item>
+        <item name="android:textColorSecondary">#BDBDBD</item>
+        <item name="android:windowBackground">#1A1A1E</item>
     </style>
 
 
@@ -111,7 +111,7 @@
     <!-- Secondary Compose screens draw their own dark background; this keeps the window
          behind them black in day mode instead of showing a light strip. -->
     <style name="Theme.TermuxSecondaryActivity" parent="Theme.TermuxApp.DayNight.NoActionBar">
-        <item name="android:windowBackground">@color/black</item>
+        <item name="android:windowBackground">#101014</item>
     </style>
 
 
@@ -122,11 +122,11 @@
         <item name="colorOnPrimary">@color/white</item>
         <item name="colorSecondary">@color/grey_400</item>
         <item name="colorOnSecondary">@color/black</item>
-        <item name="android:windowBackground">@color/black</item>
+        <item name="android:windowBackground">#101014</item>
         <item name="android:statusBarColor">@color/black</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:textColorPrimary">@color/white</item>
-        <item name="android:textColorSecondary">@color/grey_400</item>
+        <item name="android:textColorPrimary">#ECECEC</item>
+        <item name="android:textColorSecondary">#BDBDBD</item>
         <item name="android:textColorLink">@color/blue_link_dark</item>
     </style>
 

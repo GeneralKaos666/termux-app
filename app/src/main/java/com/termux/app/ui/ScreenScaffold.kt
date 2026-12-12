@@ -1,5 +1,7 @@
 package com.termux.app.ui
 
+import android.app.Activity
+import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,11 +13,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -28,6 +35,9 @@ import com.termux.app.ui.keys.QuickActionIcons
  * The back control and title live in a fixed row, so they cannot scroll away. Screens provide only
  * their body; dialog hosts stay outside the scaffold.
  */
+/** The lifted page colour every secondary screen shares. */
+internal fun secondaryScreenBackdrop(scheme: ColorScheme): Color = scheme.surfaceContainerHigh
+
 @Composable
 fun ScreenScaffold(
     title: String,
@@ -37,10 +47,16 @@ fun ScreenScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
+    val backdrop = secondaryScreenBackdrop(MaterialTheme.colorScheme)
+    val view = LocalView.current
+    SideEffect {
+        // The window shows through before Compose draws and behind scrolled content.
+        (view.context as? Activity)?.window?.setBackgroundDrawable(ColorDrawable(backdrop.toArgb()))
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(backdrop),
     ) {
         Row(
             modifier = Modifier
