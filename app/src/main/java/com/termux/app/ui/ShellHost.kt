@@ -248,7 +248,6 @@ private fun TerminalShellHost(
                     extraKeysExpanded = extraKeysExpanded,
                     onToggleKeys = { extraKeysExpanded = !extraKeysExpanded },
                     snackbarHostState = snackbarHostState,
-                    chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
                     shellChromeState = shellChromeState,
                     actionsState = actionsState,
                 )
@@ -293,7 +292,6 @@ private fun TerminalShellHost(
                 atTop = restoreAtTop,
                 bottomInsetDp = extraKeysInsetDp,
                 onExpand = { sessionsBarExpanded = true },
-                chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
                 bellFlash = shellChromeState.bellFlash,
             )
 

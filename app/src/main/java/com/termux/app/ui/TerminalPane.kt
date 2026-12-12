@@ -33,7 +33,6 @@ internal fun TerminalPane(
     extraKeysExpanded: Boolean,
     onToggleKeys: () -> Unit,
     snackbarHostState: SnackbarHostState,
-    chromeAlpha: Float,
     shellChromeState: ShellChromeState,
     actionsState: TerminalActionsState,
 ) {
@@ -77,7 +76,6 @@ internal fun TerminalPane(
             ExtraKeysHandle(
                 keysVisible = extraKeysExpanded,
                 onToggle = onToggleKeys,
-                backgroundAlpha = chromeAlpha,
                 modifier = Modifier.padding(4.dp),
             )
         }

@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -38,7 +39,9 @@ internal fun SessionsBarEmptyState(
     Row(
         // The three starter chips can exceed a narrow screen; scrolling them keeps the trailing
         // "+" reachable instead of letting the row push it off the edge.
-        modifier = modifier.horizontalScroll(rememberScrollState()),
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surface)
+            .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -46,6 +49,7 @@ internal fun SessionsBarEmptyState(
             text = "$",
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.clearAndSetSemantics { },
         )
         if (starterCommands.isEmpty()) {
             // A clickable Text rather than a TextButton, but still inside a 48dp box so the empty

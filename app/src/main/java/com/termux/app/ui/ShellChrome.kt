@@ -134,7 +134,6 @@ internal fun BoxScope.ShellRestoreHandle(
     atTop: Boolean,
     bottomInsetDp: Int = 0,
     onExpand: () -> Unit,
-    chromeAlpha: Float,
     bellFlash: Boolean,
 ) {
     val hiddenByFirstRun = firstRunOverlayVisible()
@@ -153,7 +152,6 @@ internal fun BoxScope.ShellRestoreHandle(
             // first-run overlay.
             onExpand = { if (!hiddenByFirstRun) onExpand() },
             pointsUp = !atTop,
-            backgroundAlpha = chromeAlpha,
             bellFlash = bellFlash,
             modifier = Modifier.padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = (4 + bottomInsetDp).dp),
         )

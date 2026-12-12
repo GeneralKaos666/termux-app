@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -231,6 +232,7 @@ fun SessionsBar(
         Box(
             modifier = Modifier
                 .size(48.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
                 .clickable {
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     onCollapse()
@@ -373,6 +375,7 @@ fun SessionsBar(
             Box(
                 modifier = Modifier
                     .size(48.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
                     .testTag(SessionsBarTags.NEW_SESSION)
                     .combinedClickable(
                         onClick = onNewSession,
@@ -395,6 +398,7 @@ fun SessionsBar(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
                         .clickable {
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             when (action) {
@@ -494,7 +498,6 @@ internal fun SessionsRestoreHandle(
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
     pointsUp: Boolean = false,
-    backgroundAlpha: Float = 1f,
     bellFlash: Boolean = false,
 ) {
     val view = LocalView.current
@@ -507,9 +510,9 @@ internal fun SessionsRestoreHandle(
         modifier = modifier
             .background(
                 if (bellFlash) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = BELL_FLASH_ALPHA * backgroundAlpha)
+                    MaterialTheme.colorScheme.primaryContainer
                 } else {
-                    MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha)
+                    MaterialTheme.colorScheme.surface
                 },
                 CircleShape,
             )

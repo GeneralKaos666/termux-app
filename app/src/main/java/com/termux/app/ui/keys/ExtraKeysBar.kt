@@ -400,7 +400,6 @@ internal fun ExtraKeysHandle(
     keysVisible: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
-    backgroundAlpha: Float = 1f,
 ) {
     val view = LocalView.current
     val label = stringResource(if (keysVisible) R.string.action_hide_keys else R.string.action_show_keys)
@@ -411,7 +410,7 @@ internal fun ExtraKeysHandle(
         },
         modifier = modifier
             .background(
-                MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha),
+                MaterialTheme.colorScheme.surface,
                 CircleShape,
             )
             .semantics { contentDescription = label },

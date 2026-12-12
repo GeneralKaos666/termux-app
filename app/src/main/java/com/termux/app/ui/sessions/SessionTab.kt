@@ -6,7 +6,9 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
@@ -113,6 +115,14 @@ internal fun SessionTab(
     val menuLabel = stringResource(R.string.action_session_menu)
     val unseenLabel = stringResource(R.string.session_unseen_output)
     val spokenState = if (unseen) "$stateLabel, $unseenLabel" else stateLabel
+    val shapeModifier = if (item.active) {
+        Modifier
+    } else {
+        Modifier.border(
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shape = SessionTabShape,
+        )
+    }
 
     // The gesture handler is created once per session and outlives a composition, so read the
     // values it needs through rememberUpdatedState rather than capturing a stale snapshot of them.
@@ -173,6 +183,7 @@ internal fun SessionTab(
             modifier = Modifier
                 .clip(SessionTabShape)
                 .background(containerColor)
+                .then(shapeModifier)
                 // The tab is one 48dp touch target with a fixed width. A live terminal title, a
                 // subtitle appearing and the unseen-output halo must never resize the capsule:
                 // tabs stay put and the text marquees inside the width it is given.
