@@ -22,6 +22,13 @@ import com.termux.app.data.customization.AndroidCustomizationStore
 import com.termux.app.data.customization.CustomizationProvider
 import com.termux.app.data.customization.CustomizationRepository
 import com.termux.app.domain.customization.nightModeName
+import com.termux.app.ui.theme.installTermuxThemeBridge
+import com.termux.app.ui.theme.shellColors
+import com.termux.app.ui.theme.toTermuxThemeColors
+import com.termux.shared.theme.TermuxThemeProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import com.termux.shared.termux.shell.TermuxShellManager
 import com.termux.shared.termux.shell.am.TermuxAmSocketServer
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
@@ -32,6 +39,9 @@ class TermuxApplication : Application() {
     /** The app-wide chrome and layout settings, read by every Compose host. */
     lateinit var customizationRepository: CustomizationRepository
         private set
+
+    /** Application-lifetime scope for configuration observers. */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
@@ -80,6 +90,9 @@ class TermuxApplication : Application() {
             } ?: 30,
         )
         CustomizationProvider.repository = customizationRepository
+        // Publish the palette synchronously first, then keep it current as the user edits chrome.
+        TermuxThemeProvider.setColors(shellColors(this).toTermuxThemeColors())
+        installTermuxThemeBridge(this, customizationRepository, appScope)
         TermuxThemeUtils.setAppNightMode(customizationRepository.state.value.chrome.mode.nightModeName())
 
         // Init app wide shell manager
