@@ -268,10 +268,9 @@ Behavior:
 ## Limits
 
 - One `Typeface` per renderer: no multi-font glyph fallback chain.
-- Custom chrome colours reach Compose surfaces and the XML Settings host (root and the plugin
-  fragments it displays): window, toolbar, row titles, summaries, icons and ripple follow the
-  scheme, and list-preference dialog text and choices are re-tinted. Report activity still gets
-  light/dark only.
+- Custom chrome colours reach every Compose surface plus the Report/TextIO activities and framework
+  dialogs through the `TermuxThemeProvider` bridge. The XML preference host was deleted on
+  2026-12-12; Settings is Compose.
 - Extra-keys page count is 1 or 2; keycap style is global.
 - Session-bar actions are limited to float and palette, plus fixed collapse and new-session.
 - `termux.properties` remains the fallback for terminal margins and key layouts.

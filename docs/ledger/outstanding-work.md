@@ -761,6 +761,15 @@ the `0.118.0` fallback in `terminal-emulator/build.gradle` before publishing thi
   four plugin debug screens keep working. Spec
   `docs/specs/2026-12-09-settings-consolidation-design.md`. Excluded from the 2026-11-15
   app-layering work.
+- `[done 2026-12-12]` **Single Compose Settings and chrome surfaces.** The XML root/hub/plugin
+  preference stack is deleted; `SettingsActivity` hosts one Compose screen with search, sectioned
+  rows, plugin sub-screens and the About/Donate/Float actions, all backed by the declarative
+  `domain/settings/SettingsCatalog`. `TermuxThemeProvider` in `:termux-shared` publishes the chrome
+  palette to `ReportActivity`, `TextIOActivity`, `MessageDialogUtils` and the remaining framework
+  dialogs; secondary screens paint `surfaceContainerHigh` and the static themes are neutral-dark
+  fallbacks. Spec `docs/specs/2026-12-12-settings-consolidation-and-chrome-surfaces-design.md`,
+  plan `docs/plans/2026-12-12-settings-consolidation-and-chrome-surfaces.md`. Device pass is
+  D-61 in `manual-checks.md`.
 - `[non-goal]` `:termux-shared` depends on `:terminal-view`, and 7 files in `:termux-shared` import
   terminal internals. Inverted relative to a clean layering, but `:termux-shared` is published to
   JitPack and consumed by the plugin apps, so the dependency cannot be removed without breaking

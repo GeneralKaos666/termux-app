@@ -1,7 +1,10 @@
 # Settings consolidation design
 
-**Status:** implemented 2026-12-09 for Keyboard and Advanced; the top-level root and the plugin
-fragments stay XML. **Decision owner:** maintainer.
+**Status:** superseded 2026-12-12 by
+`2026-12-12-settings-consolidation-and-chrome-surfaces-design.md`, which replaces the remaining XML
+root and plugin screens with one Compose Settings screen and deletes the XML stack entirely. The
+2026-12-09 Keyboard/Advanced work below remains the historical record. **Decision owner:**
+maintainer.
 
 ## Problem
 

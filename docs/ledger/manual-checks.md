@@ -73,6 +73,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-58 | Compose advanced screen persists all four values, opens backup, keeps the hub search hit | **passed 2026-12-09** on NX769J / API 36 (each log level + toast, three switches, backup row, search); the key-logcat row was not observable because this ROM's logd buffers are empty | §43 below |
 | D-59 | Active extra-key state, dialog contrast and shell theme | **passed 2026-12-10** on NX769J / API 36 (active key cell `#9E9E9E` with black glyph, discard dialog dark, palette and find bar render) | §47 below |
 | D-60 | Default text colour on secondary screens | **passed 2026-12-10** on NX769J / API 36 (Appearance, Snippets, Backup and Report titles and labels readable on black) | §47 below |
+| D-61 | Single Compose Settings, plugin screens, search, and chrome-painted Report/FileReceiver surfaces | **pending**; run §50 after installing the 2026-12-12 debug APK | §50 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1559,7 +1560,7 @@ Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizati
       Replace the font file with a corrupt one and confirm the previous font survives.
 - [ ] **Gallery.** Pick a picture, reopen Appearance, select a recent thumbnail, delete one, and
       confirm missing files disappear. The gallery caps at eight.
-- [ ] **XML screens.** Settings root, plugin fragments and Report remain legible in both modes.
+- [ ] **Report/TextIO.** Legible in both modes; the XML Settings host no longer exists.
 
 ## 49. UI motion and consistency (2026-12-11)
 
@@ -1587,3 +1588,23 @@ Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizati
       then OK persisted and was restored to Normal. Key Gallery showed `Back`/`In use`, selecting
       Compact returned to Keyboard after the confirmation delay.
 - [ ] **Received file.** Not run; needs a share intent with a real content URI.
+
+## 50. Settings consolidation and chrome surfaces (2026-12-12)
+
+Fresh install required: several 2026-12-11 screenshots came from a build older than the theming
+fixes, so judge only the 2026-12-12 APK.
+
+- [ ] **One settings screen.** Settings opens directly to the sectioned list (Appearance, Input,
+      Advanced, Data, Companion apps, About); there is no second “Termux” hub and no XML list.
+- [ ] **Search.** Typing `font` shows the leaf font-size row; clearing restores every section.
+      Opening an Appearance leaf lands on Terminal/Chrome/Layout as its key requires.
+- [ ] **Plugin rows.** With Termux:API installed the row opens its Debugging/log-level screen and the
+      level persists. With a companion app absent its row is hidden and nothing crashes.
+- [ ] **About / Report.** About opens the report with the chrome background, toolbar and readable
+      body text under Tokyo Night, dynamic colour and light mode; changing chrome while the report
+      is open repaints it without finishing the activity.
+- [ ] **Save file.** Sharing a file opens the name dialog on the chrome surface with readable input
+      and buttons (light mode included).
+- [ ] **Secondary screens.** Appearance, Snippets, Keyboard, Advanced, Backup and Key Gallery use the
+      lifted surface backdrop, not a pure-black page, in every chrome mode.
+- [ ] **Back.** Predictive back returns from a plugin screen to the main list, then out of Settings.
