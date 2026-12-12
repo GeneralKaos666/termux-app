@@ -33,6 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import kotlin.math.abs
@@ -92,6 +95,9 @@ fun hsvToRgb(hue: Float, saturation: Float, value: Float): Int {
 /** Converts HSV to an opaque `0xFFrrggbb` colour. */
 fun hsvToRgb(hsv: HsvColor): Int = hsvToRgb(hsv.hue, hsv.saturation, hsv.value)
 
+/** True when the hex field contains non-blank text that cannot be parsed. */
+internal fun isHexError(text: String): Boolean = text.isNotBlank() && parseColor(text) == null
+
 /**
  * A dependency-free colour picker: a saturation/value square, a hue slider and a hex field, all
  * driving the same HSV value. Nothing is written anywhere; the caller stages the confirmed colour.
@@ -105,6 +111,7 @@ fun ColorPickerDialog(
 ) {
     var hsv by remember(initialColor) { mutableStateOf(rgbToHsv(initialColor)) }
     var hexText by remember(initialColor) { mutableStateOf(colorToHex(initialColor)) }
+    val hexError = isHexError(hexText)
 
     fun stage(next: HsvColor) {
         hsv = next
@@ -163,7 +170,17 @@ fun ColorPickerDialog(
                         parseColor(text)?.let { hsv = rgbToHsv(it) }
                     },
                     singleLine = true,
-                    isError = hexText.isNotBlank() && parseColor(hexText) == null,
+                    isError = hexError,
+                    supportingText = if (hexError) {
+                        {
+                            Text(
+                                text = stringResource(R.string.appearance_color_picker_hex_error),
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                    } else {
+                        null
+                    },
                     label = { Text(stringResource(R.string.appearance_color_picker_hex)) },
                 )
                 Spacer(Modifier.height(8.dp))

@@ -1,6 +1,8 @@
 package com.termux.app.ui.appearance
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -86,5 +88,13 @@ class ColorPickerTest {
     fun `rgb to hsv ignores alpha`() {
         assertEquals(rgbToHsv(0x00123456), rgbToHsv(0xff123456.toInt()))
         assertEquals(0xff123456.toInt(), hsvToRgb(rgbToHsv(0xff123456.toInt())) or 0xff000000.toInt())
+    }
+
+    @Test
+    fun `invalid non-blank hex text is an error`() {
+        assertTrue(isHexError("zz"))
+        assertTrue(isHexError("#12345"))
+        assertFalse(isHexError(""))
+        assertFalse(isHexError("#123456"))
     }
 }

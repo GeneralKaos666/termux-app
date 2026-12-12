@@ -147,6 +147,7 @@
     <string name="appearance_color_ansi">ANSI colour %1$d, %2$s</string>
 
     <string name="appearance_color_picker_hex">Hex</string>
+    <string name="appearance_color_picker_hex_error">Enter a hex colour like #RRGGBB</string>
     <string name="appearance_color_picker_hue">Hue</string>
     <string name="appearance_color_picker_saturation">Saturation</string>
     <string name="appearance_color_picker_brightness">Brightness</string>
