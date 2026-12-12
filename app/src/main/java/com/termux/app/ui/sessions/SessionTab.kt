@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
@@ -45,6 +44,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.termux.R
@@ -80,6 +81,7 @@ internal fun SessionTab(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val view = LocalView.current
+    val fontScale = LocalDensity.current.fontScale
 
     val state = sessionState(item.running, item.exitCode)
     val stateLabel = stringResource(
@@ -174,7 +176,7 @@ internal fun SessionTab(
                 // The tab is one 48dp touch target with a fixed width. A live terminal title, a
                 // subtitle appearing and the unseen-output halo must never resize the capsule:
                 // tabs stay put and the text marquees inside the width it is given.
-                .width(sessionTabWidth(density))
+                .width(sessionTabWidth(density, fontScale))
                 .heightIn(min = 48.dp)
                 .onGloballyPositioned { coordinates ->
                     val bounds = coordinates.boundsInRoot()
@@ -237,21 +239,21 @@ internal fun SessionTab(
             // Fills what is left of the fixed capsule width. A title longer than that scrolls
             // (marquee) instead of being ellipsized, so the full session name stays readable
             // without widening the tab.
-            Column(modifier = Modifier.width(sessionTabTextWidth(density))) {
+            Column(modifier = Modifier.width(sessionTabTextWidth(density, fontScale))) {
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall,
                     color = contentColor,
                     maxLines = 1,
-                    modifier = Modifier.basicMarquee(),
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (item.subtitle != null) {
                     Text(
                         text = item.subtitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = contentColor.copy(alpha = 0.72f),
+                        color = contentColor,
                         maxLines = 1,
-                        modifier = Modifier.basicMarquee(),
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -295,18 +297,20 @@ internal val SessionTabTextWidth = 64.dp
 /** Capsule padding (12dp x 2) + status dot (16dp) + its gap (6dp) + text gap (4dp) + menu (48dp). */
 private val SessionTabChromeWidth = 98.dp
 
-/**
- * Fixed width of one session tab: the text column plus the dot, gaps, padding and the 48dp menu
- * target.
- */
-internal val SessionTabWidth = SessionTabTextWidth + SessionTabChromeWidth
-
-/** Text-column width for each density. */
-internal fun sessionTabTextWidth(density: SessionBarDensity): androidx.compose.ui.unit.Dp = when (density) {
+/** Text-column width for each density, scaled with the user's font size. */
+internal fun sessionTabTextWidth(
+    density: SessionBarDensity,
+    fontScale: Float = 1f,
+): Dp = when (density) {
     SessionBarDensity.COMPACT -> 40.dp
     SessionBarDensity.REGULAR -> SessionTabTextWidth
-}
+} * fontScale.coerceIn(1f, 2f)
 
-/** Full capsule width for each density. */
-internal fun sessionTabWidth(density: SessionBarDensity): androidx.compose.ui.unit.Dp =
-    sessionTabTextWidth(density) + SessionTabChromeWidth
+/** Full capsule width for each density, scaled with the user's font size. */
+internal fun sessionTabWidth(
+    density: SessionBarDensity,
+    fontScale: Float = 1f,
+): Dp = sessionTabTextWidth(density, fontScale) + SessionTabChromeWidth
+
+/** The font-scale-1 capsule width, kept for callers that do not read the density. */
+internal val SessionTabWidth: Dp = sessionTabWidth(SessionBarDensity.REGULAR)
