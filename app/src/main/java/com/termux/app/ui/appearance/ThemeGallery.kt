@@ -71,6 +71,13 @@ fun hasLowContrast(colors: TerminalColorSet): Boolean =
     contrastRatio(colors.foreground, colors.background) < MIN_CONTRAST_RATIO
 
 /**
+ * Bundled presets followed by the user's own schemes, split into the Dark and Light groups the
+ * gallery renders.
+ */
+fun galleryGroups(customPresets: List<ColorSchemePreset>): List<PresetGroup> =
+    groupPresets(ColorSchemes.presets + customPresets)
+
+/**
  * The colour-scheme picker: cards grouped by brightness, each showing its name over a strip of its
  * first eight ANSI colours. Selecting a card stages its colours; the user still presses Apply.
  * A preset whose foreground fails the contrast floor carries a visible warning and says so to
@@ -81,9 +88,10 @@ fun ThemeGallery(
     selected: TerminalColorSet,
     onSelect: (TerminalColorSet) -> Unit,
     modifier: Modifier = Modifier,
+    customPresets: List<ColorSchemePreset> = emptyList(),
 ) {
     Column(modifier = modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        groupPresets(ColorSchemes.presets).forEach { group ->
+        galleryGroups(customPresets).forEach { group ->
             Text(
                 text = stringResource(
                     if (group.light) R.string.appearance_group_light else R.string.appearance_group_dark,

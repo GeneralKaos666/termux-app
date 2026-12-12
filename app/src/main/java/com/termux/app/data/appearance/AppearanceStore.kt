@@ -130,15 +130,7 @@ open class AppearanceStore(
      * contrast rule, reimplemented here because the engine helper needs `android.graphics.Color`,
      * which plain JVM tests cannot execute.
      */
-    internal fun cursorColorFor(background: Int): Int {
-        val red = background ushr 16 and 0xff
-        val green = background ushr 8 and 0xff
-        val blue = background and 0xff
-        val brightness = Math.floor(
-            Math.sqrt(red * red * 0.241 + green * green * 0.691 + blue * blue * 0.068),
-        ).toInt()
-        return if (brightness < BACKGROUND_BRIGHTNESS_THRESHOLD) CURSOR_ON_DARK else CURSOR_ON_LIGHT
-    }
+    internal fun cursorColorFor(background: Int): Int = cursorColorForBackground(background)
 
     private fun existingColorsText(): String = if (colorsFile.isFile) colorsFile.readText() else ""
 
@@ -167,9 +159,25 @@ open class AppearanceStore(
     }
 
     private companion object {
-        const val BACKGROUND_BRIGHTNESS_THRESHOLD = 130
-        const val CURSOR_ON_DARK = 0xffffffff.toInt()
-        const val CURSOR_ON_LIGHT = 0xff000000.toInt()
         const val INSTALL_TEMP_SUFFIX = ".tmp"
     }
 }
+
+/**
+ * The cursor colour the engine derives from [background] when `colors.properties` sets none:
+ * white on dark backgrounds and black on light ones. Shared with the custom-scheme loader so a
+ * file without a `cursor` key previews the same colour the terminal would draw.
+ */
+internal fun cursorColorForBackground(background: Int): Int {
+    val red = background ushr 16 and 0xff
+    val green = background ushr 8 and 0xff
+    val blue = background and 0xff
+    val brightness = Math.floor(
+        Math.sqrt(red * red * 0.241 + green * green * 0.691 + blue * blue * 0.068),
+    ).toInt()
+    return if (brightness < BACKGROUND_BRIGHTNESS_THRESHOLD) CURSOR_ON_DARK else CURSOR_ON_LIGHT
+}
+
+private const val BACKGROUND_BRIGHTNESS_THRESHOLD = 130
+private const val CURSOR_ON_DARK = 0xffffffff.toInt()
+private const val CURSOR_ON_LIGHT = 0xff000000.toInt()

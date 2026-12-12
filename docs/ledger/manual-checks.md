@@ -1633,3 +1633,16 @@ These device checks are still open; record the verdict here after running the br
       stay clear of the status and navigation bars.
 - [ ] **320dp + hardware keyboard.** Swatch rows wrap, move buttons name their action, focus order
       walks the palette, search and colour dialogs without traps.
+
+## 52. User colour schemes from `~/.termux/colors` (2026-12-12) — pending
+
+Each `~/.termux/colors/*.properties` file becomes a preset named after the file, in the terminal
+tab's Dark/Light gallery.
+
+- [ ] **Listed.** Create `~/.termux/colors/nord-mine.properties` with a few keys; reopen Appearance
+      and the card appears under the brightness group its background implies.
+- [ ] **Staged, not applied.** Tapping the card updates the preview and the colour rows; Discard
+      leaves `colors.properties` and the scheme file unchanged.
+- [ ] **Applied.** Apply writes the palette to `colors.properties` and the terminal reloads with it.
+- [ ] **Robust.** A non-`.properties` file is ignored, a file missing keys falls back to the Termux
+      default, and an unreadable file does not hide the other cards.

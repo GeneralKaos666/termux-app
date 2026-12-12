@@ -48,6 +48,7 @@ import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.appearance.AppearanceWriteResult
 import com.termux.app.data.decodeSampledBitmap
 import com.termux.app.domain.appearance.ColorSchemes
+import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.CursorStyle
 import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.app.domain.appearance.DisplaySettings
@@ -250,6 +251,7 @@ internal fun AppearanceScreen(
     gallery: List<File> = emptyList(),
     onGallerySelect: (File) -> Unit = {},
     onGalleryRemove: (File) -> Unit = {},
+    customPresets: List<ColorSchemePreset> = emptyList(),
     onDisplayChanged: (DisplaySettings) -> Unit,
     onApply: () -> Unit,
     onDiscard: () -> Unit,
@@ -328,6 +330,7 @@ internal fun AppearanceScreen(
                 gallery = gallery,
                 onGallerySelect = onGallerySelect,
                 onGalleryRemove = onGalleryRemove,
+                customPresets = customPresets,
                 onDisplayChanged = onDisplayChanged,
                 onApply = onApply,
                 onColorTarget = { colorTarget = it },
@@ -426,6 +429,7 @@ private fun TerminalTab(
     gallery: List<File> = emptyList(),
     onGallerySelect: (File) -> Unit = {},
     onGalleryRemove: (File) -> Unit = {},
+    customPresets: List<ColorSchemePreset> = emptyList(),
     onDisplayChanged: (DisplaySettings) -> Unit,
     onApply: () -> Unit,
     onColorTarget: (ColorTarget?) -> Unit,
@@ -480,7 +484,11 @@ private fun TerminalTab(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            ThemeGallery(selected = draft.colors, onSelect = { state.setColors(it) })
+            ThemeGallery(
+                selected = draft.colors,
+                onSelect = { state.setColors(it) },
+                customPresets = customPresets,
+            )
 
             TargetAnchor(targetKey, "leaf.display.colors")
             SectionTitle(stringResource(R.string.appearance_section_colors))

@@ -17,8 +17,10 @@ import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.appearance.AppearanceStyling
 import com.termux.app.data.appearance.BackgroundGalleryStore
 import com.termux.app.data.appearance.BackgroundImageStore
+import com.termux.app.data.appearance.ColorSchemeDirectory
 import com.termux.app.data.appearance.TermuxDisplayPreferences
 import com.termux.app.data.ui.AndroidUiPreferences
+import com.termux.app.domain.appearance.ColorSchemePreset
 
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -72,6 +74,9 @@ class AppearanceActivity : ComponentActivity() {
     }
 
     private var galleryEntries: List<File> by mutableStateOf(emptyList())
+
+    /** The user's own schemes from the `~/.termux/colors` directory, empty until loaded. */
+    private var customColorSchemes: List<ColorSchemePreset> by mutableStateOf(emptyList())
 
     /** The cache file staged for the last pick, deleted when a newer pick replaces it. */
     private val pendingFontCandidate = PendingFontFile()
@@ -217,6 +222,13 @@ class AppearanceActivity : ComponentActivity() {
         lifecycleScope.launch {
             galleryEntries = withContext(Dispatchers.IO) { backgroundGalleryStore.list() }
         }
+        val schemeDirectory = File(
+            TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.parentFile,
+            ColorSchemeDirectory.DIRECTORY_NAME,
+        )
+        lifecycleScope.launch {
+            customColorSchemes = withContext(Dispatchers.IO) { ColorSchemeDirectory.load(schemeDirectory) }
+        }
         controller = runCatching {
             AppearanceController(
                 AppearanceStore(
@@ -249,6 +261,7 @@ class AppearanceActivity : ComponentActivity() {
                     gallery = galleryEntries,
                     onGallerySelect = ::selectGalleryImage,
                     onGalleryRemove = ::removeGalleryImage,
+                    customPresets = customColorSchemes,
                     onDisplayChanged = ::updateDisplay,
                     onApply = ::applyAppearance,
                     onDiscard = { finish() },
