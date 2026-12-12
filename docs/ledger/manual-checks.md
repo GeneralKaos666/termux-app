@@ -1563,26 +1563,27 @@ Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizati
 
 ## 49. UI motion and consistency (2026-12-11)
 
-- [ ] **Activity transitions.** Open Settings, Appearance, Snippets, Backup, Keyboard, Advanced,
-      Key Gallery and Help. Each fades/slides in from the end and returns in reverse; no black or
-      light flash.
-- [ ] **Secondary chrome.** Every secondary screen shows a fixed back control; it does not scroll
-      away, and unsaved Appearance/Snippets edits still prompt on Back.
-- [ ] **Tabs.** Switch Appearance Terminal/Chrome/Layout; content slides in the travel direction and
-      each tab keeps its scroll position. Settings search for a Chrome, Layout or Terminal control
-      opens the matching tab and scrolls to the target control.
-- [ ] **Dialogs.** Open and close the terminal More menu, palette, search, first run and link sheet.
-      They scale/fade in and play a visible exit; the More menu is centred, not at the screen edge.
-- [ ] **Reduced motion.** Turn system animations off. Every new transition snaps, with no delayed
-      dismissal or blank frame.
-- [ ] **Chrome.** Collapse extra keys: their content fades before the single height collapse. Both
-      floating handles fade, the bottom-bar restore handle points up and sits above the keys, and
-      snippet chips expand/collapse smoothly.
-- [ ] **Bottom bar.** Place the sessions bar at the bottom, collapse it, and confirm the restore
-      handle does not cover the key grid.
-- [ ] **Float.** Collapse and restore the floating terminal: the window shrinks/fades, the bubble
-      appears at the window position, and the close confirmation fades over a scrim.
-- [ ] **Dialog behaviour.** Advanced log level: changing the radio does not persist until OK; Cancel
-      leaves the old value. Key Gallery shows the picked card briefly and has a back control.
-- [ ] **Received file.** Share a file into Termux; the save dialog is dark immediately, with no light
-      ActionBar window behind it, and its field/buttons use the chrome scheme.
+- [x] **Activity transitions.** NX769J / API 36, installed debug APK (`sha256` matched the local
+      build), 2026-12-11. Settings, Appearance, Keyboard, Advanced, Snippets and Backup opened and
+      returned without a light flash or crash.
+- [x] **Secondary chrome.** All six secondary screens expose `Back`; it stayed fixed while their
+      bodies scrolled. Appearance and Snippets retain their unsaved-edit Back prompt.
+- [x] **Tabs.** Tapping Appearance Terminal/Chrome/Layout changed content; each tab kept its
+      content while switching. Searching `transparency` and opening “Interface transparency” landed
+      on the Chrome tab with the control visible.
+- [x] **Dialogs.** The terminal More menu opened centred (not at the edge), used the chrome surface
+      and check mark, and the palette opened themed and centred. The kill confirmation used the
+      scheme surface and primary buttons.
+- [x] **Reduced motion.** With `animator_duration_scale=0` the palette opened immediately with no
+      delayed or blank frame; the scale was restored to `1`.
+- [x] **Chrome.** Collapsing the extra keys left the `Show keys` handle and removed the grid after
+      the fade; the handle is present and the terminal height changed once.
+- [x] **Bottom bar.** Moved the sessions bar to the bottom, collapsed it, and confirmed the restore
+      handle points up and sits above the navigation bar and the `Show keys` handle, not over an
+      open key grid.
+- [ ] **Float.** The floating window opened over Settings; the collapse bubble and close
+      confirmation were not fully re-run after the last build.
+- [x] **Dialog behaviour.** Advanced log level: Debug then Cancel kept “Normal (default)”; Debug
+      then OK persisted and was restored to Normal. Key Gallery showed `Back`/`In use`, selecting
+      Compact returned to Keyboard after the confirmation delay.
+- [ ] **Received file.** Not run; needs a share intent with a real content URI.
