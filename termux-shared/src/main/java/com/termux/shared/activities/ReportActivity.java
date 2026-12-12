@@ -77,6 +77,8 @@ public class ReportActivity extends AppCompatActivity {
 
     private Toolbar mToolbar;
     private RecyclerView mRecyclerView;
+    private MarkwonAdapter mMarkwonAdapter;
+    private Integer mLinkColor;
     private final TermuxThemeProvider.Listener mThemeListener = colors -> runOnUiThread(this::applyTermuxTheme);
 
     @Override
@@ -160,6 +162,11 @@ public class ReportActivity extends AppCompatActivity {
         TermuxActivityTheming.apply(this, mToolbar, colors);
         if (mRecyclerView != null) {
             TermuxActivityTheming.tintTextViews(mRecyclerView, colors);
+            // The link colour is baked into the Markwon spans; rebuild only when it changes.
+            if (mMarkwonAdapter != null && !Integer.valueOf(colors.primary).equals(mLinkColor)) {
+                mMarkwonAdapter = buildMarkwonAdapter(colors);
+                mRecyclerView.setAdapter(mMarkwonAdapter);
+            }
         }
     }
 
@@ -216,22 +223,29 @@ public class ReportActivity extends AppCompatActivity {
 
         RecyclerView recyclerView = findViewById(R.id.recycler_view);
 
-        final TermuxThemeColors colors = TermuxThemeProvider.getColors();
-        final Markwon markwon = MarkdownUtils.getRecyclerMarkwonBuilder(
-            this, colors == null ? null : colors.primary);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        mMarkwonAdapter = buildMarkwonAdapter(TermuxThemeProvider.getColors());
+        recyclerView.setAdapter(mMarkwonAdapter);
 
+        generateReportActivityMarkdownString();
+        if (mMarkwonAdapter != null) {
+            mMarkwonAdapter.setMarkdown(mMarkwon(), mReportActivityMarkdownString);
+            mMarkwonAdapter.notifyDataSetChanged();
+        }
+    }
+
+
+    private Markwon mMarkwon() {
+        return MarkdownUtils.getRecyclerMarkwonBuilder(this, mLinkColor);
+    }
+
+    private MarkwonAdapter buildMarkwonAdapter(TermuxThemeColors colors) {
+        mLinkColor = colors == null ? null : colors.primary;
         final MarkwonAdapter adapter = MarkwonAdapter.builderTextViewIsRoot(R.layout.markdown_adapter_node_default)
             .include(FencedCodeBlock.class, SimpleEntry.create(R.layout.markdown_adapter_node_code_block, R.id.code_text_view))
             .build();
-
-        recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        recyclerView.setAdapter(adapter);
-
-        generateReportActivityMarkdownString();
-        adapter.setMarkdown(markwon, mReportActivityMarkdownString);
-        adapter.notifyDataSetChanged();
+        return adapter;
     }
-
 
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {

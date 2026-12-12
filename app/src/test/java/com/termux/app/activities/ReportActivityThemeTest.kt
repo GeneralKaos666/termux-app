@@ -3,6 +3,8 @@ package com.termux.app.activities
 import android.graphics.drawable.ColorDrawable
 import android.os.Looper
 import android.widget.TextView
+import androidx.core.view.WindowCompat
+import androidx.recyclerview.widget.RecyclerView
 import androidx.appcompat.widget.Toolbar
 import com.termux.shared.activities.ReportActivity
 import com.termux.shared.models.ReportInfo
@@ -12,6 +14,8 @@ import com.termux.shared.theme.TermuxThemeProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -30,14 +34,14 @@ class ReportActivityThemeTest {
         TermuxThemeProvider.setColors(null)
     }
 
-    private fun colors(background: Int, title: Int) = TermuxThemeColors(
+    private fun colors(background: Int, title: Int, primary: Int = 0xFF7AA2F7.toInt()) = TermuxThemeColors(
         background,
         0xFF16212B.toInt(),
         0xFF1C2A36.toInt(),
         title,
         title,
         0xFFAAB6C0.toInt(),
-        0xFF7AA2F7.toInt(),
+        primary,
     )
 
     private fun launch(): ReportActivity {
@@ -76,15 +80,29 @@ class ReportActivityThemeTest {
     }
 
     @Test
+    fun `a light palette switches the status bar icons to dark`() {
+        TermuxThemeProvider.setColors(colors(0xFFF4F4F4.toInt(), 0xFF101014.toInt()))
+        val activity = launch()
+
+        val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+
+        assertTrue(controller.isAppearanceLightStatusBars)
+    }
+
+    @Test
     fun `a palette change repaints the open report`() {
         TermuxThemeProvider.setColors(colors(0xFF101820.toInt(), 0xFFE6EDF3.toInt()))
         val activity = launch()
 
-        val next = colors(0xFF202830.toInt(), 0xFFF4F4F4.toInt())
+        val recycler = activity.findViewById<RecyclerView>(com.termux.shared.R.id.recycler_view)
+        val adapterBefore = recycler.adapter
+
+        val next = colors(0xFF202830.toInt(), 0xFFF4F4F4.toInt(), 0xFFFF8800.toInt())
         TermuxThemeProvider.setColors(next)
         shadowOf(Looper.getMainLooper()).idle()
 
         assertFalse(activity.isFinishing)
+        assertNotSame("the Markwon adapter must be rebuilt with the new link colour", adapterBefore, recycler.adapter)
         assertEquals(
             next.background,
             (activity.window.decorView.background as ColorDrawable).color,

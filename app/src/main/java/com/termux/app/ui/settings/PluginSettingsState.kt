@@ -18,6 +18,9 @@ class PluginSettingsState(
     private val preferences: PluginPreferences?,
 ) {
 
+    /** False when the companion app is missing; the row must not open the picker. */
+    val enabled: Boolean = preferences != null
+
     var logLevel: Int by mutableStateOf(
         preferences?.getLogLevel()?.takeIf { it in LogLevels.VALUES } ?: LogLevels.DEFAULT,
     )

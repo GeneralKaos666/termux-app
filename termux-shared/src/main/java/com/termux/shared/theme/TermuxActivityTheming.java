@@ -14,7 +14,9 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.drawable.DrawableCompat;
+import androidx.core.view.WindowCompat;
 
 /**
  * Applies {@link TermuxThemeColors} to an XML activity, its toolbar and its dialogs.
@@ -33,6 +35,12 @@ public final class TermuxActivityTheming {
         Window window = activity.getWindow();
         window.setBackgroundDrawable(new ColorDrawable(colors.background));
         window.setStatusBarColor(colors.background);
+        // The app themes hardcode light icons; a light chrome background needs dark icons.
+        boolean lightBackground = ColorUtils.calculateLuminance(colors.background) > 0.5;
+        WindowCompat.getInsetsController(window, window.getDecorView())
+            .setAppearanceLightStatusBars(lightBackground);
+        WindowCompat.getInsetsController(window, window.getDecorView())
+            .setAppearanceLightNavigationBars(lightBackground);
         if (toolbar != null) {
             toolbar.setBackgroundColor(colors.background);
             toolbar.setTitleTextColor(colors.onBackground);

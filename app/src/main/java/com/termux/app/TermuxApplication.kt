@@ -2,6 +2,7 @@ package com.termux.app
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import com.termux.BuildConfig
@@ -123,6 +124,12 @@ class TermuxApplication : Application() {
         if (isTermuxFilesDirectoryAccessible) {
             TermuxShellEnvironment.writeEnvironmentToFile(this)
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // A day/night switch changes the resolved scheme even when no flow emits.
+        TermuxThemeProvider.setColors(shellColors(this).toTermuxThemeColors())
     }
 
     companion object {

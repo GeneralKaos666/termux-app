@@ -33,6 +33,7 @@ internal fun LogLevelRow(
     label: (Int) -> String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     rowTestTag: String = AdvancedTags.LOG_LEVEL,
     optionTestTag: (Int) -> String = AdvancedTags::logLevelOption,
 ) {
@@ -40,7 +41,7 @@ internal fun LogLevelRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(vertical = 8.dp)
             .testTag(rowTestTag),
         verticalAlignment = Alignment.CenterVertically,

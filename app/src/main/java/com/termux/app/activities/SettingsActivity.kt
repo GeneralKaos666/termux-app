@@ -105,7 +105,8 @@ class SettingsActivity : AppCompatActivity() {
             is SettingsTarget.Activity -> {
                 val intent = Intent(this, target.type)
                 if (target.type == AppearanceActivity::class.java) {
-                    intent.putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, appearanceTabExtra(key).name)
+                    intent.putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, appearanceTabFor(key).name)
+                    intent.putExtra(AppearanceActivity.EXTRA_TARGET_KEY, key)
                 }
                 startActivity(intent)
             }
@@ -160,11 +161,8 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun showDonate(): Boolean {
-        val digest = PackageUtils.getSigningCertificateSHA256DigestForPackage(this) ?: return true
-        val apkRelease = TermuxUtils.getAPKRelease(digest)
-        // Google Play does not allow donation links in the app.
-        return apkRelease != null &&
-            apkRelease != TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE_SIGNING_CERTIFICATE_SHA256_DIGEST
+        val digest = PackageUtils.getSigningCertificateSHA256DigestForPackage(this)
+        return shouldShowDonate(digest, digest?.let(TermuxUtils::getAPKRelease))
     }
 
     private fun openAbout() {
@@ -200,9 +198,21 @@ class SettingsActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun appearanceTabExtra(key: String): AppearanceTab = when {
-        key.startsWith("leaf.chrome.") -> AppearanceTab.CHROME
-        key.startsWith("leaf.layout.") -> AppearanceTab.LAYOUT
-        else -> AppearanceTab.TERMINAL
-    }
 }
+
+/** The Appearance tab a leaf search result belongs to. */
+internal fun appearanceTabFor(key: String): AppearanceTab = when {
+    key.startsWith("leaf.chrome.") -> AppearanceTab.CHROME
+    key.startsWith("leaf.layout.") -> AppearanceTab.LAYOUT
+    else -> AppearanceTab.TERMINAL
+}
+
+/**
+ * Donate is hidden unless the build is a known non-Play release.
+ *
+ * Google Play does not allow donation links, and an unknown signing digest must fail closed.
+ */
+internal fun shouldShowDonate(signingDigest: String?, apkRelease: String?): Boolean =
+    signingDigest != null &&
+        apkRelease != null &&
+        apkRelease != TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE_SIGNING_CERTIFICATE_SHA256_DIGEST

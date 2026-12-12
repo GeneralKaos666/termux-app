@@ -1,10 +1,42 @@
 package com.termux.app.ui.theme
 
+import android.content.Context
+import com.termux.app.data.customization.CustomizationProvider
+import com.termux.app.data.customization.CustomizationRepository
+import com.termux.app.data.customization.CustomizationStore
+import com.termux.app.domain.appearance.ColorSchemes
+import com.termux.app.domain.appearance.TerminalColorSet
+import com.termux.app.domain.customization.AppCustomization
+import com.termux.app.domain.customization.AppearanceMode
+import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.LayoutSettings
+import com.termux.shared.theme.TermuxThemeProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.ConscryptMode
 
-/** The bridge keeps every ARGB role intact. */
+/** The bridge keeps every ARGB role intact and republishes on terminal palette changes. */
+@RunWith(RobolectricTestRunner::class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
 class TermuxThemeBridgeTest {
+
+    private val store = object : CustomizationStore {
+        override fun load(defaultMode: AppearanceMode) = AppCustomization()
+        override fun saveChrome(settings: ChromeThemeSettings) = Unit
+        override fun saveLayout(settings: LayoutSettings) = Unit
+    }
+
+    @After
+    fun clear() {
+        CustomizationProvider.repository = null
+        TermuxThemeProvider.setColors(null)
+    }
 
     @Test
     fun `shell colors map every role into the shared palette`() {
@@ -28,5 +60,28 @@ class TermuxThemeBridgeTest {
         assertEquals(colors.onSurface, mapped.onSurface)
         assertEquals(colors.onSurfaceVariant, mapped.onSurfaceVariant)
         assertEquals(colors.primary, mapped.primary)
+    }
+
+    @Test
+    fun `a terminal palette refresh republishes the colours`() {
+        var terminalColors: TerminalColorSet = ColorSchemes.TOKYO_NIGHT.colors
+        val context = RuntimeEnvironment.getApplication()
+        val repository = CustomizationRepository(
+            store = store,
+            defaultMode = AppearanceMode.DARK,
+            readTerminalColors = { terminalColors },
+        )
+        CustomizationProvider.repository = repository
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+
+        installTermuxThemeBridge(context, repository, scope)
+        val tokyoBackground = TermuxThemeProvider.getColors()!!.background
+        assertEquals(shellColors(context).background, tokyoBackground)
+
+        terminalColors = ColorSchemes.NORD.colors
+        repository.refreshTerminalColors()
+
+        assertEquals(shellColors(context).background, TermuxThemeProvider.getColors()!!.background)
+        assertEquals(terminalColors.background, TermuxThemeProvider.getColors()!!.background)
     }
 }

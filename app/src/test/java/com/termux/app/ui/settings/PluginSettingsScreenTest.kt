@@ -61,6 +61,17 @@ class PluginSettingsScreenTest {
     }
 
     @Test
+    fun `missing companion app disables the level row`() {
+        compose.setContent {
+            PluginSettingsScreen(PluginSettingsState(PluginKind.API, null), onBack = {})
+        }
+
+        compose.onNodeWithTag(PluginSettingsTags.LOG_LEVEL).performClick()
+
+        compose.onNodeWithTag(PluginSettingsTags.option(LogLevels.VALUES.last())).assertDoesNotExist()
+    }
+
+    @Test
     fun `cancel keeps the old level`() {
         val preferences = screen()!!
 

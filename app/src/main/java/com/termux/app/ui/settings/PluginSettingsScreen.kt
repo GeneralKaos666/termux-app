@@ -48,13 +48,14 @@ internal fun PluginSettingsScreen(state: PluginSettingsState, onBack: () -> Unit
                 value = state.logLevel,
                 label = label,
                 onClick = { showLogLevelDialog = true },
+                enabled = state.enabled,
                 rowTestTag = PluginSettingsTags.LOG_LEVEL,
                 optionTestTag = PluginSettingsTags::option,
             )
         }
     }
 
-    if (showLogLevelDialog) {
+    if (showLogLevelDialog && state.enabled) {
         LogLevelDialog(
             selected = state.logLevel,
             label = label,
