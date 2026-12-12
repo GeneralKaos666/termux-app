@@ -1538,8 +1538,8 @@ Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizati
       light scheme stays readable.
 - [ ] **Bundled theme and accent.** Pick Nord, then Dracula; pick a custom accent. Every Compose
       surface and the XML Settings host (window, toolbar, rows, icons, ripple, list dialogs) follow,
-      as do the terminal More menu, rename dialog and kill/close confirmations; Report stays
-      light/dark only.
+      as do the centered terminal More menu, rename and received-file dialogs, and kill/close
+      confirmations; Report stays light/dark only.
 - [ ] **Brightness.** Light, Dark and System each recreate the activity and leave the selected tab
       selected. System follows the device toggle while the screen is open.
 - [ ] **Contrast.** Solarized Light and Gruvbox Light Hard show no low-contrast warning, and body

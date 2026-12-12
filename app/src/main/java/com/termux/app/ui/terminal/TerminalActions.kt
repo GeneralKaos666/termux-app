@@ -1,13 +1,22 @@
 package com.termux.app.ui.terminal
 
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.termux.app.ui.ShellIcons
 
 /** One row in the terminal's More menu. */
@@ -38,24 +47,44 @@ class TerminalActionsState {
     }
 }
 
-/** The terminal's long-press / MENU / More… menu, in the app-wide chrome theme. */
+/**
+ * The terminal's long-press / MENU / More… menu, in the app-wide chrome theme.
+ *
+ * A centered dialog, not a dropdown anchored to the terminal: the old context menu appeared in
+ * front of the user, and a long action list anchored to a top-left corner lands against the edge.
+ */
 @Composable
 internal fun TerminalActionsMenu(state: TerminalActionsState) {
-    DropdownMenu(expanded = state.expanded, onDismissRequest = state::dismiss) {
-        state.actions.forEach { action ->
-            DropdownMenuItem(
-                text = { Text(action.label) },
-                enabled = action.enabled,
-                leadingIcon = if (action.checked) {
-                    { Icon(ShellIcons.Check, contentDescription = null) }
-                } else {
-                    null
-                },
-                onClick = {
-                    state.dismiss()
-                    action.onSelect()
-                },
-            )
+    if (!state.expanded) return
+
+    Dialog(onDismissRequest = state::dismiss) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+            shadowElevation = 8.dp,
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .widthIn(min = 280.dp, max = 320.dp)
+                    .heightIn(max = 480.dp),
+            ) {
+                items(state.actions) { action ->
+                    DropdownMenuItem(
+                        text = { Text(action.label) },
+                        enabled = action.enabled,
+                        leadingIcon = if (action.checked) {
+                            { Icon(ShellIcons.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            state.dismiss()
+                            action.onSelect()
+                        },
+                    )
+                }
+            }
         }
     }
 }

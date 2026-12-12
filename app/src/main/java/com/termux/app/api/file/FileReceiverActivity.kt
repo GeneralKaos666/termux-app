@@ -14,6 +14,8 @@ import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import com.termux.R
 import com.termux.app.TermuxService
+import com.termux.app.ui.theme.ShellDialogTheming
+import com.termux.app.ui.theme.shellColors
 import com.termux.shared.android.PackageUtils
 import com.termux.shared.data.DataUtils
 import com.termux.shared.data.IntentUtils
@@ -194,7 +196,7 @@ class FileReceiverActivity : AppCompatActivity() {
     }
 
     fun promptNameAndSave(inputStream: InputStream, attachmentFileName: String?) {
-        TextInputDialogUtils.textInput(
+        val dialog = TextInputDialogUtils.textInputDialog(
             this, R.string.title_file_received, attachmentFileName,
             R.string.action_file_received_edit,
             TextInputDialogUtils.TextSetListener { text ->
@@ -250,6 +252,7 @@ class FileReceiverActivity : AppCompatActivity() {
                 if (mFinishOnDismissNameDialog) finish()
             },
         )
+        ShellDialogTheming.apply(dialog, shellColors(this), flatBackground = true)
     }
 
     /**
