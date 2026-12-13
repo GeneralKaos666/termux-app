@@ -93,6 +93,7 @@ class SettingsScreenTest {
 
         compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("font")
 
+        compose.onNodeWithTag(SettingsTags.SEARCH_RESULTS_GROUP).assertExists()
         compose.onNodeWithText("Font size").assertIsDisplayed()
         compose.onNodeWithText("Snippets").assertDoesNotExist()
 

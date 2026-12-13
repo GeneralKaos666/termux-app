@@ -35,7 +35,7 @@ import com.termux.app.ui.keys.QuickActionIcons
  * The back control and title live in a fixed row, so they cannot scroll away. Screens provide only
  * their body; dialog hosts stay outside the scaffold.
  */
-/** The lifted page colour every secondary screen shares. */
+/** The page colour every secondary screen shares: the scheme background, with cards carrying the lift. */
 internal fun secondaryScreenBackdrop(scheme: ColorScheme): Color = scheme.background
 
 @Composable

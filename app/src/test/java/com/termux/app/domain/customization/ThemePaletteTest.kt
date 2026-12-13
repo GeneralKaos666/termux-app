@@ -123,6 +123,7 @@ class ThemePaletteTest {
         val divider = ColorMath.relativeLuminance(palette.outlineVariant)
         val outline = ColorMath.relativeLuminance(palette.outline)
         assertTrue(divider > bg && divider < outline)
+        assertRampOrder(palette, dark = true)
     }
 
     @Test
@@ -145,6 +146,41 @@ class ThemePaletteTest {
             palette.surfaceContainerHighest,
         )
         assertEquals(lifted.size, lifted.toSet().size)
+        assertRampOrder(palette, dark = false)
+    }
+
+    @Test
+    fun `custom preset keeps its background and a well-formed ramp`() {
+        val custom = ColorSchemePreset("mine/light", ColorSchemes.SOLARIZED_LIGHT.colors)
+        val palette = ThemePalette.build(
+            ChromeThemeSettings(
+                source = ChromeThemeSource.BUNDLED,
+                presetName = custom.name,
+            ),
+            ColorSchemes.NORD.colors,
+            dark = false,
+            customPresets = listOf(custom),
+        )
+        assertEquals(ColorSchemes.SOLARIZED_LIGHT.colors.background, palette.background)
+        assertRampOrder(palette, dark = false)
+    }
+
+    /** The ramp must step away from the background in one direction, darkest last for light. */
+    private fun assertRampOrder(palette: ChromePalette, dark: Boolean) {
+        val luminance = listOf(
+            palette.surfaceContainerLowest,
+            palette.surfaceContainerLow,
+            palette.surfaceContainer,
+            palette.surfaceContainerHigh,
+            palette.surfaceContainerHighest,
+            palette.outlineVariant,
+        ).map { ColorMath.relativeLuminance(it) }
+        val ordered = if (dark) {
+            luminance.zipWithNext().all { (first, second) -> first < second }
+        } else {
+            luminance.zipWithNext().all { (first, second) -> first > second }
+        }
+        assertTrue("ramp $luminance is not ordered for dark=$dark", ordered)
     }
 
     @Test
