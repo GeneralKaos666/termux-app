@@ -1,9 +1,11 @@
 package com.termux.app.ui.sessions
 
 import com.termux.app.domain.sessions.SessionItem
+import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.SessionAction
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
+import com.termux.app.domain.customization.cornerBackgroundAlpha
 import com.termux.app.domain.sessions.StarterCommand
 import com.termux.app.domain.sessions.TabBounds
 
@@ -13,6 +15,7 @@ import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -34,7 +37,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -65,6 +68,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.ui.CornerOutlineWidth
+import com.termux.app.ui.cornerOutlineColor
+import com.termux.app.ui.cornerShape
+import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.app.ui.theme.shellSettleSpec
@@ -114,6 +121,7 @@ fun SessionsBar(
     visibleActions: List<SessionAction> = emptyList(),
 ) {
     val view = LocalView.current
+    val layout = LocalAppCustomization.current.layout
     val listState = rememberLazyListState()
     val activeIndex = sessions.indexOfFirst { it.active }
 
@@ -229,7 +237,7 @@ fun SessionsBar(
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                .cornerControl(layout, MaterialTheme.colorScheme.surfaceVariant)
                 .clickable {
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     onCollapse()
@@ -372,7 +380,7 @@ fun SessionsBar(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                    .cornerControl(layout, MaterialTheme.colorScheme.surfaceVariant)
                     .testTag(SessionsBarTags.NEW_SESSION)
                     .combinedClickable(
                         onClick = onNewSession,
@@ -395,7 +403,7 @@ fun SessionsBar(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                        .cornerControl(layout, MaterialTheme.colorScheme.surfaceVariant)
                         .clickable {
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             when (action) {
@@ -425,6 +433,23 @@ internal fun sessionsBarAboveTerminal(placement: SessionBarPlacement): Boolean =
     placement == SessionBarPlacement.TOP
 
 /**
+ * The shared look of the bar's fixed controls: the collapse chevron, the new-session "+" and any
+ * visible session action. They take the user's corner style, radius, transparency and outline just
+ * like the floating handles.
+ */
+@Composable
+private fun Modifier.cornerControl(layout: LayoutSettings, containerColor: Color): Modifier {
+    val shape = cornerShape(layout.cornerStyle, layout.cornerRadiusDp)
+    val outline = cornerOutlineColor(layout.outlineColor, MaterialTheme.colorScheme.outlineVariant)
+    val background = containerColor.copy(
+        alpha = cornerBackgroundAlpha(layout.cornerTransparencyPercent),
+    )
+    return clip(shape)
+        .background(background, shape)
+        .border(CornerOutlineWidth, outline, shape)
+}
+
+/**
  * The pill under the active tab, in root pixels.
  *
  * Its input ([bounds]) is rewritten from layout on every scroll frame, so the read happens here
@@ -440,10 +465,12 @@ private fun ActiveTabIndicator(
     modifier: Modifier = Modifier,
 ) {
     val tabBounds = bounds.value ?: return
+    val layout = LocalAppCustomization.current.layout
     val density = LocalDensity.current
     // Inset by the tab's corner radius so the pill stays under the flat part of the capsule
-    // instead of poking past its rounded ends.
-    val insetPx = with(density) { TabIndicatorInset.toPx() }.roundToInt()
+    // instead of poking past its rounded ends. A square tab needs no inset at all.
+    val insetDp = minOf(TabIndicatorInset, layout.cornerRadiusDp.dp)
+    val insetPx = with(density) { insetDp.toPx() }.roundToInt()
     val targetOffset = IntOffset(tabBounds.startPx - rowLeftPx + insetPx, 0)
     val targetWidth = (tabBounds.endPx - tabBounds.startPx - 2 * insetPx).coerceAtLeast(0)
     // While the row scrolls, the measured bounds move every frame: snap so the pill stays glued to

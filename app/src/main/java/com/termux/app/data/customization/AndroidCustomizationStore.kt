@@ -5,7 +5,7 @@ import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.BubbleSize
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
-import com.termux.app.domain.customization.HandleShape
+import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.KeycapStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.MarginMode
@@ -68,8 +68,11 @@ class AndroidCustomizationStore(context: android.content.Context) : Customizatio
             .putString(KEY_MARGIN_MODE, layout.marginMode.name.lowercase())
             .putString(KEY_PALETTE_TRIGGER, layout.paletteTrigger.name.lowercase())
             .putString(KEY_BUBBLE_SIZE, layout.bubbleSize.name.lowercase())
-            .putString(KEY_HANDLE_SHAPE, layout.handleShape.name.lowercase())
-            .putInt(KEY_HANDLE_TRANSPARENCY, layout.handleTransparencyPercent)
+            .putString(KEY_CORNER_STYLE, layout.cornerStyle.name.lowercase())
+            .putInt(KEY_CORNER_RADIUS, layout.cornerRadiusDp)
+            .putInt(KEY_CORNER_TRANSPARENCY, layout.cornerTransparencyPercent)
+        if (layout.outlineColor == null) editor.remove(KEY_OUTLINE_COLOR) else
+            editor.putInt(KEY_OUTLINE_COLOR, layout.outlineColor)
         if (layout.marginHorizontalDp == null) editor.remove(KEY_MARGIN_H) else
             editor.putInt(KEY_MARGIN_H, layout.marginHorizontalDp)
         if (layout.marginVerticalDp == null) editor.remove(KEY_MARGIN_V) else
@@ -101,10 +104,12 @@ class AndroidCustomizationStore(context: android.content.Context) : Customizatio
             marginVerticalDp = readOptionalInt(KEY_MARGIN_V),
             paletteTrigger = enumValue(KEY_PALETTE_TRIGGER, PaletteTrigger.entries, defaults.paletteTrigger),
             bubbleSize = enumValue(KEY_BUBBLE_SIZE, BubbleSize.entries, defaults.bubbleSize),
-            handleShape = enumValue(KEY_HANDLE_SHAPE, HandleShape.entries, defaults.handleShape),
-            handleTransparencyPercent = preferences.getInt(
-                KEY_HANDLE_TRANSPARENCY,
-                defaults.handleTransparencyPercent,
+            cornerStyle = enumValue(KEY_CORNER_STYLE, CornerStyle.entries, defaults.cornerStyle),
+            cornerRadiusDp = preferences.getInt(KEY_CORNER_RADIUS, defaults.cornerRadiusDp),
+            outlineColor = readOptionalInt(KEY_OUTLINE_COLOR),
+            cornerTransparencyPercent = preferences.getInt(
+                KEY_CORNER_TRANSPARENCY,
+                defaults.cornerTransparencyPercent,
             ),
         )
     }
@@ -142,7 +147,9 @@ class AndroidCustomizationStore(context: android.content.Context) : Customizatio
         const val KEY_MARGIN_V = "layout_margin_v"
         const val KEY_PALETTE_TRIGGER = "layout_palette_trigger"
         const val KEY_BUBBLE_SIZE = "layout_bubble_size"
-        const val KEY_HANDLE_SHAPE = "layout_handle_shape"
-        const val KEY_HANDLE_TRANSPARENCY = "layout_handle_transparency"
+        const val KEY_CORNER_STYLE = "layout_corner_style"
+        const val KEY_CORNER_RADIUS = "layout_corner_radius_dp"
+        const val KEY_OUTLINE_COLOR = "layout_outline_color"
+        const val KEY_CORNER_TRANSPARENCY = "layout_corner_transparency"
     }
 }

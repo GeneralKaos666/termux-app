@@ -33,6 +33,7 @@ internal fun LabeledSlider(
     summary: Int? = null,
     value: Int,
     range: IntRange,
+    unit: String = "",
     onChange: (Int) -> Unit,
 ) {
     var sliderValue by remember(value) { mutableStateOf(value.toFloat()) }
@@ -43,6 +44,7 @@ internal fun LabeledSlider(
         tag = tag,
         title = title,
         summary = summary,
+        unit = unit,
         currentValue = { sliderValue },
         range = range,
         onChange = { sliderValue = it },
@@ -59,6 +61,7 @@ private fun SliderBlock(
     tag: String,
     title: Int,
     summary: Int?,
+    unit: String,
     currentValue: () -> Float,
     range: IntRange,
     onChange: (Float) -> Unit,
@@ -71,7 +74,10 @@ private fun SliderBlock(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(titleText, modifier = Modifier.weight(1f))
-        Text(sliderValue.toInt().toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = "${sliderValue.toInt()}$unit",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     if (summary != null) {
         val summaryText = stringResource(summary)

@@ -251,13 +251,18 @@
     <string name="appearance_layout_bubble_small">Small</string>
     <string name="appearance_layout_bubble_medium">Medium</string>
     <string name="appearance_layout_bubble_large">Large</string>
-    <string name="appearance_layout_handles">Floating handles</string>
-    <string name="appearance_layout_handle_shape">Shape</string>
-    <string name="appearance_layout_handle_shape_circle">Circle</string>
-    <string name="appearance_layout_handle_shape_rounded">Rounded</string>
-    <string name="appearance_layout_handle_shape_square">Square</string>
-    <string name="appearance_layout_handle_transparency">Transparency</string>
-    <string name="appearance_layout_handle_transparency_summary">Fade the background from 0% to 70%; the chevron stays solid.</string>
+    <string name="appearance_layout_corners">Corners and buttons</string>
+    <string name="appearance_layout_corner_style">Corner style</string>
+    <string name="appearance_layout_corner_style_rounded">Rounded</string>
+    <string name="appearance_layout_corner_style_cut">Cut</string>
+    <string name="appearance_layout_corner_radius">Corner radius</string>
+    <string name="appearance_layout_corner_radius_summary">0 dp is square, 24 dp is fully round on a 48 dp control.</string>
+    <string name="appearance_layout_outline_color">Outline colour</string>
+    <string name="appearance_layout_outline_auto">Auto</string>
+    <string name="appearance_layout_outline_custom">Custom</string>
+    <string name="appearance_layout_outline_summary">Auto follows the theme; a custom colour overrides every corner control.</string>
+    <string name="appearance_layout_corner_transparency">Transparency</string>
+    <string name="appearance_layout_corner_transparency_summary">Fade the background from 0% to 70%; icons and text stay solid.</string>
     <string name="appearance_layout_reset">Reset layout</string>
 
     <string name="appearance_discard_title">Discard changes?</string>

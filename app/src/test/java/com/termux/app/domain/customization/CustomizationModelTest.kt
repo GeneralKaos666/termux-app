@@ -1,6 +1,7 @@
 package com.termux.app.domain.customization
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CustomizationModelTest {
@@ -14,19 +15,38 @@ class CustomizationModelTest {
     }
 
     @Test
-    fun `handles default to the circle shape and fully opaque`() {
+    fun `corners default to fully rounded, opaque and theme outlined`() {
         val layout = LayoutSettings()
-        assertEquals(HandleShape.CIRCLE, layout.handleShape)
-        assertEquals(0, layout.handleTransparencyPercent)
+        assertEquals(CornerStyle.ROUNDED, layout.cornerStyle)
+        assertEquals(LayoutLimits.MAX_CORNER_RADIUS_DP, layout.cornerRadiusDp)
+        assertNull(layout.outlineColor)
+        assertEquals(0, layout.cornerTransparencyPercent)
     }
 
     @Test
-    fun `handle transparency sanitizes to the supported range`() {
-        assertEquals(0, LayoutSettings(handleTransparencyPercent = -20).sanitized().handleTransparencyPercent)
+    fun `corner transparency and radius sanitize to the supported ranges`() {
         assertEquals(
-            LayoutLimits.MAX_HANDLE_TRANSPARENCY_PERCENT,
-            LayoutSettings(handleTransparencyPercent = 500).sanitized().handleTransparencyPercent,
+            0,
+            LayoutSettings(cornerTransparencyPercent = -20).sanitized().cornerTransparencyPercent,
         )
+        assertEquals(
+            LayoutLimits.MAX_CORNER_TRANSPARENCY_PERCENT,
+            LayoutSettings(cornerTransparencyPercent = 500).sanitized().cornerTransparencyPercent,
+        )
+        assertEquals(0, LayoutSettings(cornerRadiusDp = -5).sanitized().cornerRadiusDp)
+        assertEquals(
+            LayoutLimits.MAX_CORNER_RADIUS_DP,
+            LayoutSettings(cornerRadiusDp = 500).sanitized().cornerRadiusDp,
+        )
+    }
+
+    @Test
+    fun `outline colour sanitizes to opaque`() {
+        assertEquals(
+            0xFF123456.toInt(),
+            LayoutSettings(outlineColor = 0x00123456).sanitized().outlineColor,
+        )
+        assertNull(LayoutSettings(outlineColor = null).sanitized().outlineColor)
     }
 
     @Test

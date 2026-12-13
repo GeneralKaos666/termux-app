@@ -55,11 +55,10 @@ enum class BubbleSize {
     LARGE,
 }
 
-/** Outline of the floating shell handles (sessions restore and extra-keys restore). */
-enum class HandleShape {
-    CIRCLE,
-    ROUNDED_SQUARE,
-    SQUARE,
+/** Corner treatment shared by the floating handles and the sessions-bar controls. */
+enum class CornerStyle {
+    ROUNDED,
+    CUT,
 }
 
 /** Session-bar actions the user may show, hide, or reorder. */
@@ -90,8 +89,10 @@ data class LayoutSettings(
     val marginVerticalDp: Int? = null,
     val paletteTrigger: PaletteTrigger = PaletteTrigger.BOTH,
     val bubbleSize: BubbleSize = BubbleSize.MEDIUM,
-    val handleShape: HandleShape = HandleShape.CIRCLE,
-    val handleTransparencyPercent: Int = 0,
+    val cornerStyle: CornerStyle = CornerStyle.ROUNDED,
+    val cornerRadiusDp: Int = LayoutLimits.MAX_CORNER_RADIUS_DP,
+    val outlineColor: Int? = null,
+    val cornerTransparencyPercent: Int = 0,
 )
 
 /** Everything the app-wide customization layer needs at once. */
@@ -107,11 +108,14 @@ object LayoutLimits {
     const val MAX_MARGIN_DP = 64
 
     /**
-     * Highest background transparency the floating handles accept. The chevron keeps its full
-     * opacity, so the handle stays findable, but a thinner background than this melts into a busy
+     * Highest background transparency the corner controls accept. Icons and labels keep their full
+     * opacity, so a control stays findable, but a thinner background than this melts into a busy
      * terminal picture.
      */
-    const val MAX_HANDLE_TRANSPARENCY_PERCENT = 70
+    const val MAX_CORNER_TRANSPARENCY_PERCENT = 70
+
+    /** Largest corner radius that still changes a 48dp control; above half the side it is wasted. */
+    const val MAX_CORNER_RADIUS_DP = 24
 }
 
 /** Clamps every layout value to a range the UI can render. */
@@ -124,9 +128,11 @@ fun LayoutSettings.sanitized(): LayoutSettings = copy(
     extraKeysPages = extraKeysPages.coerceIn(1, 2),
     marginHorizontalDp = marginHorizontalDp?.coerceIn(0, LayoutLimits.MAX_MARGIN_DP),
     marginVerticalDp = marginVerticalDp?.coerceIn(0, LayoutLimits.MAX_MARGIN_DP),
-    handleTransparencyPercent = handleTransparencyPercent.coerceIn(
+    cornerRadiusDp = cornerRadiusDp.coerceIn(0, LayoutLimits.MAX_CORNER_RADIUS_DP),
+    outlineColor = outlineColor?.let { it or 0xFF000000.toInt() },
+    cornerTransparencyPercent = cornerTransparencyPercent.coerceIn(
         0,
-        LayoutLimits.MAX_HANDLE_TRANSPARENCY_PERCENT,
+        LayoutLimits.MAX_CORNER_TRANSPARENCY_PERCENT,
     ),
 )
 

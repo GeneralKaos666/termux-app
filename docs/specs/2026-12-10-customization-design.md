@@ -63,7 +63,7 @@ enum class KeycapStyle { FLAT, OUTLINED, ELEVATED }
 enum class MarginMode { FOLLOW_PROPERTIES, OVERRIDE }
 enum class PaletteTrigger { SESSION_BAR, HARDWARE_SHORTCUT, BOTH }
 enum class BubbleSize { SMALL, MEDIUM, LARGE }
-enum class HandleShape { CIRCLE, ROUNDED_SQUARE, SQUARE }
+enum class CornerStyle { ROUNDED, CUT }
 enum class SessionAction { FLOAT, PALETTE }
 
 data class ChromeThemeSettings(
@@ -85,8 +85,10 @@ data class LayoutSettings(
     val marginVerticalDp: Int? = null,
     val paletteTrigger: PaletteTrigger = PaletteTrigger.BOTH,
     val bubbleSize: BubbleSize = BubbleSize.MEDIUM,
-    val handleShape: HandleShape = HandleShape.CIRCLE,
-    val handleTransparencyPercent: Int = 0,
+    val cornerStyle: CornerStyle = CornerStyle.ROUNDED,
+    val cornerRadiusDp: Int = 24,
+    val outlineColor: Int? = null,
+    val cornerTransparencyPercent: Int = 0,
 )
 
 data class AppCustomization(
@@ -175,12 +177,15 @@ Follow-terminal tracking:
 | `layout_margin_v` | int | absent |
 | `layout_palette_trigger` | string | `both` |
 | `layout_bubble_size` | string | `medium` |
-| `layout_handle_shape` | string | `circle` |
-| `layout_handle_transparency` | int | `0` |
+| `layout_corner_style` | string | `rounded` |
+| `layout_corner_radius_dp` | int | `24` |
+| `layout_outline_color` | int (`null` removes) | `null` (auto) |
+| `layout_corner_transparency` | int | `0` |
 
 All reads sanitize: unknown enum names fall back to the default, percentages clamp to 80–140,
-page count clamps to 1–2, margins clamp to 0–64 dp, handle transparency clamps to 0–70. A null
-accent removes the key.
+page count clamps to 1–2, margins clamp to 0–64 dp, corner radius clamps to 0–24 dp, corner
+transparency clamps to 0–70, and a custom outline colour is forced opaque. A null accent or outline
+colour removes the key.
 
 Migration on first read after upgrade:
 
@@ -249,6 +254,10 @@ Layout tab, top to bottom:
 2. Extra keys: scale slider 80–140%, keycap style, page count 1–2.
 3. Terminal padding: Follow `termux.properties` or override horizontal/vertical sliders.
 4. Palette and bubble: trigger choice, bubble size.
+5. Corners and buttons: Rounded / Cut style, corner radius slider 0–24 dp, outline colour
+   (Auto or custom picker), and background transparency 0–70%. Applies to both floating handles,
+   the bar's collapse chevron, the new-session "+", any visible session action, and the session tab
+   pill.
 
 Behavior:
 
@@ -278,6 +287,7 @@ Behavior:
   dialogs through the `TermuxThemeProvider` bridge. The XML preference host was deleted on
   2026-12-12; Settings is Compose.
 - Extra-keys page count is 1 or 2; keycap style is global.
+- Corner radius stops at 24 dp, the half of a 48 dp control; a larger value would not change the outline.
 - Session-bar actions are limited to float and palette, plus fixed collapse and new-session.
 - `termux.properties` remains the fallback for terminal margins and key layouts.
 - Target SDK 28: dynamic color is unavailable below API 31 and must degrade cleanly.

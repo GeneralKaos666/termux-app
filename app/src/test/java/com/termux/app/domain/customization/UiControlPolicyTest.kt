@@ -43,11 +43,11 @@ class UiControlPolicyTest {
     }
 
     @Test
-    fun `handle background alpha maps transparency to opacity`() {
-        assertEquals(1f, handleBackgroundAlpha(0), 0.0001f)
-        assertEquals(0.7f, handleBackgroundAlpha(30), 0.0001f)
-        assertEquals(0.3f, handleBackgroundAlpha(LayoutLimits.MAX_HANDLE_TRANSPARENCY_PERCENT), 0.0001f)
-        assertEquals(0.3f, handleBackgroundAlpha(100), 0.0001f)
+    fun `corner background alpha maps transparency to opacity`() {
+        assertEquals(1f, cornerBackgroundAlpha(0), 0.0001f)
+        assertEquals(0.7f, cornerBackgroundAlpha(30), 0.0001f)
+        assertEquals(0.3f, cornerBackgroundAlpha(LayoutLimits.MAX_CORNER_TRANSPARENCY_PERCENT), 0.0001f)
+        assertEquals(0.3f, cornerBackgroundAlpha(100), 0.0001f)
     }
 
     @Test

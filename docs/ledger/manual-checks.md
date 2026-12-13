@@ -1711,11 +1711,33 @@ The two chevron restore handles are draggable, themed and reset on relaunch.
       edge.
 - [ ] **Rotation clamps.** Drag a handle to the far edge, rotate to landscape and back: the handle
       stays fully inside the shell instead of half off-screen.
-- [ ] **Shape.** Circle, Rounded and Square apply to both handles when you return to the terminal,
-      without restarting the app.
+- [ ] **Shape.** Rounded and Cut apply to both handles at the radius set in Appearance, without
+      restarting the app; a custom outline colour reaches them too.
 - [ ] **Transparency.** The slider fades only the handle background to 70%; the chevron stays solid
       and readable over a busy terminal picture.
 - [ ] **Reset action.** With TalkBack, open a handle's actions: Move up/down/left/right shift it and
       Reset to corner returns it to its default corner.
 - [ ] **First-run overlay.** On a fresh install the sessions handle is hidden behind the first-run
       overlay and cannot be tapped during its exit fade.
+
+## 56. Corner style, radius and outline (2026-12-13) — pending
+
+The floating handles, the sessions-bar collapse chevron, the "+" button, any visible session action
+and the session tab pill share one corner treatment.
+
+- [ ] **Style and radius.** Set Rounded at 24 dp: the handles are circles, the bar buttons are
+      circles and the tab is a capsule. Drag the radius to 0: all four corners are square. Switch to
+      Cut at 12 dp: every control shows a chamfered corner instead of an arc.
+- [ ] **Rounded vs Cut at the same radius.** The outline reads as a curve for Rounded and a straight
+      diagonal for Cut on the chevron, "+" and tab.
+- [ ] **Outline auto.** Auto keeps the theme's subtle outline on every control, including the active
+      tab.
+- [ ] **Outline custom.** Pick a custom colour: the 1 dp outline changes on the handles, collapse
+      chevron, "+", optional float/palette buttons and the tab. Return to Auto and the theme colour
+      comes back.
+- [ ] **Transparency.** Fade the background to 70%: backgrounds thin out while icons, text, the
+      status dot and the outline stay fully opaque.
+- [ ] **Underline inset.** With radius 24 the active-tab underline is inset under the flat part of
+      the capsule; at radius 0 it spans the whole tab width.
+- [ ] **Persistence.** Restart the app: style, radius, outline and transparency are still applied.
+- [ ] **Reset layout.** Reset restores Rounded, 24 dp, Auto outline and 0% transparency.

@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,8 +54,13 @@ import com.termux.app.domain.sessions.SessionState
 import com.termux.app.domain.sessions.TabBounds
 import com.termux.app.domain.sessions.dropIndex
 import com.termux.app.domain.sessions.sessionState
+import com.termux.app.ui.CornerOutlineWidth
+import com.termux.app.ui.cornerOutlineColor
+import com.termux.app.ui.cornerShape
+import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.app.domain.customization.SessionBarDensity
+import com.termux.app.domain.customization.cornerBackgroundAlpha
 import com.termux.app.ui.theme.shellSettleSpec
 import com.termux.app.ui.theme.shellSpringSpec
 import kotlin.math.roundToInt
@@ -80,8 +84,14 @@ internal fun SessionTab(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val view = LocalView.current
+    val layout = LocalAppCustomization.current.layout
     val fontScale = LocalDensity.current.fontScale
-    val tabShape = MaterialTheme.shapes.extraLarge
+    val tabShape = cornerShape(layout.cornerStyle, layout.cornerRadiusDp)
+    val backgroundAlpha = cornerBackgroundAlpha(layout.cornerTransparencyPercent)
+    val outlineColor = cornerOutlineColor(
+        layout.outlineColor,
+        MaterialTheme.colorScheme.outlineVariant,
+    )
 
     val state = sessionState(item.running, item.exitCode)
     val stateLabel = stringResource(
@@ -113,14 +123,6 @@ internal fun SessionTab(
     val menuLabel = stringResource(R.string.action_session_menu)
     val unseenLabel = stringResource(R.string.session_unseen_output)
     val spokenState = if (unseen) "$stateLabel, $unseenLabel" else stateLabel
-    val shapeModifier = if (item.active) {
-        Modifier
-    } else {
-        Modifier.border(
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            shape = tabShape,
-        )
-    }
 
     // The gesture handler is created once per session and outlives a composition, so read the
     // values it needs through rememberUpdatedState rather than capturing a stale snapshot of them.
@@ -180,8 +182,8 @@ internal fun SessionTab(
         Row(
             modifier = Modifier
                 .clip(tabShape)
-                .background(containerColor)
-                .then(shapeModifier)
+                .background(containerColor.copy(alpha = backgroundAlpha))
+                .border(CornerOutlineWidth, outlineColor, tabShape)
                 // The tab is one 48dp touch target with a fixed width. A live terminal title, a
                 // subtitle appearing and the unseen-output halo must never resize the capsule:
                 // tabs stay put and overflowing text is ellipsized inside the width it is given.

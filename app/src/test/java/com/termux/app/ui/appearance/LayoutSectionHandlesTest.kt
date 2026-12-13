@@ -8,10 +8,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import com.termux.app.domain.customization.HandleShape
+import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +29,7 @@ class LayoutSectionHandlesTest {
     val compose = createComposeRule()
 
     @Test
-    fun `shape chips and a transparency slider edit the layout`() {
+    fun `corner style, radius, outline and transparency edit the layout`() {
         var layout by mutableStateOf(LayoutSettings())
         compose.setContent {
             TermuxShellTheme {
@@ -38,9 +39,15 @@ class LayoutSectionHandlesTest {
             }
         }
 
-        compose.onNodeWithText("Floating handles").assertExists()
-        compose.onNodeWithText("Rounded").performClick()
-        assertEquals(HandleShape.ROUNDED_SQUARE, layout.handleShape)
-        compose.onNodeWithTag("layout_handle_transparency").assertExists()
+        compose.onNodeWithText("Corners and buttons").assertExists()
+        compose.onNodeWithText("Cut").performClick()
+        assertEquals(CornerStyle.CUT, layout.cornerStyle)
+        compose.onNodeWithTag("layout_corner_radius").assertExists()
+        compose.onNodeWithTag("layout_corner_transparency").assertExists()
+
+        layout = LayoutSettings(outlineColor = 0xFF00FF00.toInt())
+        compose.onNodeWithText("#00ff00").assertExists()
+        compose.onNodeWithText("Auto").performClick()
+        assertNull(layout.outlineColor)
     }
 }

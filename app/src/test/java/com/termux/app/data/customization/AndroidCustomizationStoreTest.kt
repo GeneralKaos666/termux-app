@@ -6,7 +6,7 @@ import com.termux.app.data.appearance.AppearancePreferenceKeys
 import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
-import com.termux.app.domain.customization.HandleShape
+import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.LayoutLimits
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.SessionAction
@@ -67,27 +67,44 @@ class AndroidCustomizationStoreTest {
     }
 
     @Test
-    fun `handle shape and transparency roundtrip`() {
+    fun `corner style, radius, outline and transparency roundtrip`() {
         val layout = LayoutSettings(
-            handleShape = HandleShape.ROUNDED_SQUARE,
-            handleTransparencyPercent = 45,
+            cornerStyle = CornerStyle.CUT,
+            cornerRadiusDp = 8,
+            outlineColor = 0xFF112233.toInt(),
+            cornerTransparencyPercent = 45,
         )
         store.saveLayout(layout)
         val loaded = store.load(AppearanceMode.DARK)
-        assertEquals(HandleShape.ROUNDED_SQUARE, loaded.layout.handleShape)
-        assertEquals(45, loaded.layout.handleTransparencyPercent)
+        assertEquals(CornerStyle.CUT, loaded.layout.cornerStyle)
+        assertEquals(8, loaded.layout.cornerRadiusDp)
+        assertEquals(0xFF112233.toInt(), loaded.layout.outlineColor)
+        assertEquals(45, loaded.layout.cornerTransparencyPercent)
     }
 
     @Test
-    fun `invalid handle shape loads the circle and transparency clamps`() {
+    fun `invalid corner settings load defaults and clamp`() {
         context.getSharedPreferences(AppearancePreferenceKeys.PREFERENCES_FILE, Context.MODE_PRIVATE)
             .edit()
-            .putString("layout_handle_shape", "not-a-shape")
-            .putInt("layout_handle_transparency", 999)
+            .putString("layout_corner_style", "not-a-style")
+            .putInt("layout_corner_radius_dp", 999)
+            .putInt("layout_corner_transparency", 999)
             .commit()
         val loaded = store.load(AppearanceMode.DARK)
-        assertEquals(HandleShape.CIRCLE, loaded.layout.handleShape)
-        assertEquals(LayoutLimits.MAX_HANDLE_TRANSPARENCY_PERCENT, loaded.layout.handleTransparencyPercent)
+        assertEquals(CornerStyle.ROUNDED, loaded.layout.cornerStyle)
+        assertEquals(LayoutLimits.MAX_CORNER_RADIUS_DP, loaded.layout.cornerRadiusDp)
+        assertEquals(LayoutLimits.MAX_CORNER_TRANSPARENCY_PERCENT, loaded.layout.cornerTransparencyPercent)
+    }
+
+    @Test
+    fun `clearing the outline colour removes the key`() {
+        store.saveLayout(LayoutSettings(outlineColor = 0xFF00FF00.toInt()))
+        store.saveLayout(LayoutSettings(outlineColor = null))
+        val preferences = context.getSharedPreferences(
+            AppearancePreferenceKeys.PREFERENCES_FILE,
+            Context.MODE_PRIVATE,
+        )
+        assertFalse(preferences.contains("layout_outline_color"))
     }
 
     @Test

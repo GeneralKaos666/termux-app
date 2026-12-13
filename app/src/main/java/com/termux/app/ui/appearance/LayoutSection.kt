@@ -23,11 +23,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.customization.BubbleSize
-import com.termux.app.domain.customization.HandleShape
+import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.KeycapStyle
 import com.termux.app.domain.customization.LayoutLimits
 import com.termux.app.domain.customization.LayoutSettings
@@ -46,6 +47,7 @@ internal fun LayoutSection(
     targetKey: String? = null,
 ) {
     var confirmReset by remember { mutableStateOf(false) }
+    var outlinePicker by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -260,34 +262,83 @@ internal fun LayoutSection(
         }
 
         TargetAnchor(targetKey, "leaf.layout.handles")
-        SectionTitle(stringResource(R.string.appearance_layout_handles))
+        SectionTitle(stringResource(R.string.appearance_layout_corners))
         Text(
-            text = stringResource(R.string.appearance_layout_handle_shape),
+            text = stringResource(R.string.appearance_layout_corner_style),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         ChipRow {
-            HandleShape.entries.forEach { shape ->
+            CornerStyle.entries.forEach { style ->
                 FilterChip(
-                    selected = layout.handleShape == shape,
-                    onClick = { onChange(layout.copy(handleShape = shape)) },
-                    label = { Text(stringResource(shape.labelRes())) },
+                    selected = layout.cornerStyle == style,
+                    onClick = { onChange(layout.copy(cornerStyle = style)) },
+                    label = { Text(stringResource(style.labelRes())) },
                 )
             }
         }
         LabeledSlider(
-            tag = "layout_handle_transparency",
-            title = R.string.appearance_layout_handle_transparency,
-            summary = R.string.appearance_layout_handle_transparency_summary,
-            value = layout.handleTransparencyPercent,
-            range = 0..LayoutLimits.MAX_HANDLE_TRANSPARENCY_PERCENT,
-        ) { onChange(layout.copy(handleTransparencyPercent = it)) }
+            tag = "layout_corner_radius",
+            title = R.string.appearance_layout_corner_radius,
+            summary = R.string.appearance_layout_corner_radius_summary,
+            value = layout.cornerRadiusDp,
+            range = 0..LayoutLimits.MAX_CORNER_RADIUS_DP,
+            unit = " dp",
+        ) { onChange(layout.copy(cornerRadiusDp = it)) }
+
+        Text(
+            text = stringResource(R.string.appearance_layout_outline_color),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ChipRow {
+            FilterChip(
+                selected = layout.outlineColor == null,
+                onClick = { onChange(layout.copy(outlineColor = null)) },
+                label = { Text(stringResource(R.string.appearance_layout_outline_auto)) },
+            )
+            FilterChip(
+                selected = layout.outlineColor != null,
+                onClick = { outlinePicker = true },
+                label = { Text(stringResource(R.string.appearance_layout_outline_custom)) },
+            )
+        }
+        if (layout.outlineColor != null) {
+            ColorRow(
+                label = stringResource(R.string.appearance_layout_outline_color),
+                color = layout.outlineColor,
+            ) { outlinePicker = true }
+        }
+        Text(
+            text = stringResource(R.string.appearance_layout_outline_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        LabeledSlider(
+            tag = "layout_corner_transparency",
+            title = R.string.appearance_layout_corner_transparency,
+            summary = R.string.appearance_layout_corner_transparency_summary,
+            value = layout.cornerTransparencyPercent,
+            range = 0..LayoutLimits.MAX_CORNER_TRANSPARENCY_PERCENT,
+        ) { onChange(layout.copy(cornerTransparencyPercent = it)) }
 
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { confirmReset = true }) {
             Text(stringResource(R.string.appearance_layout_reset))
         }
         Spacer(Modifier.height(16.dp))
+    }
+    if (outlinePicker) {
+        ColorPickerDialog(
+            initialColor = layout.outlineColor ?: MaterialTheme.colorScheme.outlineVariant.toArgb(),
+            title = stringResource(R.string.appearance_layout_outline_color),
+            onDismiss = { outlinePicker = false },
+            onConfirm = { picked ->
+                outlinePicker = false
+                onChange(layout.copy(outlineColor = picked))
+            },
+        )
     }
 
     if (confirmReset) {
@@ -346,8 +397,7 @@ private fun BubbleSize.labelRes(): Int = when (this) {
     BubbleSize.LARGE -> R.string.appearance_layout_bubble_large
 }
 
-private fun HandleShape.labelRes(): Int = when (this) {
-    HandleShape.CIRCLE -> R.string.appearance_layout_handle_shape_circle
-    HandleShape.ROUNDED_SQUARE -> R.string.appearance_layout_handle_shape_rounded
-    HandleShape.SQUARE -> R.string.appearance_layout_handle_shape_square
+private fun CornerStyle.labelRes(): Int = when (this) {
+    CornerStyle.ROUNDED -> R.string.appearance_layout_corner_style_rounded
+    CornerStyle.CUT -> R.string.appearance_layout_corner_style_cut
 }

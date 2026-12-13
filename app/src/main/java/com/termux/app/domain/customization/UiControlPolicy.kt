@@ -26,8 +26,8 @@ fun bubbleDiameterDp(size: BubbleSize): Int = when (size) {
 }
 
 /**
- * Background opacity of the floating handles for a handle transparency percentage: 0% keeps the
- * surface fully opaque, [LayoutLimits.MAX_HANDLE_TRANSPARENCY_PERCENT] leaves it at 30%.
+ * Background opacity of the corner controls for a transparency percentage: 0% keeps the surface
+ * fully opaque, [LayoutLimits.MAX_CORNER_TRANSPARENCY_PERCENT] leaves it at 30%.
  */
-fun handleBackgroundAlpha(transparencyPercent: Int): Float =
-    1f - transparencyPercent.coerceIn(0, LayoutLimits.MAX_HANDLE_TRANSPARENCY_PERCENT) / 100f
+fun cornerBackgroundAlpha(transparencyPercent: Int): Float =
+    1f - transparencyPercent.coerceIn(0, LayoutLimits.MAX_CORNER_TRANSPARENCY_PERCENT) / 100f
