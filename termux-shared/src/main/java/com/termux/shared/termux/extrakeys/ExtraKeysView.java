@@ -200,6 +200,7 @@ public class ExtraKeysView extends GridLayout {
     public static final int KEYCAP_STYLE_FLAT = 0;
     public static final int KEYCAP_STYLE_OUTLINED = 1;
     public static final int KEYCAP_STYLE_ELEVATED = 2;
+    public static final int KEYCAP_STYLE_DIVIDED = 3;
     protected int mKeycapStyle = KEYCAP_STYLE_FLAT;
 
 
@@ -463,15 +464,7 @@ public class ExtraKeysView extends GridLayout {
                 button.setAllCaps(mButtonTextAllCaps);
                 button.setPadding(0, 0, 0, 0);
 
-                if (mKeycapStyle == KEYCAP_STYLE_ELEVATED) {
-                    GradientDrawable elevated = new GradientDrawable();
-                    elevated.setShape(GradientDrawable.RECTANGLE);
-                    elevated.setCornerRadius(dpToPx(4));
-                    int base = mButtonActiveBackgroundColor;
-                    elevated.setColor(Color.argb(0x33, Color.red(base), Color.green(base), Color.blue(base)));
-                    button.setBackground(elevated);
-                    button.setBackgroundTintList(null);
-                }
+                applyKeycapStyle(button);
 
                 if (mKeycapVisuals && ExtraKeysAffordance.showsPopupChevron(buttonInfo)) {
                     // A compound drawable, not a canvas overlay: the key is a MaterialButton and
@@ -573,7 +566,8 @@ public class ExtraKeysView extends GridLayout {
                 } else {
                     param.height = 0;
                 }
-                param.setMargins(0, 0, 0, 0);
+                int gutter = keycapGutterPx(mKeycapStyle, getResources().getDisplayMetrics().density);
+                param.setMargins(0, 0, gutter, gutter);
                 param.columnSpec = GridLayout.spec(col, GridLayout.FILL, 1.f);
                 param.rowSpec = GridLayout.spec(row, GridLayout.FILL, 1.f);
                 button.setLayoutParams(param);
@@ -789,6 +783,46 @@ public class ExtraKeysView extends GridLayout {
             drawable.setStroke(edge, darken(mButtonActiveBackgroundColor, 0.72f));
         }
         return drawable;
+    }
+
+    /**
+     * Paints the resting keycap shape for the selected style. Flat keeps the stock Material
+     * background; every other style replaces it, so the ripple is traded for a real cap. The touch
+     * listener still paints its own pressed background and restores this one on release.
+     */
+    private void applyKeycapStyle(MaterialButton button) {
+        float density = getResources().getDisplayMetrics().density;
+        button.setElevation(keycapElevationPx(mKeycapStyle, density));
+        if (mKeycapStyle == KEYCAP_STYLE_FLAT) return;
+
+        GradientDrawable cap = new GradientDrawable();
+        cap.setShape(GradientDrawable.RECTANGLE);
+        cap.setCornerRadius(dpToPx(4));
+        if (mKeycapStyle == KEYCAP_STYLE_OUTLINED) {
+            cap.setColor(Color.TRANSPARENT);
+            cap.setStroke(keycapStrokeWidthPx(mKeycapStyle, density),
+                darken(mButtonActiveBackgroundColor, 0.72f));
+        } else {
+            int base = mButtonActiveBackgroundColor;
+            cap.setColor(Color.argb(0x33, Color.red(base), Color.green(base), Color.blue(base)));
+        }
+        button.setBackground(cap);
+        button.setBackgroundTintList(null);
+    }
+
+    /** The gutter between divided keycaps, in pixels; no other style separates keys. */
+    static int keycapGutterPx(int keycapStyle, float density) {
+        return keycapStyle == KEYCAP_STYLE_DIVIDED ? Math.max(1, Math.round(density)) : 0;
+    }
+
+    /** The resting lift of an elevated keycap, in pixels; no other style lifts a key. */
+    static float keycapElevationPx(int keycapStyle, float density) {
+        return keycapStyle == KEYCAP_STYLE_ELEVATED ? Math.max(1f, density) : 0f;
+    }
+
+    /** The resting stroke of an outlined keycap, in pixels; no other style strokes a key. */
+    static int keycapStrokeWidthPx(int keycapStyle, float density) {
+        return keycapStyle == KEYCAP_STYLE_OUTLINED ? Math.max(1, Math.round(density)) : 0;
     }
 
     private float dpToPx(float dp) {

@@ -33,6 +33,7 @@ enum class KeycapStyle {
     FLAT,
     OUTLINED,
     ELEVATED,
+    DIVIDED,
 }
 
 /** Whether terminal margins follow `termux.properties` or the app override. */

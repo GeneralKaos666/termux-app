@@ -1631,6 +1631,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         KeycapStyle.FLAT -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_FLAT
         KeycapStyle.OUTLINED -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_OUTLINED
         KeycapStyle.ELEVATED -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_ELEVATED
+        KeycapStyle.DIVIDED -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_DIVIDED
     }
 
     /** Applies layout values that need native view updates (extra-key height and keycap style). */

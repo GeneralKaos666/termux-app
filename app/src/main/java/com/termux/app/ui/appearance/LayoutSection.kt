@@ -389,6 +389,7 @@ private fun KeycapStyle.labelRes(): Int = when (this) {
     KeycapStyle.FLAT -> R.string.appearance_layout_keycap_flat
     KeycapStyle.OUTLINED -> R.string.appearance_layout_keycap_outlined
     KeycapStyle.ELEVATED -> R.string.appearance_layout_keycap_elevated
+    KeycapStyle.DIVIDED -> R.string.appearance_layout_keycap_divided
 }
 
 private fun BubbleSize.labelRes(): Int = when (this) {

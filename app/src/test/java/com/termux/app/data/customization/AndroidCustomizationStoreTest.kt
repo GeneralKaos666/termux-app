@@ -8,6 +8,7 @@ import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.LayoutLimits
+import com.termux.app.domain.customization.KeycapStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.SessionAction
 import com.termux.app.domain.customization.SessionBarDensity
@@ -64,6 +65,16 @@ class AndroidCustomizationStoreTest {
         val loaded = store.load(AppearanceMode.DARK)
         assertEquals(chrome, loaded.chrome)
         assertEquals(layout, loaded.layout)
+    }
+
+    @Test
+    fun `a divided keycap style roundtrips and unknown names fall back`() {
+        store.saveLayout(LayoutSettings(keycapStyle = KeycapStyle.DIVIDED))
+        assertEquals(KeycapStyle.DIVIDED, store.load(AppearanceMode.DARK).layout.keycapStyle)
+
+        context.getSharedPreferences(AppearancePreferenceKeys.PREFERENCES_FILE, Context.MODE_PRIVATE)
+            .edit().putString("layout_keycap_style", "zigzag").commit()
+        assertEquals(KeycapStyle.FLAT, store.load(AppearanceMode.DARK).layout.keycapStyle)
     }
 
     @Test
