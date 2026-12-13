@@ -44,14 +44,17 @@ internal fun PluginSettingsScreen(state: PluginSettingsState, onBack: () -> Unit
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             SettingsSectionHeader(R.string.termux_logging_header)
-            LogLevelRow(
-                value = state.logLevel,
-                label = label,
-                onClick = { showLogLevelDialog = true },
-                enabled = state.enabled,
-                rowTestTag = PluginSettingsTags.LOG_LEVEL,
-                optionTestTag = PluginSettingsTags::option,
-            )
+
+            SettingsGroup {
+                LogLevelRow(
+                    value = state.logLevel,
+                    label = label,
+                    onClick = { showLogLevelDialog = true },
+                    enabled = state.enabled,
+                    rowTestTag = PluginSettingsTags.LOG_LEVEL,
+                    optionTestTag = PluginSettingsTags::option,
+                )
+            }
         }
     }
 

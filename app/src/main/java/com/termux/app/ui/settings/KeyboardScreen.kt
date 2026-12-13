@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -48,71 +47,70 @@ internal fun KeyboardScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-        SettingsSectionHeader(R.string.termux_keyboard_soft_keyboard_header)
+            SettingsSectionHeader(R.string.termux_keyboard_soft_keyboard_header)
 
-        SettingsSwitchRow(
-            title = R.string.termux_soft_keyboard_enabled_title,
-            summary = if (state.softKeyboardEnabled) R.string.termux_soft_keyboard_enabled_on
-            else R.string.termux_soft_keyboard_enabled_off,
-            checked = state.softKeyboardEnabled,
-            tag = KeyboardTags.SOFT_KEYBOARD,
-            onChange = state::updateSoftKeyboardEnabled,
-        )
-        SettingsSwitchRow(
-            title = R.string.termux_soft_keyboard_enabled_only_if_no_hardware_title,
-            summary = if (state.softKeyboardOnlyIfNoHardware)
-                R.string.termux_soft_keyboard_enabled_only_if_no_hardware_on
-            else R.string.termux_soft_keyboard_enabled_only_if_no_hardware_off,
-            checked = state.softKeyboardOnlyIfNoHardware,
-            tag = KeyboardTags.SOFT_KEYBOARD_ONLY_IF_NO_HARDWARE,
-            onChange = state::updateSoftKeyboardOnlyIfNoHardware,
-        )
+            SettingsGroup {
+                SettingsSwitchRow(
+                    title = R.string.termux_soft_keyboard_enabled_title,
+                    summary = if (state.softKeyboardEnabled) R.string.termux_soft_keyboard_enabled_on
+                    else R.string.termux_soft_keyboard_enabled_off,
+                    checked = state.softKeyboardEnabled,
+                    tag = KeyboardTags.SOFT_KEYBOARD,
+                    onChange = state::updateSoftKeyboardEnabled,
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = R.string.termux_soft_keyboard_enabled_only_if_no_hardware_title,
+                    summary = if (state.softKeyboardOnlyIfNoHardware)
+                        R.string.termux_soft_keyboard_enabled_only_if_no_hardware_on
+                    else R.string.termux_soft_keyboard_enabled_only_if_no_hardware_off,
+                    checked = state.softKeyboardOnlyIfNoHardware,
+                    tag = KeyboardTags.SOFT_KEYBOARD_ONLY_IF_NO_HARDWARE,
+                    onChange = state::updateSoftKeyboardOnlyIfNoHardware,
+                )
+            }
 
-        SettingsSectionHeader(R.string.termux_keyboard_extra_keys_header)
+            SettingsSectionHeader(R.string.termux_keyboard_extra_keys_header)
 
-        PresetPicker(
-            title = R.string.termux_terminal_view_extra_keys_preset_title,
-            page = 1,
-            values = ExtraKeysPreset.PAGE1_VALUES,
-            selected = state.pageOnePreset,
-            label = { it.entryLabel(page = 1) },
-            onSelect = state::choosePageOnePreset,
-            tag = KeyboardTags.PRESET_PAGE1,
-        )
-        PresetPicker(
-            title = R.string.termux_terminal_view_extra_keys_page2_preset_title,
-            page = 2,
-            values = ExtraKeysPreset.PAGE2_VALUES,
-            selected = state.pageTwoPreset,
-            label = { it.entryLabel(page = 2) },
-            onSelect = state::choosePageTwoPreset,
-            tag = KeyboardTags.PRESET_PAGE2,
-        )
+            SettingsGroup {
+                PresetPicker(
+                    title = R.string.termux_terminal_view_extra_keys_preset_title,
+                    page = 1,
+                    values = ExtraKeysPreset.PAGE1_VALUES,
+                    selected = state.pageOnePreset,
+                    label = { it.entryLabel(page = 1) },
+                    onSelect = state::choosePageOnePreset,
+                    tag = KeyboardTags.PRESET_PAGE1,
+                )
+                SettingsDivider()
+                PresetPicker(
+                    title = R.string.termux_terminal_view_extra_keys_page2_preset_title,
+                    page = 2,
+                    values = ExtraKeysPreset.PAGE2_VALUES,
+                    selected = state.pageTwoPreset,
+                    label = { it.entryLabel(page = 2) },
+                    onSelect = state::choosePageTwoPreset,
+                    tag = KeyboardTags.PRESET_PAGE2,
+                )
+                SettingsDivider()
+                SettingsLinkRow(
+                    title = stringResource(R.string.termux_keyboard_key_layouts_title),
+                    onClick = onOpenKeyLayouts,
+                    summary = stringResource(R.string.termux_keyboard_key_layouts_summary),
+                    testTag = KeyboardTags.KEY_LAYOUTS,
+                )
+            }
 
-        TextButton(
-            onClick = onOpenKeyLayouts,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(KeyboardTags.KEY_LAYOUTS),
-        ) {
-            Text(stringResource(R.string.termux_keyboard_key_layouts_title))
-        }
-        Text(
-            text = stringResource(R.string.termux_keyboard_key_layouts_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        Text(
-            text = stringResource(R.string.termux_terminal_view_extra_keys_preset_note_title),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(top = 16.dp),
-        )
-        Text(
-            text = stringResource(R.string.termux_terminal_view_extra_keys_preset_note_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+            Text(
+                text = stringResource(R.string.termux_terminal_view_extra_keys_preset_note_title),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            Text(
+                text = stringResource(R.string.termux_terminal_view_extra_keys_preset_note_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
