@@ -1755,3 +1755,6 @@ The two defects the post-3.1.0 review found, plus the corner-radius unit label.
       Expand it again and the handle lifts back above the bar.
 - [ ] **Corner radius reads in dp.** The slider label shows `48 dp` (with the space) at the
       maximum and `0 dp` at the minimum.
+- [ ] **Cut stays a chamfer at the maximum.** With Cut and radius 24 dp, the handles, the "+" and
+      the session tab keep a flat middle along each edge (an octagon), not a diamond; at 0 dp they
+      are square.
