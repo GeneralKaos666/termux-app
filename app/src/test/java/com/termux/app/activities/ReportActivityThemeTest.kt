@@ -87,6 +87,20 @@ class ReportActivityThemeTest {
         val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
 
         assertTrue(controller.isAppearanceLightStatusBars)
+        assertTrue(controller.isAppearanceLightNavigationBars)
+    }
+
+    @Test
+    fun `a light palette also colours the navigation bar`() {
+        val palette = colors(0xFFF4F4F4.toInt(), 0xFF101014.toInt())
+        TermuxThemeProvider.setColors(palette)
+        val activity = launch()
+
+        assertEquals(
+            "dark navigation icons need the matching bar colour, not the theme's black",
+            palette.background,
+            activity.window.navigationBarColor,
+        )
     }
 
     @Test
@@ -103,6 +117,7 @@ class ReportActivityThemeTest {
 
         assertFalse(activity.isFinishing)
         assertNotSame("the Markwon adapter must be rebuilt with the new link colour", adapterBefore, recycler.adapter)
+        assertTrue("the rebuilt adapter must keep the report content", recycler.adapter!!.itemCount > 0)
         assertEquals(
             next.background,
             (activity.window.decorView.background as ColorDrawable).color,

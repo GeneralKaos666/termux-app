@@ -37,7 +37,12 @@ fun LinkActionSheet(
     val scope = rememberCoroutineScope()
     if (!state.visible && !sheetState.isVisible) return
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    // The scrim and back gesture call this, not the action rows: hide the sheet state first, or the
+    // sheet stays composed while only the activity's visible flag flips.
+    val dismissSheet: () -> Unit = {
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    }
+    ModalBottomSheet(onDismissRequest = dismissSheet, sheetState = sheetState) {
         Column(modifier = Modifier) {
             Text(
                 text = state.url,

@@ -96,7 +96,9 @@ class SnippetsState(private val store: SnippetStore) {
     /** Restores an unsaved draft after process recreation; marks it dirty so leaving still warns. */
     fun restore(items: List<Snippet>) {
         this.items = items
-        dirty = items.isNotEmpty()
+        // Compare with what is stored, not with emptiness: a draft that deleted every row is still
+        // an unsaved edit and must warn before it is thrown away.
+        dirty = items != store.load()
     }
 
     /** Normalizes and persists the list, returning what was written. */

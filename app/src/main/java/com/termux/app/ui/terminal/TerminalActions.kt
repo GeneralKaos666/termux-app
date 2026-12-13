@@ -24,6 +24,8 @@ import com.termux.app.ui.theme.AnimatedShellDialog
 
 /** One row in the terminal's More menu. */
 data class TerminalAction(
+    /** Stable identity for the row; labels are localised and may repeat. */
+    val id: String,
     val label: String,
     val enabled: Boolean = true,
     val checked: Boolean = false,
@@ -75,7 +77,7 @@ internal fun TerminalActionsMenu(state: TerminalActionsState) {
                     .widthIn(min = 280.dp, max = 320.dp)
                     .heightIn(max = 480.dp),
             ) {
-                items(state.actions, key = { it.label }) { action ->
+                items(state.actions, key = { it.id }) { action ->
                     DropdownMenuItem(
                         text = { Text(action.label) },
                         enabled = action.enabled,

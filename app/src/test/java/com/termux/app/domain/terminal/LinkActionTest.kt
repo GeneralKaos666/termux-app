@@ -1,6 +1,8 @@
 package com.termux.app.domain.terminal
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LinkActionTest {
@@ -49,5 +51,14 @@ class LinkActionTest {
             listOf(LinkAction.COPY),
             availableLinkActions("file:///data/data/com.termux/files"),
         )
+    }
+
+    @Test
+    fun `only schemes with an external handler may open`() {
+        assertTrue(canOpenLink("https://example.com"))
+        assertTrue(canOpenLink("mailto:user@example.com"))
+        assertFalse(canOpenLink("file:///data/data/com.termux/files"))
+        assertFalse(canOpenLink("ssh://host"))
+        assertFalse(canOpenLink(""))
     }
 }

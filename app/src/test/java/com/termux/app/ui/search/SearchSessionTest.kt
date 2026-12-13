@@ -1,11 +1,16 @@
 package com.termux.app.ui.search
 
 import com.termux.terminal.SearchMatch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class SearchSessionTest {
 
@@ -17,8 +22,10 @@ class SearchSessionTest {
         var scrolled: SearchMatch? = null
         var regexError: String? = null
         var results: List<SearchMatch> = emptyList()
+        var onSearch: (() -> Unit)? = null
 
         override fun search(query: String, ignoreCase: Boolean, useRegex: Boolean, wholeWord: Boolean): List<SearchMatch> {
+            onSearch?.invoke()
             searches.add(query)
             lastOptions = Triple(ignoreCase, useRegex, wholeWord)
             return results
@@ -111,6 +118,33 @@ class SearchSessionTest {
 
         assertTrue(session.state.matches.isEmpty())
         assertNull(controller.highlights)
+    }
+
+    @Test
+    fun scopedSearchRunsOnTheSessionDispatcher() {
+        val executor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "search-session") }
+        val dispatcher = executor.asCoroutineDispatcher()
+        val searched = CountDownLatch(1)
+        var searchThread: String? = null
+        val controller = FakeController().apply {
+            results = matches
+            onSearch = {
+                searchThread = Thread.currentThread().name
+                searched.countDown()
+            }
+        }
+        val session = SearchSession(controller, CoroutineScope(dispatcher)).apply { open() }
+
+        try {
+            session.updateQuery("abc")
+            assertTrue("search did not run", searched.await(5, TimeUnit.SECONDS))
+            assertTrue(
+                "the engine search must run on the session dispatcher so it cannot race PTY writes, was $searchThread",
+                searchThread!!.startsWith("search-session"),
+            )
+        } finally {
+            dispatcher.close()
+        }
     }
 
     @Test

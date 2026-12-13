@@ -165,6 +165,7 @@ public class ReportActivity extends AppCompatActivity {
             // The link colour is baked into the Markwon spans; rebuild only when it changes.
             if (mMarkwonAdapter != null && !Integer.valueOf(colors.primary).equals(mLinkColor)) {
                 mMarkwonAdapter = buildMarkwonAdapter(colors);
+                bindReportMarkdown(mMarkwonAdapter);
                 mRecyclerView.setAdapter(mMarkwonAdapter);
             }
         }
@@ -228,9 +229,14 @@ public class ReportActivity extends AppCompatActivity {
         recyclerView.setAdapter(mMarkwonAdapter);
 
         generateReportActivityMarkdownString();
-        if (mMarkwonAdapter != null) {
-            mMarkwonAdapter.setMarkdown(mMarkwon(), mReportActivityMarkdownString);
-            mMarkwonAdapter.notifyDataSetChanged();
+        bindReportMarkdown(mMarkwonAdapter);
+    }
+
+    /** Binds the report body to {@code adapter}, including a rebuilt adapter with a new link colour. */
+    private void bindReportMarkdown(MarkwonAdapter adapter) {
+        if (adapter != null) {
+            adapter.setMarkdown(mMarkwon(), mReportActivityMarkdownString);
+            adapter.notifyDataSetChanged();
         }
     }
 

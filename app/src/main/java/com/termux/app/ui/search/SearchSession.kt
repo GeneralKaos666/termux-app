@@ -4,11 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Find-bar behavior: owns the [SearchUiState] and drives a [SearchController]. Compose observes
@@ -114,12 +112,10 @@ class SearchSession(
         }
         searchJob?.cancel()
         searchJob = searchScope.launch {
-            // A large scrollback or catastrophic regex must not block the frame that drew the
-            // query. The engine read is read-only; generation guards against a late result.
-            val matches = withContext(Dispatchers.Default) {
-                controller.search(query, ignoreCase, useRegex, wholeWord)
-            }
-            publish(matches)
+            // Stay on the session dispatcher (the main thread): the engine buffer is not
+            // thread-safe and PTY output is processed there, so a background read could race a
+            // write. Generation guards against a late result after a newer query.
+            publish(controller.search(query, ignoreCase, useRegex, wholeWord))
         }
     }
 

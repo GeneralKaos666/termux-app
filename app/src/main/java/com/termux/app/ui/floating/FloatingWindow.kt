@@ -144,58 +144,14 @@ fun FloatingWindow(
                 }
             }
 
-            AnimatedVisibility(
+            FloatCloseConfirmation(
                 visible = confirmClose,
-                enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.96f, animationSpec = tween(200)),
-                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.96f, animationSpec = tween(120)),
-            ) {
-                // An in-window panel, not an AlertDialog: the floating terminal lives in an overlay
-                // service window, and a Dialog built from that context fails with BadTokenException
-                // ("token null is not valid"). This overlay stays inside the existing window.
-                Box(modifier = Modifier.matchParentSize()) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)),
-                    )
-                Surface(
-                    modifier = Modifier.matchParentSize(),
-                    color = MaterialTheme.colorScheme.surface,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.float_close_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.float_close_message),
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { confirmClose = false }) {
-                                Text(stringResource(R.string.float_close_cancel))
-                            }
-                            TextButton(onClick = {
-                                confirmClose = false
-                                onClose()
-                            }) {
-                                Text(stringResource(R.string.float_close))
-                            }
-                        }
-                    }
-                }
-                }
-            }
+                onCancel = { confirmClose = false },
+                onClose = {
+                    confirmClose = false
+                    onClose()
+                },
+            )
         }
     }
 
@@ -338,6 +294,76 @@ private fun ResizeHandle(
                 }
             },
     )
+}
+
+/**
+ * The in-window close confirmation. It is not an [android.app.AlertDialog]: the floating terminal
+ * lives in an overlay service window, and a Dialog built from that context fails with
+ * BadTokenException ("token null is not valid"), so the panel stays inside the existing window.
+ */
+@Composable
+internal fun FloatCloseConfirmation(
+    visible: Boolean,
+    onCancel: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.96f, animationSpec = tween(200)),
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.96f, animationSpec = tween(120)),
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Consume every pointer event while the panel is up: the terminal below is a
+                // separate Android view, and an unhandled tap would otherwise reach it.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f))
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent().changes.forEach { it.consume() }
+                                }
+                            }
+                        },
+                )
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.float_close_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.float_close_message),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = onCancel) {
+                                Text(stringResource(R.string.float_close_cancel))
+                            }
+                            TextButton(onClick = onClose) {
+                                Text(stringResource(R.string.float_close))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Vector icons for the window header, drawn from 24x24 Material icon path data (Apache 2.0). */

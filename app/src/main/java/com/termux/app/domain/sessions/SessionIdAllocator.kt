@@ -15,8 +15,4 @@ class SessionIdAllocator {
 
     /** Drops a closed session so its emulator buffers are not retained by the allocator. */
     fun forget(key: Any): Int? = ids.remove(key)
-
-    fun clear() {
-        ids.clear()
-    }
 }

@@ -184,7 +184,7 @@ internal fun SessionTab(
                 .then(shapeModifier)
                 // The tab is one 48dp touch target with a fixed width. A live terminal title, a
                 // subtitle appearing and the unseen-output halo must never resize the capsule:
-                // tabs stay put and the text marquees inside the width it is given.
+                // tabs stay put and overflowing text is ellipsized inside the width it is given.
                 .width(sessionTabWidth(density, fontScale))
                 .heightIn(min = 48.dp)
                 .onGloballyPositioned { coordinates ->
@@ -245,9 +245,8 @@ internal fun SessionTab(
         ) {
             SessionStateDot(state, unseen)
             Spacer(Modifier.width(6.dp))
-            // Fills what is left of the fixed capsule width. A title longer than that scrolls
-            // (marquee) instead of being ellipsized, so the full session name stays readable
-            // without widening the tab.
+            // Fills what is left of the fixed capsule width. A title longer than that is
+            // ellipsized instead of widening the tab.
             Column(modifier = Modifier.width(sessionTabTextWidth(density, fontScale))) {
                 Text(
                     text = item.title,
@@ -299,7 +298,8 @@ internal fun SessionTab(
 
 /**
  * Fixed width of the title/subtitle column inside a tab. It deliberately does not follow the text,
- * so a live terminal title cannot reflow the strip or shift its neighbours; longer text marquees.
+ * so a live terminal title cannot reflow the strip or shift its neighbours; longer text is
+ * ellipsized.
  */
 internal val SessionTabTextWidth = 64.dp
 

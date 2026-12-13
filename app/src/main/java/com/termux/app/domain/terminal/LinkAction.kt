@@ -25,3 +25,6 @@ fun availableLinkActions(url: String): List<LinkAction> {
     if (scheme == "http" || scheme == "https") actions += LinkAction.SHARE
     return actions
 }
+
+/** Whether [url] may be handed to an external app; the same allowlist the action sheet uses. */
+fun canOpenLink(url: String): Boolean = availableLinkActions(url).contains(LinkAction.OPEN)

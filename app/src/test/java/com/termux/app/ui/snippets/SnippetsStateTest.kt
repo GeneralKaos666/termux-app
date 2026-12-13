@@ -182,4 +182,26 @@ class SnippetsStateTest {
         state.remove("missing")
         assertFalse(state.dirty)
     }
+
+    @Test
+    fun `restoring a draft that deleted every row is still dirty`() {
+        val state = SnippetsState(store)
+        state.add("a", "a")
+        state.save()
+
+        state.restore(emptyList())
+
+        assertTrue("a draft that removed the saved rows must still warn before leaving", state.dirty)
+    }
+
+    @Test
+    fun `restoring the saved list is clean`() {
+        val state = SnippetsState(store)
+        state.add("a", "a")
+        val saved = state.save()
+
+        state.restore(saved)
+
+        assertFalse(state.dirty)
+    }
 }

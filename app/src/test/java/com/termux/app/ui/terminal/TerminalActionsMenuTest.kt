@@ -1,7 +1,9 @@
 package com.termux.app.ui.terminal
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.termux.app.ui.theme.TermuxShellTheme
@@ -26,8 +28,8 @@ class TerminalActionsMenuTest {
         val state = TerminalActionsState()
         state.show(
             listOf(
-                TerminalAction("Share") {},
-                TerminalAction("Close") { selected = true },
+                TerminalAction("share", "Share") {},
+                TerminalAction("close", "Close") { selected = true },
             ),
         )
 
@@ -44,6 +46,7 @@ class TerminalActionsMenuTest {
         state.show(
             listOf(
                 TerminalAction(
+                    id = "keep-screen-on",
                     label = "Keep screen on",
                     checked = true,
                     checkable = true,
@@ -55,5 +58,25 @@ class TerminalActionsMenuTest {
         compose.setContent { TermuxShellTheme { TerminalActionsMenu(state) } }
 
         compose.onNodeWithText("Keep screen on").assertIsOn()
+    }
+
+    @Test
+    fun `rows with identical labels keep distinct identities`() {
+        var firstClicked = false
+        var secondClicked = false
+        val state = TerminalActionsState()
+        state.show(
+            listOf(
+                TerminalAction("action-1", "Copy") { firstClicked = true },
+                TerminalAction("action-2", "Copy") { secondClicked = true },
+            ),
+        )
+
+        compose.setContent { TermuxShellTheme { TerminalActionsMenu(state) } }
+        compose.onAllNodesWithText("Copy").assertCountEquals(2)
+        compose.onAllNodesWithText("Copy")[1].performClick()
+
+        assertFalse(firstClicked)
+        assertTrue(secondClicked)
     }
 }

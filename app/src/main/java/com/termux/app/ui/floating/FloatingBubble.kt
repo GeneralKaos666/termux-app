@@ -85,5 +85,3 @@ fun FloatingBubble(
         }
     }
 }
-
-private val BubbleDiameter = 56.dp
