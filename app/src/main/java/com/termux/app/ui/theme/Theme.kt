@@ -270,7 +270,7 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
             customPresets,
         )
     }
-    MaterialTheme(colorScheme = colorScheme) {
+    MaterialTheme(colorScheme = colorScheme, typography = TermuxTypography, shapes = TermuxShapes) {
         // MaterialTheme sets the palette but not the default text colour: Text falls back to
         // LocalContentColor, which is black at the root. Every shell screen that does not sit in a
         // Surface or Card would then draw black text on the black background. Provide the

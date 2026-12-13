@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -96,6 +95,7 @@ fun FloatingWindow(
 
     TermuxShellTheme {
         val surfaceAlpha = chromeSurfaceAlpha(LocalChromeTransparency.current)
+        val windowShape = MaterialTheme.shapes.large
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -104,9 +104,9 @@ fun FloatingWindow(
                     scaleY = enterScale
                     alpha = enterAlpha
                 }
-                .clip(WindowShape)
+                .clip(windowShape)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = surfaceAlpha))
-                .border(1.dp, MaterialTheme.colorScheme.outline, WindowShape),
+                .border(1.dp, MaterialTheme.colorScheme.outline, windowShape),
         ) {
             Column(
                 modifier = Modifier
@@ -363,7 +363,6 @@ private object WindowIcons {
     )
 }
 
-private val WindowShape = RoundedCornerShape(12.dp)
 private val HeaderHeight = 56.dp
 private val ResizeHandleSize = 48.dp
 private val ResizeStrokeWidth = 1.5.dp

@@ -1,9 +1,15 @@
 package com.termux.app.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +41,22 @@ class TermuxShellThemeTest {
             "content colour $contentColor on $backgroundColor must reach 4.5:1",
             contrast(contentColor, backgroundColor) >= 4.5f,
         )
+    }
+
+    @Test
+    fun `the shell provides its own type and shape tokens`() {
+        var titleSize = 0.sp
+        var largeShape: Shape = RectangleShape
+        compose.setContent {
+            TermuxShellTheme {
+                titleSize = MaterialTheme.typography.titleLarge.fontSize
+                largeShape = MaterialTheme.shapes.large
+            }
+        }
+        compose.waitForIdle()
+
+        assertEquals(20.sp, titleSize)
+        assertEquals(RoundedCornerShape(12.dp), largeShape)
     }
 
     private fun contrast(a: Color, b: Color): Float {

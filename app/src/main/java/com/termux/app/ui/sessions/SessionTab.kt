@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,8 +61,6 @@ import com.termux.app.ui.theme.shellSettleSpec
 import com.termux.app.ui.theme.shellSpringSpec
 import kotlin.math.roundToInt
 
-private val SessionTabShape = RoundedCornerShape(16.dp)
-
 @Composable
 internal fun SessionTab(
     item: SessionItem,
@@ -84,6 +81,7 @@ internal fun SessionTab(
     var menuExpanded by remember { mutableStateOf(false) }
     val view = LocalView.current
     val fontScale = LocalDensity.current.fontScale
+    val tabShape = MaterialTheme.shapes.extraLarge
 
     val state = sessionState(item.running, item.exitCode)
     val stateLabel = stringResource(
@@ -120,7 +118,7 @@ internal fun SessionTab(
     } else {
         Modifier.border(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            shape = SessionTabShape,
+            shape = tabShape,
         )
     }
 
@@ -169,7 +167,7 @@ internal fun SessionTab(
                 scaleX = lift
                 scaleY = lift
                 shadowElevation = if (isDragging) liftShadowPx else 0f
-                shape = SessionTabShape
+                shape = tabShape
                 clip = false
             }
             .clickable { onSelect(item.id) }
@@ -181,7 +179,7 @@ internal fun SessionTab(
     ) {
         Row(
             modifier = Modifier
-                .clip(SessionTabShape)
+                .clip(tabShape)
                 .background(containerColor)
                 .then(shapeModifier)
                 // The tab is one 48dp touch target with a fixed width. A live terminal title, a
