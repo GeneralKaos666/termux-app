@@ -45,14 +45,14 @@ fun ChromePalette.toColorScheme(dark: Boolean): ColorScheme {
             error = color(error),
             onError = color(onError),
             outline = color(outline),
-            outlineVariant = color(outline),
+            outlineVariant = color(outlineVariant),
             surfaceDim = color(background),
-            surfaceBright = surfaceVariantColor,
-            surfaceContainerLowest = color(background),
-            surfaceContainerLow = surfaceColor,
-            surfaceContainer = surfaceColor,
-            surfaceContainerHigh = surfaceVariantColor,
-            surfaceContainerHighest = surfaceVariantColor,
+            surfaceBright = color(surfaceContainerHighest),
+            surfaceContainerLowest = color(surfaceContainerLowest),
+            surfaceContainerLow = color(surfaceContainerLow),
+            surfaceContainer = color(surfaceContainer),
+            surfaceContainerHigh = color(surfaceContainerHigh),
+            surfaceContainerHighest = color(surfaceContainerHighest),
         )
     } else {
         lightColorScheme(
@@ -79,14 +79,14 @@ fun ChromePalette.toColorScheme(dark: Boolean): ColorScheme {
             error = color(error),
             onError = color(onError),
             outline = color(outline),
-            outlineVariant = color(outline),
+            outlineVariant = color(outlineVariant),
             surfaceDim = color(background),
-            surfaceBright = surfaceVariantColor,
-            surfaceContainerLowest = color(background),
-            surfaceContainerLow = surfaceColor,
-            surfaceContainer = surfaceColor,
-            surfaceContainerHigh = surfaceVariantColor,
-            surfaceContainerHighest = surfaceVariantColor,
+            surfaceBright = color(surfaceContainerHighest),
+            surfaceContainerLowest = color(surfaceContainerLowest),
+            surfaceContainerLow = color(surfaceContainerLow),
+            surfaceContainer = color(surfaceContainer),
+            surfaceContainerHigh = color(surfaceContainerHigh),
+            surfaceContainerHighest = color(surfaceContainerHighest),
         )
     }
 }

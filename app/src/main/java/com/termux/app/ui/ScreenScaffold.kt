@@ -36,7 +36,7 @@ import com.termux.app.ui.keys.QuickActionIcons
  * their body; dialog hosts stay outside the scaffold.
  */
 /** The lifted page colour every secondary screen shares. */
-internal fun secondaryScreenBackdrop(scheme: ColorScheme): Color = scheme.surfaceContainerHigh
+internal fun secondaryScreenBackdrop(scheme: ColorScheme): Color = scheme.background
 
 @Composable
 fun ScreenScaffold(

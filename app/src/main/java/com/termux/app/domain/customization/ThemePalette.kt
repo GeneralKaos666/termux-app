@@ -37,7 +37,12 @@ object ThemePalette {
 
         val onBackground = ColorMath.ensureContrast(foreground, background, BODY_CONTRAST)
         val surface = ColorMath.blend(background, onBackground, 0.04f)
-        val onSurface = ColorMath.ensureContrast(foreground, surface, BODY_CONTRAST)
+        val surfaceContainerLowest = background
+        val surfaceContainerLow = ColorMath.blend(background, onBackground, 0.03f)
+        val surfaceContainer = ColorMath.blend(background, onBackground, 0.06f)
+        val surfaceContainerHigh = ColorMath.blend(background, onBackground, 0.08f)
+        val surfaceContainerHighest = ColorMath.blend(background, onBackground, 0.12f)
+        val onSurface = ColorMath.ensureContrast(foreground, surfaceContainerHighest, BODY_CONTRAST)
         val surfaceVariant = ColorMath.blend(background, onBackground, 0.10f)
         val onSurfaceVariant = ColorMath.ensureContrast(
             ColorMath.blend(foreground, background, 0.20f),
@@ -67,6 +72,8 @@ object ThemePalette {
         )
         val tertiary = ColorMath.ensureContrast(source.ansi[6], background, UI_CONTRAST)
         val error = ColorMath.ensureContrast(source.ansi[1], surfaceVariant, BODY_CONTRAST)
+        val outline = ColorMath.blend(background, onBackground, 0.45f)
+        val outlineVariant = ColorMath.blend(background, onBackground, 0.16f)
 
         return ChromePalette(
             background = background,
@@ -75,6 +82,12 @@ object ThemePalette {
             onSurface = onSurface,
             surfaceVariant = surfaceVariant,
             onSurfaceVariant = onSurfaceVariant,
+            surfaceContainerLowest = surfaceContainerLowest,
+            surfaceContainerLow = surfaceContainerLow,
+            surfaceContainer = surfaceContainer,
+            surfaceContainerHigh = surfaceContainerHigh,
+            surfaceContainerHighest = surfaceContainerHighest,
+            outlineVariant = outlineVariant,
             primary = primary,
             onPrimary = ColorMath.ensureContrast(ColorMath.onColor(primary), primary, BODY_CONTRAST),
             primaryContainer = primaryContainer,
@@ -87,7 +100,7 @@ object ThemePalette {
             onTertiary = ColorMath.ensureContrast(ColorMath.onColor(tertiary), tertiary, BODY_CONTRAST),
             error = error,
             onError = ColorMath.ensureContrast(ColorMath.onColor(error), error, BODY_CONTRAST),
-            outline = ColorMath.blend(background, onBackground, 0.45f),
+            outline = outline,
         )
     }
 

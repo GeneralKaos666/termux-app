@@ -18,6 +18,12 @@ class ChromeSchemeTest {
         onSurface = 0xFFE0E0E0.toInt(),
         surfaceVariant = 0xFF202020.toInt(),
         onSurfaceVariant = 0xFFC0C0C0.toInt(),
+        surfaceContainerLowest = 0xFF101010.toInt(),
+        surfaceContainerLow = 0xFF141414.toInt(),
+        surfaceContainer = 0xFF181818.toInt(),
+        surfaceContainerHigh = 0xFF1C1C1C.toInt(),
+        surfaceContainerHighest = 0xFF202020.toInt(),
+        outlineVariant = 0xFF404040.toInt(),
         primary = 0xFF80A0FF.toInt(),
         onPrimary = 0xFF000000.toInt(),
         primaryContainer = 0xFF304080.toInt(),
@@ -46,6 +52,12 @@ class ChromeSchemeTest {
         assertEquals(palette.tertiary, scheme.tertiary.toArgb())
         assertEquals(palette.error, scheme.error.toArgb())
         assertEquals(palette.outline, scheme.outline.toArgb())
+        assertEquals(palette.outlineVariant, scheme.outlineVariant.toArgb())
+        assertEquals(palette.surfaceContainerLowest, scheme.surfaceContainerLowest.toArgb())
+        assertEquals(palette.surfaceContainerLow, scheme.surfaceContainerLow.toArgb())
+        assertEquals(palette.surfaceContainer, scheme.surfaceContainer.toArgb())
+        assertEquals(palette.surfaceContainerHigh, scheme.surfaceContainerHigh.toArgb())
+        assertEquals(palette.surfaceContainerHighest, scheme.surfaceContainerHighest.toArgb())
     }
 
     @Test

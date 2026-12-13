@@ -103,6 +103,50 @@ class ThemePaletteTest {
     }
 
     @Test
+    fun `dark scheme has four lifted container tones and a divider tone`() {
+        val palette = ThemePalette.build(
+            ChromeThemeSettings(source = ChromeThemeSource.FOLLOW_TERMINAL),
+            ColorSchemes.TERMUX_DEFAULT.colors,
+            dark = true,
+        )
+        assertEquals(palette.background, palette.surfaceContainerLowest)
+        val lifted = listOf(
+            palette.surfaceContainerLow,
+            palette.surfaceContainer,
+            palette.surfaceContainerHigh,
+            palette.surfaceContainerHighest,
+        )
+        assertEquals(lifted.size, lifted.toSet().size)
+        lifted.forEach { assertTrue(it != palette.background) }
+        assertTrue(ColorMath.contrastRatio(palette.onSurface, palette.surfaceContainerHighest) >= 4.5)
+        val bg = ColorMath.relativeLuminance(palette.background)
+        val divider = ColorMath.relativeLuminance(palette.outlineVariant)
+        val outline = ColorMath.relativeLuminance(palette.outline)
+        assertTrue(divider > bg && divider < outline)
+    }
+
+    @Test
+    fun `light scheme keeps body text readable on the highest container`() {
+        val palette = ThemePalette.build(
+            ChromeThemeSettings(
+                source = ChromeThemeSource.BUNDLED,
+                presetName = ColorSchemes.SOLARIZED_LIGHT.name,
+            ),
+            ColorSchemes.NORD.colors,
+            dark = false,
+        )
+        assertTrue(ColorMath.relativeLuminance(palette.background) > 0.5)
+        assertTrue(ColorMath.contrastRatio(palette.onSurface, palette.surfaceContainerHighest) >= 4.5)
+        val lifted = listOf(
+            palette.surfaceContainerLow,
+            palette.surfaceContainer,
+            palette.surfaceContainerHigh,
+            palette.surfaceContainerHighest,
+        )
+        assertEquals(lifted.size, lifted.toSet().size)
+    }
+
+    @Test
     fun `ensure contrast reaches the floor even for a near-identical pair`() {
         val adjusted = ColorMath.ensureContrast(0xFF808080.toInt(), 0xFF7F7F7F.toInt(), 4.5)
         val ratio = ColorMath.contrastRatio(adjusted, 0xFF7F7F7F.toInt())
