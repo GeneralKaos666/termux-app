@@ -325,6 +325,32 @@ fixed with tests. The rest of the findings stay recorded here.
   the buffer under the session thread and scanning the copy off-thread is the fix if it shows up on
   device.
 
+### 1.7 App shape scale and keycaps — 2026-12-13
+
+Spec `docs/specs/2026-12-13-app-shape-scale-and-keycaps-design.md`.
+`docs/specs/2026-12-12-style-tokens-design.md` is not the spec for this change.
+
+- **Shapes follow the corner setting at 1:1.** `termuxShapes(style, radius)` replaces the fixed
+  `TermuxShapes`, and `TermuxShellTheme` feeds it to `MaterialTheme`. Cards, dialogs, menus, chips and
+  every other Material surface now change with the slider. The default radius is 24 dp, so the default
+  look is rounder than 3.1.0; that is the accepted trade of a literal slider. Circles (state dot,
+  bubble, snippet dot) keep `CircleShape`.
+- **`ChamferCornerShape` is now a `CornerBasedShape`.** `Shapes` requires it; the outline is built as
+  an eight-point path and the cut is still `0.655 × radius`, capped below half the shorter side.
+- **Outlined keycaps were dead.** `KEYCAP_STYLE_OUTLINED` existed since the style was added and
+  rendered nothing. It draws a 1 dp stroke now. Elevated gained a 1 dp `setElevation`; Divided
+  (`KEYCAP_STYLE_DIVIDED = 3`) draws a 1 dp gutter and a resting fill. The constants are appended, so
+  the published values 0/1/2 do not move.
+- **Keycap geometry is tested without a view.** `keycapGutterPx`, `keycapElevationPx` and
+  `keycapStrokeWidthPx` are package-visible pure helpers with a plain JUnit test; `:termux-shared` has
+  no Robolectric harness, so no view-level assertion was added. That is the only test gap: a style
+  that sets the right numbers but wires them to the wrong view would not be caught.
+- **Ripple loss is accepted.** Outlined, Elevated and Divided replace the Material ripple with a
+  resting background; the pressed-background swap still shows the key going down.
+- **The sessions bar gap was fixed with this work.** The collapse chevron and the first pill shared
+  an edge; an 8 dp spacer separates them, asserted by `SessionsBarGapTest`.
+- **Incomplete on device.** `manual-checks.md` §58 carries the rows.
+
 **Spec note:** `docs/specs/2026-12-12-style-tokens-design.md` asserted that no `:termux-shared`
 source changes; five source files landed in this range, across four review-fix commits — the
 AppCompat text dialog restored for published callers, the default `onTermuxThemeCleared()`

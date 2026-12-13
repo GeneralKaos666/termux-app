@@ -1758,3 +1758,25 @@ The two defects the post-3.1.0 review found, plus the corner-radius unit label.
 - [ ] **Cut stays a chamfer at the maximum.** With Cut and radius 24 dp, the handles, the "+" and
       the session tab keep a flat middle along each edge (an octagon), not a diamond; at 0 dp they
       are square.
+
+## 58. App-wide shape scale and keycaps (2026-12-13) — pending
+
+One corner setting now reaches every Material surface, and the extra keys gained a fourth treatment.
+
+- [ ] **Shape slider reaches the app.** In Appearance set Rounded at 0, 12 and 24 dp: a settings
+      card, a dialog (Reset appearance), the keycap chip row and the command palette all follow; at
+      Cut every one of them shows a straight diagonal instead of an arc.
+- [ ] **Circles stay round.** The session state dot, the floating bubble and the snippet dot are
+      unaffected at every radius.
+- [ ] **Flat keycaps unchanged.** Flat looks exactly as before, including the ripple on press.
+- [ ] **Outlined keycaps.** Outlined draws a 1 dp stroke around every key; pressing still shades the
+      key and release restores the stroke.
+- [ ] **Elevated keycaps.** Elevated draws a subtle fill and a 1 dp lift; pressing flattens the fill
+      into the pressed colour.
+- [ ] **Divided keycaps.** Divided draws a 1 dp hairline gap between neighbouring keys with a
+      resting fill; the grid edges show no stray seam.
+- [ ] **Keycap style persists.** Pick Divided, leave Appearance, reopen: Divided is still selected
+      and still rendered. Restart the app and it survives.
+- [ ] **Bar gap.** At radius 0, 12 and 24 in both Rounded and Cut, the collapse chevron and the
+      first session pill no longer touch; 8 dp of bar surface separates them. With zero sessions the
+      empty-bar prompt sits where it did before.
