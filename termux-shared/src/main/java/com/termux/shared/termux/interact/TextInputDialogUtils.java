@@ -17,17 +17,26 @@ public final class TextInputDialogUtils {
         void onTextSet(String text);
     }
 
+    /**
+     * Shows a text input dialog built from the app's AppCompat theme.
+     *
+     * Deliberately not a Material dialog: this method is published and may be called from an
+     * activity whose theme is not Theme.MaterialComponents, which a Material dialog would refuse
+     * to inflate.
+     */
     public static void textInput(Activity activity, int titleText, String initialText,
                                  int positiveButtonText, final TextSetListener onPositive,
                                  int neutralButtonText, final TextSetListener onNeutral,
                                  int negativeButtonText, final TextSetListener onNegative,
                                  final DialogInterface.OnDismissListener onDismiss) {
-        textInputDialog(activity, titleText, initialText, positiveButtonText, onPositive,
-            neutralButtonText, onNeutral, negativeButtonText, onNegative, onDismiss);
+        showTextInput(activity, titleText, initialText, positiveButtonText, onPositive,
+            neutralButtonText, onNeutral, negativeButtonText, onNegative, onDismiss,
+            new AlertDialog.Builder(activity));
     }
 
     /**
-     * Same as {@link #textInput} but returns the created dialog so callers can theme it.
+     * Same content as {@link #textInput}, but a Material dialog (for themes that have it) and it
+     * returns the created dialog so callers can theme it.
      *
      * The original method keeps its void signature for binary compatibility with the published
      * library.
@@ -37,6 +46,17 @@ public final class TextInputDialogUtils {
                                               int neutralButtonText, final TextSetListener onNeutral,
                                               int negativeButtonText, final TextSetListener onNegative,
                                               final DialogInterface.OnDismissListener onDismiss) {
+        return showTextInput(activity, titleText, initialText, positiveButtonText, onPositive,
+            neutralButtonText, onNeutral, negativeButtonText, onNegative, onDismiss,
+            new MaterialAlertDialogBuilder(activity));
+    }
+
+    private static AlertDialog showTextInput(Activity activity, int titleText, String initialText,
+                                             int positiveButtonText, final TextSetListener onPositive,
+                                             int neutralButtonText, final TextSetListener onNeutral,
+                                             int negativeButtonText, final TextSetListener onNegative,
+                                             final DialogInterface.OnDismissListener onDismiss,
+                                             AlertDialog.Builder builder) {
         final EditText input = new EditText(activity);
         input.setSingleLine();
         if (initialText != null) {
@@ -63,10 +83,9 @@ public final class TextInputDialogUtils {
         layout.setPadding(paddingTopAndSides, paddingTopAndSides, paddingTopAndSides, paddingBottom);
         layout.addView(input);
 
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity)
+        builder
             .setTitle(titleText).setView(layout)
             .setPositiveButton(positiveButtonText, (d, whichButton) -> onPositive.onTextSet(input.getText().toString()));
-
         if (onNeutral != null) {
             builder.setNeutralButton(neutralButtonText, (dialog, which) -> onNeutral.onTextSet(input.getText().toString()));
         }
