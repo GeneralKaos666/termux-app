@@ -1,8 +1,7 @@
 package com.termux.app.ui.settings
 
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,7 +18,9 @@ import com.termux.app.domain.settings.SettingsEntry
 import com.termux.app.domain.settings.SettingsTarget
 import com.termux.app.domain.settings.settingsCatalog
 import com.termux.app.settings.leafSettings
+import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -164,11 +165,9 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `grouped rows survive a 200 percent font scale`() {
+    fun `grouped rows keep their compact height`() {
         compose.setContent {
-            CompositionLocalProvider(
-                LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f),
-            ) {
+            TermuxShellTheme {
                 val state = state()
                 SettingsScreen(
                     state = state,
@@ -178,9 +177,13 @@ class SettingsScreenTest {
                 )
             }
         }
+        compose.waitForIdle()
 
-        compose.onNodeWithTag(SettingsTags.row("display")).assertExists()
-        compose.onNodeWithTag(SettingsTags.row("keyboard")).performScrollTo().assertExists()
+        val height = compose.onNodeWithTag(SettingsTags.row("display"))
+            .getUnclippedBoundsInRoot().let { it.bottom - it.top }
+        assertTrue("height=$height", height < 100.dp)
+        compose.onNodeWithTag(SettingsTags.row("display")).assertIsDisplayed()
+        compose.onNodeWithTag(SettingsTags.row("keyboard")).performScrollTo().assertIsDisplayed()
     }
 
     @Test

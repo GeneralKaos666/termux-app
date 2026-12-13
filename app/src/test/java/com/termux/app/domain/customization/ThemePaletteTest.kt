@@ -137,6 +137,7 @@ class ThemePaletteTest {
         )
         assertTrue(ColorMath.relativeLuminance(palette.background) > 0.5)
         assertTrue(ColorMath.contrastRatio(palette.onSurface, palette.surfaceContainerHighest) >= 4.5)
+        assertTrue(ColorMath.contrastRatio(palette.onSurfaceVariant, palette.surfaceContainerHigh) >= 4.5)
         val lifted = listOf(
             palette.surfaceContainerLow,
             palette.surfaceContainer,

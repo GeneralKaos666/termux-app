@@ -20,9 +20,9 @@ class ChromeSchemeTest {
         onSurfaceVariant = 0xFFC0C0C0.toInt(),
         surfaceContainerLowest = 0xFF101010.toInt(),
         surfaceContainerLow = 0xFF141414.toInt(),
-        surfaceContainer = 0xFF181818.toInt(),
+        surfaceContainer = 0xFF1A1A1A.toInt(),
         surfaceContainerHigh = 0xFF1C1C1C.toInt(),
-        surfaceContainerHighest = 0xFF202020.toInt(),
+        surfaceContainerHighest = 0xFF242424.toInt(),
         outlineVariant = 0xFF404040.toInt(),
         primary = 0xFF80A0FF.toInt(),
         onPrimary = 0xFF000000.toInt(),
@@ -52,12 +52,25 @@ class ChromeSchemeTest {
         assertEquals(palette.tertiary, scheme.tertiary.toArgb())
         assertEquals(palette.error, scheme.error.toArgb())
         assertEquals(palette.outline, scheme.outline.toArgb())
+        assertRamp(scheme)
+    }
+
+    @Test
+    fun `the light branch maps the same ramp`() {
+        val scheme: ColorScheme = palette.toColorScheme(dark = false)
+
+        assertRamp(scheme)
+    }
+
+    private fun assertRamp(scheme: ColorScheme) {
         assertEquals(palette.outlineVariant, scheme.outlineVariant.toArgb())
         assertEquals(palette.surfaceContainerLowest, scheme.surfaceContainerLowest.toArgb())
         assertEquals(palette.surfaceContainerLow, scheme.surfaceContainerLow.toArgb())
         assertEquals(palette.surfaceContainer, scheme.surfaceContainer.toArgb())
         assertEquals(palette.surfaceContainerHigh, scheme.surfaceContainerHigh.toArgb())
         assertEquals(palette.surfaceContainerHighest, scheme.surfaceContainerHighest.toArgb())
+        assertEquals(palette.background, scheme.surfaceDim.toArgb())
+        assertEquals(palette.surfaceContainerHighest, scheme.surfaceBright.toArgb())
     }
 
     @Test

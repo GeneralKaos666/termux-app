@@ -390,16 +390,20 @@ fun `sections render as tagged groups`() {
 }
 
 @Test
-fun `grouped rows survive a 200 percent font scale`() {
+fun `grouped rows keep their compact height`() {
     compose.setContent {
-        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
-            SettingsScreen(state = state(), sections = settingsCatalog(state().plugins), onNavigate = { _, _ -> }, onBack = {})
+        TermuxShellTheme {
+            val state = state()
+            SettingsScreen(state = state, sections = settingsCatalog(state.plugins), onNavigate = { _, _ -> }, onBack = {})
         }
     }
-    compose.onNodeWithTag(SettingsTags.row("display")).assertExists()
-    compose.onNodeWithTag(SettingsTags.row("keyboard")).performScrollTo().assertExists()
+    compose.onNodeWithTag(SettingsTags.row("display")).assertIsDisplayed()
+    compose.onNodeWithTag(SettingsTags.row("keyboard")).performScrollTo().assertIsDisplayed()
 }
 ```
+
+Robolectric does not vary Compose text scale through `LocalDensity`/`LocalConfiguration` (measured identical
+text bounds at 1x and 2x), so the 200 % font-scale check stays manual in Task 6 instead of a false unit assertion.
 
 - [ ] **Step 6: Run the settings tests**
 
@@ -610,5 +614,5 @@ git commit -S -m "Changed(docs): Record style token device checks"
   selection toolbar (Task 5), verification/manual checks (Task 6). Non-goals unchanged.
 - **Type consistency:** `surfaceContainer*` names are identical in the palette, the scheme mapping,
   the components and the tests. `selectionToolbarStyleRes` is defined once and consumed once.
-- **Review Focus:** each of the five lines has a task and a named test above.
+- **Review Focus:** items 1, 2, 3 and 5 have automated tests; item 4 (200 % font scale) stays a manual check because Robolectric cannot vary Compose text scale.
 - **Proportion:** no task transcribes a body that the signature and test already determine.

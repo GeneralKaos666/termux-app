@@ -93,7 +93,9 @@ internal fun SettingsLinkRow(
             imageVector = QuickActionIcons.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier
+                .size(24.dp)
+                .testTag("${testTag}_chevron"),
         )
     }
 }

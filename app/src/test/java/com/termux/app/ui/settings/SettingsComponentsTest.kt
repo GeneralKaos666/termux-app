@@ -1,12 +1,16 @@
 package com.termux.app.ui.settings
 
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.ui.theme.TermuxShellTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -34,6 +38,16 @@ class SettingsComponentsTest {
 
         compose.onNodeWithTag("row").assertHasClickAction().performClick()
         assertTrue(clicked)
+
+        compose.onNodeWithTag("row").assertHeightIsAtLeast(56.dp)
+        compose.onNodeWithTag("row_chevron", useUnmergedTree = true).assertExists()
+        val row = compose.onNodeWithTag("row").getUnclippedBoundsInRoot()
+        val chevron = compose.onNodeWithTag("row_chevron", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(
+            (row.top.value + row.bottom.value) / 2f,
+            (chevron.top.value + chevron.bottom.value) / 2f,
+            0.5f,
+        )
     }
 
     @Test

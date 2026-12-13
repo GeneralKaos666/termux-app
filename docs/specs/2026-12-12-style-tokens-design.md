@@ -160,11 +160,15 @@ trailing chevron is the only new element.
 
 ## Selection toolbar
 
-Add `TermuxSelectionToolbar.Light` next to the existing dark style: background `#F2F2F2`, text and
-title `#000000`. `Theme.kt` exposes `shellIsDark(context)` (luminance of
-`shellColors(context).background` ≤ 0.5). `TermuxActivity.onCreate` calls
-`theme.applyStyle(R.style.TermuxSelectionToolbar_Light, true)` before `setContentView` when the
-shell is light, so the floating `ActionMode` resolves the light values.
+Add `TermuxSelectionToolbar.Light` next to the existing dark style: background `#F2F2F2`, text,
+title and action labels `#000000`. A style cannot be applied to an activity theme and reach a
+floating `ActionMode`; the action mode reads `android:actionModeStyle`, so two theme overlays,
+`TermuxSelectionToolbarOverlayDark` and `TermuxSelectionToolbarOverlayLight`, point that attribute at
+the dark and light toolbar styles. `Theme.kt` exposes
+`selectionToolbarStyleRes(shellBackground: Int)` (luminance > 0.5 selects the light overlay).
+`TermuxActivity.onCreate` calls
+`theme.applyStyle(selectionToolbarStyleRes(shellColors(this).background), true)` before
+`setContentView`.
 
 This is a brightness match, not an exact palette match: the platform action mode exposes no runtime
 colour hook. If a device ignores `applyStyle` for the floating toolbar, the dark toolbar stays and
@@ -182,7 +186,7 @@ New:
 
 Changed:
 
-- `ui/theme/Theme.kt` — pass tokens; add `shellIsDark`.
+- `ui/theme/Theme.kt` — pass tokens; add `selectionToolbarStyleRes`.
 - `domain/customization/ChromePalette.kt` — six new fields.
 - `domain/customization/ThemePalette.kt` — derive the ramp.
 - `ui/theme/ChromeScheme.kt` — map the ramp in both branches.
@@ -207,8 +211,9 @@ Changed:
 - `SettingsScreenTest`, `KeyboardScreenTest`, `AdvancedScreenTest`, `PluginSettingsScreenTest`:
   existing navigation, toggle, search and tag assertions still pass with the groups; add one
   assertion that a section renders header plus grouped rows.
-- `ShellToolbarStyleTest` (new): `shellIsDark` / toolbar-style selection returns the light style for
-  a light palette and the dark style for a dark palette.
+- `SelectionToolbarStyleTest` (new): `selectionToolbarStyleRes` returns the light overlay for
+  a light palette and the dark overlay for a dark palette, and applying the overlay makes
+  `android:actionModeStyle` resolve to the matching toolbar style.
 - Gates: `./gradlew test`, `./gradlew lint`, `./gradlew :app:assembleDebug`.
 - Manual checks appended to `docs/ledger/manual-checks.md`: light chrome dialog and toolbar, card
   versus page contrast in both modes, inset dividers, 200 % font scale, 48 dp targets.
@@ -228,8 +233,8 @@ Changed:
 - `MaterialTheme` receives both typography and shapes; no inline radius remains outside the two
   documented graphics.
 - The four lifted container tones differ in dark and light (`surfaceContainerLowest` equals
-  `background` by design); `outlineVariant` is visibly lighter than `outline`; cards separate from
-  the page on a black terminal scheme.
+  `background` by design); `outlineVariant` sits between `background` and `outline`; cards separate
+  from the page on a black terminal scheme.
 - Settings, Keyboard, Advanced and Plugin screens render grouped cards with inset dividers and
   trailing chevrons for navigation rows; every row keeps its 48 dp target and test tag.
 - A light chrome palette gets the light selection toolbar; a dark palette keeps the dark one.
