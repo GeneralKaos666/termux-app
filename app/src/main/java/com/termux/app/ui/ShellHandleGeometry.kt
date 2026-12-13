@@ -37,3 +37,19 @@ internal data class HandleFrame(
     private fun maxY(): Float =
         (heightPx - handleSizePx - marginPx - bottomObstructionPx).coerceAtLeast(marginPx)
 }
+
+/**
+ * Height at the bottom of the shell a handle parked there must stay above.
+ *
+ * A hidden bar keeps the height it last measured: its exit is a fade, and `onSizeChanged` never
+ * reports the collapsed `0` once the content is disposed. Visibility therefore decides here, not
+ * the measurement, so a handle can reach the bottom edge after the bar leaves.
+ */
+internal fun bottomObstructionPx(
+    extraKeysVisible: Boolean,
+    extraKeysBarHeightPx: Int,
+    sessionsExpanded: Boolean,
+    sessionsAtTop: Boolean,
+    sessionsBarHeightPx: Int,
+): Int = (if (extraKeysVisible) extraKeysBarHeightPx else 0) +
+    if (!sessionsAtTop && sessionsExpanded) sessionsBarHeightPx else 0

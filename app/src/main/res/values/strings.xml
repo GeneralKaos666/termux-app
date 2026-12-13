@@ -264,6 +264,8 @@
     <string name="appearance_layout_corner_transparency">Transparency</string>
     <string name="appearance_layout_corner_transparency_summary">Fade the background from 0% to 70%; icons and text stay solid.</string>
     <string name="appearance_layout_reset">Reset layout</string>
+    <!-- Quoted so the leading space survives; appended straight after the number in the slider. -->
+    <string name="appearance_unit_dp">" dp"</string>
 
     <string name="appearance_discard_title">Discard changes?</string>
     <string name="appearance_discard_message">You have unsaved appearance changes.</string>

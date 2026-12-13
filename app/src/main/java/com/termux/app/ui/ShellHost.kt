@@ -222,8 +222,10 @@ private fun TerminalShellHost(
     // terminal grows down to the bottom edge, where the floating handle restores the keys.
     var extraKeysExpanded by rememberSaveable { mutableStateOf(true) }
 
-    // Measured height of the extra-keys bar, so a handle parked at the bottom rests above it
-    // instead of under it. Zero while the bar is hidden or collapsed.
+    // Measured heights of the bars, so a handle parked at the bottom rests above them instead of
+    // under them. A hidden bar keeps the last height it measured: its exit is a fade, and
+    // `onSizeChanged` never reports the collapsed zero once the content is disposed. Visibility is
+    // applied when the obstruction is computed (see `bottomObstructionPx`), not here.
     var extraKeysBarHeightPx by remember { mutableIntStateOf(0) }
 
     // Same for a sessions bar placed below the terminal.
@@ -291,7 +293,13 @@ private fun TerminalShellHost(
                 keysVisible = { extraKeysState.visible },
                 sessionsAtTop = restoreAtTop,
                 extraKeysExpanded = extraKeysExpanded,
-                bottomObstructionPx = extraKeysBarHeightPx + if (sessionsAbove) 0 else sessionsBarHeightPx,
+                bottomObstructionPx = bottomObstructionPx(
+                    extraKeysVisible = extraKeysState.visible,
+                    extraKeysBarHeightPx = extraKeysBarHeightPx,
+                    sessionsExpanded = sessionsBarExpanded,
+                    sessionsAtTop = sessionsAbove,
+                    sessionsBarHeightPx = sessionsBarHeightPx,
+                ),
                 bellFlash = shellChromeState.bellFlash,
                 // Ignore a click during the exit fade: expanding then would put the bar behind the
                 // first-run overlay.

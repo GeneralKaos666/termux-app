@@ -157,12 +157,10 @@ fun shellAccentColor(context: Context): Int = shellColors(context).primary
  */
 internal fun barIconsShouldBeLight(barColor: Int, contentBackground: Int): Boolean {
     val effective = if (barColor ushr 24 == 0) contentBackground else barColor
-    // Same relative-luminance weighting the contrast helpers use; 0.5 is the light boundary.
-    val red = effective ushr 16 and 0xff
-    val green = effective ushr 8 and 0xff
-    val blue = effective and 0xff
-    val luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255.0
-    return luminance < 0.5
+    // WCAG relative luminance, the same rule the selection overlay uses below: the two surfaces sit
+    // next to each other, so a weighted average over gamma-encoded channels would call a mid grey
+    // light in one place and dark in the other.
+    return ColorMath.relativeLuminance(effective) < 0.5
 }
 
 /**

@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -47,5 +48,26 @@ class MainThreadGateTest {
 
         assertNull(result.get())
         assertEquals(false, ran)
+    }
+
+    @Test
+    fun `a rejected post returns at once instead of waiting out the timeout`() {
+        val looperThread = android.os.HandlerThread("gate-quitting").apply { start() }
+        val quitting = Handler(looperThread.looper)
+        looperThread.quitSafely()
+        var ran = false
+
+        val started = System.nanoTime()
+        val result = MainThreadGate.run(
+            quitting,
+            timeoutMs = 30_000,
+            block = { ran = true; "session" },
+            discard = {},
+        )
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+
+        assertNull(result)
+        assertEquals("a rejected runnable must never run", false, ran)
+        assertTrue("blocked for ${elapsedMs}ms on a dead looper", elapsedMs < 5_000)
     }
 }

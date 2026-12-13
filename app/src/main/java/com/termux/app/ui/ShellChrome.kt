@@ -69,7 +69,8 @@ internal fun ShellSessionsBar(
             starterCommands = sessionsState.starterCommands,
             bellFlash = bellFlash,
             density = layout.sessionBarDensity,
-            visibleActions = remember(layout.visibleSessionActions, layout.paletteTrigger) {                layout.visibleSessionActions.filter {
+            visibleActions = remember(layout.visibleSessionActions, layout.paletteTrigger) {
+                layout.visibleSessionActions.filter {
                     it != com.termux.app.domain.customization.SessionAction.PALETTE ||
                         paletteBarEnabled(layout.paletteTrigger)
                 }

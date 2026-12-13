@@ -23,7 +23,7 @@ internal object MainThreadGate {
         val created = AtomicReference<T?>()
         val timedOut = java.util.concurrent.atomic.AtomicBoolean(false)
 
-        handler.post {
+        val posted = handler.post {
             if (timedOut.get()) {
                 latch.countDown()
                 return@post
@@ -34,6 +34,9 @@ internal object MainThreadGate {
                 latch.countDown()
             }
         }
+        // A looper that is quitting rejects the runnable; without this the caller would sit out the
+        // whole timeout for a turn that can never run.
+        if (!posted) return null
 
         if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
             timedOut.set(true)

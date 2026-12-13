@@ -283,7 +283,7 @@ internal fun LayoutSection(
             summary = R.string.appearance_layout_corner_radius_summary,
             value = layout.cornerRadiusDp,
             range = 0..LayoutLimits.MAX_CORNER_RADIUS_DP,
-            unit = " dp",
+            unit = stringResource(R.string.appearance_unit_dp),
         ) { onChange(layout.copy(cornerRadiusDp = it)) }
 
         Text(

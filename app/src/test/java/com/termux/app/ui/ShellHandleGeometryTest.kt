@@ -41,4 +41,54 @@ class ShellHandleGeometryTest {
         )
         assertEquals(HandlePosition(4f, 4f), tiny.clamp(HandlePosition(20f, 20f)))
     }
+
+    @Test
+    fun `a hidden bar stops obstructing even though its height is stale`() {
+        val stale = 120
+
+        assertEquals(
+            "keys visible: the stale measurement still lifts the handle",
+            184,
+            bottomObstructionPx(
+                extraKeysVisible = true,
+                extraKeysBarHeightPx = stale,
+                sessionsExpanded = true,
+                sessionsAtTop = false,
+                sessionsBarHeightPx = 64,
+            ),
+        )
+        assertEquals(
+            "keys hidden, sessions collapsed: nothing left at the bottom",
+            0,
+            bottomObstructionPx(
+                extraKeysVisible = false,
+                extraKeysBarHeightPx = stale,
+                sessionsExpanded = false,
+                sessionsAtTop = false,
+                sessionsBarHeightPx = 64,
+            ),
+        )
+        assertEquals(
+            "a sessions bar above the terminal never obstructs the bottom corner",
+            0,
+            bottomObstructionPx(
+                extraKeysVisible = false,
+                extraKeysBarHeightPx = stale,
+                sessionsExpanded = true,
+                sessionsAtTop = true,
+                sessionsBarHeightPx = 64,
+            ),
+        )
+        assertEquals(
+            "both bars at the bottom add up",
+            184,
+            bottomObstructionPx(
+                extraKeysVisible = true,
+                extraKeysBarHeightPx = stale,
+                sessionsExpanded = true,
+                sessionsAtTop = false,
+                sessionsBarHeightPx = 64,
+            ),
+        )
+    }
 }

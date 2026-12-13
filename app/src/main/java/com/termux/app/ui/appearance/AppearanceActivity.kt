@@ -293,8 +293,17 @@ class AppearanceActivity : ComponentActivity() {
     }
 
     /** Writes chrome settings immediately; the Compose shell recomposes from the repository. */
-    private fun updateChrome(settings: ChromeThemeSettings) {
-        (application as TermuxApplication).customizationRepository.updateChrome(settings)
+    internal fun updateChrome(settings: ChromeThemeSettings) {
+        val repository = (application as TermuxApplication).customizationRepository
+        val previousMode = repository.state.value.chrome.mode
+        repository.updateChrome(settings)
+        // The palette bridge recolours Compose and the shared theme colours, but the AppCompat
+        // delegate (activity theme, dialogs, extra keys, selection toolbar) only follows the stored
+        // mode through the resume-path reload. Bump the revision when the mode changes so that
+        // reload happens; every other chrome edit needs no activity work.
+        if (repository.state.value.chrome.mode != previousMode) {
+            AppearanceStyling.bumpRevision(this)
+        }
     }
 
     /** Persists background and margin values immediately; these are not part of Apply/Discard. */
