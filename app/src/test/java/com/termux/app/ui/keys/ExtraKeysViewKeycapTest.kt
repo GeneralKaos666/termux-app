@@ -1,5 +1,6 @@
 package com.termux.app.ui.keys
 
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
@@ -70,6 +71,22 @@ class ExtraKeysViewKeycapTest {
         assertTrue("interior gutter missing", firstParams.rightMargin > 0)
         assertEquals("last column must not add a trailing gutter", 0, lastParams.rightMargin)
         assertEquals("last row must not add a trailing gutter", 0, firstParams.bottomMargin)
+    }
+
+    @Test
+    fun `a flat special key reloaded while active does not stay lit`() {
+        val view = viewFor(ExtraKeysView.KEYCAP_STYLE_FLAT, layout = """[["CTRL","A"]]""")
+        val state = view.specialButtons.getValue(SpecialButton.CTRL)
+
+        state.setIsActive(true)
+        // Reload while active: the view is rebuilt and the active paint runs again.
+        view.reload(ExtraKeysInfo("""[["CTRL","A"]]""", "none", ExtraKeysConstants.ExtraKeyDisplayMap()), 96f)
+        state.setIsActive(false)
+
+        assertTrue(
+            "clearing a reloaded flat CTRL must restore the stock key, not leave the lit fill",
+            button(view, 0).background !is ColorDrawable,
+        )
     }
 
     @Test

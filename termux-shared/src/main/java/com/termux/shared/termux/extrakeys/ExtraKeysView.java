@@ -841,6 +841,9 @@ public class ExtraKeysView extends GridLayout {
      * neighbours keep the styled cap.
      */
     private void syncSpecialButtonStyle(MaterialButton button, String buttonKey) {
+        // Flat never replaces the background, so createSpecialButton's own stock capture and active
+        // paint are already correct; re-recording here would store the lit drawable as the "off" one.
+        if (mKeycapStyle == KEYCAP_STYLE_FLAT) return;
         SpecialButtonState state = mSpecialButtons.get(SpecialButton.valueOf(buttonKey));
         if (state == null) return;
         state.defaultBackgrounds.put(button, button.getBackground());
