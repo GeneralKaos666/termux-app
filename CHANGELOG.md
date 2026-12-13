@@ -23,17 +23,25 @@ Notable user-facing changes in this repository. Earlier releases are on the
 - Compose replaced the XML settings stack; every secondary screen sits on the
   chrome background with cards carrying the lift.
 - Unified shell motion and reduced unnecessary recomposition.
+- Session bar titles and subtitles ellipsize inside the fixed tab width instead
+  of scrolling as a marquee.
 
 ### Fixed
 
+- Appearance: an Apply that is interrupted by leaving the screen still publishes
+  the written look; keycap style changes reach the bar without a restart; a
+  brightness change recolours the XML and dialog chrome when the terminal resumes.
 - Terminal: resize no longer crashes on stale-width rows, truecolour effects no
   longer leak bits, transcript counting is correct, and external intents are
   hardened.
 - Appearance: Solarized Light meets WCAG AA; previews, persistence and user
   scheme subdirectories behave correctly.
-- Backup runs and SAF transfers are hardened.
+- Backup runs and SAF transfers are hardened; concurrent script provisioning
+  cannot delete another install's staging.
 - UI: dialogs, session tabs, contrast, first-run insets, menus, search targets
-  and accessibility labels.
+  and accessibility labels. An open report keeps its body after a palette change,
+  the link sheet closes on an outside tap, the float close confirmation is modal,
+  and Find no longer races terminal output.
 
 ## [3.0.0] - 2026-12-10
 
@@ -42,9 +50,15 @@ Notable user-facing changes in this repository. Earlier releases are on the
 - Find in terminal: a floating find bar with case, regular-expression and
   whole-word toggles, match highlighting, previous/next navigation and Escape
   to close.
+- Settings search now indexes every leaf setting, not only the rows of the
+  current screen.
 - Backup and restore in the app: share a backup as one archive, undo a completed
   restore, verify a new backup immediately, and open the screen from a Settings
   hub row. Status and list reads no longer need a shell session.
+- Keyboard and Advanced settings rebuilt on Jetpack Compose with the same
+  stored preference keys.
+- Appearance controls for background mode, custom image, dim, blur, opacity,
+  terminal margin, link prompt and interface transparency.
 - Kitty graphics support for static sixel and kitty images, animation frames,
   Unicode placeholders, relative placement and three z-order passes.
 
@@ -58,6 +72,10 @@ Notable user-facing changes in this repository. Earlier releases are on the
 - The Build workflow now produces release APKs instead of debug APKs. Non-PR
   runs are signed when the release secrets are available; pull requests publish
   an unsigned `-unsigned` artifact.
+- The shell uses dark dialogs and dark secondary screens. Secondary-screen text,
+  dialog text and the active extra-key state now meet WCAG AA contrast.
+- Session titles and subtitles scroll with a marquee instead of being
+  ellipsized.
 - Backup phases are named in words, and backup controls stay disabled until a
   command finishes.
 - The terminal engine runs through a compatibility facade over
@@ -69,11 +87,14 @@ Notable user-facing changes in this repository. Earlier releases are on the
 - Keyboard and IME resizes no longer move the terminal background or push the
   prompt under the bar.
 - Active extra keys paint their background, so the pressed state stays visible.
+- Settings screens no longer render black text on the black background.
 - Find in terminal opens in its own dialog and handles scrolling and session
   changes.
 - Terminal fixes for PTY error paths, interrupted `waitpid`, zero-length writes,
   window-title resets, cursor style resets, grapheme-cluster selection and wide
   glyph copy.
+- Appearance applies fonts and previews off the main thread, keeps dirty drafts
+  open, and rejects undecodable background images.
 - Backup sessions are released when abandoned, and a failed status read
   explains itself and offers a retry.
 

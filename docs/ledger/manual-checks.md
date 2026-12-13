@@ -1667,3 +1667,31 @@ Tokens, a five-step surface ramp, grouped settings cards and a brightness-aware 
       vertically centred.
 - [ ] **Font scale 200%.** Settings rows grow, nothing clips, and every row still meets the 48 dp
       touch target. Check the search field and the long backup summary.
+
+## 54. Review fixes for 3.1.0 (2026-12-13) — pending
+
+State coupling, chrome surfaces and the link sheet.
+
+- [ ] **Apply survives leaving.** Change the terminal background colour, tap Apply and immediately
+      press Back: the terminal reloads with the new colour when it becomes visible, and
+      `colors.properties` matches it after killing and reopening the app.
+- [ ] **Keycap style without restart.** Change Keycap style from Flat to Elevated and back; the
+      extra-keys bar redraws immediately in both directions.
+- [ ] **Brightness reaches the XML chrome.** Switch chrome mode from Dark to Light while in
+      Appearance, then leave that screen: the selection toolbar, dialogs and extra-keys colours
+      follow without restarting the app.
+- [ ] **Open report survives a palette change.** With an issue report open, change the terminal
+      palette (Style screen or Apply), return to the report: its body is still there, only the link
+      colour changed.
+- [ ] **Link sheet dismisses.** With ask-before-opening on, tap a link, then tap outside the sheet:
+      it closes and does not reopen; the same for Back.
+- [ ] **Find while output flows.** Run `yes` (or a fast log), open Find and type: no crash and the
+      match list stays consistent while output keeps scrolling.
+- [ ] **Float close is modal.** Tap the float window's Close: taps into the panel's empty area and
+      typing do not reach the terminal until Cancel or Close is chosen.
+- [ ] **Light chrome bars.** In light chrome, the status and navigation bars are light with dark
+      icons; in dark chrome they are black with light icons. Check the terminal screen and a report.
+- [ ] **Direct open is allowlisted.** With ask-before-opening off, `cat` a `file:///sdcard/...` URL:
+      tapping it does nothing; an `https://` link still opens.
+- [ ] **Report navigation bar.** Open an issue report in light chrome: the navigation bar matches the
+      report background and its icons are dark.
