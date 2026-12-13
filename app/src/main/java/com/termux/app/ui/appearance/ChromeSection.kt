@@ -98,8 +98,11 @@ internal fun ChromeSection(
             ModeChip(R.string.appearance_chrome_mode_system, AppearanceMode.SYSTEM, chrome.mode) { onChange(chrome.copy(mode = it)) }
         }
 
+        // Anchors stay outside the source check: a search result must scroll to this section even
+        // when the gallery row itself is hidden by the current source.
+        TargetAnchor(targetKey, "leaf.chrome.theme")
+        TargetAnchor(targetKey, "leaf.chrome.accent")
         if (chrome.source == ChromeThemeSource.BUNDLED) {
-            TargetAnchor(targetKey, "leaf.chrome.theme")
             SectionTitle(stringResource(R.string.appearance_chrome_gallery))
             ThemeGallery(
                 selected = previewColors,
@@ -115,7 +118,6 @@ internal fun ChromeSection(
                 },
                 customPresets = customPresets,
             )
-            TargetAnchor(targetKey, "leaf.chrome.accent")
             ColorRow(stringResource(R.string.appearance_chrome_accent), accentColor(chrome, preset.colors)) {
                 accentPicker = true
             }

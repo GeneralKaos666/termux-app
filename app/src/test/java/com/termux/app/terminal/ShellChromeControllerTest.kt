@@ -70,6 +70,62 @@ class ShellChromeControllerTest {
     }
 
     @Test
+    fun stylingAppliesToEveryGridAndSurvivesReplacement() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val first = ExtraKeysView(context, null)
+        val second = ExtraKeysView(context, null)
+        val controller = ShellChromeController(null, { 0 })
+        controller.attach(ExtraKeysState.PAGE_KEYS, first)
+        controller.attach(ExtraKeysState.PAGE_KEYS_2, second)
+
+        controller.applyStyling(
+            buttonTextAllCaps = true,
+            keycapVisuals = true,
+            keycapStyle = ExtraKeysView.KEYCAP_STYLE_ELEVATED,
+        )
+
+        assertEquals(ExtraKeysView.KEYCAP_STYLE_ELEVATED, first.keycapStyle)
+        assertEquals(ExtraKeysView.KEYCAP_STYLE_ELEVATED, second.keycapStyle)
+        assertTrue(first.keycapVisuals)
+
+        val replacement = ExtraKeysView(context, null)
+        controller.attach(ExtraKeysState.PAGE_KEYS, replacement)
+        assertEquals(
+            "a replaced grid must inherit the styling already in effect",
+            ExtraKeysView.KEYCAP_STYLE_ELEVATED,
+            replacement.keycapStyle,
+        )
+    }
+
+    @Test
+    fun keycapStyleLandsBeforeTheGridIsRebuilt() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        var styleAtReload = -1
+        val view = object : ExtraKeysView(context, null) {
+            override fun reload(info: com.termux.shared.termux.extrakeys.ExtraKeysInfo?, heightPx: Float) {
+                styleAtReload = keycapStyle
+            }
+        }
+        val controller = ShellChromeController(null, { 0 })
+        controller.attach(ExtraKeysState.PAGE_KEYS, view)
+
+        controller.applyStylingAndReload(
+            buttonTextAllCaps = false,
+            keycapVisuals = true,
+            keycapStyle = ExtraKeysView.KEYCAP_STYLE_ELEVATED,
+            info = null,
+            infoPage2 = null,
+            heightPx = 64f,
+        )
+
+        assertEquals(
+            "the style must be set before reload(), or the rebuilt keys keep the old look",
+            ExtraKeysView.KEYCAP_STYLE_ELEVATED,
+            styleAtReload,
+        )
+    }
+
+    @Test
     fun presetChangeIsReportedOnceAndSeedingSuppressesTheFirstComparison() {
         val controller = ShellChromeController(null) { 0 }
         controller.markPresetsApplied("default", "default")

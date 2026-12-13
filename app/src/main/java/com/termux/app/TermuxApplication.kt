@@ -19,7 +19,6 @@ import com.termux.app.data.appearance.AndroidAppearancePreferences
 import com.termux.app.data.appearance.TermuxDisplayPreferences
 import com.termux.app.data.ui.AndroidUiPreferences
 import com.termux.app.data.appearance.AppearanceStore
-import com.termux.app.data.appearance.ColorSchemeDirectory
 import com.termux.app.data.customization.AndroidCustomizationStore
 import com.termux.app.data.customization.CustomizationProvider
 import com.termux.app.data.customization.CustomizationRepository
@@ -31,11 +30,11 @@ import com.termux.shared.theme.TermuxThemeProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.termux.shared.termux.shell.TermuxShellManager
 import com.termux.shared.termux.shell.am.TermuxAmSocketServer
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
 import com.termux.shared.termux.theme.TermuxThemeUtils
-import java.io.File
 
 class TermuxApplication : Application() {
 
@@ -80,14 +79,9 @@ class TermuxApplication : Application() {
                 properties.getPropertyValue(TermuxPropertyConstants.KEY_NIGHT_MODE, null, true),
             ),
             readTerminalColorsAvailable = { TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.isFile },
-            readColorSchemes = {
-                ColorSchemeDirectory.load(
-                    File(
-                        TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.parentFile,
-                        ColorSchemeDirectory.DIRECTORY_NAME,
-                    ),
-                )
-            },
+            // The scheme directory is read recursively; load it off the main thread below. The
+            // initial paint only needs the applied terminal colours.
+            readColorSchemes = { emptyList() },
             readTerminalColors = {
                 AppearanceStore(
                     colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE,
@@ -101,6 +95,11 @@ class TermuxApplication : Application() {
             } ?: 30,
         )
         CustomizationProvider.repository = customizationRepository
+        // Recursive directory read: keep it off the main thread so Application.onCreate does not
+        // block on the user's colors directory.
+        appScope.launch(Dispatchers.IO) {
+            customizationRepository.refreshColorSchemes()
+        }
         // Publish the palette synchronously first, then keep it current as the user edits chrome.
         TermuxThemeProvider.setColors(shellColors(this).toTermuxThemeColors())
         installTermuxThemeBridge(this, customizationRepository, appScope)

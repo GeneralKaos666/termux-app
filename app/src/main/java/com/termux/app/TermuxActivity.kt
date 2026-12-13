@@ -53,11 +53,13 @@ import com.termux.app.domain.customization.nightModeName
 import com.termux.app.domain.customization.scaledExtraKeysHeight
 import com.termux.app.domain.palette.PaletteAction
 import com.termux.app.domain.sessions.SessionIdAllocator
+import com.termux.app.terminal.applyChromeNightMode
 import com.termux.app.domain.sessions.SessionOutputTracker
 import com.termux.app.domain.sessions.SessionSnapshot
 import com.termux.app.domain.sessions.ForegroundCommandCache
 import com.termux.app.domain.sessions.tabSubtitle
 import com.termux.app.domain.terminal.LinkAction
+import com.termux.app.domain.terminal.canOpenLink
 import com.termux.app.terminal.FirstRunFlow
 import com.termux.app.terminal.SessionActions
 import com.termux.app.terminal.ShellChromeController
@@ -387,16 +389,12 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
             val extraKeys = mTermuxTerminalExtraKeys ?: return
             view.setExtraKeysViewClient(extraKeys)
-            view.setButtonTextAllCaps(mProperties.shouldExtraKeysTextBeAllCaps())
             val layout = customizationLayout()
             val keycapStyle = layout?.keycapStyle ?: KeycapStyle.FLAT
-            view.setKeycapVisuals(keycapVisualsEnabled(keycapStyle))
-            view.setKeycapStyle(
-                when (keycapStyle) {
-                    KeycapStyle.FLAT -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_FLAT
-                    KeycapStyle.OUTLINED -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_OUTLINED
-                    KeycapStyle.ELEVATED -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_ELEVATED
-                },
+            mShellChromeController?.applyStyling(
+                buttonTextAllCaps = mProperties.shouldExtraKeysTextBeAllCaps(),
+                keycapVisuals = keycapVisualsEnabled(keycapStyle),
+                keycapStyle = keycapStyleConstant(keycapStyle),
             )
             view.setSpecialButtons(mShellChromeController?.specialButtonsFor(view) ?: view.getDefaultSpecialButtons(view))
             view.reload(extraKeysInfoForPage(page), scaledExtraKeysHeight(mTerminalToolbarDefaultHeight.toInt(), layout?.extraKeysScalePercent ?: 100).toFloat())
@@ -1327,7 +1325,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             checked: Boolean = false,
             checkable: Boolean = false,
         ) {
-            actions += TerminalAction(label, enabled, checked, checkable) { handleContextAction(id) }
+            actions += TerminalAction("menu-$id", label, enabled, checked, checkable) { handleContextAction(id) }
         }
 
         add(getString(R.string.action_select_url), CONTEXT_MENU_SELECT_URL_ID)
@@ -1480,7 +1478,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val askFirst = mUiPreferences?.getBoolean(UiPreferenceKeys.LINK_ACTION_SHEET, true) ?: true
         val linkActionState = mLinkActionState
         if (!askFirst || linkActionState == null) {
-            ShareUtils.openUrl(this, url)
+            // Even without the confirmation sheet, only hand schemes with a real external
+            // handler to ACTION_VIEW: terminal output is untrusted.
+            if (canOpenLink(url)) ShareUtils.openUrl(this, url)
             return
         }
         linkActionState.show(url)
@@ -1613,12 +1613,24 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     /** Reloads every live key grid with the layout of its own page. */
     private fun reloadExtraKeysViews() {
         val extraKeys = mTermuxTerminalExtraKeys
-        val scale = customizationLayout()?.extraKeysScalePercent ?: 100
-        mShellChromeController?.reload(
-            extraKeys?.getExtraKeysInfo(),
-            extraKeys?.getExtraKeysInfoPage2(),
-            scaledExtraKeysHeight(mTerminalToolbarDefaultHeight.toInt(), scale).toFloat(),
+        val layout = customizationLayout()
+        val scale = layout?.extraKeysScalePercent ?: 100
+        val keycapStyle = layout?.keycapStyle ?: KeycapStyle.FLAT
+        mShellChromeController?.applyStylingAndReload(
+            buttonTextAllCaps = mProperties.shouldExtraKeysTextBeAllCaps(),
+            keycapVisuals = keycapVisualsEnabled(keycapStyle),
+            keycapStyle = keycapStyleConstant(keycapStyle),
+            info = extraKeys?.getExtraKeysInfo(),
+            infoPage2 = extraKeys?.getExtraKeysInfoPage2(),
+            heightPx = scaledExtraKeysHeight(mTerminalToolbarDefaultHeight.toInt(), scale).toFloat(),
         )
+    }
+
+    /** The `ExtraKeysView` constant for a customization [KeycapStyle]. */
+    private fun keycapStyleConstant(style: KeycapStyle): Int = when (style) {
+        KeycapStyle.FLAT -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_FLAT
+        KeycapStyle.OUTLINED -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_OUTLINED
+        KeycapStyle.ELEVATED -> com.termux.shared.termux.extrakeys.ExtraKeysView.KEYCAP_STYLE_ELEVATED
     }
 
     /** Applies layout values that need native view updates (extra-key height and keycap style). */
@@ -1627,10 +1639,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         if (layout == mAppliedLayoutSettings) return
         mAppliedLayoutSettings = layout
         updateExtraKeysBar()
+        // The style must reach the grids before the reload, or the rebuilt keys keep the old look.
         reloadExtraKeysViews()
-        mShellChromeController?.views()?.forEach {
-            it.setKeycapVisuals(keycapVisualsEnabled(layout.keycapStyle))
-        }
         getTermuxService()?.getFloatController()?.refreshBubbleSize()
     }
 
@@ -1759,16 +1769,13 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         if (this::mProperties.isInitialized) {
             reloadProperties()
 
-            val allCaps = mProperties.shouldExtraKeysTextBeAllCaps()
-            val keycapVisuals = keycapVisualsEnabled(
-                customizationLayout()?.keycapStyle ?: com.termux.app.domain.customization.KeycapStyle.FLAT,
-            )
-            mShellChromeController?.applyStyling(allCaps, keycapVisuals)
             reloadExtraKeysViews()
 
-            // The customization store owns brightness; the property is only the initial seed.
+            // The customization store owns chrome brightness; the property is only the initial seed.
+            // The AppCompat delegate must follow too, or the XML/dialog/extra-key surfaces keep the
+            // previous mode after a change made in the Appearance screen.
             (application as? TermuxApplication)?.customizationRepository?.state?.value?.chrome?.mode?.let {
-                TermuxThemeUtils.setAppNightMode(it.nightModeName())
+                applyChromeNightMode(this, it)
             }
         }
 

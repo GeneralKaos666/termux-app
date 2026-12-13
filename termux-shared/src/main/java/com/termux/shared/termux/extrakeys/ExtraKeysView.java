@@ -83,7 +83,7 @@ import com.termux.shared.theme.ThemeUtils;
  * {@link TerminalExtraKeys } to handle Termux app specific logic and
  * leave the rest to the super class.
  */
-public final class ExtraKeysView extends GridLayout {
+public class ExtraKeysView extends GridLayout {
 
     /** The client for the {@link ExtraKeysView}. */
     public interface IExtraKeysView {
@@ -361,9 +361,19 @@ public final class ExtraKeysView extends GridLayout {
         mKeycapVisuals = keycapVisuals;
     }
 
+    /** Get {@link #mKeycapVisuals}. */
+    public boolean getKeycapVisuals() {
+        return mKeycapVisuals;
+    }
+
     /** Selects the keycap treatment; [KEYCAP_STYLE_ELEVATED] adds a subtle normal-state fill. */
     public void setKeycapStyle(int keycapStyle) {
         mKeycapStyle = keycapStyle;
+    }
+
+    /** Get {@link #mKeycapStyle}. */
+    public int getKeycapStyle() {
+        return mKeycapStyle;
     }
 
 

@@ -35,6 +35,9 @@ public final class TermuxActivityTheming {
         Window window = activity.getWindow();
         window.setBackgroundDrawable(new ColorDrawable(colors.background));
         window.setStatusBarColor(colors.background);
+        // The navigation bar follows the same background; setting only the icon appearance would
+        // leave dark icons over the theme's black bar.
+        window.setNavigationBarColor(colors.background);
         // The app themes hardcode light icons; a light chrome background needs dark icons.
         boolean lightBackground = ColorUtils.calculateLuminance(colors.background) > 0.5;
         WindowCompat.getInsetsController(window, window.getDecorView())

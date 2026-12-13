@@ -35,6 +35,11 @@ class ShellChromeController(
     private var appliedPreset = ""
     private var appliedPage2Preset = ""
 
+    /** The styling last applied to the grids; a freshly attached grid inherits it. */
+    private var appliedAllCaps = false
+    private var appliedKeycapVisuals = true
+    private var appliedKeycapStyle = ExtraKeysView.KEYCAP_STYLE_FLAT
+
     /** Applies the configured interface transparency to [chromeState]. */
     fun syncTransparency() {
         val chrome = chromeState ?: return
@@ -45,6 +50,7 @@ class ShellChromeController(
     fun attach(page: Int, view: ExtraKeysView) {
         if (page != ExtraKeysState.PAGE_KEYS && page != ExtraKeysState.PAGE_KEYS_2) return
         grids[page] = view
+        applyStylingTo(view)
     }
 
     /** Forgets the grid of [page]; the shell host released it. */
@@ -89,11 +95,37 @@ class ShellChromeController(
     }
 
     /** Applies the appearance flags to every live grid. */
-    fun applyStyling(buttonTextAllCaps: Boolean, keycapVisuals: Boolean) {
-        for (view in grids.values) {
-            view.setButtonTextAllCaps(buttonTextAllCaps)
-            view.setKeycapVisuals(keycapVisuals)
-        }
+    fun applyStyling(
+        buttonTextAllCaps: Boolean,
+        keycapVisuals: Boolean,
+        keycapStyle: Int = ExtraKeysView.KEYCAP_STYLE_FLAT,
+    ) {
+        appliedAllCaps = buttonTextAllCaps
+        appliedKeycapVisuals = keycapVisuals
+        appliedKeycapStyle = keycapStyle
+        for (view in grids.values) applyStylingTo(view)
+    }
+
+    private fun applyStylingTo(view: ExtraKeysView) {
+        view.setButtonTextAllCaps(appliedAllCaps)
+        view.setKeycapVisuals(appliedKeycapVisuals)
+        view.setKeycapStyle(appliedKeycapStyle)
+    }
+
+    /**
+     * Applies the appearance flags and then reloads the grids. The style must land before
+     * `reload()`, because that rebuilds the keys and reads the style while creating them.
+     */
+    fun applyStylingAndReload(
+        buttonTextAllCaps: Boolean,
+        keycapVisuals: Boolean,
+        keycapStyle: Int,
+        info: ExtraKeysInfo?,
+        infoPage2: ExtraKeysInfo?,
+        heightPx: Float,
+    ) {
+        applyStyling(buttonTextAllCaps, keycapVisuals, keycapStyle)
+        reload(info, infoPage2, heightPx)
     }
 
     /** Records the presets in effect without reporting a change (initial wiring). */

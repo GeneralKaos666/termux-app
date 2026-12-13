@@ -97,7 +97,7 @@ class AppearanceActivity : ComponentActivity() {
                 }.getOrNull()
             }
             if (isFinishing || isDestroyed) return@launch
-            if (path != null) backgroundGalleryStore.add(File(path))
+            if (path != null) withContext(Dispatchers.IO) { backgroundGalleryStore.add(File(path)) }
             if (path == null) {
                 Toast.makeText(this@AppearanceActivity, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
             } else {
@@ -153,11 +153,9 @@ class AppearanceActivity : ComponentActivity() {
         controller.state.markBusy(true)
         lifecycleScope.launch {
             try {
-                // Not NonCancellable: if the screen is discarded while the write runs, cancelling
-                // must stop the follow-up publication instead of applying the discarded draft.
-                val staged = withContext(Dispatchers.IO) { controller.applyStaged(removingFont, fontSource, draft) }
-                currentCoroutineContext().ensureActive()
-                controller.completeApply(staged, expectedDraft = draft)
+                // The write and its publication are coupled (see applyAndPublish): cancelling
+                // halfway would leave files changed but the terminal showing the old appearance.
+                val staged = controller.applyAndPublish(removingFont, fontSource, draft)
                 onAppearanceApplied(staged.result)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -279,8 +277,10 @@ class AppearanceActivity : ComponentActivity() {
     }
 
     private fun onAppearanceApplied(result: AppearanceWriteResult) {
-        result.fontError?.let { error ->
-            Toast.makeText(this, fontErrorMessage(error), Toast.LENGTH_LONG).show()
+        if (!isFinishing && !isDestroyed) {
+            result.fontError?.let { error ->
+                Toast.makeText(this, fontErrorMessage(error), Toast.LENGTH_LONG).show()
+            }
         }
         // The store has already copied the staged file into place, so the cache copy is not needed.
         pendingFontCandidate.clear()
@@ -289,7 +289,7 @@ class AppearanceActivity : ComponentActivity() {
         AppearanceStyling.bumpRevision(this)
         (application as? TermuxApplication)?.customizationRepository?.refreshTerminalColors()
         // An edit made while the write ran is still staged and dirty; closing here would discard it.
-        if (!controller.state.isDirty) finish()
+        if (!controller.state.isDirty && !isFinishing && !isDestroyed) finish()
     }
 
     /** Writes chrome settings immediately; the Compose shell recomposes from the repository. */

@@ -43,30 +43,6 @@ import com.termux.app.ui.ShellChromeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/**
- * Fallback shell palette, seeded from the always-dark terminal: black surfaces, light content and
- * the app's grey accent. Used below API 31 and whenever dynamic color is unavailable.
- */
-internal val TermuxFallbackColors: ColorScheme = darkColorScheme(
-    primary = Color(0xFFE0E0E0),
-    onPrimary = Color(0xFF000000),
-    primaryContainer = Color(0xFF3A3A3A),
-    onPrimaryContainer = Color(0xFFECECEC),
-    secondary = Color(0xFF9E9E9E),
-    onSecondary = Color(0xFF000000),
-    secondaryContainer = Color(0xFF2A2A2A),
-    onSecondaryContainer = Color(0xFFE0E0E0),
-    background = Color(0xFF000000),
-    onBackground = Color(0xFFE0E0E0),
-    surface = Color(0xFF000000),
-    onSurface = Color(0xFFE0E0E0),
-    surfaceVariant = Color(0xFF202020),
-    onSurfaceVariant = Color(0xFFBDBDBD),
-    error = Color(0xFFCF6679),
-    onError = Color(0xFF000000),
-    outline = Color(0xFF8A8A8A),
-)
-
 /** The current app-wide customization; defaults keep previews and plain tests dark. */
 val LocalAppCustomization = staticCompositionLocalOf { AppCustomization() }
 
@@ -174,6 +150,22 @@ fun shellColors(context: Context): ShellColors {
 fun shellAccentColor(context: Context): Int = shellColors(context).primary
 
 /**
+ * Whether system-bar icons must be dark on [barColor].
+ *
+ * [barColor] is the window's status/navigation colour. A translucent bar reports a transparent
+ * colour: its icons then sit on [contentBackground], the Compose content that shows through.
+ */
+internal fun barIconsShouldBeLight(barColor: Int, contentBackground: Int): Boolean {
+    val effective = if (barColor ushr 24 == 0) contentBackground else barColor
+    // Same relative-luminance weighting the contrast helpers use; 0.5 is the light boundary.
+    val red = effective ushr 16 and 0xff
+    val green = effective ushr 8 and 0xff
+    val blue = effective and 0xff
+    val luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255.0
+    return luminance < 0.5
+}
+
+/**
  * The theme overlay for a resolved shell background: it points `android:actionModeStyle` at the
  * dark or light selection toolbar. 0.5 luminance is the light boundary.
  */
@@ -264,15 +256,6 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
     val animationsEnabled = shellAnimationsEnabled()
     val dark = resolveDarkMode(customization.chrome.mode, isSystemInDarkTheme())
     val view = LocalView.current
-    androidx.compose.runtime.SideEffect {
-        val window = (view.context as? Activity)?.window ?: return@SideEffect
-        // The app's themes force a black status/navigation bar on every screen. Setting the light
-        // appearance flags here would draw dark icons on black, so keep the icons light.
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
-    }
     val colorScheme = remember(context, customization.chrome, terminalColors, terminalAvailable, dark, customPresets) {
         buildChromeScheme(
             context,
@@ -282,6 +265,18 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
             dark,
             customPresets,
         )
+    }
+    androidx.compose.runtime.SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        // Most screens force an opaque black bars; TermuxActivity keeps them translucent. Derive
+        // the icon appearance from the bar that is actually drawn: hardcoding light icons draws
+        // them black-on-black for opaque bars and white-on-light for the translucent terminal
+        // shell, whichever mode the user picked.
+        val background = colorScheme.background.toArgb()
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !barIconsShouldBeLight(window.statusBarColor, background)
+            isAppearanceLightNavigationBars = !barIconsShouldBeLight(window.navigationBarColor, background)
+        }
     }
     MaterialTheme(colorScheme = colorScheme, typography = TermuxTypography, shapes = TermuxShapes) {
         // MaterialTheme sets the palette but not the default text colour: Text falls back to

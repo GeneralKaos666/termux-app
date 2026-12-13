@@ -64,6 +64,9 @@ import com.termux.app.ui.ScreenScaffold
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.app.ui.theme.ShellMotion
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** The three panes of the Appearance hub. */
@@ -158,6 +161,24 @@ class AppearanceController(
         pendingFontSource = null
         removeInstalledFont = false
         state.publishApplied(staged.appearance, keepDraft = state.draft != expectedDraft)
+    }
+
+    /**
+     * The screen's Apply path: writes [draft] on IO, then publishes it.
+     *
+     * Uncancellable on purpose: once Apply is pressed the store is already replacing
+     * `colors.properties` / `font.ttf`, so a cancellation midway (the screen is destroyed while the
+     * write runs) must not skip the publication, or the files and the visible appearance disagree
+     * until the next restart.
+     */
+    internal suspend fun applyAndPublish(
+        removingFont: Boolean,
+        fontSource: File?,
+        draft: TerminalAppearance,
+    ): StagedApply = withContext(NonCancellable) {
+        val staged = withContext(Dispatchers.IO) { applyStaged(removingFont, fontSource, draft) }
+        completeApply(staged, expectedDraft = draft)
+        staged
     }
 
     /** Whether the staged draft removes the installed font; read before [applyStaged] runs on IO. */

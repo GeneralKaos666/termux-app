@@ -12,6 +12,9 @@ import com.termux.app.data.appearance.AppearancePreferences
 
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.CursorStyle
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 
 
 import org.junit.Assert.assertEquals
@@ -312,6 +315,34 @@ class AppearanceControllerTest {
         assertFalse(result.fontInstalled)
         assertNull(controller.state.draft.fontPath)
         assertFalse(controller.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `cancelling during the write still publishes the applied appearance`() = runBlocking {
+        val preferences = FakePreferences()
+        lateinit var job: Job
+        val cancellingStore = object : AppearanceStore(colorsFile, fontFile, preferences) {
+            override fun write(appearance: TerminalAppearance, fontSource: File?): AppearanceWriteResult {
+                val result = super.write(appearance, fontSource)
+                // The screen is destroyed while the write is running.
+                job.cancel()
+                return result
+            }
+        }
+        val controller = AppearanceController(cancellingStore)
+        controller.state.setBackground(0xffffffff.toInt())
+        val draft = controller.state.draft
+
+        job = launch { controller.applyAndPublish(removingFont = false, fontSource = null, draft = draft) }
+        job.join()
+
+        assertTrue("the write reached the disk", colorsFile.readText().contains("background=#ffffff"))
+        assertEquals(
+            "the published appearance must follow the files, not the cancelled publication",
+            draft.colors,
+            controller.state.loaded.colors,
+        )
+        assertFalse("the applied draft must no longer be dirty", controller.hasUnsavedChanges)
     }
 
     @Test
