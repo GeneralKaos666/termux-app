@@ -3,6 +3,26 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [Unreleased]
+
+### Added
+
+- Draggable floating restore chevrons: drag either handle anywhere over the
+  terminal. The dropped spot survives bar toggles and resets on relaunch, with
+  TalkBack move and reset actions.
+- Corner controls in Appearance: Rounded or Cut at 0-24 dp on the floating
+  handles, bar buttons and session tab, with a 1 dp outline (theme or custom
+  colour) and 0-70 % background transparency.
+
+### Fixed
+
+- A brightness change reaches the dialog, extra-key and selection-toolbar chrome
+  when the terminal resumes, without a restart.
+- A restore handle reaches the bottom edge once the bar above it hides, and cut
+  corners stay a chamfer instead of becoming diamonds at the maximum radius.
+- Status-bar icons follow the bar actually drawn, including the translucent
+  terminal bars.
+
 ## [3.1.0] - 2026-12-12
 
 ### Added
