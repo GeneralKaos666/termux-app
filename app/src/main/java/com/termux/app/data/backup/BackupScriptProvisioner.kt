@@ -97,7 +97,11 @@ class BackupScriptProvisioner(
      * when [force] is false and the installed version matches the bundled one.
      * Never throws: any failure is reported as [ProvisionResult.Failed].
      */
-    override fun provision(force: Boolean): ProvisionResult {
+    override fun provision(force: Boolean): ProvisionResult = synchronized(INSTALL_LOCK) {
+        provisionLocked(force)
+    }
+
+    private fun provisionLocked(force: Boolean): ProvisionResult {
         if (!force && isCurrent()) {
             // The install itself is fine, but the bin link may have gone missing or
             // stale (e.g. a deleted or repurposed $PREFIX/bin); re-assert it without
@@ -222,6 +226,12 @@ class BackupScriptProvisioner(
     private fun suffix(): String = UUID.randomUUID().toString()
 
     private companion object {
+        /**
+         * Serialises installs across instances: two provisions share the staging/`.old-*` names
+         * inside [installDir], so one could otherwise delete the other's tree mid-swap.
+         */
+        val INSTALL_LOCK = Any()
+
         const val VERSION_ASSET = "VERSION"
         const val VERSION_FILE = ".app-version"
         const val DISPATCHER_ASSET = "termux-backup"

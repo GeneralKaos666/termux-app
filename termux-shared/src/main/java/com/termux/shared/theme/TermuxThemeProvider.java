@@ -17,6 +17,10 @@ public final class TermuxThemeProvider {
     /** Receives every palette update. */
     public interface Listener {
         void onTermuxThemeChanged(@NonNull TermuxThemeColors colors);
+
+        /** Called when the palette is cleared; the default keeps listening for the next update. */
+        default void onTermuxThemeCleared() {
+        }
     }
 
     private static final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
@@ -28,9 +32,12 @@ public final class TermuxThemeProvider {
     /** Publishes the current palette and notifies every listener. */
     public static void setColors(@Nullable TermuxThemeColors newColors) {
         colors = newColors;
-        if (newColors == null) return;
         for (Listener listener : listeners) {
-            listener.onTermuxThemeChanged(newColors);
+            if (newColors == null) {
+                listener.onTermuxThemeCleared();
+            } else {
+                listener.onTermuxThemeChanged(newColors);
+            }
         }
     }
 

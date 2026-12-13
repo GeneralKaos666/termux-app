@@ -22,8 +22,12 @@ interface CustomizationStore {
 }
 
 /**
- * Shared-preferences storage for chrome and layout. The keys live in the same app-local file as the
- * terminal appearance so a backup of `termux_appearance` carries every look-related setting.
+ * Shared-preferences storage for chrome and layout.
+ *
+ * The file is app-private (`/data/data/<package>/shared_prefs/termux_appearance`), not under
+ * `$HOME` or `$PREFIX/etc`, so the `termux-backup` CLI does not archive it: a restore keeps the
+ * terminal appearance (`colors.properties`, `font.ttf`) but not the chrome/layout choices. It shares
+ * the file with the terminal appearance preferences so both are read and written in one place.
  */
 class AndroidCustomizationStore(context: android.content.Context) : CustomizationStore {
 

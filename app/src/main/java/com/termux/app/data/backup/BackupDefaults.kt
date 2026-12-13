@@ -19,11 +19,13 @@ object BackupDefaults {
      * The CLI's config file, which may override the root, compression and keep.
      *
      * The script resolves it as `$XDG_CONFIG_HOME/termux-backup/config.conf` (falling back to
-     * `~/.config`), so the app must use the same name and honour the same environment variable.
+     * `~/.config`). The app process never shares the shell's environment, so reading
+     * `XDG_CONFIG_HOME` here would only guess: a shell that exports it would read a different
+     * file than the app previews. The app therefore reads the documented fallback, and a shell
+     * that overrides the variable is expected to keep the file in the app's path.
      */
     val configFile: File = File(
-        System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }
-            ?: File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".config").path,
+        File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".config"),
         "termux-backup/config.conf",
     )
 

@@ -44,6 +44,31 @@ class BackupScriptProvisionerTest {
     }
 
     @Test
+    fun `concurrent provisions do not delete each other's staging`() {
+        val slow = object : BackupAssetSource {
+            override fun files() = listOf("VERSION", "termux-backup", "lib/common.sh")
+            override fun read(path: String): ByteArray {
+                Thread.sleep(20)
+                return source().read(path)
+            }
+        }
+        val first = BackupScriptProvisioner(slow, install, link)
+        val second = BackupScriptProvisioner(slow, install, link)
+        val results = java.util.Collections.synchronizedList(mutableListOf<ProvisionResult>())
+
+        val threads = listOf(first, second).map { provisioner ->
+            Thread { results += provisioner.provision(force = true) }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join(30_000) }
+
+        assertEquals(2, results.size)
+        assertTrue("both provisions must report success: $results", results.all { it is ProvisionResult.Installed })
+        assertEquals("1.1.0", File(install, ".app-version").readText())
+        assertTrue(File(install, "termux-backup").canExecute())
+    }
+
+    @Test
     fun `fresh install copies files and links`() {
         val p = BackupScriptProvisioner(source(), File(root, "lib/termux-backup"), File(root, "bin/termux-backup"))
         assertEquals(ProvisionResult.Installed("1.1.0"), p.provision())

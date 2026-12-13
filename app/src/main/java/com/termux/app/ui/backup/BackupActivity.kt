@@ -196,17 +196,13 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
         if (Looper.myLooper() == Looper.getMainLooper())
             return service?.createBackupSession(command, client)?.terminalSession
 
-        var session: com.termux.terminal.TerminalSession? = null
-        val latch = java.util.concurrent.CountDownLatch(1)
-        Handler(Looper.getMainLooper()).post {
-            try {
-                session = service?.createBackupSession(command, client)?.terminalSession
-            } finally {
-                latch.countDown()
-            }
-        }
-        latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
-        return session
+        // A late creation is released instead of leaking a hidden session nobody holds.
+        return MainThreadGate.run(
+            handler = Handler(Looper.getMainLooper()),
+            timeoutMs = 5_000,
+            block = { service?.createBackupSession(command, client)?.terminalSession },
+            discard = { session -> service?.releaseHiddenSession(session) },
+        )
     }
 
     override fun onServiceDisconnected(name: ComponentName?) {
