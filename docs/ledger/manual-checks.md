@@ -1650,3 +1650,20 @@ without the extension, in the terminal tab and the Chrome tab's Bundled gallery.
 - [ ] **Applied.** Apply writes the palette to `colors.properties` and the terminal reloads with it.
 - [ ] **Robust.** A non-`.properties` file is ignored, a file missing keys falls back to the Termux
       default, and an unreadable file does not hide the other cards.
+
+## 53. Style tokens and surface hierarchy (2026-12-12) — pending
+
+Tokens, a five-step surface ramp, grouped settings cards and a brightness-aware selection toolbar.
+
+- [ ] **Selection toolbar.** With light chrome or Solarized Light, select terminal text: the floating
+      toolbar is light with black labels. With dark chrome it stays dark. Custom accents keep the
+      neutral brightness match.
+- [ ] **Card versus page.** On the default black terminal scheme the Settings page is black and its
+      cards are visibly lifted; on Solarized Light the page is light and the cards still separate.
+      The same holds for Keyboard, Advanced and the plugin screen.
+- [ ] **Dividers and chevrons.** Each section is one rounded card; rules between rows are inset and
+      lighter than the card edge; navigation rows end in a chevron and switch rows do not.
+- [ ] **Empty summaries.** A link row without a summary keeps its 56 dp height and the chevron stays
+      vertically centred.
+- [ ] **Font scale 200%.** Settings rows grow, nothing clips, and every row still meets the 48 dp
+      touch target. Check the search field and the long backup summary.
