@@ -1,5 +1,8 @@
 package com.termux.app.ui.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -150,6 +153,34 @@ class SettingsScreenTest {
         compose.onNodeWithTag(SettingsTags.row("termux_api")).performScrollTo().performClick()
 
         assertEquals(SettingsTarget.Plugin(PluginKind.API), navigated)
+    }
+
+    @Test
+    fun `sections render as tagged groups`() {
+        screen(state())
+
+        compose.onNodeWithTag(SettingsTags.group(0)).assertExists()
+        compose.onNodeWithTag(SettingsTags.group(1)).assertExists()
+    }
+
+    @Test
+    fun `grouped rows survive a 200 percent font scale`() {
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f),
+            ) {
+                val state = state()
+                SettingsScreen(
+                    state = state,
+                    sections = settingsCatalog(state.plugins),
+                    onNavigate = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+
+        compose.onNodeWithTag(SettingsTags.row("display")).assertExists()
+        compose.onNodeWithTag(SettingsTags.row("keyboard")).performScrollTo().assertExists()
     }
 
     @Test

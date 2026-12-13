@@ -1,7 +1,7 @@
 package com.termux.app.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,10 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.settings.SettingsEntry
@@ -30,8 +30,11 @@ import com.termux.app.ui.ScreenScaffold
 object SettingsTags {
     const val SEARCH = "settings_search"
     const val BACK = "settings_back"
+    const val SEARCH_RESULTS_GROUP = "settings_group_search"
 
     fun row(key: String) = "settings_row_$key"
+
+    fun group(index: Int) = "settings_group_$index"
 }
 
 /**
@@ -64,8 +67,10 @@ internal fun SettingsScreen(
                 onValueChange = { query = it },
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.settings_search_hint)) },
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 16.dp)
                     .testTag(SettingsTags.SEARCH),
             )
 
@@ -76,29 +81,36 @@ internal fun SettingsScreen(
                         text = stringResource(R.string.settings_search_no_results),
                         modifier = Modifier.padding(vertical = 16.dp),
                     )
-                }
-                matches.forEach { entry ->
-                    SettingsRow(
-                        key = entry.key,
-                        title = entry.title,
-                        summary = entry.summary,
-                        target = entry.target,
-                        onNavigate = onNavigate,
-                    )
+                } else {
+                    SettingsGroup(modifier = Modifier.testTag(SettingsTags.SEARCH_RESULTS_GROUP)) {
+                        matches.forEachIndexed { index, entry ->
+                            if (index > 0) SettingsDivider()
+                            SettingsRow(
+                                key = entry.key,
+                                title = entry.title,
+                                summary = entry.summary,
+                                target = entry.target,
+                                onNavigate = onNavigate,
+                            )
+                        }
+                    }
                 }
             } else {
-                sections.forEach { section ->
+                sections.forEachIndexed { index, section ->
                     val rows = state.visibleRows(section.rows)
-                    if (rows.isEmpty()) return@forEach
+                    if (rows.isEmpty()) return@forEachIndexed
                     SettingsSectionHeader(section.headerRes)
-                    rows.forEach { row ->
-                        SettingsRow(
-                            key = row.key,
-                            title = stringResource(row.titleRes),
-                            summary = stringResource(row.summaryRes),
-                            target = row.target,
-                            onNavigate = onNavigate,
-                        )
+                    SettingsGroup(modifier = Modifier.testTag(SettingsTags.group(index))) {
+                        rows.forEachIndexed { rowIndex, row ->
+                            if (rowIndex > 0) SettingsDivider()
+                            SettingsRow(
+                                key = row.key,
+                                title = stringResource(row.titleRes),
+                                summary = stringResource(row.summaryRes),
+                                target = row.target,
+                                onNavigate = onNavigate,
+                            )
+                        }
                     }
                 }
             }
@@ -114,26 +126,32 @@ private fun SettingsRow(
     target: SettingsTarget?,
     onNavigate: (SettingsTarget, String) -> Unit,
 ) {
-    val clickable = if (target == null) {
-        Modifier
+    if (target != null) {
+        SettingsLinkRow(
+            title = title,
+            onClick = { onNavigate(target, key) },
+            summary = summary,
+            testTag = SettingsTags.row(key),
+        )
     } else {
-        Modifier.clickable(role = Role.Button) { onNavigate(target, key) }
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .then(clickable)
-            .padding(vertical = 8.dp)
-            .testTag(SettingsTags.row(key)),
-    ) {
-        Text(title)
-        if (summary.isNotEmpty()) {
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .padding(vertical = 12.dp)
+                .testTag(SettingsTags.row(key)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                if (summary.isNotEmpty()) {
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
