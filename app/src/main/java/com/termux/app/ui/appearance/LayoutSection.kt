@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.customization.BubbleSize
+import com.termux.app.domain.customization.HandleShape
 import com.termux.app.domain.customization.KeycapStyle
 import com.termux.app.domain.customization.LayoutLimits
 import com.termux.app.domain.customization.LayoutSettings
@@ -258,6 +259,30 @@ internal fun LayoutSection(
             }
         }
 
+        TargetAnchor(targetKey, "leaf.layout.handles")
+        SectionTitle(stringResource(R.string.appearance_layout_handles))
+        Text(
+            text = stringResource(R.string.appearance_layout_handle_shape),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ChipRow {
+            HandleShape.entries.forEach { shape ->
+                FilterChip(
+                    selected = layout.handleShape == shape,
+                    onClick = { onChange(layout.copy(handleShape = shape)) },
+                    label = { Text(stringResource(shape.labelRes())) },
+                )
+            }
+        }
+        LabeledSlider(
+            tag = "layout_handle_transparency",
+            title = R.string.appearance_layout_handle_transparency,
+            summary = R.string.appearance_layout_handle_transparency_summary,
+            value = layout.handleTransparencyPercent,
+            range = 0..LayoutLimits.MAX_HANDLE_TRANSPARENCY_PERCENT,
+        ) { onChange(layout.copy(handleTransparencyPercent = it)) }
+
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { confirmReset = true }) {
             Text(stringResource(R.string.appearance_layout_reset))
@@ -319,4 +344,10 @@ private fun BubbleSize.labelRes(): Int = when (this) {
     BubbleSize.SMALL -> R.string.appearance_layout_bubble_small
     BubbleSize.MEDIUM -> R.string.appearance_layout_bubble_medium
     BubbleSize.LARGE -> R.string.appearance_layout_bubble_large
+}
+
+private fun HandleShape.labelRes(): Int = when (this) {
+    HandleShape.CIRCLE -> R.string.appearance_layout_handle_shape_circle
+    HandleShape.ROUNDED_SQUARE -> R.string.appearance_layout_handle_shape_rounded
+    HandleShape.SQUARE -> R.string.appearance_layout_handle_shape_square
 }

@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,8 +22,8 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
@@ -221,6 +222,13 @@ private fun TerminalShellHost(
     // terminal grows down to the bottom edge, where the floating handle restores the keys.
     var extraKeysExpanded by rememberSaveable { mutableStateOf(true) }
 
+    // Measured height of the extra-keys bar, so a handle parked at the bottom rests above it
+    // instead of under it. Zero while the bar is hidden or collapsed.
+    var extraKeysBarHeightPx by remember { mutableIntStateOf(0) }
+
+    // Same for a sessions bar placed below the terminal.
+    var sessionsBarHeightPx by remember { mutableIntStateOf(0) }
+
     // Dark-first chrome: the terminal and the extra-keys grid are always dark, so the shell follows
     // them rather than the system light/dark setting. Material You (dark variant) on API 31+,
     // Termux palette fallback elsewhere; see the theme module.
@@ -244,9 +252,6 @@ private fun TerminalShellHost(
                 TerminalPane(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     terminalView = terminalView,
-                    extraKeysState = extraKeysState,
-                    extraKeysExpanded = extraKeysExpanded,
-                    onToggleKeys = { extraKeysExpanded = !extraKeysExpanded },
                     snackbarHostState = snackbarHostState,
                     shellChromeState = shellChromeState,
                     actionsState = actionsState,
@@ -262,6 +267,7 @@ private fun TerminalShellHost(
                         chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
                         bellFlash = shellChromeState.bellFlash,
                         onCollapse = { sessionsBarExpanded = false },
+                        modifier = Modifier.onSizeChanged { sessionsBarHeightPx = it.height },
                     )
                 }
 
@@ -273,25 +279,25 @@ private fun TerminalShellHost(
                     animationsEnabled = animationsEnabled,
                     callbacks = callbacks,
                     terminalView = terminalView,
+                    modifier = Modifier.onSizeChanged { extraKeysBarHeightPx = it.height },
                 )
             }
 
             val restoreAtTop = sessionsBarAboveTerminal(
                 LocalAppCustomization.current.layout.sessionBarPlacement,
             )
-            val extraKeysInsetDp = if (!restoreAtTop && extraKeysState.visible) {
-                with(LocalDensity.current) { extraKeysState.gridHeightPx.toDp().value.toInt() }
-            } else {
-                0
-            }
-            ShellRestoreHandle(
-                firstRunOverlayVisible = firstRunOverlayVisible,
-                sessionsBarExpanded = sessionsBarExpanded,
-                animationsEnabled = animationsEnabled,
-                atTop = restoreAtTop,
-                bottomInsetDp = extraKeysInsetDp,
-                onExpand = { sessionsBarExpanded = true },
+            ShellHandleLayer(
+                sessionsVisible = { !firstRunOverlayVisible() && !sessionsBarExpanded },
+                keysVisible = { extraKeysState.visible },
+                sessionsAtTop = restoreAtTop,
+                extraKeysExpanded = extraKeysExpanded,
+                bottomObstructionPx = extraKeysBarHeightPx + if (sessionsAbove) 0 else sessionsBarHeightPx,
                 bellFlash = shellChromeState.bellFlash,
+                // Ignore a click during the exit fade: expanding then would put the bar behind the
+                // first-run overlay.
+                onExpandSessions = { if (!firstRunOverlayVisible()) sessionsBarExpanded = true },
+                onToggleKeys = { extraKeysExpanded = !extraKeysExpanded },
+                animationsEnabled = animationsEnabled,
             )
 
             ShellOverlays(

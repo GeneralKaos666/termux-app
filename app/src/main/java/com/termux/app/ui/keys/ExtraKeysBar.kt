@@ -30,7 +30,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -91,8 +90,9 @@ internal fun extraKeysPageHeight(
 /**
  * The bottom extra-keys bar: a three-page pager (two key grids with independent layouts, plus the
  * text-send field). Pages are reached by swiping the pager. The bar has no collapse control of its
- * own: [ExtraKeysHandle] floats over the terminal just above it, so it never covers a key, and while
- * the keys are collapsed the bar has no height left and the handle sits at the bottom edge.
+ * own: a floating handle in [com.termux.app.ui.ShellHandleLayer] sits just above it, so it never
+ * covers a key, and while the keys are collapsed the bar has no height left and the handle sits at
+ * the bottom edge.
  *
  * Both key grids are the shared `ExtraKeysView` engine, embedded through [AndroidView] so a user's
  * custom `extra-keys` / `extra-keys-page2` layouts, modifier buttons, swipe-up popups and long-press
@@ -384,40 +384,6 @@ private fun TextInputPage(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxSize(),
-        )
-    }
-}
-
-/**
- * The extra-keys collapse handle: a circled chevron floating over the terminal at the bottom-end
- * corner, just above the bar while the keys are up and at the bottom edge of the shell once they
- * are collapsed. It is deliberately outside the bar so it never covers the last key of the grid,
- * mirroring [com.termux.app.ui.sessions.SessionsRestoreHandle].
- */
-@Composable
-internal fun ExtraKeysHandle(
-    keysVisible: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val view = LocalView.current
-    val label = stringResource(if (keysVisible) R.string.action_hide_keys else R.string.action_show_keys)
-    IconButton(
-        onClick = {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            onToggle()
-        },
-        modifier = modifier
-            .background(
-                MaterialTheme.colorScheme.surface,
-                CircleShape,
-            )
-            .semantics { contentDescription = label },
-    ) {
-        Icon(
-            imageVector = if (keysVisible) QuickActionIcons.ChevronDown else QuickActionIcons.ChevronUp,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

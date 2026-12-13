@@ -1,0 +1,39 @@
+package com.termux.app.ui
+
+/**
+ * Top-start corner of a floating shell handle, in pixels, inside the shell box. Plain data so the
+ * corner and clamp maths stay free of Compose and are unit-testable.
+ */
+internal data class HandlePosition(val x: Float, val y: Float)
+
+/**
+ * The box a floating shell handle moves in, with the margins and bottom obstruction it must respect.
+ *
+ * [bottomObstructionPx] is the height of whatever sits at the bottom of the shell while the handle
+ * is shown (the extra-keys bar), so a handle parked in the bottom corner still sits above it.
+ */
+internal data class HandleFrame(
+    val widthPx: Float,
+    val heightPx: Float,
+    val handleSizePx: Float,
+    val marginPx: Float,
+    val bottomObstructionPx: Float = 0f,
+) {
+
+    /** The corner position a handle starts at before the user drags it. */
+    fun defaultPosition(atTop: Boolean): HandlePosition = HandlePosition(
+        x = widthPx - handleSizePx - marginPx,
+        y = if (atTop) marginPx else heightPx - handleSizePx - marginPx - bottomObstructionPx,
+    )
+
+    /** Keeps a dragged position inside the margins, even when the box is smaller than the handle. */
+    fun clamp(position: HandlePosition): HandlePosition = HandlePosition(
+        x = position.x.coerceIn(marginPx, maxX()),
+        y = position.y.coerceIn(marginPx, maxY()),
+    )
+
+    private fun maxX(): Float = (widthPx - handleSizePx - marginPx).coerceAtLeast(marginPx)
+
+    private fun maxY(): Float =
+        (heightPx - handleSizePx - marginPx - bottomObstructionPx).coerceAtLeast(marginPx)
+}

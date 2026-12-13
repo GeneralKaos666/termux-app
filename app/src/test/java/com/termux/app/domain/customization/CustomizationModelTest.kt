@@ -14,6 +14,22 @@ class CustomizationModelTest {
     }
 
     @Test
+    fun `handles default to the circle shape and fully opaque`() {
+        val layout = LayoutSettings()
+        assertEquals(HandleShape.CIRCLE, layout.handleShape)
+        assertEquals(0, layout.handleTransparencyPercent)
+    }
+
+    @Test
+    fun `handle transparency sanitizes to the supported range`() {
+        assertEquals(0, LayoutSettings(handleTransparencyPercent = -20).sanitized().handleTransparencyPercent)
+        assertEquals(
+            LayoutLimits.MAX_HANDLE_TRANSPARENCY_PERCENT,
+            LayoutSettings(handleTransparencyPercent = 500).sanitized().handleTransparencyPercent,
+        )
+    }
+
+    @Test
     fun `layout sanitizes out-of-range values`() {
         val layout = LayoutSettings(
             extraKeysScalePercent = 500,

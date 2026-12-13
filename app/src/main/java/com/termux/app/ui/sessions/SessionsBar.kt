@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,7 +62,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -90,7 +88,7 @@ object SessionsBarTags {
  * successfully / exited with an error). Tapping a tab switches to that session; long-pressing one
  * and dragging reorders it. Every tab carries a menu button for rename / close / move, so those
  * actions reach background sessions too. A leading chevron collapses the whole bar (a floating
- * [SessionsRestoreHandle] brings it back), a trailing "+" starts a new session on tap and opens
+ * [com.termux.app.ui.ShellHandleLayer] handle brings it back), a trailing "+" starts a new session on tap and opens
  * the command palette on long-press. With many sessions the row scrolls, and the active tab is
  * always scrolled into view.
  *
@@ -483,44 +481,6 @@ private fun ActiveTabIndicator(
                     MaterialTheme.colorScheme.onSurfaceVariant,
                     RoundedCornerShape(1.dp),
                 ),
-        )
-    }
-}
-
-/**
- * Floating handle shown while the sessions bar is collapsed: a circular button tucked into the
- * top corner of the shell that expands the bar again. Its surface background (faded with the
- * same transparency as the chrome bars) keeps it readable over the terminal.
- */
-@Composable
-internal fun SessionsRestoreHandle(
-    onExpand: () -> Unit,
-    modifier: Modifier = Modifier,
-    pointsUp: Boolean = false,
-    bellFlash: Boolean = false,
-) {
-    val view = LocalView.current
-    val expandLabel = stringResource(R.string.action_show_sessions_bar)
-    IconButton(
-        onClick = {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            onExpand()
-        },
-        modifier = modifier
-            .background(
-                if (bellFlash) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surface
-                },
-                CircleShape,
-            )
-            .semantics { contentDescription = expandLabel },
-    ) {
-        Icon(
-            imageVector = if (pointsUp) SessionIcons.ChevronUp else SessionIcons.ChevronDown,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

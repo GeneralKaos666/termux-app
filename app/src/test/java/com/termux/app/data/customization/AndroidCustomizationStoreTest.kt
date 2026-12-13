@@ -6,6 +6,8 @@ import com.termux.app.data.appearance.AppearancePreferenceKeys
 import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
+import com.termux.app.domain.customization.HandleShape
+import com.termux.app.domain.customization.LayoutLimits
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.SessionAction
 import com.termux.app.domain.customization.SessionBarDensity
@@ -62,6 +64,30 @@ class AndroidCustomizationStoreTest {
         val loaded = store.load(AppearanceMode.DARK)
         assertEquals(chrome, loaded.chrome)
         assertEquals(layout, loaded.layout)
+    }
+
+    @Test
+    fun `handle shape and transparency roundtrip`() {
+        val layout = LayoutSettings(
+            handleShape = HandleShape.ROUNDED_SQUARE,
+            handleTransparencyPercent = 45,
+        )
+        store.saveLayout(layout)
+        val loaded = store.load(AppearanceMode.DARK)
+        assertEquals(HandleShape.ROUNDED_SQUARE, loaded.layout.handleShape)
+        assertEquals(45, loaded.layout.handleTransparencyPercent)
+    }
+
+    @Test
+    fun `invalid handle shape loads the circle and transparency clamps`() {
+        context.getSharedPreferences(AppearancePreferenceKeys.PREFERENCES_FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putString("layout_handle_shape", "not-a-shape")
+            .putInt("layout_handle_transparency", 999)
+            .commit()
+        val loaded = store.load(AppearanceMode.DARK)
+        assertEquals(HandleShape.CIRCLE, loaded.layout.handleShape)
+        assertEquals(LayoutLimits.MAX_HANDLE_TRANSPARENCY_PERCENT, loaded.layout.handleTransparencyPercent)
     }
 
     @Test

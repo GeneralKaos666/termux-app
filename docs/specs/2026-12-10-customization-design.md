@@ -63,6 +63,7 @@ enum class KeycapStyle { FLAT, OUTLINED, ELEVATED }
 enum class MarginMode { FOLLOW_PROPERTIES, OVERRIDE }
 enum class PaletteTrigger { SESSION_BAR, HARDWARE_SHORTCUT, BOTH }
 enum class BubbleSize { SMALL, MEDIUM, LARGE }
+enum class HandleShape { CIRCLE, ROUNDED_SQUARE, SQUARE }
 enum class SessionAction { FLOAT, PALETTE }
 
 data class ChromeThemeSettings(
@@ -84,6 +85,8 @@ data class LayoutSettings(
     val marginVerticalDp: Int? = null,
     val paletteTrigger: PaletteTrigger = PaletteTrigger.BOTH,
     val bubbleSize: BubbleSize = BubbleSize.MEDIUM,
+    val handleShape: HandleShape = HandleShape.CIRCLE,
+    val handleTransparencyPercent: Int = 0,
 )
 
 data class AppCustomization(
@@ -172,9 +175,12 @@ Follow-terminal tracking:
 | `layout_margin_v` | int | absent |
 | `layout_palette_trigger` | string | `both` |
 | `layout_bubble_size` | string | `medium` |
+| `layout_handle_shape` | string | `circle` |
+| `layout_handle_transparency` | int | `0` |
 
 All reads sanitize: unknown enum names fall back to the default, percentages clamp to 80–140,
-page count clamps to 1–2, margins clamp to 0–64 dp. A null accent removes the key.
+page count clamps to 1–2, margins clamp to 0–64 dp, handle transparency clamps to 0–70. A null
+accent removes the key.
 
 Migration on first read after upgrade:
 

@@ -1695,3 +1695,27 @@ State coupling, chrome surfaces and the link sheet.
       tapping it does nothing; an `https://` link still opens.
 - [ ] **Report navigation bar.** Open an issue report in light chrome: the navigation bar matches the
       report background and its icons are dark.
+
+## 55. Draggable floating handles (2026-12-13) — pending
+
+The two chevron restore handles are draggable, themed and reset on relaunch.
+
+- [ ] **Drag both handles.** Collapse the sessions bar and hide the keys, then drag the top and the
+      bottom chevron anywhere over the terminal; each stays where dropped and still toggles its bar
+      on a tap (not a drag).
+- [ ] **Drop survives toggles.** Drag a handle away from its corner, expand and collapse its bar:
+      the handle returns to the dropped spot, not the corner, while the app stays alive.
+- [ ] **Relaunch resets.** Force-stop and reopen the app: both handles are back in their corners.
+- [ ] **Bottom handle clears the bar.** With the keys expanded, drag the extra-keys handle to the
+      bottom-right: it stops just above the key grid. Collapse the keys and it can reach the bottom
+      edge.
+- [ ] **Rotation clamps.** Drag a handle to the far edge, rotate to landscape and back: the handle
+      stays fully inside the shell instead of half off-screen.
+- [ ] **Shape.** Circle, Rounded and Square apply to both handles when you return to the terminal,
+      without restarting the app.
+- [ ] **Transparency.** The slider fades only the handle background to 70%; the chevron stays solid
+      and readable over a busy terminal picture.
+- [ ] **Reset action.** With TalkBack, open a handle's actions: Move up/down/left/right shift it and
+      Reset to corner returns it to its default corner.
+- [ ] **First-run overlay.** On a fresh install the sessions handle is hidden behind the first-run
+      overlay and cannot be tapped during its exit fade.

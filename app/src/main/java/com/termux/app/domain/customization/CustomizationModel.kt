@@ -55,6 +55,13 @@ enum class BubbleSize {
     LARGE,
 }
 
+/** Outline of the floating shell handles (sessions restore and extra-keys restore). */
+enum class HandleShape {
+    CIRCLE,
+    ROUNDED_SQUARE,
+    SQUARE,
+}
+
 /** Session-bar actions the user may show, hide, or reorder. */
 enum class SessionAction {
     FLOAT,
@@ -83,6 +90,8 @@ data class LayoutSettings(
     val marginVerticalDp: Int? = null,
     val paletteTrigger: PaletteTrigger = PaletteTrigger.BOTH,
     val bubbleSize: BubbleSize = BubbleSize.MEDIUM,
+    val handleShape: HandleShape = HandleShape.CIRCLE,
+    val handleTransparencyPercent: Int = 0,
 )
 
 /** Everything the app-wide customization layer needs at once. */
@@ -96,6 +105,13 @@ object LayoutLimits {
     const val MIN_EXTRA_KEYS_SCALE = 80
     const val MAX_EXTRA_KEYS_SCALE = 140
     const val MAX_MARGIN_DP = 64
+
+    /**
+     * Highest background transparency the floating handles accept. The chevron keeps its full
+     * opacity, so the handle stays findable, but a thinner background than this melts into a busy
+     * terminal picture.
+     */
+    const val MAX_HANDLE_TRANSPARENCY_PERCENT = 70
 }
 
 /** Clamps every layout value to a range the UI can render. */
@@ -108,6 +124,10 @@ fun LayoutSettings.sanitized(): LayoutSettings = copy(
     extraKeysPages = extraKeysPages.coerceIn(1, 2),
     marginHorizontalDp = marginHorizontalDp?.coerceIn(0, LayoutLimits.MAX_MARGIN_DP),
     marginVerticalDp = marginVerticalDp?.coerceIn(0, LayoutLimits.MAX_MARGIN_DP),
+    handleTransparencyPercent = handleTransparencyPercent.coerceIn(
+        0,
+        LayoutLimits.MAX_HANDLE_TRANSPARENCY_PERCENT,
+    ),
 )
 
 /** Forces the accent to opaque ARGB so the palette math never sees a translucent color. */

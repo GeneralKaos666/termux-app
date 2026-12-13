@@ -4,25 +4,18 @@ import android.view.View
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.termux.app.ui.keys.ExtraKeysBar
 import com.termux.app.ui.keys.ExtraKeysState
 import com.termux.app.ui.sessions.SessionsBar
-import com.termux.app.ui.sessions.SessionsRestoreHandle
 import com.termux.app.ui.sessions.SessionsState
 import com.termux.app.ui.snippets.SnippetChipsState
 import com.termux.app.domain.customization.paletteBarEnabled
 import com.termux.app.ui.theme.LocalAppCustomization
-import com.termux.app.ui.theme.ShellEaseOut
 
 /**
  * The sessions tab bar, hidden under the first-run overlay and while collapsed.
@@ -40,6 +33,7 @@ internal fun ShellSessionsBar(
     chromeAlpha: Float,
     bellFlash: Boolean,
     onCollapse: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     if (firstRunOverlayVisible()) return
     val layout = LocalAppCustomization.current.layout
@@ -58,6 +52,7 @@ internal fun ShellSessionsBar(
         visible = expanded,
         enter = if (animationsEnabled) fadeIn(ChromeFadeIn) else EnterTransition.None,
         exit = if (animationsEnabled) fadeOut(ChromeFadeOut) else ExitTransition.None,
+        modifier = modifier,
     ) {
         SessionsBar(
             sessions = sessionsState.sessions,
@@ -93,11 +88,13 @@ internal fun ShellExtraKeys(
     animationsEnabled: Boolean,
     callbacks: ShellHostCallbacks,
     terminalView: View,
+    modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
         visible = extraKeysState.visible,
         enter = if (animationsEnabled) fadeIn(ChromeFadeIn) else EnterTransition.None,
         exit = if (animationsEnabled) fadeOut(ChromeFadeOut) else ExitTransition.None,
+        modifier = modifier,
     ) {
         ExtraKeysBar(
             snippets = snippetChipsState.items,
@@ -115,43 +112,3 @@ internal fun ShellExtraKeys(
     }
 }
 
-/**
- * While the sessions bar is collapsed, a small floating handle at the top corner restores it.
- * Hidden with the bar under the first-run overlay. It fades in only after the bar has finished
- * leaving, so a control does not pop into the corner while the bar is still on screen; expanding is
- * immediate, since the user just asked for the bar.
- *
- * [firstRunOverlayVisible] is read here rather than by the shell root, so a session list change does
- * not recompose the terminal and both bars.
- */
-@Composable
-internal fun BoxScope.ShellRestoreHandle(
-    firstRunOverlayVisible: () -> Boolean,
-    sessionsBarExpanded: Boolean,
-    animationsEnabled: Boolean,
-    atTop: Boolean,
-    bottomInsetDp: Int = 0,
-    onExpand: () -> Unit,
-    bellFlash: Boolean,
-) {
-    val hiddenByFirstRun = firstRunOverlayVisible()
-    AnimatedVisibility(
-        visible = !hiddenByFirstRun && !sessionsBarExpanded,
-        enter = if (animationsEnabled) {
-            fadeIn(tween(120, delayMillis = 120, easing = ShellEaseOut))
-        } else {
-            EnterTransition.None
-        },
-        exit = if (animationsEnabled) fadeOut(tween(80, easing = ShellEaseOut)) else ExitTransition.None,
-        modifier = Modifier.align(if (atTop) Alignment.TopEnd else Alignment.BottomEnd),
-    ) {
-        SessionsRestoreHandle(
-            // Ignore a click during the 80 ms exit: expanding then would put the bar behind the
-            // first-run overlay.
-            onExpand = { if (!hiddenByFirstRun) onExpand() },
-            pointsUp = !atTop,
-            bellFlash = bellFlash,
-            modifier = Modifier.padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = (4 + bottomInsetDp).dp),
-        )
-    }
-}
