@@ -3,6 +3,38 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.1.0] - 2026-12-12
+
+### Added
+
+- Appearance: Chrome and Layout tabs, a palette derived from the terminal colours
+  with a contrast guard, terminal font weight, wallpaper background with fit and
+  tint, and user colour schemes read from `~/.termux/colors`.
+- Layout controls for terminal margins, extra-key styling, palette trigger,
+  floating bubble size, session bar placement and visible actions.
+- One Compose Settings screen with search over every leaf setting, plus
+  Companion app screens for Termux:API, Tasker and Widget.
+- Shared chrome palette for report, text-input and file-save surfaces.
+- Unified type and shape scale, a five-step surface ramp, grouped settings
+  cards, and a selection toolbar that follows the palette brightness.
+
+### Changed
+
+- Compose replaced the XML settings stack; every secondary screen sits on the
+  chrome background with cards carrying the lift.
+- Unified shell motion and reduced unnecessary recomposition.
+
+### Fixed
+
+- Terminal: resize no longer crashes on stale-width rows, truecolour effects no
+  longer leak bits, transcript counting is correct, and external intents are
+  hardened.
+- Appearance: Solarized Light meets WCAG AA; previews, persistence and user
+  scheme subdirectories behave correctly.
+- Backup runs and SAF transfers are hardened.
+- UI: dialogs, session tabs, contrast, first-run insets, menus, search targets
+  and accessibility labels.
+
 ## [3.0.0] - 2026-12-10
 
 ### Added
@@ -10,15 +42,9 @@ Notable user-facing changes in this repository. Earlier releases are on the
 - Find in terminal: a floating find bar with case, regular-expression and
   whole-word toggles, match highlighting, previous/next navigation and Escape
   to close.
-- Settings search now indexes every leaf setting, not only the rows of the
-  current screen.
 - Backup and restore in the app: share a backup as one archive, undo a completed
   restore, verify a new backup immediately, and open the screen from a Settings
   hub row. Status and list reads no longer need a shell session.
-- Keyboard and Advanced settings rebuilt on Jetpack Compose with the same
-  stored preference keys.
-- Appearance controls for background mode, custom image, dim, blur, opacity,
-  terminal margin, link prompt and interface transparency.
 - Kitty graphics support for static sixel and kitty images, animation frames,
   Unicode placeholders, relative placement and three z-order passes.
 
@@ -32,10 +58,6 @@ Notable user-facing changes in this repository. Earlier releases are on the
 - The Build workflow now produces release APKs instead of debug APKs. Non-PR
   runs are signed when the release secrets are available; pull requests publish
   an unsigned `-unsigned` artifact.
-- The shell uses dark dialogs and dark secondary screens. Secondary-screen text,
-  dialog text and the active extra-key state now meet WCAG AA contrast.
-- Session titles and subtitles scroll with a marquee instead of being
-  ellipsized.
 - Backup phases are named in words, and backup controls stay disabled until a
   command finishes.
 - The terminal engine runs through a compatibility facade over
@@ -47,14 +69,11 @@ Notable user-facing changes in this repository. Earlier releases are on the
 - Keyboard and IME resizes no longer move the terminal background or push the
   prompt under the bar.
 - Active extra keys paint their background, so the pressed state stays visible.
-- Settings screens no longer render black text on the black background.
 - Find in terminal opens in its own dialog and handles scrolling and session
   changes.
 - Terminal fixes for PTY error paths, interrupted `waitpid`, zero-length writes,
   window-title resets, cursor style resets, grapheme-cluster selection and wide
   glyph copy.
-- Appearance applies fonts and previews off the main thread, keeps dirty drafts
-  open, and rejects undecodable background images.
 - Backup sessions are released when abandoned, and a failed status read
   explains itself and offers a retry.
 
