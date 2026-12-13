@@ -20,7 +20,6 @@ import com.termux.app.domain.settings.PluginKind
 import com.termux.app.domain.settings.SettingsDestination
 import com.termux.app.domain.settings.SettingsEntry
 import com.termux.app.domain.settings.SettingsTarget
-import com.termux.app.domain.settings.settingsCatalog
 import com.termux.app.models.UserAction
 import com.termux.app.settings.leafSettings
 import com.termux.app.ui.appearance.AppearanceActivity
@@ -30,6 +29,7 @@ import com.termux.app.ui.settings.PluginSettingsScreen
 import com.termux.app.ui.settings.PluginSettingsState
 import com.termux.app.ui.settings.SettingsScreen
 import com.termux.app.ui.settings.SettingsState
+import com.termux.app.ui.settings.settingsCatalog
 import com.termux.app.ui.snippets.SnippetsActivity
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.activities.ReportActivity

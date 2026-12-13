@@ -1,7 +1,6 @@
 package com.termux.app.ui.settings
 
 import com.termux.app.domain.settings.PluginKind
-import com.termux.app.domain.settings.SettingsCatalogRow
 import com.termux.app.domain.settings.SettingsEntry
 import com.termux.app.domain.settings.filterSettings
 

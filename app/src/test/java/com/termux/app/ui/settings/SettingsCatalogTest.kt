@@ -1,6 +1,9 @@
-package com.termux.app.domain.settings
+package com.termux.app.ui.settings
 
 import com.termux.R
+import com.termux.app.domain.settings.PluginKind
+import com.termux.app.domain.settings.SettingsDestination
+import com.termux.app.domain.settings.SettingsTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

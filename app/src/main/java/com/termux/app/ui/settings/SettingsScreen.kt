@@ -22,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.settings.SettingsEntry
-import com.termux.app.domain.settings.SettingsSection
 import com.termux.app.domain.settings.SettingsTarget
 import com.termux.app.ui.ScreenScaffold
 

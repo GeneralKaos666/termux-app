@@ -1,12 +1,15 @@
-package com.termux.app.domain.settings
+package com.termux.app.ui.settings
 
 import com.termux.R
+import com.termux.app.domain.settings.PluginKind
+import com.termux.app.domain.settings.SettingsDestination
+import com.termux.app.domain.settings.SettingsTarget
 
 /**
  * One row of the Settings screen, with its strings unresolved.
  *
- * The Compose screen resolves [titleRes]/[summaryRes], so this catalog stays free of Android and
- * activity imports (the activity layer maps [SettingsTarget.Destination] to intents).
+ * The Compose screen resolves [titleRes]/[summaryRes]; the activity layer maps
+ * [SettingsTarget.Destination] to intents.
  */
 data class SettingsCatalogRow(
     val key: String,

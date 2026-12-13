@@ -16,7 +16,6 @@ import com.termux.app.domain.settings.PluginKind
 import com.termux.app.domain.settings.SettingsDestination
 import com.termux.app.domain.settings.SettingsEntry
 import com.termux.app.domain.settings.SettingsTarget
-import com.termux.app.domain.settings.settingsCatalog
 import com.termux.app.settings.leafSettings
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
