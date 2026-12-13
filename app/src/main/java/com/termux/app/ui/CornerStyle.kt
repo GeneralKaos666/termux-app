@@ -8,7 +8,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.termux.app.domain.customization.CornerStyle
@@ -68,6 +67,11 @@ internal data class ChamferCornerShape(val radiusDp: Int) : CornerBasedShape(
         return Outline.Generic(path)
     }
 
+    /**
+     * The chamfer is uniform by construction, so every copy is this shape. The corner sizes are
+     * deliberately ignored: [createOutline] derives one cut from the requested radius and the
+     * control's shorter side, which is what keeps a copy from producing four different cuts.
+     */
     override fun copy(
         topStart: CornerSize,
         topEnd: CornerSize,
@@ -89,11 +93,6 @@ internal const val CHAMFER_RATIO = 0.655f
 internal fun chamferCutPx(radiusPx: Float, minSidePx: Float): Float =
     (radiusPx * CHAMFER_RATIO).coerceAtMost((minSidePx / 2f - 1f).coerceAtLeast(0f))
 
-/** The chamfer in dp, for tests that prefer density-explicit arithmetic. */
-internal fun chamferCutDp(radiusDp: Int, minSidePx: Float, density: Float): Dp {
-    if (density <= 0f) return 0.dp
-    return (chamferCutPx(radiusDp * density, minSidePx) / density).dp
-}
 
 /**
  * The 1dp outline colour: the user's override when set, otherwise the theme's subtle outline variant.

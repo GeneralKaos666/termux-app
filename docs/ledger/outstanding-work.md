@@ -341,10 +341,13 @@ Spec `docs/specs/2026-12-13-app-shape-scale-and-keycaps-design.md`.
   rendered nothing. It draws a 1 dp stroke now. Elevated gained a 1 dp `setElevation`; Divided
   (`KEYCAP_STYLE_DIVIDED = 3`) draws a 1 dp gutter and a resting fill. The constants are appended, so
   the published values 0/1/2 do not move.
-- **Keycap geometry is tested without a view.** `keycapGutterPx`, `keycapElevationPx` and
-  `keycapStrokeWidthPx` are package-visible pure helpers with a plain JUnit test; `:termux-shared` has
-  no Robolectric harness, so no view-level assertion was added. That is the only test gap: a style
-  that sets the right numbers but wires them to the wrong view would not be caught.
+- **Keycap geometry is tested at both levels.** `keycapGutterPx`, `keycapElevationPx` and
+  `keycapStrokeWidthPx` are package-visible pure helpers with a plain JUnit test in
+  `:termux-shared`, and `ExtraKeysViewKeycapTest` in `:app` (which does have Robolectric) reloads a
+  real view and asserts elevation, the outlined cap, interior-only gutters and the special-key
+  restore path. Review of the first cut found that CTRL/ALT/SHIFT/FN restored the stock black pill
+  when cleared — the special-button state captured its "off" drawable before styling — and that the
+  divided gutter was applied to the trailing edge; both are fixed and covered by that test.
 - **Ripple loss is accepted.** Outlined, Elevated and Divided replace the Material ripple with a
   resting background; the pressed-background swap still shows the key going down.
 - **The sessions bar gap was fixed with this work.** The collapse chevron and the first pill shared

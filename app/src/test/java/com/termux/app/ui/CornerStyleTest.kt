@@ -24,7 +24,7 @@ class CornerStyleTest {
     fun `a cut corner matches the area a rounded corner removes instead of becoming a diamond`() {
         val radius = 24
         val side = 48f
-        val cut = chamferCutDp(radius, side, density = 1f).value
+        val cut = chamferCutPx(radius.toFloat(), side)
 
         assertTrue(
             "the cut must stay well below half the 48 dp side, not 24 dp: $cut",
@@ -37,8 +37,8 @@ class CornerStyleTest {
 
     @Test
     fun `the chamfer is capped on a control smaller than the radius`() {
-        assertEquals(9f, chamferCutDp(24, minSidePx = 20f, density = 1f).value, 0.001f)
-        assertEquals(0f, chamferCutDp(0, minSidePx = 48f, density = 1f).value, 0.001f)
+        assertEquals(9f, chamferCutPx(24f, minSidePx = 20f), 0.001f)
+        assertEquals(0f, chamferCutPx(0f, minSidePx = 48f), 0.001f)
     }
 
     @Test

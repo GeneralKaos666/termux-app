@@ -465,6 +465,7 @@ public class ExtraKeysView extends GridLayout {
                 button.setPadding(0, 0, 0, 0);
 
                 applyKeycapStyle(button);
+                if (isSpecialButton(buttonInfo)) syncSpecialButtonStyle(button, buttonInfo.getKey());
 
                 if (mKeycapVisuals && ExtraKeysAffordance.showsPopupChevron(buttonInfo)) {
                     // A compound drawable, not a canvas overlay: the key is a MaterialButton and
@@ -567,7 +568,11 @@ public class ExtraKeysView extends GridLayout {
                     param.height = 0;
                 }
                 int gutter = keycapGutterPx(mKeycapStyle, getResources().getDisplayMetrics().density);
-                param.setMargins(0, 0, gutter, gutter);
+                // Only interior edges separate keys; a trailing gutter would leave a seam at the
+                // bar's own edge.
+                int rightGutter = col == buttons[row].length - 1 ? 0 : gutter;
+                int bottomGutter = row == buttons.length - 1 ? 0 : gutter;
+                param.setMargins(0, 0, rightGutter, bottomGutter);
                 param.columnSpec = GridLayout.spec(col, GridLayout.FILL, 1.f);
                 param.rowSpec = GridLayout.spec(row, GridLayout.FILL, 1.f);
                 button.setLayoutParams(param);
@@ -794,20 +799,56 @@ public class ExtraKeysView extends GridLayout {
         float density = getResources().getDisplayMetrics().density;
         button.setElevation(keycapElevationPx(mKeycapStyle, density));
         if (mKeycapStyle == KEYCAP_STYLE_FLAT) return;
+        button.setBackground(keycapBackground(false));
+        button.setBackgroundTintList(null);
+    }
 
+    /**
+     * The active background for a pressed special button, in the selected style. Flat keeps the
+     * historical square fill; every other style paints the cap's own shape so an active CTRL looks
+     * like a lit keycap instead of a square pasted over one.
+     */
+    Drawable activeKeycapBackground() {
+        if (mKeycapStyle == KEYCAP_STYLE_FLAT) {
+            return new ColorDrawable(mButtonActiveBackgroundColor);
+        }
+        return keycapBackground(true);
+    }
+
+    /** The resting or active cap for the selected style; callers handle [KEYCAP_STYLE_FLAT]. */
+    private GradientDrawable keycapBackground(boolean active) {
+        float density = getResources().getDisplayMetrics().density;
         GradientDrawable cap = new GradientDrawable();
         cap.setShape(GradientDrawable.RECTANGLE);
         cap.setCornerRadius(dpToPx(4));
+        int fill = active
+            ? mButtonActiveBackgroundColor
+            : Color.argb(0x33, Color.red(mButtonActiveBackgroundColor),
+                Color.green(mButtonActiveBackgroundColor), Color.blue(mButtonActiveBackgroundColor));
         if (mKeycapStyle == KEYCAP_STYLE_OUTLINED) {
-            cap.setColor(Color.TRANSPARENT);
+            cap.setColor(active ? mButtonActiveBackgroundColor : Color.TRANSPARENT);
             cap.setStroke(keycapStrokeWidthPx(mKeycapStyle, density),
                 darken(mButtonActiveBackgroundColor, 0.72f));
         } else {
-            int base = mButtonActiveBackgroundColor;
-            cap.setColor(Color.argb(0x33, Color.red(base), Color.green(base), Color.blue(base)));
+            cap.setColor(fill);
         }
-        button.setBackground(cap);
-        button.setBackgroundTintList(null);
+        return cap;
+    }
+
+    /**
+     * Keeps a special button's remembered "off" drawable and active paint in the selected keycap
+     * style. Without this, clearing CTRL after a press restores the stock black pill while its
+     * neighbours keep the styled cap.
+     */
+    private void syncSpecialButtonStyle(MaterialButton button, String buttonKey) {
+        SpecialButtonState state = mSpecialButtons.get(SpecialButton.valueOf(buttonKey));
+        if (state == null) return;
+        state.defaultBackgrounds.put(button, button.getBackground());
+        state.defaultBackgroundTints.put(button, button.getBackgroundTintList());
+        if (state.isActive) {
+            button.setBackground(activeKeycapBackground());
+            button.setBackgroundTintList(null);
+        }
     }
 
     /** The gutter between divided keycaps, in pixels; no other style separates keys. */
@@ -965,7 +1006,7 @@ public class ExtraKeysView extends GridLayout {
             state.defaultBackgrounds.put(button, button.getBackground());
             state.defaultBackgroundTints.put(button, button.getBackgroundTintList());
             if (state.isActive) {
-                button.setBackground(new ColorDrawable(mButtonActiveBackgroundColor));
+                button.setBackground(activeKeycapBackground());
                 button.setBackgroundTintList(null);
             }
         }

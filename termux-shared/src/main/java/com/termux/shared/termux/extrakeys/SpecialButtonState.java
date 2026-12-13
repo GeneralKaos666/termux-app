@@ -1,7 +1,6 @@
 package com.termux.shared.termux.extrakeys;
 
 import android.content.res.ColorStateList;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 
 import com.google.android.material.button.MaterialButton;
@@ -55,7 +54,7 @@ public class SpecialButtonState {
             // The text colour alone cannot carry the active state: the stock key background is
             // black, so paint the active background too and restore the stock one when cleared.
             if (value) {
-                button.setBackground(new ColorDrawable(mExtraKeysView.getButtonActiveBackgroundColor()));
+                button.setBackground(mExtraKeysView.activeKeycapBackground());
                 button.setBackgroundTintList(null);
             } else {
                 Drawable defaultBackground = defaultBackgrounds.get(button);

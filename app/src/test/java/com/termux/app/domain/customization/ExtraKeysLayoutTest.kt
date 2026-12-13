@@ -25,5 +25,6 @@ class ExtraKeysLayoutTest {
         assertEquals(false, keycapVisualsEnabled(KeycapStyle.FLAT))
         assertEquals(true, keycapVisualsEnabled(KeycapStyle.OUTLINED))
         assertEquals(true, keycapVisualsEnabled(KeycapStyle.ELEVATED))
+        assertEquals(true, keycapVisualsEnabled(KeycapStyle.DIVIDED))
     }
 }

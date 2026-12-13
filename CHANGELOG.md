@@ -13,6 +13,14 @@ Notable user-facing changes in this repository. Earlier releases are on the
 - Corner controls in Appearance: Rounded or Cut at 0-24 dp on the floating
   handles, bar buttons and session tab, with a 1 dp outline (theme or custom
   colour) and 0-70 % background transparency.
+- Divided keycap style, with hairline separators between keys; Outlined now
+  draws its stroke and Elevated a real 1 dp lift.
+
+### Changed
+
+- The corner style and radius now reach every Material surface - cards,
+  dialogs, menus, chips and the command palette - not only the floating
+  controls. At the 24 dp default the app reads rounder than 3.1.0.
 
 ### Fixed
 

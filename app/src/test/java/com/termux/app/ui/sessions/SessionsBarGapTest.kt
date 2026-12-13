@@ -1,6 +1,7 @@
 package com.termux.app.ui.sessions
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.onNodeWithTag
 import com.termux.app.domain.sessions.SessionItem
 import com.termux.app.ui.theme.TermuxShellTheme
@@ -58,7 +59,8 @@ class SessionsBarGapTest {
             .fetchSemanticsNode().boundsInRoot
         val tabs = compose.onNodeWithTag(SessionsBarTags.TABS)
             .fetchSemanticsNode().boundsInRoot
-        val expected = with(compose.density) { SESSION_CONTROL_GAP.toPx() }
+        // Pinned to the spec value, not to the constant: a change to 0 dp must fail here.
+        val expected = with(compose.density) { 8.dp.toPx() }
 
         assertEquals(
             "chevron ends at ${collapse.right}, tabs start at ${tabs.left}",

@@ -1,6 +1,17 @@
 package com.termux.app.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.termux.app.data.customization.CustomizationProvider
+import com.termux.app.data.customization.CustomizationRepository
+import com.termux.app.data.customization.CustomizationStore
+import com.termux.app.domain.appearance.ColorSchemes
+import com.termux.app.domain.customization.AppCustomization
+import com.termux.app.domain.customization.AppearanceMode
+import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.CornerStyle
+import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.ui.ChamferCornerShape
+import org.junit.After
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
@@ -58,6 +69,54 @@ class TermuxShellThemeTest {
         assertEquals(20.sp, titleSize)
         // LayoutSettings defaults to 24 dp, and every shape role follows the corner setting.
         assertEquals(RoundedCornerShape(24.dp), largeShape)
+    }
+
+    @After
+    fun clearCustomization() {
+        CustomizationProvider.repository = null
+    }
+
+    private fun install(cornerStyle: CornerStyle, radiusDp: Int) {
+        val store = object : CustomizationStore {
+            override fun load(defaultMode: AppearanceMode) = AppCustomization(
+                layout = LayoutSettings(cornerStyle = cornerStyle, cornerRadiusDp = radiusDp),
+            )
+            override fun saveChrome(settings: ChromeThemeSettings) = Unit
+            override fun saveLayout(settings: LayoutSettings) = Unit
+        }
+        CustomizationProvider.repository = CustomizationRepository(
+            store = store,
+            defaultMode = AppearanceMode.DARK,
+            readTerminalColors = { ColorSchemes.TERMUX_DEFAULT.colors },
+        )
+    }
+
+    @Test
+    fun `a custom radius reaches every shape role`() {
+        install(CornerStyle.ROUNDED, radiusDp = 12)
+        var shape: Shape = RectangleShape
+        compose.setContent {
+            TermuxShellTheme {
+                shape = MaterialTheme.shapes.medium
+            }
+        }
+        compose.waitForIdle()
+
+        assertEquals(RoundedCornerShape(12.dp), shape)
+    }
+
+    @Test
+    fun `a cut corner reaches every shape role`() {
+        install(CornerStyle.CUT, radiusDp = 12)
+        var shape: Shape = RectangleShape
+        compose.setContent {
+            TermuxShellTheme {
+                shape = MaterialTheme.shapes.extraLarge
+            }
+        }
+        compose.waitForIdle()
+
+        assertEquals(ChamferCornerShape(12), shape)
     }
 
     private fun contrast(a: Color, b: Color): Float {
