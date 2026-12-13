@@ -1741,3 +1741,17 @@ and the session tab pill share one corner treatment.
       the capsule; at radius 0 it spans the whole tab width.
 - [ ] **Persistence.** Restart the app: style, radius, outline and transparency are still applied.
 - [ ] **Reset layout.** Reset restores Rounded, 24 dp, Auto outline and 0% transparency.
+
+## 57. Chrome review fixes (2026-12-13) — pending
+
+The two defects the post-3.1.0 review found, plus the corner-radius unit label.
+
+- [ ] **Bottom handle after the keys bar leaves.** Put the sessions bar at the top, expand the
+      extra keys, drag the keys handle to the bottom-right, then hide the keys entirely (the keys
+      toggle, not just a collapse): the handle drops to the bottom margin instead of floating a
+      key-grid height above the corner.
+- [ ] **Sessions handle after a bottom bar collapses.** Move the sessions bar below the terminal,
+      collapse it: the sessions handle rests at the bottom margin, not one bar height above it.
+      Expand it again and the handle lifts back above the bar.
+- [ ] **Corner radius reads in dp.** The slider label shows `48 dp` (with the space) at the
+      maximum and `0 dp` at the minimum.

@@ -285,6 +285,48 @@ regression, not a fix.
 **Test gap** — closed: Compose UI and semantics tests exist under `app/src/test/.../ui/`
 (`createComposeRule`), including `SessionTabTest` for the fixed tab width.
 
+### 1.6 Shell chrome review — 2026-12-13 (8 commits after 3.1.0)
+
+Review of `55565485..8fef5c06`. Two user-visible defects and three smaller ones found; all five are
+fixed with tests. The rest of the findings stay recorded here.
+
+**Fixed**
+
+- **A restore handle never reached the bottom edge after its bar hid.** `ShellHost` measured both
+  bars with `Modifier.onSizeChanged`, but a bar leaves on a fade: its content is disposed without a
+  re-measure, so the last height stayed. Verified in a throwaway Compose test — after hiding, the
+  sibling collapsed to `0` while `onSizeChanged` stayed at `48`. The obstruction is now computed by
+  `bottomObstructionPx(...)` (`ui/ShellHandleGeometry.kt`), which gates each measured height by the
+  bar's visibility, and `ShellHandleGeometryTest` covers both hidden cases. What the throwaway test
+  did not settle is whether a later Compose release changes this; the gate holds either way.
+- **A chrome brightness change never reached the AppCompat delegate.** `updateChrome` wrote the
+  store and republished the palette, but the delegate (activity theme, dialogs, extra keys, selection
+  toolbar) only follows the stored mode through the resume-path reload, which runs when the styling
+  revision changes. `AppearanceActivity.updateChrome` now bumps the revision only when the mode
+  differs; `AppearanceActivityTest` asserts the bump and that an accent edit does not reload.
+- **`MainThreadGate` waited out the full timeout when `Handler.post` was rejected** (looper quitting).
+  It now returns `null` at once; `MainThreadGateTest` drives a quitting `HandlerThread`.
+- **The corner-radius slider's unit was a hardcoded `" dp"` string.** It is now
+  `appearance_unit_dp`, quoted so the leading space survives.
+- **Status-bar icons and the selection overlay used different brightness formulas** (gamma-encoded
+  average vs WCAG relative luminance), so a mid grey read light in one and dark in the other.
+  `barIconsShouldBeLight` uses `ColorMath.relativeLuminance` now.
+
+**Deferred**
+
+- **Cut corners degenerate into diamonds at the top of the slider.** `CutCornerShape(24.dp)` on a
+  48 dp control cuts every corner by half the edge. A size-aware chamfer (or a cap below half the
+  shorter side) is a design decision, not a bug fix.
+- **Find still scans the scrollback on the main thread.** `ui/search/SearchSession.kt` keeps the scan
+  on the session dispatcher because the engine buffer is not thread-safe; snapshotting matches
+  off-thread is the fix if typing in Find janks on device.
+
+**Spec note:** `docs/specs/2026-12-12-style-tokens-design.md` asserts that no `:termux-shared`
+source changes; four landed in this range on purpose — the AppCompat text dialog restored for
+published callers, the default `onTermuxThemeCleared()` listener, the additive `ExtraKeysView`
+changes, and the theme-provider colours. All are backward compatible and none touch the package
+identity or the ABI.
+
 ---
 
 ## 2. Terminal engine program
