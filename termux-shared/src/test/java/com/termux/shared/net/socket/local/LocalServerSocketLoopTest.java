@@ -153,9 +153,15 @@ public class LocalServerSocketLoopTest {
         assertTrue(error.getErrorLogString(),
             error.getErrorLogString().contains("already been started"));
         assertEquals(1, harness.ops.createServerSocketCalls);
-        // The failed start must not create or leak a server socket.
-        assertEquals(1L, harness.ops.calls.stream()
-            .filter(call -> call.startsWith("createServerSocket:")).count());
+        // The failed start must not create or leak a server socket. Snapshot under the list's
+        // own lock: the accept loop may still be appending to it on another thread, and a bare
+        // stream() over a synchronized list throws ConcurrentModificationException.
+        long createCalls;
+        synchronized (harness.ops.calls) {
+            createCalls = harness.ops.calls.stream()
+                .filter(call -> call.startsWith("createServerSocket:")).count();
+        }
+        assertEquals(1L, createCalls);
         sleep(50);
         assertEquals(0, harness.client.errors.get());
 
