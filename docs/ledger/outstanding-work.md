@@ -308,26 +308,30 @@ fixed with tests. The rest of the findings stay recorded here.
   It now returns `null` at once; `MainThreadGateTest` drives a quitting `HandlerThread`.
 - **The corner-radius slider's unit was a hardcoded `" dp"` string.** It is now
   `appearance_unit_dp`, quoted so the leading space survives.
+- **Cut corners became diamonds at the top of the radius slider.** `CutCornerShape(24.dp)` cut
+  every corner of a 48 dp control by half the edge. `ChamferCornerShape` now cuts by
+  `0.655 × radius` — the leg length that removes the same corner area a rounded corner of that
+  radius removes — and `chamferCutDp` caps it one pixel below half the shorter side, so no control
+  can degenerate. `CornerStyleTest` asserts the area match and the cap.
 - **Status-bar icons and the selection overlay used different brightness formulas** (gamma-encoded
   average vs WCAG relative luminance), so a mid grey read light in one and dark in the other.
   `barIconsShouldBeLight` uses `ColorMath.relativeLuminance` now.
 
 **Deferred**
 
-- **Cut corners degenerate into diamonds at the top of the slider.** `CutCornerShape(24.dp)` on a
-  48 dp control cuts every corner by half the edge. A size-aware chamfer (or a cap below half the
-  shorter side) is a design decision, not a bug fix.
 - **Find still scans the scrollback on the main thread.** `ui/search/SearchSession.kt` keeps the scan
-  on the session dispatcher because the engine buffer is not thread-safe; snapshotting matches
-  off-thread is the fix if typing in Find janks on device.
+  on the session's dispatcher because the engine buffer is not thread-safe; the search runs on the
+  same thread that drains PTY output, so typing in Find during heavy output can jank. Snapshotting
+  the buffer under the session thread and scanning the copy off-thread is the fix if it shows up on
+  device.
 
-**Spec note:** `docs/specs/2026-12-12-style-tokens-design.md` asserts that no `:termux-shared`
+**Spec note:** `docs/specs/2026-12-12-style-tokens-design.md` asserted that no `:termux-shared`
 source changes; five source files landed in this range, across four review-fix commits — the
 AppCompat text dialog restored for published callers, the default `onTermuxThemeCleared()`
 listener, the additive `ExtraKeysView` changes, the report activity theming, and the
 theme-provider colours. The spec sentence covers the style-token work itself; these changes came
 later, in `255f75a1`, `eae06504`, `333119b3` and `b9f89d80`. All are backward compatible and none
-touch the package identity or the ABI.
+touch the package identity or the ABI. The spec's acceptance line is now scoped to say so.
 
 ---
 

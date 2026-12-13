@@ -238,4 +238,8 @@ Changed:
 - Settings, Keyboard, Advanced and Plugin screens render grouped cards with inset dividers and
   trailing chevrons for navigation rows; every row keeps its 48 dp target and test tag.
 - A light chrome palette gets the light selection toolbar; a dark palette keeps the dark one.
-- `./gradlew test` and `./gradlew lint` pass; no `:termux-shared` source change.
+- `./gradlew test` and `./gradlew lint` pass. The style-token work itself changes no `:termux-shared`
+  source; later review-fix commits do (the published-caller dialog restore, the default
+  `onTermuxThemeCleared()` listener, the additive extra-keys changes, the report theming and the
+  theme-provider colours), and `docs/ledger/outstanding-work.md` §1.6 records why each is backward
+  compatible.
