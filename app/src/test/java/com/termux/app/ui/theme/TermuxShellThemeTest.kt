@@ -56,7 +56,8 @@ class TermuxShellThemeTest {
         compose.waitForIdle()
 
         assertEquals(20.sp, titleSize)
-        assertEquals(RoundedCornerShape(12.dp), largeShape)
+        // LayoutSettings defaults to 24 dp, and every shape role follows the corner setting.
+        assertEquals(RoundedCornerShape(24.dp), largeShape)
     }
 
     private fun contrast(a: Color, b: Color): Float {

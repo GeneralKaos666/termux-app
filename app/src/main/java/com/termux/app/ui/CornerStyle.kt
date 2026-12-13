@@ -1,12 +1,13 @@
 package com.termux.app.ui
 
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -17,8 +18,11 @@ import com.termux.app.domain.customization.CornerStyle
  * buttons and the session tabs. A radius of 0 is a rectangle; for [CornerStyle.ROUNDED] 24dp is
  * fully round on a 48dp control, and for [CornerStyle.CUT] it is the widest chamfer that control
  * takes without turning into a diamond.
+ *
+ * Returns a [CornerBasedShape] so the same value can populate `Shapes`, which every Material
+ * component reads.
  */
-internal fun cornerShape(style: CornerStyle, radiusDp: Int): Shape = when (style) {
+internal fun cornerShape(style: CornerStyle, radiusDp: Int): CornerBasedShape = when (style) {
     CornerStyle.ROUNDED -> RoundedCornerShape(radiusDp.dp)
     CornerStyle.CUT -> ChamferCornerShape(radiusDp)
 }
@@ -29,32 +33,66 @@ internal fun cornerShape(style: CornerStyle, radiusDp: Int): Shape = when (style
  * `CutCornerShape(r)` cuts every corner by `r` along both edges, so `r` at half the shorter side
  * turns a square control into a diamond — 24 dp on the 48 dp handles does exactly that. Here the
  * chamfer removes about the area a rounded corner of the same radius removes (`c²/2 = r²(1 − π/4)`,
- * so `c ≈ 0.655 r`), and [chamferCutDp] caps it below half the shorter side whatever the size.
+ * so `c ≈ 0.655 r`), and [chamferCutPx] caps it below half the shorter side whatever the size.
  */
-internal data class ChamferCornerShape(val radiusDp: Int) : Shape {
+internal data class ChamferCornerShape(val radiusDp: Int) : CornerBasedShape(
+    topStart = CornerSize(radiusDp.dp),
+    topEnd = CornerSize(radiusDp.dp),
+    bottomEnd = CornerSize(radiusDp.dp),
+    bottomStart = CornerSize(radiusDp.dp),
+) {
 
     override fun createOutline(
         size: Size,
+        topStart: Float,
+        topEnd: Float,
+        bottomEnd: Float,
+        bottomStart: Float,
         layoutDirection: LayoutDirection,
-        density: Density,
     ): Outline {
-        val cut = chamferCutDp(radiusDp, size.minDimension, density.density)
-        return CutCornerShape(cut).createOutline(size, layoutDirection, density)
+        val cut = chamferCutPx(topStart, size.minDimension)
+        if (cut <= 0f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
+        val width = size.width
+        val height = size.height
+        val path = Path().apply {
+            moveTo(cut, 0f)
+            lineTo(width - cut, 0f)
+            lineTo(width, cut)
+            lineTo(width, height - cut)
+            lineTo(width - cut, height)
+            lineTo(cut, height)
+            lineTo(0f, height - cut)
+            lineTo(0f, cut)
+            close()
+        }
+        return Outline.Generic(path)
     }
+
+    override fun copy(
+        topStart: CornerSize,
+        topEnd: CornerSize,
+        bottomEnd: CornerSize,
+        bottomStart: CornerSize,
+    ): CornerBasedShape = this
 }
 
 /** Fraction of the radius that removes the same corner area as a rounded corner. */
 internal const val CHAMFER_RATIO = 0.655f
 
 /**
- * The chamfer for [radiusDp] on a control whose shorter side is [minSidePx].
+ * The chamfer, in pixels, for a requested corner radius of [radiusPx] on a control whose shorter
+ * side is [minSidePx].
  *
  * Capped one pixel below half the shorter side so two cuts can never meet at an edge midpoint and
  * collapse the outline into a diamond.
  */
+internal fun chamferCutPx(radiusPx: Float, minSidePx: Float): Float =
+    (radiusPx * CHAMFER_RATIO).coerceAtMost((minSidePx / 2f - 1f).coerceAtLeast(0f))
+
+/** The chamfer in dp, for tests that prefer density-explicit arithmetic. */
 internal fun chamferCutDp(radiusDp: Int, minSidePx: Float, density: Float): Dp {
-    val limitDp = if (density > 0f) (minSidePx / 2f - 1f) / density else 0f
-    return (radiusDp * CHAMFER_RATIO).coerceAtMost(limitDp).coerceAtLeast(0f).dp
+    if (density <= 0f) return 0.dp
+    return (chamferCutPx(radiusDp * density, minSidePx) / density).dp
 }
 
 /**

@@ -264,6 +264,9 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
             customPresets,
         )
     }
+    val shapes = remember(customization.layout.cornerStyle, customization.layout.cornerRadiusDp) {
+        termuxShapes(customization.layout.cornerStyle, customization.layout.cornerRadiusDp)
+    }
     androidx.compose.runtime.SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
         // Most screens force an opaque black bars; TermuxActivity keeps them translucent. Derive
@@ -276,7 +279,7 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
             isAppearanceLightNavigationBars = !barIconsShouldBeLight(window.navigationBarColor, background)
         }
     }
-    MaterialTheme(colorScheme = colorScheme, typography = TermuxTypography, shapes = TermuxShapes) {
+    MaterialTheme(colorScheme = colorScheme, typography = TermuxTypography, shapes = shapes) {
         // MaterialTheme sets the palette but not the default text colour: Text falls back to
         // LocalContentColor, which is black at the root. Every shell screen that does not sit in a
         // Surface or Card would then draw black text on the black background. Provide the

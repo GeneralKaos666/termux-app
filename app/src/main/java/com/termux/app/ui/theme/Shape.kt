@@ -1,14 +1,23 @@
 package com.termux.app.ui.theme
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
-import androidx.compose.ui.unit.dp
+import com.termux.app.domain.customization.CornerStyle
+import com.termux.app.ui.cornerShape
 
-/** Quiet terminal geometry: sharp containers, one radius per surface class. */
-val TermuxShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(6.dp),
-    medium = RoundedCornerShape(8.dp),
-    large = RoundedCornerShape(12.dp),
-    extraLarge = RoundedCornerShape(16.dp),
-)
+/**
+ * The Material shape scale, driven by the Appearance corner setting.
+ *
+ * Every role receives the same shape: the slider states a radius, and Compose clamps it to half a
+ * control's shorter side, so chips and buttons become pills instead of breaking. Circles are not
+ * corners and stay `CircleShape` at their own call sites.
+ */
+internal fun termuxShapes(style: CornerStyle, radiusDp: Int): Shapes {
+    val shape = cornerShape(style, radiusDp)
+    return Shapes(
+        extraSmall = shape,
+        small = shape,
+        medium = shape,
+        large = shape,
+        extraLarge = shape,
+    )
+}
