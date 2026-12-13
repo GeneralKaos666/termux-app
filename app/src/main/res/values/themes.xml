@@ -66,12 +66,35 @@
          so Copy/Paste/Select all read as part of the app rather than the platform. -->
     <style name="TermuxSelectionToolbar">
         <item name="android:background">@color/termux_selection_toolbar_background</item>
+        <item name="android:actionMenuTextColor">@color/termux_selection_toolbar_text</item>
         <item name="android:titleTextStyle">@style/TermuxSelectionToolbar.Title</item>
     </style>
 
     <style name="TermuxSelectionToolbar.Title">
         <item name="android:textColor">@color/termux_selection_toolbar_text</item>
         <item name="android:textSize">16sp</item>
+    </style>
+
+    <!-- Light counterpart, applied at runtime when the chrome background is light. -->
+    <style name="TermuxSelectionToolbar.Light">
+        <item name="android:background">@color/termux_selection_toolbar_light_background</item>
+        <item name="android:actionMenuTextColor">@color/termux_selection_toolbar_light_text</item>
+        <item name="android:titleTextStyle">@style/TermuxSelectionToolbar.Light.Title</item>
+    </style>
+
+    <style name="TermuxSelectionToolbar.Light.Title">
+        <item name="android:textColor">@color/termux_selection_toolbar_light_text</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <!-- Theme overlays applied at runtime: only `android:actionModeStyle` reaches the floating
+         ActionMode, so the toolbar styles above cannot be applied directly to the theme. -->
+    <style name="TermuxSelectionToolbarOverlayDark">
+        <item name="android:actionModeStyle">@style/TermuxSelectionToolbar</item>
+    </style>
+
+    <style name="TermuxSelectionToolbarOverlayLight">
+        <item name="android:actionModeStyle">@style/TermuxSelectionToolbar.Light</item>
     </style>
 
     <!-- TermuxActivity DayNight NoActionBar theme. -->

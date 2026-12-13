@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.termux.R
 import com.termux.app.data.customization.CustomizationProvider
 import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.ColorSchemes
@@ -36,6 +37,7 @@ import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
+import com.termux.app.domain.customization.ColorMath
 import com.termux.app.domain.customization.ThemePalette
 import com.termux.app.ui.ShellChromeState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -170,6 +172,17 @@ fun shellColors(context: Context): ShellColors {
 
 /** The shell's primary colour for [context], used for the text-selection handle tint. */
 fun shellAccentColor(context: Context): Int = shellColors(context).primary
+
+/**
+ * The theme overlay for a resolved shell background: it points `android:actionModeStyle` at the
+ * dark or light selection toolbar. 0.5 luminance is the light boundary.
+ */
+fun selectionToolbarStyleRes(shellBackground: Int): Int =
+    if (ColorMath.relativeLuminance(shellBackground) > 0.5) {
+        R.style.TermuxSelectionToolbarOverlayLight
+    } else {
+        R.style.TermuxSelectionToolbarOverlayDark
+    }
 
 /** Whether the device is currently in night mode, for non-Compose call sites. */
 private fun isSystemNight(context: Context): Boolean =

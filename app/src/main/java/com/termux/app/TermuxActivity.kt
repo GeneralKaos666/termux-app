@@ -90,6 +90,7 @@ import com.termux.app.ui.terminal.LinkActionState
 import com.termux.app.ui.terminal.TerminalAction
 import com.termux.app.ui.terminal.TerminalActionsState
 import com.termux.app.ui.theme.ShellDialogTheming
+import com.termux.app.ui.theme.selectionToolbarStyleRes
 import com.termux.app.ui.theme.shellColors
 import com.termux.shared.activities.ReportActivity
 import com.termux.shared.activity.ActivityUtils
@@ -794,6 +795,10 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         // trigger recreation of activity when uiMode/dark mode configuration is changed so that
         // day or night theme takes affect.
         AppCompatActivityUtils.setNightMode(this, NightMode.getAppNightMode().getName(), true)
+
+        // The floating selection toolbar has no runtime colour hook: pick its static style from the
+        // resolved shell brightness before any view is created.
+        theme.applyStyle(selectionToolbarStyleRes(shellColors(this).background), true)
     }
 
     private fun setMargins() {
