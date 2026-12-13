@@ -322,10 +322,12 @@ fixed with tests. The rest of the findings stay recorded here.
   off-thread is the fix if typing in Find janks on device.
 
 **Spec note:** `docs/specs/2026-12-12-style-tokens-design.md` asserts that no `:termux-shared`
-source changes; four landed in this range on purpose — the AppCompat text dialog restored for
-published callers, the default `onTermuxThemeCleared()` listener, the additive `ExtraKeysView`
-changes, and the theme-provider colours. All are backward compatible and none touch the package
-identity or the ABI.
+source changes; five source files landed in this range, across four review-fix commits — the
+AppCompat text dialog restored for published callers, the default `onTermuxThemeCleared()`
+listener, the additive `ExtraKeysView` changes, the report activity theming, and the
+theme-provider colours. The spec sentence covers the style-token work itself; these changes came
+later, in `255f75a1`, `eae06504`, `333119b3` and `b9f89d80`. All are backward compatible and none
+touch the package identity or the ABI.
 
 ---
 
