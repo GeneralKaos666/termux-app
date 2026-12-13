@@ -86,7 +86,15 @@ private const val MAX_ACTIVE_TAB_SCROLL_STEPS = 8
 /** Test tags exposed by the sessions bar. */
 object SessionsBarTags {
     const val NEW_SESSION = "sessions_new_session"
+    const val COLLAPSE = "sessions_collapse"
+    const val TABS = "sessions_tabs"
 }
+
+/**
+ * Gap between the collapse control and the tab strip. Without it the two rounded controls share an
+ * edge and read as one merged shape; 8 dp matches the spacing between tabs.
+ */
+internal val SESSION_CONTROL_GAP = 8.dp
 
 /**
  * Top strip of terminal sessions.
@@ -237,6 +245,7 @@ fun SessionsBar(
         Box(
             modifier = Modifier
                 .size(48.dp)
+                .testTag(SessionsBarTags.COLLAPSE)
                 .cornerControl(layout, MaterialTheme.colorScheme.surfaceVariant)
                 .clickable {
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -263,9 +272,11 @@ fun SessionsBar(
         } else {
             val fadeColor = MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha)
             val fadeWidth = 16.dp
+            Spacer(Modifier.width(SESSION_CONTROL_GAP))
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .testTag(SessionsBarTags.TABS)
                     .onGloballyPositioned { coordinates ->
                         val left = coordinates.boundsInRoot().left.roundToInt()
                         if (left != rowLeftPx) rowLeftPx = left
