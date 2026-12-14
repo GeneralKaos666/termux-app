@@ -156,7 +156,7 @@ public final class AppShell {
             try {
                 appShell.executeInner(currentPackageContext);
             } catch (IllegalThreadStateException | InterruptedException e) {
-                // TODO: Should either of these be handled or returned?
+                abortAfterInterrupt(appShell, currentPackageContext, e);
             }
         } else {
             new Thread() {
@@ -165,13 +165,25 @@ public final class AppShell {
                     try {
                         appShell.executeInner(currentPackageContext);
                     } catch (IllegalThreadStateException | InterruptedException e) {
-                        // TODO: Should either of these be handled or returned?
+                        abortAfterInterrupt(appShell, currentPackageContext, e);
                     }
                 }
             }.start();
         }
 
         return appShell;
+    }
+
+    /**
+     * Kills a command whose runner thread was interrupted, joins its gobblers and publishes a
+     * failure. Otherwise the process and readers stay alive with no result for a waiting plugin.
+     */
+    private static void abortAfterInterrupt(@NonNull AppShell appShell, @NonNull Context context, @NonNull Exception e) {
+        Thread.currentThread().interrupt();
+        appShell.kill();
+        appShell.mExecutionCommand.setStateFailed(Errno.ERRNO_CANCELLED.getCode(),
+            context.getString(com.termux.shared.R.string.error_execution_cancelled), e);
+        AppShell.processAppShellResult(appShell, null);
     }
 
     /**
@@ -278,6 +290,10 @@ public final class AppShell {
 
         Logger.logDebug(LOG_TAG, "Send SIGKILL to \"" + mExecutionCommand.getCommandIdAndLabelLogString() + "\" AppShell");
 
+        // Capture this before setStateFailed() moves the command out of EXECUTING: the failure
+        // transition would make the kill below unreachable and leave the process running.
+        boolean wasExecuting = mExecutionCommand.isExecuting();
+
         if (mExecutionCommand.setStateFailed(Errno.ERRNO_FAILED.getCode(), context.getString(R.string.error_sending_sigkill_to_process))) {
             if (processResult) {
                 mExecutionCommand.resultData.exitCode = 137; // SIGKILL
@@ -285,7 +301,7 @@ public final class AppShell {
             }
         }
 
-        if (mExecutionCommand.isExecuting()) {
+        if (wasExecuting) {
             kill();
         }
     }
