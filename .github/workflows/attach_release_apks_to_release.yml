@@ -112,7 +112,7 @@ jobs:
 
           echo "Checking the tag against the app version"
           expected="${RELEASE_VERSION_NAME#v}"
-          actual="$(./gradlew -q versionName | tail -1)"
+          actual="$(./gradlew --console=plain -q versionName | tail -1)"
           [ "$expected" = "$actual" ] || exit_on_error "Tag '$expected' does not match app/build.gradle versionName '$actual'"
           export TERMUX_APP_VERSION_NAME="$expected" # Used by app/build.gradle
 
