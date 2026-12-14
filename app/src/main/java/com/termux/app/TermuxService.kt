@@ -473,6 +473,10 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
     fun createTermuxTask(executionCommand: ExecutionCommand?): AppShell? {
         if (executionCommand == null) return null
 
+        // Work started after "Exit" was deferred behind a hidden session cancels the request;
+        // otherwise the old stop would kill it and close the activity later.
+        mWantsToStop = false
+
         Logger.logDebug(LOG_TAG, "Creating \"" + executionCommand.getCommandIdAndLabelLogString() + "\" TermuxTask")
 
         if (!Runner.APP_SHELL.equalsRunner(executionCommand.runner)) {
@@ -585,6 +589,8 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
     /** Create a [TermuxSession] and add it to the sessions list. */
     @Synchronized
     fun createTermuxSession(executionCommand: ExecutionCommand): TermuxSession? {
+        // A new user session supersedes a stop that was deferred behind a hidden session.
+        mWantsToStop = false
         val newTermuxSession = executeTermuxSession(executionCommand, getTermuxTerminalSessionClient())
             ?: return null
 
