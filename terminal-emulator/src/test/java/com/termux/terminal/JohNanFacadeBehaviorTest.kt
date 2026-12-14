@@ -32,6 +32,22 @@ class JohNanFacadeBehaviorTest {
         override fun logStackTrace(tag: String, e: Exception) {}
     }
 
+    @Test
+    fun cursorStaysVisibleWhenBlinkingIsDisabled() {
+        val emu = TerminalEmulator(FakeTerminalOutput(), 20, 6, 10, 20, 100, null)
+
+        // "Remove animations" and the Steady blink option disable blinking; the cursor must stay.
+        emu.setCursorBlinkingEnabled(false)
+        assertTrue(emu.shouldCursorBeVisible())
+
+        // While blinking runs, the phase still hides it between fades.
+        emu.setCursorBlinkingEnabled(true)
+        emu.setCursorBlinkState(false)
+        assertFalse(emu.shouldCursorBeVisible())
+        emu.setCursorBlinkState(true)
+        assertTrue(emu.shouldCursorBeVisible())
+    }
+
     private class RecordingOutput : TerminalOutput() {
         val titles = mutableListOf<Pair<String?, String?>>()
         override fun write(data: ByteArray, offset: Int, count: Int) {}

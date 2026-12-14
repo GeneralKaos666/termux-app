@@ -54,6 +54,26 @@ class ColorParityTest {
     }
 
     @Test
+    fun resetDropsEngineOverrides() {
+        emulator.feedOsc("\u001B]4;1;#ff0000\u001B\\")
+        emulator.feedOsc("\u001B]10;rgb:ffff/0000/0000\u001B\\")
+        assertEquals(0xffff0000.toInt(), emulator.mColors.mCurrentColors[1])
+
+        val notificationsBeforeReset = output.colorsChanged
+        emulator.reset()
+
+        assertEquals(notificationsBeforeReset + 1, output.colorsChanged)
+        assertEquals(
+            TerminalColors.COLOR_SCHEME.mDefaultColors[1],
+            emulator.mColors.mCurrentColors[1],
+        )
+        assertEquals(
+            TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND],
+            emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND],
+        )
+    }
+
+    @Test
     fun reloadColorSchemeDropsEngineOverrides() {
         val reloadOutput = CountingOutput()
         val emu = TerminalEmulator(reloadOutput, 20, 6, 10, 20, 100, null)

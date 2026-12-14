@@ -188,10 +188,12 @@ class TerminalEmulator(
     // lint's Kotlin analysis (KaBasePropertyGetterSymbolPointer pointer already disposed).
     private var lastEngineCursorShape: Int? = null
     private var lastScrollbackVersion: Long = 0
+    private var lastScrollbackSize: Int = 0
     private var lastGraphicsVersion: Long = 0
     private var lastWindowTitle: String? = null
     private var autoScrollDisabled: Boolean = false
     private var cursorBlinkStateValue: Boolean = true
+    private var cursorBlinkingEnabled: Boolean = false
     private var topRowValue: Int = 0
     private var scrollCounterValue: Int = 0
     var changeCounter: Long = 0
@@ -200,6 +202,7 @@ class TerminalEmulator(
     init {
         johNan.setCellDimensionsPx(cellWidthPixels, cellHeightPixels)
         lastScrollbackVersion = johNan.getScreenBuffer().scrollbackVersion
+        lastScrollbackSize = johNan.screenState.value.scrollback.size
         lastGraphicsVersion = johNan.getScreenBuffer().graphicsVersion
         setCursorStyle()
     }
@@ -283,11 +286,17 @@ class TerminalEmulator(
      * leaves the screen, so only that delta moves [scrollCounter]; a counter jump forces a full repaint.
      */
     private fun syncScrollCounters() {
+        val state = johNan.screenState.value
         val version = johNan.getScreenBuffer().scrollbackVersion
+        val size = state.scrollback.size
         val scrolled = version - lastScrollbackVersion
+        // CSI 3 J bumps scrollbackVersion while clearing the transcript; the size drops, so that
+        // bump must repaint but must not move the viewport or the selection cursors.
+        val transcriptCleared = size < lastScrollbackSize
         lastScrollbackVersion = version
+        lastScrollbackSize = size
         if (scrolled > 0) {
-            scrollCounterValue += scrolled.toInt()
+            if (!transcriptCleared) scrollCounterValue += scrolled.toInt()
             changeCounter++
         }
     }
@@ -302,13 +311,19 @@ class TerminalEmulator(
 
     fun reset() {
         johNan.resetSync()
+        // The engine keeps OSC 4/10/11/12 overrides across resetSync(); clear them through the
+        // parser so a program's palette cannot come back with the next output chunk.
+        val bytes = COLOR_RESET_SEQUENCE.toByteArray()
+        johNan.processOutputSync(bytes, bytes.size)
         mColors.reset()
         mCursorStyle = DEFAULT_TERMINAL_CURSOR_STYLE
         lastEngineCursorShape = null
         setCursorStyle()
         lastScrollbackVersion = johNan.getScreenBuffer().scrollbackVersion
+        lastScrollbackSize = johNan.screenState.value.scrollback.size
         lastGraphicsVersion = johNan.getScreenBuffer().graphicsVersion
         changeCounter++
+        session.onColorsChanged()
     }
 
     /**
@@ -399,6 +414,7 @@ class TerminalEmulator(
         if (rows > oldRows) topRowValue = 0
         // Resize may reshuffle the transcript; never count that as output scrolling.
         lastScrollbackVersion = screen.scrollbackVersion
+        lastScrollbackSize = johNan.screenState.value.scrollback.size
         lastGraphicsVersion = screen.graphicsVersion
         changeCounter++
     }
@@ -555,8 +571,9 @@ class TerminalEmulator(
     }
 
     val isReverseVideo: Boolean get() = johNan.invertScreenColors
-    val isCursorEnabled: Boolean get() = true
-    fun shouldCursorBeVisible(): Boolean = johNan.screenState.value.cursorVisible && cursorBlinkStateValue
+    val isCursorEnabled: Boolean get() = johNan.screenState.value.cursorVisible
+    fun shouldCursorBeVisible(): Boolean =
+        johNan.screenState.value.cursorVisible && (!cursorBlinkingEnabled || cursorBlinkStateValue)
 
     val isAlternateBufferActive: Boolean get() = johNan.getScreenBuffer().isUsingAlternateScreen()
 
@@ -574,7 +591,7 @@ class TerminalEmulator(
     }
 
     fun setCursorBlinkingEnabled(enabled: Boolean) {
-        cursorBlinkStateValue = enabled
+        cursorBlinkingEnabled = enabled
     }
 
     fun paste(text: String) {
