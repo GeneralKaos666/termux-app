@@ -229,7 +229,9 @@ class AppearanceActivity : ComponentActivity() {
         )
         lifecycleScope.launch {
             customColorSchemes = withContext(Dispatchers.IO) { ColorSchemeDirectory.load(schemeDirectory) }
-            (application as? TermuxApplication)?.customizationRepository?.refreshColorSchemes()
+            withContext(Dispatchers.IO) {
+                (application as? TermuxApplication)?.customizationRepository?.refreshColorSchemes()
+            }
         }
         controller = runCatching {
             AppearanceController(

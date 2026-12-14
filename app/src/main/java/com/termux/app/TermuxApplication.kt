@@ -16,6 +16,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
 import com.termux.app.data.appearance.AndroidAppearancePreferences
+import com.termux.app.data.appearance.ColorSchemeDirectory
 import com.termux.app.data.appearance.TermuxDisplayPreferences
 import com.termux.app.data.ui.AndroidUiPreferences
 import com.termux.app.data.appearance.AppearanceStore
@@ -35,6 +36,7 @@ import com.termux.shared.termux.shell.TermuxShellManager
 import com.termux.shared.termux.shell.am.TermuxAmSocketServer
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
 import com.termux.shared.termux.theme.TermuxThemeUtils
+import java.io.File
 
 class TermuxApplication : Application() {
 
@@ -73,6 +75,10 @@ class TermuxApplication : Application() {
 
         // Init the app-wide customization store. The raw property value, not the mapped getter,
         // distinguishes an explicit night-mode from an absent one.
+        val colorSchemesDirectory = File(
+            TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.parentFile,
+            ColorSchemeDirectory.DIRECTORY_NAME,
+        )
         customizationRepository = CustomizationRepository(
             store = AndroidCustomizationStore(context),
             defaultMode = CustomizationRepository.modeForRawNightMode(
@@ -81,7 +87,7 @@ class TermuxApplication : Application() {
             readTerminalColorsAvailable = { TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.isFile },
             // The scheme directory is read recursively; load it off the main thread below. The
             // initial paint only needs the applied terminal colours.
-            readColorSchemes = { emptyList() },
+            readColorSchemes = { ColorSchemeDirectory.load(colorSchemesDirectory) },
             readTerminalColors = {
                 AppearanceStore(
                     colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE,
