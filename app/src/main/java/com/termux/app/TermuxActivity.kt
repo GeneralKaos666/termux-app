@@ -760,6 +760,22 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         }
     }
 
+    /**
+     * `singleTask` delivers a second launcher-shortcut launch here, not to
+     * [onServiceConnected]. Consume it instead of dropping the request.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val client = mTermuxTerminalSessionActivityClient
+        if (Intent.ACTION_RUN == intent.action && client != null) {
+            val isFailSafe = intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false)
+            client.addNewSession(isFailSafe, null)
+        } else {
+            // Not yet connected, or an unrelated intent: let onServiceConnected read it.
+            setIntent(intent)
+        }
+    }
+
     /** Starts the bootstrap install from the first-run overlay; the first session appears when done. */
     fun startFirstRunBootstrapInstall() {
         mFirstRunFlow?.beginInstall()
