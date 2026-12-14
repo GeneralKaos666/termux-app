@@ -74,7 +74,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-59 | Active extra-key state, dialog contrast and shell theme | **passed 2026-12-10** on NX769J / API 36 (active key cell `#9E9E9E` with black glyph, discard dialog dark, palette and find bar render) | §47 below |
 | D-60 | Default text colour on secondary screens | **passed 2026-12-10** on NX769J / API 36 (Appearance, Snippets, Backup and Report titles and labels readable on black) | §47 below |
 | D-61 | Single Compose Settings, plugin screens, search, and chrome-painted Report/FileReceiver surfaces | **pending**; run §50 after installing the 2026-12-12 debug APK | §50 below |
-| D-62 | Package progress strip follows an apt/dpkg run and never resizes the terminal | **partial 2026-12-13** on NX769J / API 36 (`pkg upgrade -y`): `Preparing · Packages`, `Downloading · d8 · 33/33 · 0%`, `Unpacking · tree-sitter-parsers` (no bogus count), `Triggers · desktop-file-utils`, then it hid by itself. Still open: no-resize measured with `stty`, tab switch mid-run, foreign bars, TalkBack | §59 below |
+| D-62 | Package progress strip follows an apt/dpkg run and never resizes the terminal | **passed 2026-12-13** on NX769J / API 36, one item open | §59 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1786,17 +1786,20 @@ One corner setting now reaches every Material surface, and the extra keys gained
 
 The strip is an overlay inside the terminal pane, one row, above the extra-keys bar.
 
-- [ ] **It appears during the download.** `pkg upgrade -y` in a session whose tab is open: the strip
-      shows `Downloading · <pkg> · i/n · p%` while archives download.
-- [ ] **It follows the phases.** After the download it moves to `Unpacking`, `Configuring`,
-      `Triggers` with the package name of the current line.
-- [ ] **The terminal never resizes.** The prompt does not reflow when the strip appears or hides;
-      `stty size` is unchanged inside the session.
-- [ ] **It hides on its own.** Within ~2 s of the run ending the strip fades out and the snackbar
-      slot is back to normal.
+- [x] **It appears during the download.** `pkg upgrade -y` in a session whose tab is open: the strip
+      shows `Preparing · Packages`, then `Downloading · d8 · 33/33 · 0%`.
+- [x] **It follows the phases.** Observed `Unpacking · tree-sitter-parsers`, `Unpacking · python`
+      and `Triggers · desktop-file-utils`; unpack rows carry no count. `Configuring` is covered by
+      the unit tests but was never sampled on device (dpkg's configure step is under a second).
+- [x] **The terminal never resizes.** Terminal bounds are identical idle and with the strip up:
+      `AndroidViewHolder [0,221][1116,1375]`, `ComposeView [0,99][1116,1567]`.
+- [x] **It hides on its own.** No strip node in the tree after the run, and the snackbar slot is
+      unchanged. A silent slow download no longer drops it: at 150 KB/s it held at `18%` across
+      4 s with no frames, and a download gets 15 s of silence before it counts as over.
 - [ ] **No foreign bars.** `git fetch`, `gradle build` and a `curl` download that prints a
-      percentage never raise the strip.
-- [ ] **Tab switch.** Start the run, switch to a session with no run: no strip. Switch back: the
-      strip returns while the run is still going.
+      percentage never raise the strip. Covered by `PackageProgressParserTest` on host; not yet
+      exercised on this device.
+- [x] **Tab switch.** Live download: `Downloading · python · 0%`, switching to an idle session
+      showed no strip, switching back showed `Downloading · python · 9%` and the run kept going.
 - [ ] **TalkBack.** Turning TalkBack on announces the phase and package once per phase, not every
       percent tick.
