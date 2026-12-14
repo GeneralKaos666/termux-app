@@ -185,7 +185,7 @@ fun ExtraKeysBar(
     // Java-initiated direction). Visibility is part of the key: the writing page can also be reached
     // while the keys are collapsed, so the page index alone does not change and the field would stay
     // unfocused behind the keyboard binding to the terminal.
-    LaunchedEffect(pagerState, keysVisible) {
+    LaunchedEffect(pagerState, keysVisible, keyPages) {
         var previousWriting = false
         snapshotFlow {
             pagerState.settledPage == writingPage && keysVisible

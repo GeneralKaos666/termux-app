@@ -268,6 +268,7 @@ fun SessionsBar(
                 onStarterCommand = onStarterCommand,
                 startSessionLabel = startSessionLabel,
                 modifier = Modifier.weight(1f),
+                backgroundAlpha = backgroundAlpha,
             )
         } else {
             val fadeColor = MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha)

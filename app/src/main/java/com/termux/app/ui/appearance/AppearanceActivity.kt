@@ -80,6 +80,7 @@ class AppearanceActivity : ComponentActivity() {
 
     /** The cache file staged for the last pick, deleted when a newer pick replaces it. */
     private val pendingFontCandidate = PendingFontFile()
+    private var applyInFlight = false
 
     /**
      * Copies the picked image over the previous background on a worker thread. A failed or
@@ -151,6 +152,7 @@ class AppearanceActivity : ComponentActivity() {
         val fontSource = controller.pendingFont()
         val draft = controller.state.draft
         controller.state.markBusy(true)
+        applyInFlight = true
         lifecycleScope.launch {
             try {
                 // The write and its publication are coupled (see applyAndPublish): cancelling
@@ -162,6 +164,7 @@ class AppearanceActivity : ComponentActivity() {
             } catch (e: Exception) {
                 Toast.makeText(this@AppearanceActivity, R.string.appearance_apply_error, Toast.LENGTH_LONG).show()
             } finally {
+                applyInFlight = false
                 controller.state.markBusy(false)
             }
         }
@@ -381,8 +384,9 @@ class AppearanceActivity : ComponentActivity() {
 
     override fun onDestroy() {
         // A pick that was never applied must not outlive the screen; without this, every abandoned
-        // pick leaves a cache file behind until the cache is trimmed.
-        pendingFontCandidate.clear()
+        // pick leaves a cache file behind until the cache is trimmed. An apply that is still
+        // running owns the file and clears it in onAppearanceApplied().
+        if (!applyInFlight) pendingFontCandidate.clear()
         super.onDestroy()
     }
 

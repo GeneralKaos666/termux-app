@@ -36,12 +36,13 @@ internal fun SessionsBarEmptyState(
     onStarterCommand: (String) -> Unit,
     startSessionLabel: String,
     modifier: Modifier = Modifier,
+    backgroundAlpha: Float = 1f,
 ) {
     Row(
         // The three starter chips can exceed a narrow screen; scrolling them keeps the trailing
         // "+" reachable instead of letting the row push it off the edge.
         modifier = modifier
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha))
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

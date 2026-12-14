@@ -49,26 +49,21 @@ class AndroidWallpaperSource @JvmOverloads constructor(
 
     @Nullable
     @SuppressWarnings("deprecation")
-    override fun systemWallpaper(): Bitmap? {
-        return try {
-            val wallpaperManager = WallpaperManager.getInstance(appContext)
-            val liveWallpaper = wallpaperManager.wallpaperInfo != null
-            val wallpaperDrawable = wallpaperManager.drawable
-            val usableFrame = wallpaperDrawable != null
-                && wallpaperDrawable.intrinsicWidth > 0
-                && wallpaperDrawable.intrinsicHeight > 0
-            if (BackgroundFx.useWallpaperFallbackColor(liveWallpaper, usableFrame)) {
-                com.termux.shared.logger.Logger.logDebug(LOG_TAG, if (liveWallpaper)
-                    "Live wallpaper frame not captured, using the fallback colour"
-                else
-                    "No usable wallpaper frame, using the fallback colour")
-                wallpaperFallbackBitmap(wallpaperManager)
-            } else {
-                drawableToScreenBitmap(wallpaperDrawable!!)
-            }
-        } catch (e: Exception) {
-            com.termux.shared.logger.Logger.logStackTraceWithMessage(LOG_TAG, "Failed to load the system wallpaper", e)
-            null
+    override fun systemWallpaper(): Bitmap? = containImageFailure("system wallpaper") {
+        val wallpaperManager = WallpaperManager.getInstance(appContext)
+        val liveWallpaper = wallpaperManager.wallpaperInfo != null
+        val wallpaperDrawable = wallpaperManager.drawable
+        val usableFrame = wallpaperDrawable != null
+            && wallpaperDrawable.intrinsicWidth > 0
+            && wallpaperDrawable.intrinsicHeight > 0
+        if (BackgroundFx.useWallpaperFallbackColor(liveWallpaper, usableFrame)) {
+            com.termux.shared.logger.Logger.logDebug(LOG_TAG, if (liveWallpaper)
+                "Live wallpaper frame not captured, using the fallback colour"
+            else
+                "No usable wallpaper frame, using the fallback colour")
+            wallpaperFallbackBitmap(wallpaperManager)
+        } else {
+            drawableToScreenBitmap(wallpaperDrawable!!)
         }
     }
 

@@ -69,16 +69,7 @@ fun CommandPalette(
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
-    val windowInfo = LocalWindowInfo.current
     val keyboard = LocalSoftwareKeyboardController.current
-    // A focus request made before the dialog window is focused is dropped, so gate it like the
-    // find bar does and ask for the IME explicitly.
-    LaunchedEffect(state.visible, windowInfo.isWindowFocused) {
-        if (state.visible && windowInfo.isWindowFocused) {
-            focusRequester.requestFocus()
-            keyboard?.show()
-        }
-    }
 
     AnimatedShellDialog(
         visible = state.visible,
@@ -88,6 +79,17 @@ fun CommandPalette(
             decorFitsSystemWindows = false,
         ),
     ) {
+        // Read inside the dialog: the activity window loses focus when this window opens, so an
+        // outer LocalWindowInfo would never satisfy the gate below.
+        val windowInfo = LocalWindowInfo.current
+        // A focus request made before the dialog window is focused is dropped, so gate it like the
+        // find bar does and ask for the IME explicitly.
+        LaunchedEffect(state.visible, windowInfo.isWindowFocused) {
+            if (state.visible && windowInfo.isWindowFocused) {
+                focusRequester.requestFocus()
+                keyboard?.show()
+            }
+        }
         Box(modifier = modifier.fillMaxSize()) {
             // Transparent tap catcher; the dialog window provides the dim, so the app does not
             // stack a second scrim on top of it.
