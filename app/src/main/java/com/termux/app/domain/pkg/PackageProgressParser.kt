@@ -25,6 +25,12 @@ class PackageProgressParser(private val clock: () -> Long = System::currentTimeM
         private val GET_ITEM = Regex("^Get:(\\d+) ")
         private val WORKING = Regex("^(\\d+)% \\[Working\\]$")
         private val DOWNLOAD_ITEM = Regex("^(\\d+)% \\[(\\d+) (\\S+) (.+?) (\\d+)%\\]$")
+        private val SUMMARY = Regex("^(\\d+) upgraded, (\\d+) newly installed")
+        private val UNPACKING = Regex("^Unpacking (.+?) \\(")
+        private val PREPARING_UNPACK = Regex("^Preparing to unpack ")
+        private val SETTING_UP = Regex("^Setting up (.+?) \\(")
+        private val TRIGGERS = Regex("^Processing triggers for (.+?) \\(")
+        private val DOWNLOAD_COMPLETE = Regex("^Download complete")
     }
 
     private val tail = StringBuilder()
@@ -35,6 +41,9 @@ class PackageProgressParser(private val clock: () -> Long = System::currentTimeM
     private var percent: Int? = null
     private var done = 0
     private var total: Int? = null
+    private var lastMatchAt = 0L
+    private var sawDpkgFrame = false
+    private var finished = false
 
     /** Feeds one pty chunk; [length] bounds the readable part of [bytes]. */
     fun feed(bytes: ByteArray, length: Int = bytes.size) {
@@ -66,7 +75,8 @@ class PackageProgressParser(private val clock: () -> Long = System::currentTimeM
 
     /** The latest snapshot, or null while the run is unrecognized or a frame is not yet due. */
     fun snapshot(): PackageProgress? {
-        if (!armed) return null
+        if (!armed || finished) return null
+        if (clock() - lastMatchAt > IDLE_TIMEOUT_MS) return null
         return PackageProgress(phase, packageName, percent, done, total)
     }
 
@@ -82,6 +92,9 @@ class PackageProgressParser(private val clock: () -> Long = System::currentTimeM
         percent = null
         done = 0
         total = null
+        lastMatchAt = 0L
+        sawDpkgFrame = false
+        finished = false
     }
 
     private var escapePending = false
@@ -105,27 +118,70 @@ class PackageProgressParser(private val clock: () -> Long = System::currentTimeM
         if (PREPARE.matches(frame)) {
             phase = PackagePhase.PREPARE
             percent = null
-            return true
+            return matched()
+        }
+        SUMMARY.find(frame)?.let { match ->
+            val upgraded = match.groupValues[1].toIntOrNull() ?: 0
+            val installed = match.groupValues[2].toIntOrNull() ?: 0
+            if (upgraded + installed > 0) total = upgraded + installed
+            return false
+        }
+        DOWNLOAD_COMPLETE.find(frame)?.let {
+            if (!sawDpkgFrame) finished = true
+            return false
+        }
+        if (PREPARING_UNPACK.find(frame) != null) {
+            phase = PackagePhase.UNPACK
+            percent = null
+            sawDpkgFrame = true
+            return matched()
+        }
+        UNPACKING.find(frame)?.let { match ->
+            phase = PackagePhase.UNPACK
+            packageName = match.groupValues[1]
+            percent = null
+            sawDpkgFrame = true
+            return matched()
+        }
+        SETTING_UP.find(frame)?.let { match ->
+            phase = PackagePhase.CONFIGURE
+            packageName = match.groupValues[1]
+            percent = null
+            done += 1
+            sawDpkgFrame = true
+            return matched()
+        }
+        TRIGGERS.find(frame)?.let { match ->
+            phase = PackagePhase.TRIGGERS
+            packageName = match.groupValues[1]
+            percent = null
+            sawDpkgFrame = true
+            return matched()
         }
         GET_ITEM.find(frame)?.let { match ->
             phase = PackagePhase.DOWNLOAD
             percent = null
             packageName = packageName ?: null
             done = maxOf(done, match.groupValues[1].toIntOrNull() ?: done)
-            return true
+            return matched()
         }
         WORKING.find(frame)?.let { match ->
             phase = PackagePhase.DOWNLOAD
             percent = match.groupValues[1].toIntOrNull()
-            return true
+            return matched()
         }
         DOWNLOAD_ITEM.find(frame)?.let { match ->
             phase = PackagePhase.DOWNLOAD
             packageName = match.groupValues[3]
             percent = match.groupValues[5].toIntOrNull()
             done = maxOf(done, match.groupValues[2].toIntOrNull() ?: done)
-            return true
+            return matched()
         }
         return false
+    }
+
+    private fun matched(): Boolean {
+        lastMatchAt = clock()
+        return true
     }
 }
