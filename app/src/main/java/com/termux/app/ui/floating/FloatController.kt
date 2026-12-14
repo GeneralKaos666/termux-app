@@ -107,12 +107,15 @@ class FloatController @JvmOverloads constructor(
      * system manage-overlay screen and does nothing else.
      */
     fun showNewSession() {
-        if (floatSession != null) {
-            show()
-            return
-        }
+        // Check the permission before reusing a live session too: the user (or the system) can
+        // revoke "Display over other apps" while the session is collapsed, and addView would
+        // throw BadTokenException in the service process.
         if (!canDrawOverlays()) {
             launchOverlayPermission()
+            return
+        }
+        if (floatSession != null) {
+            show()
             return
         }
         val session = sessionSource.createFloatSession(sessionClient) ?: return
@@ -165,6 +168,10 @@ class FloatController @JvmOverloads constructor(
 
     private fun showWindow() {
         if (shown) return
+        if (!canDrawOverlays()) {
+            launchOverlayPermission()
+            return
+        }
 
         val state = prefs.read()
         val metrics = context.resources.displayMetrics
@@ -202,7 +209,19 @@ class FloatController @JvmOverloads constructor(
             )
         }
         windowOverlay = overlay
-        windowManager?.addView(overlay.view, params)
+        try {
+            windowManager?.addView(overlay.view, params)
+        } catch (e: Exception) {
+            // The permission can be revoked between the check and addView; never crash the app
+            // process for a decoration.
+            com.termux.shared.logger.Logger.logStackTraceWithMessage(
+                "FloatController", "Failed to add the float window overlay", e,
+            )
+            windowOverlay = null
+            windowParams = null
+            shown = false
+            return
+        }
         shown = true
     }
 
@@ -226,7 +245,13 @@ class FloatController @JvmOverloads constructor(
 
     private fun removeWindow() {
         windowOverlay?.let { overlay ->
-            windowManager?.removeView(overlay.view)
+            // A revoked app-op can drop the window first; removeView on a detached view throws.
+            if (overlay.view.isAttachedToWindow) {
+                runCatching { windowManager?.removeView(overlay.view) }
+                    .onFailure { com.termux.shared.logger.Logger.logStackTraceWithMessage(
+                        "FloatController", "Failed to remove the float window overlay", it,
+                    ) }
+            }
             overlay.destroy()
         }
         windowOverlay = null
