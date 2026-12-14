@@ -123,8 +123,11 @@ public final class TerminalSession extends TerminalOutput {
         mOutputTap = tap;
     }
 
-    /** Invokes the installed tap, if any. Visible so the app can drive it without a pty. */
-    void dispatchOutputTap(byte[] buffer, int length) {
+    /**
+     * Replays [buffer] through the installed tap, if any. The pty read path calls this itself; it is
+     * public so a host that feeds synthetic output can exercise its tap without a pty.
+     */
+    public void dispatchOutputTap(byte[] buffer, int length) {
         OutputTap tap = mOutputTap;
         if (tap != null) tap.onOutput(buffer, length);
     }

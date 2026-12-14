@@ -14,6 +14,8 @@ import com.termux.R
 import com.termux.app.terminal.notifications.ServiceNotification
 import com.termux.app.data.wakelock.WakeLockController
 import com.termux.app.domain.notifications.shouldStopService
+import com.termux.app.domain.pkg.PackageProgress
+import com.termux.app.termux.PackageProgressRegistry
 import com.termux.app.domain.sessions.moveItemInPlace
 import com.termux.app.event.SystemEventReceiver
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient
@@ -81,6 +83,9 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
      * Note that the service may often outlive the activity, so need to clear this reference.
      */
     private var mTermuxTerminalSessionActivityClient: TermuxTerminalSessionActivityClient? = null
+
+    /** Follows apt/dpkg progress per session for the package progress strip. */
+    private val mPackageProgress = PackageProgressRegistry()
 
     /** The basic implementation of the [TerminalSessionClient] interface to be used by [TerminalSession]
      * that does not hold activity references and only a service reference.
@@ -181,6 +186,8 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
 
     override fun onDestroy() {
         Logger.logVerbose(LOG_TAG, "onDestroy")
+
+        mPackageProgress.clear()
 
         TermuxShellUtils.clearTermuxTMPDIR(true)
 
@@ -785,8 +792,16 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
             return null
         }
 
+        mPackageProgress.attach(newTermuxSession.terminalSession)
+
         return newTermuxSession
     }
+
+    /**
+     * The package run the [session] is following, for the progress strip. Null when no apt/dpkg
+     * frame has been seen in the last [com.termux.app.domain.pkg.PackageProgressParser.IDLE_TIMEOUT_MS].
+     */
+    fun packageProgress(session: TerminalSession?): PackageProgress? = mPackageProgress.snapshot(session)
 
     /** Remove a TermuxSession. */
     @Synchronized
@@ -811,6 +826,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
                 TermuxPluginUtils.processPluginExecutionCommandResult(this, LOG_TAG, executionCommand)
 
             mShellManager.mTermuxSessions.remove(termuxSession)
+            termuxSession.terminalSession?.let { mPackageProgress.detach(it) }
 
             // Notify the activity that the sessions list has been updated if it is in the foreground
             mTermuxTerminalSessionActivityClient?.termuxSessionListNotifyUpdated()
