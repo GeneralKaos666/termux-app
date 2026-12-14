@@ -220,6 +220,12 @@ JNIEXPORT jint JNICALL Java_com_termux_terminal_JNI_createSubprocess(
 
     int* pProcId = (int*) (*env)->GetPrimitiveArrayCritical(env, processIdArray, NULL);
     if (!pProcId) {
+        // The child is already running and reading the pty. Reap it instead of leaking an orphan
+        // shell that nobody can reach once the master is closed.
+        if (procId > 0) {
+            kill(procId, SIGKILL);
+            waitpid(procId, NULL, 0);
+        }
         close(ptm);
         return throw_runtime_exception(env, "JNI call GetPrimitiveArrayCritical(processIdArray, &isCopy) failed");
     }
@@ -251,9 +257,8 @@ JNIEXPORT jint JNICALL Java_com_termux_terminal_JNI_waitFor(JNIEnv* TERMUX_UNUSE
     int status;
     while (waitpid(pid, &status, 0) == -1) {
         // A signal delivered to this thread interrupts the syscall and is retried; a real failure
-        // reports -1000, which is neither a legal exit code nor a legal -WTERMSIG value, so every
-        // caller treats it as a failure instead of a clean exit.
-        if (errno != EINTR) return -1000;
+        // reports -1001, a sentinel the Java caller prints as a wait failure instead of a signal.
+        if (errno != EINTR) return -1001;
     }
     if (WIFEXITED(status)) {
         return WEXITSTATUS(status);

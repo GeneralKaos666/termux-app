@@ -113,7 +113,8 @@ public final class TerminalSession extends TerminalOutput {
         if (mEmulator == null) {
             initializeEmulator(columns, rows, cellWidthPixels, cellHeightPixels);
         } else {
-            JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
+            if (mShellPid > 0 && mTerminalFileDescriptor >= 0)
+                JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
             mEmulator.resize(columns, rows, cellWidthPixels, cellHeightPixels);
         }
     }
@@ -273,12 +274,14 @@ public final class TerminalSession extends TerminalOutput {
         synchronized (this) {
             mShellPid = -1;
             mShellExitStatus = exitStatus;
+            // The reader/writer streams own the wrapped FileDescriptor and close it exactly once.
+            // A second JNI close() here could hit a recycled fd number.
+            mTerminalFileDescriptor = -1;
         }
 
         // Stop the reader and writer threads, and close the I/O streams
         mTerminalToProcessIOQueue.close();
         mProcessToTerminalIOQueue.close();
-        JNI.close(mTerminalFileDescriptor);
     }
 
     @Override
@@ -383,7 +386,10 @@ public final class TerminalSession extends TerminalOutput {
                 cleanupResources(exitCode);
 
                 String exitDescription = "\r\n[Process completed";
-                if (exitCode > 0) {
+                if (exitCode == -1001) {
+                    // waitpid failed; this is not a signal number.
+                    exitDescription += " (wait failed)";
+                } else if (exitCode > 0) {
                     // Non-zero process exit.
                     exitDescription += " (code " + exitCode + ")";
                 } else if (exitCode < 0) {
