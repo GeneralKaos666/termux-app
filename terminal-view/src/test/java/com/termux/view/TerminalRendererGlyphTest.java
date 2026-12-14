@@ -117,6 +117,25 @@ public class TerminalRendererGlyphTest {
     }
 
     /**
+     * A row whose first cell base is a zero-width code point used to stall the column walk: the
+     * renderer advanced by the cluster width (0) and read past the row it was drawing. The row must
+     * still render, and the following cells must not be shifted.
+     */
+    @Test
+    public void rendersRowStartingWithAZeroWidthBase() {
+        enter("\u0301x\u0301" + "y".repeat(17));
+        render(0, 1);
+
+        StringBuilder drawnBuilder = new StringBuilder();
+        for (String event : mCanvas.events) drawnBuilder.append(event);
+        String drawn = drawnBuilder.toString();
+
+        assertTrue("the row must keep its text, got: " + drawn, drawn.contains("x"));
+        assertTrue("every cell after the zero-width base must stay in order, got: " + drawn,
+                drawn.contains("y".repeat(17)));
+    }
+
+    /**
      * Same gate on API 34, where `Paint.getTextRunAdvances` exists and the renderer takes the
      * API 29+ shaped-run path instead of drawing each span whole.
      */

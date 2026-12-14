@@ -50,9 +50,10 @@ class TerminalEmulator(
             initialCols = columns,
             maxScrollback = transcriptRows ?: DEFAULT_TERMINAL_TRANSCRIPT_ROWS,
         ),
+        // OSC 52 asks the host to set the clipboard. The payload is the text to copy, never input
+        // for the child: writing it to the PTY would type it into the shell.
         onOsc52WriteRequested = { text, onConfirm ->
-            val b = text.toByteArray()
-            session.write(b, 0, b.size)
+            session.onCopyTextToClipboard(text)
             onConfirm()
         },
         logCallback = null,
@@ -191,6 +192,8 @@ class TerminalEmulator(
     private var lastScrollbackSize: Int = 0
     private var lastGraphicsVersion: Long = 0
     private var lastWindowTitle: String? = null
+    /** Bells already reported, so a chunk that contains several still rings once. */
+    private var lastBellCount: Long = 0
     private var autoScrollDisabled: Boolean = false
     private var cursorBlinkStateValue: Boolean = true
     private var cursorBlinkingEnabled: Boolean = false
@@ -259,6 +262,7 @@ class TerminalEmulator(
     fun append(buffer: ByteArray, length: Int) {
         johNan.processOutputSync(buffer, length)
         syncWindowTitle()
+        syncBell()
         val state = johNan.screenState.value
         syncEngineCursorStyle(state.cursorShape, state.cursorShapeOverridden)
         if (syncColors(state)) {
@@ -267,6 +271,17 @@ class TerminalEmulator(
         }
         syncScrollCounters()
         syncGraphicsVersion()
+    }
+
+    /**
+     * Reports a BEL to the session. The engine bumps its counter on every bell it does not ignore,
+     * so a counter delta is the only signal available without a coroutine scope of our own.
+     */
+    private fun syncBell() {
+        val count = johNan.bellCount
+        if (count == lastBellCount) return
+        lastBellCount = count
+        session.onBell()
     }
 
     /**

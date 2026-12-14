@@ -263,7 +263,7 @@ class TerminalRenderer(
 
             var column = 0
             while (column < columns) {
-                val charAtIndex = line[currentCharIndex]
+                val charAtIndex = if (currentCharIndex < line.size) line[currentCharIndex] else ' '
                 val charIsHighsurrogate = Character.isHighSurrogate(charAtIndex)
                 val charsForCodePoint = if (charIsHighsurrogate) 2 else 1
                 val codePoint =
@@ -277,6 +277,10 @@ class TerminalRenderer(
                 val clusterEnd = GraphemeClusters.clusterEnd(line, currentCharIndex, charsUsedInLine)
                 val clusterChars = clusterEnd - currentCharIndex
                 val clusterColumns = GraphemeClusters.clusterWidth(line, currentCharIndex, charsUsedInLine)
+                // A cell always occupies at least one column, even when its base code point is
+                // zero width (a combining mark leading a row, for example). Advancing by the cluster
+                // width alone would leave `column` stalled and walk past the end of the row.
+                val columnAdvance = cellColumnAdvance(clusterColumns)
                 val insideCursor = cursorX == column || (clusterColumns == 2 && cursorX == column + 1)
                 val insideSelection = column in selx1..selx2
                 // A unicode placeholder is a real cell whose pixels come from its image; it must never
@@ -325,7 +329,7 @@ class TerminalRenderer(
                                 info = rowSnapshot.placeholderInfo[column],
                             ),
                         )
-                        column += clusterColumns
+                        column += columnAdvance
                         currentCharIndex = clusterEnd
                         lastRunStyle = style
                         lastRunLinkId = linkId
@@ -346,7 +350,7 @@ class TerminalRenderer(
                     lastRunStartIndex = currentCharIndex
                     lastRunFontWidthMismatch = fontWidthMismatch
                 }
-                column += clusterColumns
+                column += columnAdvance
                 currentCharIndex = clusterEnd
             }
 
@@ -955,3 +959,10 @@ class TerminalRenderer(
         }
     }
 }
+
+/**
+ * Columns the row walk advances for one cell. A cell always occupies at least one column, so a
+ * cluster whose base code point is zero width (or a cell standing past the row's used text) must
+ * not stall the walk; stalling would make the renderer read past the row it is drawing.
+ */
+internal fun cellColumnAdvance(clusterColumns: Int): Int = clusterColumns.coerceAtLeast(1)
