@@ -3,6 +3,38 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.2.1] - 2026-12-13
+
+### Fixed
+
+- The cursor stays visible when "Remove animations" or the Steady blink option
+  disables blinking.
+- Emoji and variation-selector sequences no longer shift the rest of the row,
+  and their colours and selection stay aligned.
+- Resetting the terminal clears a program's OSC palette override instead of
+  letting it return with the next output chunk.
+- Clearing the screen no longer moves the viewport or the selection cursors.
+- The floating terminal no longer crashes when "Display over other apps" is
+  revoked while its session is collapsed.
+- Closing a background session tab keeps the session you are using active.
+- The "New session" and "New failsafe session" launcher shortcuts work while
+  the app is already open.
+- Text selection is cleared when switching sessions or when the grid resizes,
+  and a long press below the last line no longer creates an invisible selection.
+- Tapping Exit during a hidden backup no longer arms a stop that kills sessions
+  started later.
+- A failed bootstrap install after rotation now reaches the new screen, so its
+  retry path is available.
+- Backup: a failed automatic verify is reported; leaving a running screen asks
+  first; an attached run keeps Cancel, its result, Undo and the restart prompt;
+  collision-free backup names are reported correctly.
+- Files: a failed text write keeps the previous contents, and a delete denied by
+  permissions is reported instead of silently succeeding.
+- The command palette focuses its query field and opens the keyboard; the empty
+  sessions bar keeps chrome transparency; a staged font survives leaving the
+  appearance screen.
+- The system wallpaper path is guarded against out-of-memory failures.
+
 ## [3.2.0] - 2026-12-13
 
 ### Added
