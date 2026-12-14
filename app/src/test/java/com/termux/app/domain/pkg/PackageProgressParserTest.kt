@@ -7,25 +7,30 @@ import org.junit.Test
 
 class PackageProgressParserTest {
 
-    private fun PackageProgressParser.feed(text: String) = feed(text.toByteArray(), text.toByteArray().size)
+    private fun PackageProgressParser.feed(text: String) {
+        val bytes = text.toByteArray()
+        feed(bytes, bytes.size)
+    }
+
+    /** The frame apt always writes before it starts acquiring: it opens a run. */
+    private fun PackageProgressParser.openRun() = feed("\rReading package lists... 0%\r")
 
     @Test
     fun `download frame publishes phase package and percent after arming`() {
         val parser = PackageProgressParser()
-        parser.feed("\rReading package lists... 0%\r\rReading package lists... Done\r\n")
+        parser.openRun()
+        parser.feed("\rReading package lists... Done\r\n")
         parser.feed("\r52% [1 ncdu 11.3 kB/37.6 kB 30%]\r")
 
         assertEquals(PackageProgress(PackagePhase.DOWNLOAD, "ncdu", 30, 1, null), parser.snapshot())
     }
 
     @Test
-    fun `nothing is published before two apt frames`() {
+    fun `nothing is published from a single apt frame`() {
         val parser = PackageProgressParser()
-        parser.feed("\r52% [1 ncdu 11.3 kB/37.6 kB 30%]\r")
-        assertNull(parser.snapshot())
+        parser.openRun()
 
-        parser.feed("\r53% [1 ncdu 12.0 kB/37.6 kB 32%]\r")
-        assertEquals(32, parser.snapshot()?.percent)
+        assertNull(parser.snapshot())
     }
 
     @Test
@@ -38,8 +43,28 @@ class PackageProgressParserTest {
     }
 
     @Test
+    fun `git unpack progress is not a package run`() {
+        val parser = PackageProgressParser()
+        parser.feed("\rUnpacking objects:  47% (17/37)\r")
+        parser.feed("\rUnpacking objects:  60% (22/37)\r")
+        parser.feed("\rUnpacking objects:  74% (27/37)\r")
+
+        assertNull(parser.snapshot())
+    }
+
+    @Test
+    fun `dpkg frames need a run opener before they publish`() {
+        val parser = PackageProgressParser()
+        parser.feed("\rSetting up orphan one (1.0) ...##]\r")
+        parser.feed("\rSetting up orphan two (1.0) ...##]\r")
+
+        assertNull(parser.snapshot())
+    }
+
+    @Test
     fun `dpkg frames move the phase and count configured packages`() {
         val parser = PackageProgressParser()
+        parser.feed("1 upgraded, 5 newly installed, 0 to remove.\r\n")
         parser.feed("\rSetting up base one (1.0) ...##########...]\r")
         parser.feed("\rSetting up base two (2.0) ...#####......]\r")
 
@@ -62,6 +87,7 @@ class PackageProgressParserTest {
     @Test
     fun `unpack and trigger frames carry their phase`() {
         val parser = PackageProgressParser()
+        parser.openRun()
         parser.feed("\rUnpacking nodejs (26.15.0-1) over (26.15.0) ....]\r")
         parser.feed("\rUnpacking nodejs (26.15.0-1) over (26.15.0) .....]\r")
 
@@ -74,22 +100,37 @@ class PackageProgressParserTest {
 
     @Test
     fun `a frame split at every byte boundary is still matched`() {
-        val frame = "\r52% [1 ncdu 11.3 kB/37.6 kB 30%]\r"
-        for (split in 1 until frame.length) {
-            val parser = PackageProgressParser()
-            parser.feed("\rReading package lists... 0%\r")
-            parser.feed(frame.substring(0, split).toByteArray(), split)
-            parser.feed(frame.substring(split).toByteArray(), frame.length - split)
+        for (frame in listOf(
+            "\r52% [1 ncdu 11.3 kB/37.6 kB 30%]\r",
+            "\u001b[33m\r52% [1 ncdu 11.3 kB/37.6 kB 30%]\u001b[0m\r",
+        )) {
+            for (split in 1 until frame.length) {
+                val parser = PackageProgressParser()
+                parser.openRun()
+                val bytes = frame.toByteArray()
+                parser.feed(bytes, split)
+                parser.feed(bytes.copyOfRange(split, bytes.size), bytes.size - split)
 
-            assertEquals("split at $split", "ncdu", parser.snapshot()?.packageName)
+                assertEquals("split at $split", "ncdu", parser.snapshot()?.packageName)
+            }
         }
+    }
+
+    @Test
+    fun `an OSC closed with ST does not swallow later frames`() {
+        val parser = PackageProgressParser()
+        parser.feed("\u001b]133;A\u001b\\")
+        parser.openRun()
+        parser.feed("\r52% [1 ncdu 11.3 kB/37.6 kB 30%]\r")
+
+        assertEquals("ncdu", parser.snapshot()?.packageName)
     }
 
     @Test
     fun `the strip hides after the idle timeout`() {
         var now = 1_000L
         val parser = PackageProgressParser { now }
-        parser.feed("\rReading package lists... 0%\r")
+        parser.openRun()
         parser.feed("\r52% [1 ncdu 11.3 kB/37.6 kB 30%]\r")
         assertNotNull(parser.snapshot())
 
@@ -100,11 +141,44 @@ class PackageProgressParserTest {
     @Test
     fun `a download-complete line ends a download-only run`() {
         val parser = PackageProgressParser()
-        parser.feed("\rReading package lists... 0%\r")
+        parser.openRun()
         parser.feed("\rGet:1 https://example.test ncdu [37.6 kB]\r")
         assertNotNull(parser.snapshot())
 
         parser.feed("\rDownload complete and in download only mode\r\n")
         assertNull(parser.snapshot())
+    }
+
+    @Test
+    fun `a second run in the same session starts from a clean state`() {
+        val parser = PackageProgressParser()
+        parser.openRun()
+        parser.feed("\rGet:1 https://example.test ncdu [37.6 kB]\r")
+        parser.feed("\rDownload complete\r\n")
+        assertNull(parser.snapshot())
+
+        parser.feed("1 upgraded, 2 newly installed, 0 to remove.\r\n")
+        parser.feed("\rSetting up fresh one (1.0) ...##]\r")
+        parser.feed("\rSetting up fresh two (1.0) ...##]\r")
+
+        val progress = parser.snapshot()!!
+        assertEquals("fresh two", progress.packageName)
+        assertEquals(2, progress.done)
+        assertEquals(3, progress.total)
+    }
+
+    @Test
+    fun `configured count never inherits the download item index`() {
+        val parser = PackageProgressParser()
+        parser.openRun()
+        parser.feed("\rGet:1 https://example.test a [1 kB]\r")
+        parser.feed("\r18% [18 python (3.0) 8.2 MB/45 MB 18%]\r")
+        parser.feed("18 upgraded, 0 newly installed, 0 to remove.\r\n")
+        parser.feed("\rSetting up nodejs (26.15.0-1) ...##]\r")
+        parser.feed("\rSetting up taplo (0.10.0-3) ...##]\r")
+
+        val progress = parser.snapshot()!!
+        assertEquals(2, progress.done)
+        assertEquals(18, progress.total)
     }
 }

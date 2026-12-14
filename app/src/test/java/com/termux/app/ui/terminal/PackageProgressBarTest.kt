@@ -49,4 +49,22 @@ class PackageProgressBarTest {
 
         compose.onNodeWithText("Downloading · ncdu").assertExists()
     }
+
+    @Test
+    fun `the strip appears from new output without any session change`() {
+        var current: PackageProgress? = null
+        val state = PackageProgressState()
+        state.provider { current }
+        state.refresh()
+        compose.setContent { TermuxShellTheme { PackageProgressBar(state) } }
+        compose.onAllNodesWithTag("pkg_progress").assertCountEquals(0)
+
+        // A run starts in the session the user is already watching: nothing calls refresh(), only
+        // the strip's own ticker can notice it.
+        current = PackageProgress(PackagePhase.DOWNLOAD, "ncdu", null, 1, null)
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+
+        compose.onAllNodesWithTag("pkg_progress").assertCountEquals(1)
+    }
 }

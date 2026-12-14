@@ -49,7 +49,10 @@ internal fun TerminalPane(
         // extra-keys bar (or the writing field) while the user is typing. The package progress
         // strip shares the slot and sits above the snackbar; it is an overlay, so showing it never
         // resizes the terminal.
-        Column(modifier = Modifier.align(Alignment.BottomCenter)) {
+        Column(
+            modifier = Modifier.align(Alignment.BottomCenter),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             PackageProgressBar(packageProgressState, modifier = Modifier.padding(bottom = 4.dp))
             SnackbarHost(
                 hostState = snackbarHostState,

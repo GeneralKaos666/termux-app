@@ -54,9 +54,12 @@ internal fun PackageProgressBar(state: PackageProgressState, modifier: Modifier 
     var lastShown by remember { mutableStateOf<PackageProgress?>(null) }
     SideEffect { if (active != null) lastShown = active }
 
+    // Polls unconditionally: a run that starts in the session the user is already watching pushes
+    // no session change, so this is the only thing that can raise the strip; the same tick is what
+    // lets the parser's idle timeout hide it once the output stops.
     LaunchedEffect(state) {
         while (true) {
-            if (state.active != null) state.refresh()
+            state.refresh()
             delay(PACKAGE_PROGRESS_TICK_MILLIS)
         }
     }
