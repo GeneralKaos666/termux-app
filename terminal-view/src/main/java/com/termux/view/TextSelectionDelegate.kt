@@ -73,8 +73,12 @@ class TextSelectionDelegate(
     }
 
     /** Stops selection and notifies the client only when it was active. */
-    fun stop(): Boolean {
-        if (!(controller?.hide() ?: false)) return false
+    fun stop(): Boolean = stop(force = false)
+
+    /** Stops selection, bypassing the post-show grace period when [force] is set. */
+    fun stop(force: Boolean): Boolean {
+        val hidden = if (force) controller?.hideNow() ?: false else controller?.hide() ?: false
+        if (!hidden) return false
         client().copyModeChanged(isSelecting())
         view.invalidate()
         return true
@@ -125,7 +129,7 @@ class TextSelectionDelegate(
         controller?.let {
             // Might solve the following exception
             // android.view.WindowLeaked: Activity com.termux.app.TermuxActivity has leaked window android.widget.PopupWindow
-            stop()
+            stop(force = true)
             view.viewTreeObserver.removeOnTouchModeChangeListener(it)
             it.onDetached()
         }

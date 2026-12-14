@@ -21,6 +21,9 @@ interface CursorController : ViewTreeObserver.OnTouchModeChangeListener {
      */
     fun hide(): Boolean
 
+    /** Hide without the post-show grace period; used on detach and grid changes. */
+    fun hideNow(): Boolean = hide()
+
     /**
      * Render the cursors.
      */

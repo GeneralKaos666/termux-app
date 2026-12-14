@@ -141,6 +141,9 @@ class TerminalGestureHandler(context: Context, private val host: Host) {
         }
 
         override fun onDown(x: Float, y: Float): Boolean {
+            // A new gesture starts unambiguously: a long press or a cancel owns the previous flag,
+            // so a stale "scrolled" state must not suppress the next quick tap's mouse click.
+            scrolledWithFinger = false
             // Why is true not returned here?
             // https://developer.android.com/training/gestures/detector.html#detect-a-subset-of-supported-gestures
             // Although setting this to true still does not solve the following errors when long pressing in terminal view text area

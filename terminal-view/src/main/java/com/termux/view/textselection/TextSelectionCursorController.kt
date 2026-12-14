@@ -29,6 +29,10 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
     private var mSelY2 = -1
 
     private var mActionMode: ActionMode? = null
+    private var mLastRenderedX1 = Int.MIN_VALUE
+    private var mLastRenderedY1 = Int.MIN_VALUE
+    private var mLastRenderedX2 = Int.MIN_VALUE
+    private var mLastRenderedY2 = Int.MIN_VALUE
 
     @JvmField
     val ACTION_COPY = 1
@@ -62,13 +66,18 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
         mIsSelectingText = true
     }
 
-    override fun hide(): Boolean {
+    override fun hide(): Boolean = hide(force = false)
+
+    override fun hideNow(): Boolean = hide(force = true)
+
+    private fun hide(force: Boolean): Boolean {
         if (!isActive()) return false
 
-        // prevent hide calls right after a show call, like long pressing the down key
+        // Prevent hide calls right after a show call, like long pressing the down key.
         // 300ms seems long enough that it wouldn't cause hide problems if action button
-        // is quickly clicked after the show, otherwise decrease it
-        if (System.currentTimeMillis() - mShowStartTime < 300) {
+        // is quickly clicked after the show, otherwise decrease it. Detach and a grid resize
+        // must not wait: the popup windows would outlive the view.
+        if (!force && System.currentTimeMillis() - mShowStartTime < 300) {
             return false
         }
 
@@ -93,23 +102,37 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
         mStartHandle.positionAtCursor(mSelX1, mSelY1, false)
         mEndHandle.positionAtCursor(mSelX2 + 1, mSelY2, false)
 
-        mActionMode?.invalidate()
+        // Cursor easing redraws while the selection stays put; only a real move needs a toolbar
+        // relayout.
+        if (mSelX1 != mLastRenderedX1 || mSelY1 != mLastRenderedY1 ||
+            mSelX2 != mLastRenderedX2 || mSelY2 != mLastRenderedY2
+        ) {
+            mLastRenderedX1 = mSelX1
+            mLastRenderedY1 = mSelY1
+            mLastRenderedX2 = mSelX2
+            mLastRenderedY2 = mSelY2
+            mActionMode?.invalidate()
+        }
     }
 
     fun setInitialTextSelectionPosition(event: MotionEvent) {
+        val emulator = terminalView.mEmulator!!
         val columnAndRow = terminalView.getColumnAndRow(event, true)
-        mSelX1 = columnAndRow[0]
-        mSelX2 = columnAndRow[0]
-        mSelY1 = columnAndRow[1]
-        mSelY2 = columnAndRow[1]
+        val scrollRows = emulator.screen.activeRows - emulator.mRows
+        // A long press in the blank strip below the last line lands on row == mRows; clamp it into
+        // the grid so the handles are visible and Copy has a real range.
+        mSelX1 = columnAndRow[0].coerceIn(0, emulator.mColumns - 1)
+        mSelX2 = mSelX1
+        mSelY1 = columnAndRow[1].coerceIn(-scrollRows, emulator.mRows - 1)
+        mSelY2 = mSelY1
 
-        val screen = terminalView.mEmulator!!.screen
+        val screen = emulator.screen
         if (" " != screen.getSelectedText(mSelX1, mSelY1, mSelX1, mSelY1)) {
             // Selecting something other than whitespace. Expand to word.
             while (mSelX1 > 0 && "" != screen.getSelectedText(mSelX1 - 1, mSelY1, mSelX1 - 1, mSelY1)) {
                 mSelX1--
             }
-            while (mSelX2 < terminalView.mEmulator!!.mColumns - 1 && "" != screen.getSelectedText(mSelX2 + 1, mSelY1, mSelX2 + 1, mSelY1)) {
+            while (mSelX2 < emulator.mColumns - 1 && "" != screen.getSelectedText(mSelX2 + 1, mSelY1, mSelX2 + 1, mSelY1)) {
                 mSelX2++
             }
         }
@@ -324,8 +347,9 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
     }
 
     fun decrementYTextSelectionCursors(decrement: Int) {
-        mSelY1 -= decrement
-        mSelY2 -= decrement
+        val minRow = -terminalView.mEmulator!!.screen.activeTranscriptRows
+        mSelY1 = (mSelY1 - decrement).coerceAtLeast(minRow)
+        mSelY2 = (mSelY2 - decrement).coerceAtLeast(minRow)
     }
 
     fun getSelectors(sel: IntArray?) {

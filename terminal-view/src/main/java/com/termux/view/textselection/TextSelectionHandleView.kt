@@ -46,6 +46,9 @@ class TextSelectionHandleView(
     private var mTouchOffsetY = 0f
     private var mLastParentX = 0
     private var mLastParentY = 0
+    /** Last window position pushed into the popup; skip identical frames during cursor easing. */
+    private var mLastDrawnX = Int.MIN_VALUE
+    private var mLastDrawnY = Int.MIN_VALUE
 
     private var mHandleHeight = 0
     private var mHandleWidth = 0
@@ -155,6 +158,8 @@ class TextSelectionHandleView(
 
     fun hide() {
         mIsDragging = false
+        mLastDrawnX = Int.MIN_VALUE
+        mLastDrawnY = Int.MIN_VALUE
 
         val handle = mHandle
         if (handle != null) {
@@ -193,7 +198,13 @@ class TextSelectionHandleView(
                 terminalView.getLocationInWindow(coords)
                 val x1 = coords[0] + mPointX
                 val y1 = coords[1] + mPointY
-                mHandle?.update(x1, y1, width, height)
+                // A cursor fade redraws at 60 fps without moving a selection handle; a relayout
+                // of two popups and the action mode every frame is pure jank.
+                if (x1 != mLastDrawnX || y1 != mLastDrawnY) {
+                    mHandle?.update(x1, y1, width, height)
+                    mLastDrawnX = x1
+                    mLastDrawnY = y1
+                }
             } else {
                 show()
             }

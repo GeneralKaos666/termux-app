@@ -295,6 +295,11 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     fun attachSession(session: TerminalSession): Boolean {
         if (session === mTermSession) return false
 
+        // Selection coordinates and a running fling belong to the session being replaced.
+        selection.stop(force = true)
+        mGestureHandler.abortFling()
+        mScrollRemainder = 0f
+
         mTermSession = session
         mEmulator = null
         mCombiningAccent = 0
@@ -629,6 +634,8 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         )
 
         if (mEmulator == null || (newColumns != mEmulator!!.mColumns || newRows != mEmulator!!.mRows)) {
+            // Selection rows are grid coordinates; a reflow would silently move what Copy takes.
+            selection.stop(force = true)
             mTermSession!!.updateSize(newColumns, newRows, renderer.getFontWidth().toInt(), renderer.getFontLineSpacing())
             mEmulator = mTermSession!!.emulator
             resetDirtyRepaintState()
