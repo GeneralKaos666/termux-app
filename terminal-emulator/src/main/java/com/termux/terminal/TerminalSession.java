@@ -79,6 +79,13 @@ public final class TerminalSession extends TerminalOutput {
 
     final Handler mMainThreadHandler = new MainThreadHandler();
 
+    /** Receives every pty read chunk on the main thread, before the emulator parses it. */
+    public interface OutputTap {
+        void onOutput(byte[] buffer, int length);
+    }
+
+    private volatile OutputTap mOutputTap;
+
     private final String mShellPath;
     private final String mCwd;
     private final String[] mArgs;
@@ -106,6 +113,20 @@ public final class TerminalSession extends TerminalOutput {
 
         if (mEmulator != null)
             mEmulator.updateTerminalSessionClient(client);
+    }
+
+    /**
+     * Installs [tap] for the pty output, or removes it when null. The tap never changes what the
+     * emulator renders; it only sees the same chunk first.
+     */
+    public void setOutputTap(OutputTap tap) {
+        mOutputTap = tap;
+    }
+
+    /** Invokes the installed tap, if any. Visible so the app can drive it without a pty. */
+    void dispatchOutputTap(byte[] buffer, int length) {
+        OutputTap tap = mOutputTap;
+        if (tap != null) tap.onOutput(buffer, length);
     }
 
     /** Inform the attached pty of the new size and reflow or initialize the emulator. */
@@ -371,6 +392,7 @@ public final class TerminalSession extends TerminalOutput {
         public void handleMessage(Message msg) {
             int bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false);
             if (bytesRead > 0) {
+                dispatchOutputTap(mReceiveBuffer, bytesRead);
                 mEmulator.append(mReceiveBuffer, bytesRead);
                 notifyScreenUpdate();
             }
@@ -379,6 +401,7 @@ public final class TerminalSession extends TerminalOutput {
                 // The reader is done by now, so take whatever else it queued before this message:
                 // a run that fails fast can leave its whole output behind the exit announcement.
                 while ((bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false)) > 0) {
+                    dispatchOutputTap(mReceiveBuffer, bytesRead);
                     mEmulator.append(mReceiveBuffer, bytesRead);
                     notifyScreenUpdate();
                 }
