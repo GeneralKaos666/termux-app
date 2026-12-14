@@ -46,10 +46,12 @@ jobs:
       - name: Build release APK
         shell: bash {0}
         env:
-          TERMUX_RELEASE_KEYSTORE_BASE64: ${{ secrets.TERMUX_RELEASE_KEYSTORE_BASE64 }}
-          TERMUX_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.TERMUX_RELEASE_KEYSTORE_PASSWORD }}
-          TERMUX_RELEASE_KEY_ALIAS: ${{ secrets.TERMUX_RELEASE_KEY_ALIAS }}
-          TERMUX_RELEASE_KEY_PASSWORD: ${{ secrets.TERMUX_RELEASE_KEY_PASSWORD }}
+          # Never hand the release keystore to a pull_request run: a same-repo branch can edit
+          # the Gradle scripts that this step executes. Fork PRs get no secrets anyway.
+          TERMUX_RELEASE_KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.TERMUX_RELEASE_KEYSTORE_BASE64 || '' }}
+          TERMUX_RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.TERMUX_RELEASE_KEYSTORE_PASSWORD || '' }}
+          TERMUX_RELEASE_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.TERMUX_RELEASE_KEY_ALIAS || '' }}
+          TERMUX_RELEASE_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.TERMUX_RELEASE_KEY_PASSWORD || '' }}
         run: |
           exit_on_error() { echo "$1"; exit 1; }
 
