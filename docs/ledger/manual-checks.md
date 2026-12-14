@@ -1782,28 +1782,6 @@ One corner setting now reaches every Material surface, and the extra keys gained
       first session pill no longer touch; 8 dp of bar surface separates them. With zero sessions the
       empty-bar prompt sits where it did before.
 
-## 59. Package progress strip (2026-12-13) — pending
-
-The strip is an overlay inside the terminal pane, one row, above the extra-keys bar.
-
-- [x] **It appears during the download.** `pkg upgrade -y` in a session whose tab is open: the strip
-      shows `Preparing · Packages`, then `Downloading · d8 · 33/33 · 0%`.
-- [x] **It follows the phases.** Observed `Unpacking · tree-sitter-parsers`, `Unpacking · python`
-      and `Triggers · desktop-file-utils`; unpack rows carry no count. `Configuring` is covered by
-      the unit tests but was never sampled on device (dpkg's configure step is under a second).
-- [x] **The terminal never resizes.** Terminal bounds are identical idle and with the strip up:
-      `AndroidViewHolder [0,221][1116,1375]`, `ComposeView [0,99][1116,1567]`.
-- [x] **It hides on its own.** No strip node in the tree after the run, and the snackbar slot is
-      unchanged. A silent slow download no longer drops it: at 150 KB/s it held at `18%` across
-      4 s with no frames, and a download gets 15 s of silence before it counts as over.
-- [ ] **No foreign bars.** `git fetch`, `gradle build` and a `curl` download that prints a
-      percentage never raise the strip. Covered by `PackageProgressParserTest` on host; not yet
-      exercised on this device.
-- [x] **Tab switch.** Live download: `Downloading · python · 0%`, switching to an idle session
-      showed no strip, switching back showed `Downloading · python · 9%` and the run kept going.
-- [ ] **TalkBack.** Turning TalkBack on announces the phase and package once per phase, not every
-      percent tick.
-
 ## File writes keep the existing mode
 
 `FileContentIO.writeTextToFile(..., append=false)` writes a unique sibling temp file and renames it

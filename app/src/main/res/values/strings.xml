@@ -669,9 +669,4 @@
     <string name="backup_read_failed">Could not read the backups. Check storage access and retry.</string>
     <string name="backup_retry_action">Retry</string>
     <string name="backup_undo_restore_action">Undo restore</string>
-    <string name="pkg_progress_preparing">Preparing</string>
-    <string name="pkg_progress_downloading">Downloading</string>
-    <string name="pkg_progress_unpacking">Unpacking</string>
-    <string name="pkg_progress_configuring">Configuring</string>
-    <string name="pkg_progress_triggers">Triggers</string>
 </resources>
