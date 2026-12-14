@@ -31,7 +31,8 @@ is active the strip does not exist.
   in `domain/` and may not import Android or AndroidX; `ui/` may not import the integration layer
   under `com.termux.app.terminal.`.
 - **Additive library change.** `:terminal-emulator` and `:termux-shared` are published for the
-  companion apps; the new hook on `TerminalEmulator` must be nullable and a no-op when unset.
+  companion apps; the new `TerminalSession` output tap must be nullable and a no-op when unset, and
+  `:termux-shared` must not change at all.
 - **No engine work.** JohNan's `terminal-core` keeps parsing the same bytes; the app reads a copy of
   the pty chunk, it does not wrap or intercept the emulator.
 
@@ -56,30 +57,37 @@ so the strip is for *visibility*, not to replace broken in-place rendering.
 
 ```
 pty bytes ──► TerminalSession.MainThreadHandler ──► TerminalEmulator.append()
-                                                      │
-                                                      └─► onOutputBytes?(buffer, length)
-                                                              │  (app-owned, nullable)
-                                                              ▼
-                                    app/terminal/PackageProgressBinding ──► PackageProgressParser
-                                                              │  (one per session)
-                                                              ▼
-                                    app/ui/terminal/PackageProgressState (Compose snapshot)
-                                                              ▼
-                                    app/ui/terminal/PackageProgressBar (overlay)
+                                  │
+                                  └─► OutputTap.onOutput(buffer, length)   (app-owned, nullable)
+                                              │
+                                              ▼
+                          app/termux/PackageProgressRegistry ──► PackageProgressParser (one/session)
+                                              │
+                                              ▼
+                          app/ui/terminal/PackageProgressState (Compose snapshot)
+                                              ▼
+                          app/ui/terminal/PackageProgressBar (overlay)
 ```
 
 ### 1. Byte tap (`:terminal-emulator`)
 
-`TerminalEmulator.append(buffer, length)` already runs on the main thread for every pty chunk.
-Add one property:
+The tap lives on `TerminalSession`, not on the emulator: `TerminalSession.initializeEmulator` creates
+the emulator only on the first `updateSize`, and most sessions get that from a `TerminalView` layout,
+so an emulator-level hook would be unset for a run that starts in a tab the user has not opened yet.
+`TerminalSession` exists from birth, and `TermuxSession` (in the published `:termux-shared`) is
+unchanged because the app installs the tap itself.
 
-```kotlin
-/** Receives every pty chunk before it is parsed. Null (the default) keeps the old behavior. */
-var onOutputBytes: ((ByteArray, Int) -> Unit)? = null
+`TerminalSession.MainThreadHandler` already appends every pty chunk on the main thread. Add:
+
+```java
+public interface OutputTap { void onOutput(byte[] buffer, int length); }
+private volatile OutputTap mOutputTap;
+public void setOutputTap(OutputTap tap) { mOutputTap = tap; }
 ```
 
-Called at the top of `append`, before `processOutputSync`. No buffering, no copy beyond what the
-callback does itself. `TerminalSession` is untouched, so no Java API changes and no new threading.
+and invoke the tap once per read chunk, immediately before each `mEmulator.append(mReceiveBuffer, …)`
+in `handleMessage`. Null (the default) keeps the old behavior; no buffering, no copy beyond what the
+callback does itself, no new threading, no engine change.
 
 ### 2. Parser (`app/src/main/java/com/termux/app/domain/pkg/PackageProgressParser.kt`)
 
@@ -114,14 +122,15 @@ Pure Kotlin, no Android imports. `feed(bytes: ByteArray, length: Int)` and `snap
 
 ### 3. State and wiring
 
-- `app/terminal/PackageProgressBinding.kt` (integration layer): owns one `PackageProgressParser` per
-  `TermuxSession`, attaches it to that session's emulator after creation, and detaches on close. It
-  publishes the active session's snapshot into `PackageProgressState`.
+- `app/termux/PackageProgressRegistry.kt` (integration layer): one `PackageProgressParser` per
+  `TerminalSession`. `TermuxService.executeTermuxSession` attaches a new session and installs the
+  tap; `onTermuxSessionExited` detaches it. `snapshot(session)` returns the active session's
+  progress for the activity to publish.
 - `app/ui/terminal/PackageProgressState.kt`: `var active: PackageProgress? by mutableStateOf(null)`,
-  plus `setActiveSession(id)`. The activity calls `setActiveSession` wherever the visible tab changes
-  (`onSessionSelected` path), so switching tabs shows the destination session's run and hides the
-  strip when that session has none.
-- Inactive sessions keep parsing; their snapshots are dropped, not queued.
+  a `provider` set by the activity (`service.packageProgress(session)`), and `refresh()` that
+  re-reads it. The bar polls `refresh()` while visible so the idle timeout can hide it without new
+  output.
+- Inactive sessions keep parsing; only the visible session's snapshot is published.
 
 ### 4. UI (`app/ui/terminal/PackageProgressBar.kt`, hosted by `TerminalPane`)
 
@@ -178,9 +187,9 @@ Pure Kotlin, no Android imports. `feed(bytes: ByteArray, length: Int)` and `snap
 
 | Change | File |
 |---|---|
-| Byte tap | `terminal-emulator/src/main/kotlin/com/termux/terminal/TerminalEmulator.kt` |
+| Byte tap | `terminal-emulator/src/main/java/com/termux/terminal/TerminalSession.java` |
 | Parser + model | `app/src/main/java/com/termux/app/domain/pkg/PackageProgressParser.kt`, `PackageProgress.kt` |
-| Wiring | `app/src/main/java/com/termux/app/terminal/PackageProgressBinding.kt` |
+| Wiring | `app/src/main/java/com/termux/app/termux/PackageProgressRegistry.kt`, `app/src/main/java/com/termux/app/TermuxService.kt` |
 | State | `app/src/main/java/com/termux/app/ui/terminal/PackageProgressState.kt` |
 | UI | `app/src/main/java/com/termux/app/ui/terminal/PackageProgressBar.kt`, `app/src/main/java/com/termux/app/ui/TerminalPane.kt`, `ShellHost.kt` |
 | Strings | `app/src/main/res/values/strings.xml` |
