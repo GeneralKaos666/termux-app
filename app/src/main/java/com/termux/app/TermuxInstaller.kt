@@ -78,6 +78,9 @@ class TermuxInstaller private constructor() {
         /** The most recent install completion callback; the running install invokes it when finished. */
         private var sWhenDone: Runnable? = null
 
+        /** The most recent progress listener; a failure must reach the caller still on screen. */
+        private var sFailureListener: BootstrapProgressListener? = null
+
         /** A listener that ignores every stage, used by callers that do not show progress. */
         private val NO_STAGE_LISTENER = BootstrapProgressListener { }
 
@@ -88,13 +91,15 @@ class TermuxInstaller private constructor() {
                 !TermuxFileUtils.isTermuxPrefixDirectoryEmpty()
         }
 
-        /** Clears the install guard and returns the most recent completion callback, if any. */
-        private fun takeWhenDoneAndMarkFinished(): Runnable? {
+        /** Clears the install guard and returns the completion callback and failure listener. */
+        private fun takeCompletionAndMarkFinished(): kotlin.Pair<Runnable?, BootstrapProgressListener?> {
             synchronized(TermuxInstaller::class.java) {
                 mIsBootstrapInstalling = false
                 val done = sWhenDone
+                val listener = sFailureListener
                 sWhenDone = null
-                return done
+                sFailureListener = null
+                return kotlin.Pair(done, listener)
             }
         }
 
@@ -183,12 +188,14 @@ class TermuxInstaller private constructor() {
                 if (mIsBootstrapInstalling) {
                     // An install is already running (e.g. the activity was recreated mid-install and
                     // the first-run overlay started the install again). The running install invokes
-                    // the latest completion callback when it finishes.
+                    // the latest completion callback and failure listener when it finishes.
                     sWhenDone = whenDone
+                    sFailureListener = listener
                     return
                 }
                 mIsBootstrapInstalling = true
                 sWhenDone = whenDone
+                sFailureListener = listener
             }
 
             val progress = ProgressDialog.show(
@@ -318,7 +325,7 @@ class TermuxInstaller private constructor() {
                     } finally {
                         val success = installSucceeded
                         activity.runOnUiThread {
-                            val done = takeWhenDoneAndMarkFinished()
+                            val (done, failureListener) = takeCompletionAndMarkFinished()
                             try {
                                 progress.dismiss()
                             } catch (e: RuntimeException) {
@@ -327,7 +334,9 @@ class TermuxInstaller private constructor() {
                             if (success) {
                                 done?.run()
                             } else {
-                                listener.onFailure()
+                                // The listener captured by this thread may belong to a destroyed
+                                // activity; the latest caller owns the visible overlay.
+                                failureListener?.onFailure()
                             }
                         }
                     }
