@@ -116,11 +116,15 @@ test_label_is_appended_and_validated() {
 test_second_backup_in_the_same_second_gets_its_own_directory() {
     setup_sandbox
     export DATE_FIXTURE=20260101_000000
-    assert_success bash "$SCRIPT" backup --label dup
-    assert_success bash "$SCRIPT" backup --label dup
+    local first second
+    first=$(bash "$SCRIPT" backup --label dup --json)
+    second=$(bash "$SCRIPT" backup --label dup --json)
     assert_eq 2 "$(find "$SANDBOX/backups" -maxdepth 1 -name 'termux_backup_*' -type d | wc -l)" "two backups"
     assert_file "$SANDBOX/backups/termux_backup_20260101_000000-dup/SHA256SUMS"
     assert_file "$SANDBOX/backups/termux_backup_20260101_000000-dup-2/SHA256SUMS"
+    # The reported name must be the directory actually created, not the pre-dedup name.
+    assert_contains '"name":"termux_backup_20260101_000000-dup"' "$first" "first json name"
+    assert_contains '"name":"termux_backup_20260101_000000-dup-2"' "$second" "second json name"
     assert_eq 2 "$(bash "$SCRIPT" list --json | grep -o '"name"' | wc -l)" "listed"
     teardown_sandbox
 }

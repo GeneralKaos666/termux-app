@@ -38,6 +38,16 @@ progress_end() {
         >>"$PROGRESS_FILE" 2>/dev/null || true
 }
 
+# Records the safety archive a restore created, so a screen that attaches after the fact can still
+# offer Undo instead of losing the name with the transcript.
+progress_safety() {
+    local name=$1
+    [ -n "$PROGRESS_FILE" ] || return 0
+    printf '{"ts":"%s","event":"safety","name":"%s"}\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(json_escape "$name")" \
+        >>"$PROGRESS_FILE" 2>/dev/null || true
+}
+
 color_init() {
     C_RESET=""
     C_RED=""

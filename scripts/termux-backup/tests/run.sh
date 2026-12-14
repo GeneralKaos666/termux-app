@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every test_* function defined by the *_test.sh files.
-set -uo pipefail
+set -euo pipefail
 
 TESTS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=tests/harness.sh

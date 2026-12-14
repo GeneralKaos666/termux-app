@@ -299,6 +299,7 @@ cmd_restore() {
         [ -n "$compression" ] || compression=gz
         safety=$(safety_create "$root" "$compression") ||
             die 2 "restore: could not create safety archive; nothing was restored"
+        progress_safety "$safety"
         if [ "${QUIET:-0}" -eq 0 ] && [ "${JSON:-0}" -eq 0 ]; then
             log_info "Safety archive: $safety"
         fi

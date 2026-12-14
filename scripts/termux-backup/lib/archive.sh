@@ -35,6 +35,10 @@ SECRET_EXCLUDES=(
     .docker/config.json
 )
 
+# Set by backup_build_dir(): the collision-free name it actually created. Callers must report this
+# name, not the pre-dedup one they passed in.
+BACKUP_CREATED_DIR_NAME=
+
 excludes_list() {
     local secrets=${1:-0} pattern
     local -a extras=()
@@ -132,6 +136,7 @@ backup_build_dir() {
     [ "$canon_root" != "$canon_home" ] || return 1
 
     dir_name=$(dir_name_unique "$root" "$dir_name")
+    BACKUP_CREATED_DIR_NAME=$dir_name
 
     mkdir -p "$tmp" || return 1
     trap 'rm -rf -- "$tmp"' EXIT
@@ -185,7 +190,7 @@ backup_create_body() {
     fi
     backup_build_dir "$tmp" "$dir_name" "$root" backup "$label" "$compression" \
         "$secrets" "$no_home" "$no_config" || return 1
-    printf '%s' "$dir_name"
+    printf '%s' "$BACKUP_CREATED_DIR_NAME"
 }
 
 safety_create() {
@@ -193,7 +198,7 @@ safety_create() {
     [ -w "$root" ] || return 1
     name=$(dir_name_safety)
     backup_build_dir "$root/.tmp.$$" "$name" "$root" safety "pre-restore" "$compression" 0 0 0 || return 1
-    printf '%s' "$name"
+    printf '%s' "$BACKUP_CREATED_DIR_NAME"
 }
 
 cmd_backup() {
