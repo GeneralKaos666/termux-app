@@ -21,8 +21,9 @@ class ForegroundProcessTest {
     }
 
     @Test
-    fun `parses the process group`() {
-        assertEquals(42, parsePgrp("42 (bash) S 1 42 42 0 -1"))
+    fun `parses the foreground process group`() {
+        assertEquals(77, parseTpgid("42 (bash) S 1 42 42 0 77"))
+        assertEquals(-1, parseTpgid("42 (bash) S 1 42 42 0 -1"))
     }
 
     @Test
@@ -37,23 +38,39 @@ class ForegroundProcessTest {
     }
 
     @Test
-    fun `returns the child in the shell's process group`() {
+    fun `returns the leader of the foreground group`() {
         val pid = 42
         val procRoot = temporary.root
-        writeFile(procRoot, pid, "stat", "42 (bash) S 1 42 42 0 -1")
-        writeFile(procRoot, pid, "task/$pid/children", "77 78 ")
-        writeFile(procRoot, 77, "stat", "77 (other) S 42 41 41 0 -1")
-        writeFile(procRoot, 78, "stat", "78 (npm) S 42 42 42 0 -1")
+        // state, ppid, pgrp, session, tty, tpgid
+        writeFile(procRoot, pid, "stat", "42 (bash) S 1 42 42 0 78")
+        writeFile(procRoot, 78, "stat", "78 (npm) S 42 42 42 0 78")
 
         assertEquals("npm", readForegroundCommand(pid, procRoot))
     }
 
     @Test
-    fun `no matching child is absent`() {
+    fun `the shell's own group is not a command`() {
+        val pid = 42
+        val procRoot = temporary.root
+        writeFile(procRoot, pid, "stat", "42 (bash) S 1 42 42 0 42")
+
+        assertNull(readForegroundCommand(pid, procRoot))
+    }
+
+    @Test
+    fun `a session without a terminal has no foreground group`() {
         val pid = 42
         val procRoot = temporary.root
         writeFile(procRoot, pid, "stat", "42 (bash) S 1 42 42 0 -1")
-        writeFile(procRoot, pid, "task/$pid/children", "")
+
+        assertNull(readForegroundCommand(pid, procRoot))
+    }
+
+    @Test
+    fun `a vanished group leader is absent`() {
+        val pid = 42
+        val procRoot = temporary.root
+        writeFile(procRoot, pid, "stat", "42 (bash) S 1 42 42 0 78")
 
         assertNull(readForegroundCommand(pid, procRoot))
     }

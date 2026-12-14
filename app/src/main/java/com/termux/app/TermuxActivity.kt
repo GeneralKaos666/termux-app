@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -56,6 +57,7 @@ import com.termux.app.domain.sessions.SessionIdAllocator
 import com.termux.app.terminal.applyChromeNightMode
 import com.termux.app.domain.sessions.SessionOutputTracker
 import com.termux.app.domain.sessions.SessionSnapshot
+import com.termux.app.domain.sessions.FOREGROUND_LABEL_REFRESH_MS
 import com.termux.app.domain.sessions.ForegroundCommandCache
 import com.termux.app.domain.sessions.shouldReadForegroundLabel
 import com.termux.app.domain.sessions.tabSubtitle
@@ -1038,9 +1040,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             val cached = mSessionLabels[stableId]
             val subtitle = if (cached != null && cached.first == activePid) cached.second else null
             val now = SystemClock.elapsedRealtime()
-            if (isActive && shouldReadForegroundLabel(cached, activePid, mSessionLabelReadAt[stableId], now) &&
-                mSessionLabelRequests.add(stableId)
-            ) {
+            val readAt = mSessionLabelReadAt[stableId]
+            val stale = shouldReadForegroundLabel(cached, activePid, readAt, now)
+            if (isActive && stale && mSessionLabelRequests.add(stableId)) {
                 // `/proc/<pid>/stat` is file I/O; never read it on the frame path.
                 lifecycleScope.launch {
                     val label = withContext(Dispatchers.IO) { mForegroundCommands.command(activePid) }
@@ -1054,6 +1056,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                     if (previous?.second != label) refreshSessionsBar()
                 }
             }
+            // Nothing else refreshes the bar while a command runs quietly, so keep one poll going
+            // for the active session; it stops on its own once the activity is not visible.
+            if (isActive && activePid > 0) scheduleSessionLabelRefresh()
 
             rows.add(
                 SessionRow(
@@ -1079,6 +1084,24 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         )
         sessionsState.starterCommands = model.starterCommands
         sessionsState.sessions = model.items
+    }
+
+    /** Set while a trailing label refresh is queued, so a burst of refreshes posts only one. */
+    private var mSessionLabelRefreshScheduled = false
+
+    /**
+     * Schedules the next label read for the active session. A command that starts or stops without
+     * producing output would otherwise leave the tab subtitle frozen, so the read repeats while the
+     * screen is visible; the coroutine does not re-arm itself when the activity is not.
+     */
+    private fun scheduleSessionLabelRefresh() {
+        if (mSessionLabelRefreshScheduled) return
+        mSessionLabelRefreshScheduled = true
+        lifecycleScope.launch {
+            delay(FOREGROUND_LABEL_REFRESH_MS)
+            mSessionLabelRefreshScheduled = false
+            if (!isDestroyed && isVisible()) refreshSessionsBar()
+        }
     }
 
     /** Returns the session with the given stable bar id, or `null` if it was closed. */

@@ -1807,9 +1807,13 @@ The strip is an overlay inside the terminal pane, one row, above the extra-keys 
 ## File writes keep the existing mode
 
 `FileContentIO.writeTextToFile(..., append=false)` writes a unique sibling temp file and renames it
-over the target, copying the target's POSIX mode first. The JVM tests cannot reach that path
-(`preWriteToFile` needs Android file-type detection), so it needs a device pass.
+over the target, copying the target's POSIX mode first. Verified on NX769J (Android 16, API 36) by
+`run-as com.termux` on the env file the app rewrites at startup:
 
-- [ ] **Secrets keep 0600.** Create `~/.ssh/authorized_keys` with mode 0600, trigger a rewrite through
-      the app (a text-IO save), then `stat -c '%a' ~/.ssh/authorized_keys` still prints `600`.
-- [ ] **No temp file survives.** After the same write, `ls -a ~/.ssh` lists no `*.tmp` entry.
+- [x] **No temp file survives.** After a force-stop and relaunch, `files/usr/etc/termux/` held no
+      `*.tmp` entry.
+- [x] **New files are 0600.** `files/usr/etc/termux/termux.env` is `-rw-------` after the rewrite.
+- [ ] **A pre-existing target keeps a non-default mode.** No shipping flow rewrites a file the user
+      owns (the report save goes to external storage, and shell writes are its own), so the
+      `preservePermissions` branch was not exercised on device; it stays covered by review only.
+
