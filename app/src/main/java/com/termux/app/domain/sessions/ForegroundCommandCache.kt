@@ -25,3 +25,24 @@ internal class ForegroundCommandCache(
         return fresh
     }
 }
+
+/** How old a shown foreground label may get before the tab bar reads it again. */
+internal const val FOREGROUND_LABEL_REFRESH_MS = 2000L
+
+/**
+ * Whether the tab bar must read the foreground command again. A session's pid never changes, so
+ * the pid alone cannot decide: without an age check the label would stick to the command that was
+ * running the first time the session became active.
+ */
+internal fun shouldReadForegroundLabel(
+    cached: Pair<Int, String?>?,
+    pid: Int,
+    readAtMillis: Long?,
+    nowMillis: Long,
+    refreshMillis: Long = FOREGROUND_LABEL_REFRESH_MS,
+): Boolean {
+    if (pid <= 0) return false
+    if (cached == null || cached.first != pid) return true
+    if (readAtMillis == null) return true
+    return nowMillis - readAtMillis >= refreshMillis
+}

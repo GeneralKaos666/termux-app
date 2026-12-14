@@ -57,6 +57,7 @@ import com.termux.app.terminal.applyChromeNightMode
 import com.termux.app.domain.sessions.SessionOutputTracker
 import com.termux.app.domain.sessions.SessionSnapshot
 import com.termux.app.domain.sessions.ForegroundCommandCache
+import com.termux.app.domain.sessions.shouldReadForegroundLabel
 import com.termux.app.domain.sessions.tabSubtitle
 import com.termux.app.domain.terminal.LinkAction
 import com.termux.app.domain.terminal.canOpenLink
@@ -230,6 +231,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      */
     private val mSessionLabels: MutableMap<Int, Pair<Int, String?>> = HashMap()
     private val mSessionLabelRequests: MutableSet<Int> = HashSet()
+
+    /** When the label in [mSessionLabels] was read, on the elapsed-realtime clock. */
+    private val mSessionLabelReadAt: MutableMap<Int, Long> = HashMap()
 
     /** Last foreground-command read per process; the tab bar refreshes faster than `/proc` changes. */
     private val mForegroundCommands = ForegroundCommandCache(clock = { SystemClock.elapsedRealtime() })
@@ -1003,6 +1007,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                 mSessionsById.remove(id)
                 mSessionLabels.remove(id)
                 mSessionLabelRequests.remove(id)
+                mSessionLabelReadAt.remove(id)
                 mSessionOutputTracker.remove(id)
                 termuxSession.getTerminalSession()?.let { mSessionIds.forget(it) }
             }
@@ -1032,14 +1037,21 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             val activePid = if (isActive) terminalSession.getPid() else 0
             val cached = mSessionLabels[stableId]
             val subtitle = if (cached != null && cached.first == activePid) cached.second else null
-            if (isActive && activePid > 0 && cached?.first != activePid && mSessionLabelRequests.add(stableId)) {
+            val now = SystemClock.elapsedRealtime()
+            if (isActive && shouldReadForegroundLabel(cached, activePid, mSessionLabelReadAt[stableId], now) &&
+                mSessionLabelRequests.add(stableId)
+            ) {
                 // `/proc/<pid>/stat` is file I/O; never read it on the frame path.
                 lifecycleScope.launch {
                     val label = withContext(Dispatchers.IO) { mForegroundCommands.command(activePid) }
                     mSessionLabelRequests.remove(stableId)
                     if (isDestroyed) return@launch
+                    mSessionLabelReadAt[stableId] = SystemClock.elapsedRealtime()
+                    val previous = mSessionLabels[stableId]
                     mSessionLabels[stableId] = activePid to label
-                    if (label != null) refreshSessionsBar()
+                    // Only a changed label needs a repaint; a timed re-read of the same command
+                    // must not make the bar refresh itself forever.
+                    if (previous?.second != label) refreshSessionsBar()
                 }
             }
 
@@ -1080,6 +1092,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         mSessionsById.remove(id)
         mSessionLabels.remove(id)
         mSessionLabelRequests.remove(id)
+        mSessionLabelReadAt.remove(id)
         mSessionOutputTracker.remove(id)
     }
 

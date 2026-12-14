@@ -665,7 +665,12 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
         hiddenSessionsRunning += 1
         val termuxSession = executeTermuxSession(executionCommand, trackingClient)
         if (termuxSession == null) {
+            // No session will report a finish, so release the count here the same way
+            // onHiddenSessionFinished does: refresh the notification and complete a stop that
+            // actionStopService deferred behind this session.
             hiddenSessionsRunning -= 1
+            updateNotification()
+            if (hiddenSessionsRunning == 0 && mWantsToStop) stopDeferred()
             return null
         }
         // A session that already reported its finish was decremented by the client, so tracking it
