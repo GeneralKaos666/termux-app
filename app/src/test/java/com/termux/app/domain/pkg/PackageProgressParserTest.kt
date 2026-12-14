@@ -134,7 +134,35 @@ class PackageProgressParserTest {
         parser.feed("\r52% [1 ncdu 11.3 kB/37.6 kB 30%]\r")
         assertNotNull(parser.snapshot())
 
-        now += PackageProgressParser.IDLE_TIMEOUT_MS + 1
+        now += PackageProgressParser.DOWNLOAD_IDLE_TIMEOUT_MS + 1
+        assertNull(parser.snapshot())
+    }
+
+    @Test
+    fun `a slow download with silent seconds stays visible`() {
+        var now = 1_000L
+        val parser = PackageProgressParser { now }
+        parser.openRun()
+        parser.feed("\r18% [1 python 3.6 MB/20 MB 18%]\r")
+        assertNotNull(parser.snapshot())
+
+        // apt stops redrawing while the connection is quiet; the bytes are still arriving.
+        now += 4_000
+        assertEquals("python", parser.snapshot()?.packageName)
+        now += 12_000
+        assertNull(parser.snapshot())
+    }
+
+    @Test
+    fun `a configure phase expires on the short timeout`() {
+        var now = 1_000L
+        val parser = PackageProgressParser { now }
+        parser.openRun()
+        parser.feed("\rSetting up one (1.0) ...##]\r")
+        parser.feed("\rSetting up two (1.0) ...##]\r")
+        assertNotNull(parser.snapshot())
+
+        now += PackageProgressParser.DOWNLOAD_IDLE_TIMEOUT_MS + 1
         assertNull(parser.snapshot())
     }
 

@@ -17,7 +17,14 @@ class PackageProgressParser(private val clock: () -> Long = System::currentTimeM
 
     companion object {
         /** How long after the last recognized frame the strip stays up. */
-        const val IDLE_TIMEOUT_MS = 2_000L
+        const val IDLE_TIMEOUT_MS = 5_000L
+
+        /**
+         * Downloads go quiet for seconds at a time: apt redraws its meter only when it has news, so
+         * a slow link can leave a 10 s gap with the transfer still running. Confirmed on device
+         * (NX769J): at 150 KB/s the strip dropped out between 18% and the next redraw.
+         */
+        const val DOWNLOAD_IDLE_TIMEOUT_MS = 15_000L
 
         /** Unterminated text kept between chunks; a frame is far shorter than this. */
         const val MAX_TAIL_CHARS = 4 * 1024
@@ -68,7 +75,8 @@ class PackageProgressParser(private val clock: () -> Long = System::currentTimeM
     /** The latest snapshot, or null while no run is recognized, the run ended, or it went idle. */
     fun snapshot(): PackageProgress? {
         if (!burstOpen || !armed() || finished) return null
-        if (clock() - lastMatchAt > IDLE_TIMEOUT_MS) return null
+        val timeout = if (phase == PackagePhase.DOWNLOAD) DOWNLOAD_IDLE_TIMEOUT_MS else IDLE_TIMEOUT_MS
+        if (clock() - lastMatchAt > timeout) return null
         val done = when (phase) {
             PackagePhase.UNPACK, PackagePhase.CONFIGURE, PackagePhase.TRIGGERS -> configured
             PackagePhase.PREPARE, PackagePhase.DOWNLOAD -> downloadIndex
