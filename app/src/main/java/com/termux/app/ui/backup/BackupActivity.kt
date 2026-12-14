@@ -10,10 +10,17 @@ import android.os.IBinder
 import android.os.Looper
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import com.termux.R
 import com.termux.app.TermuxInstaller
@@ -26,6 +33,7 @@ import com.termux.app.data.backup.AndroidSafDocumentTree
 import com.termux.app.data.backup.BackupScriptProvisioner
 import com.termux.app.data.backup.BackupTransferCoordinator
 import com.termux.app.domain.backup.BackupEntry
+import com.termux.app.domain.backup.BackupRunState
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.termux.TermuxConstants
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +55,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
     private lateinit var viewModel: BackupViewModel
     private var bound = false
     private var pendingExport: BackupEntry? = null
+    private var confirmLeave by mutableStateOf(false)
     @Volatile
     private var sweptImports = false
 
@@ -106,10 +115,30 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
                 BackupScreen(
                     state = state,
                     actions = actions(),
-                    onBack = { finish() },
+                    onBack = { requestBack() },
                 )
+                if (confirmLeave) {
+                    AlertDialog(
+                        onDismissRequest = { confirmLeave = false },
+                        title = { Text(stringResource(R.string.backup_leave_title)) },
+                        text = { Text(stringResource(R.string.backup_leave_message)) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                confirmLeave = false
+                                finish()
+                            }) { Text(stringResource(R.string.backup_leave_confirm)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { confirmLeave = false }) {
+                                Text(stringResource(R.string.backup_leave_stay))
+                            }
+                        },
+                    )
+                }
             }
         }
+
+        onBackPressedDispatcher.addCallback(this) { requestBack() }
 
         lifecycleScope.launch { runner.state.collect { viewModel.onProgress(it) } }
         lifecycleScope.launch {
@@ -209,6 +238,18 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
         service = null
         // The screen may still be open; stop showing a spinner that can no longer resolve.
         viewModel.retry()
+    }
+
+    /**
+     * Leaving drops this screen's ownership of the hidden session: Cancel and the result would
+     * disappear. Ask before that happens, not after.
+     */
+    private fun requestBack() {
+        if (viewModel.state.value.run?.state is BackupRunState.Running) {
+            confirmLeave = true
+        } else {
+            finish()
+        }
     }
 
     override fun onDestroy() {

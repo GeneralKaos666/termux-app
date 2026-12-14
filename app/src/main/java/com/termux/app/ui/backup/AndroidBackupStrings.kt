@@ -19,6 +19,9 @@ class AndroidBackupStrings(private val resources: Resources) : BackupStrings {
         else -> resources.getString(R.string.backup_restored_detail, name)
     }
 
+    override fun restoredSafety(safety: String): String =
+        resources.getString(R.string.backup_restored_attached, safety)
+
     override fun deleted(name: String?): String =
         if (name == null) resources.getString(R.string.backup_deleted)
         else resources.getString(R.string.backup_deleted_detail, name)

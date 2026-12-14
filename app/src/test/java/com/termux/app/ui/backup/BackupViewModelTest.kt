@@ -178,6 +178,22 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `a failed automatic verify is reported as an error`() {
+        val verifyJson = """{"name":"termux_backup_20260103_000000","valid":false}"""
+        val runner = FakeRunner(mapOf("backup" to createdJson, "verify" to verifyJson))
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+        viewModel.open()
+
+        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
+
+        // The create result stays, but the failure must not be silent.
+        assertEquals(RunResult.Success("MARKER created"), viewModel.state.value.result)
+        assertEquals("MARKER verified", viewModel.state.value.message)
+        assertTrue(viewModel.state.value.messageIsError)
+        assertEquals(false, viewModel.state.value.verified["termux_backup_20260103_000000"])
+    }
+
+    @Test
     fun `a failed create is not verified`() {
         val runner = FakeRunner(mapOf("backup" to createdJson), exit = 2, fixedTranscript = "termux-backup: backup failed\n")
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
@@ -371,6 +387,22 @@ class BackupViewModelTest {
 
         assertFalse(viewModel.state.value.busy)
         assertEquals(BackupRunState.Finished("backup", 0, true), viewModel.state.value.run?.state)
+    }
+
+    @Test
+    fun `an attached finished restore keeps its undo and restart prompt`() {
+        val safety = "safety_pre_restore_20260101_000000"
+        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+        viewModel.open()
+
+        viewModel.onProgress(
+            BackupProgress(BackupRunState.Finished("restore", 0, true), emptyList(), null, safety),
+        )
+
+        assertEquals(safety, viewModel.state.value.undoSafety)
+        assertTrue(viewModel.state.value.result is RunResult.Success)
+        assertTrue(viewModel.state.value.restartRequired)
     }
 
     @Test

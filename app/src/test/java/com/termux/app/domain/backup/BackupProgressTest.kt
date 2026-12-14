@@ -59,6 +59,17 @@ class BackupProgressTest {
     }
 
     @Test
+    fun `safety archive name survives for an attached restore`() {
+        val progress = BackupProgressParser.parse(
+            """{"event":"run_start","command":"restore","ts":"t"}
+            {"event":"safety","name":"safety_pre_restore_20260101_000000"}
+            {"event":"run_end","exit_code":0}""",
+        )
+        assertEquals("safety_pre_restore_20260101_000000", progress.safety)
+        assertEquals(BackupRunState.Finished("restore", 0, true), progress.state)
+    }
+
+    @Test
     fun `run without end keeps the running state`() {
         val progress = BackupProgressParser.parse(
             """{"event":"run_start","command":"backup","ts":"t"}

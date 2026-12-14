@@ -67,7 +67,7 @@ class BackupViewModel(
         }
         runner.sweepStaleLock()
         val progress = runner.attach()
-        mutableState.update { it.copy(run = progress, canCancelRun = runner.ownsRun()) }
+        mutableState.update { it.copy(run = progress, canCancelRun = runner.canCancel()) }
         if (progress.state is BackupRunState.Running) {
             // Status and list are disk reads, so they work during a run too; only the controls
             // stay disabled until the run finishes.
@@ -138,14 +138,16 @@ class BackupViewModel(
         mutableState.update { it.copy(restartRequired = false) }
     }
 
-    /** Stops the running command. A run attached from another process cannot be stopped here. */
+    /** Stops the running command, including one attached from another screen. */
     fun cancel() {
-        if (!runner.ownsRun()) return
-        runner.cancel()
-        // The runner published the cancelled outcome; re-reading the progress file would report
-        // the abandoned run again.
-        mutableState.update {
-            it.copy(run = runner.state.value, result = RunResult.Cancelled, busy = false, canCancelRun = false)
+        if (!runner.canCancel()) return
+        async {
+            runner.cancel()
+            // The runner published the cancelled outcome; re-reading the progress file would
+            // report the abandoned run again.
+            mutableState.update {
+                it.copy(run = runner.state.value, result = RunResult.Cancelled, busy = false, canCancelRun = false)
+            }
         }
     }
 
@@ -194,11 +196,33 @@ class BackupViewModel(
         // A terminal snapshot arrives while the run's own reloads still hold the session, so the
         // controls must stay disabled until `runCommand` returns.
         val idle = inFlightCommands.get() == 0
+        val attachedFinish = terminal && idle && state.value.result == null
+        val finished = progress.state as? BackupRunState.Finished
+        val attachedUndo = if (attachedFinish && finished?.command == "restore") progress.safety else null
+        val attachedResult = attachedUndo?.let { RunResult.Success(strings.restoredSafety(it)) }
         mutableState.update {
             it.copy(
                 run = progress,
                 busy = if (terminal && idle) false else it.busy,
-                canCancelRun = if (terminal) false else runner.ownsRun(),
+                canCancelRun = if (terminal) false else runner.canCancel(),
+                result = attachedResult ?: it.result,
+                undoSafety = attachedUndo ?: it.undoSafety,
+                restartRequired = if (attachedFinish && finished?.command == "restore" &&
+                    (finished.ok || finished.exitCode == 3)
+                ) true else it.restartRequired,
+                // A run attached from another activity has no command coroutine to publish a
+                // result; say how it ended instead of leaving the screen silent.
+                message = if (attachedFinish && attachedResult == null) {
+                    when (val run = progress.state) {
+                        is BackupRunState.Finished ->
+                            if (run.ok) strings.done() else strings.commandFailed()
+                        BackupRunState.Interrupted -> strings.commandFailed()
+                        else -> it.message
+                    }
+                } else it.message,
+                messageIsError = if (attachedFinish && attachedResult == null &&
+                    (progress.state as? BackupRunState.Finished)?.ok != true
+                ) true else it.messageIsError,
             )
         }
         // A run attached from another activity has no command coroutine to reload the screen, so
@@ -261,7 +285,15 @@ class BackupViewModel(
         val valid = outcome.transcript
             ?.let { runCatching { BackupJson.verified(jsonOf(it)).valid }.getOrNull() }
             ?: return
-        mutableState.update { it.copy(verified = it.verified + (name to valid)) }
+        mutableState.update {
+            // The created card stays a success, but a failed automatic verify must not be silent:
+            // it is the only warning before the user relies on a corrupt archive.
+            if (valid) it.copy(verified = it.verified + (name to true)) else it.copy(
+                verified = it.verified + (name to false),
+                message = strings.verified(name, false),
+                messageIsError = true,
+            )
+        }
     }
 
     /** The name of the backup the create reported, or null when its JSON is unreadable. */

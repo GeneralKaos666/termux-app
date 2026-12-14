@@ -41,6 +41,9 @@ interface BackupSessionRunner {
      */
     fun ownsRun(): Boolean = true
 
+    /** Whether [cancel] can stop the current run, including one attached from another screen. */
+    fun canCancel(): Boolean = ownsRun()
+
     /** Suspends until the started session ends and returns its transcript, or null. */
     suspend fun awaitResult(timeoutMs: Long = AWAIT_TIMEOUT_MS): String?
 

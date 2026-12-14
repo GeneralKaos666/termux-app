@@ -132,11 +132,16 @@ sealed interface BackupCommand {
          */
         private val LABEL_PATTERN = Regex("[A-Za-z0-9._-]+")
 
+        /** Leaves room for the directory prefix and the longest member name in a ustar header. */
+        const val LABEL_MAX_LENGTH = 48
+
         /**
          * Why [label] cannot be used as a backup label, or `null` when it can.
          */
         fun labelError(label: String): String? =
-            if (LABEL_PATTERN.matches(label)) {
+            if (label.length > LABEL_MAX_LENGTH) {
+                "Use at most $LABEL_MAX_LENGTH characters."
+            } else if (LABEL_PATTERN.matches(label)) {
                 null
             } else {
                 "Use letters, digits, dot, underscore or dash."

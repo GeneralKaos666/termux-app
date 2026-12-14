@@ -37,9 +37,8 @@ data class BackupUiState(
     /** State of the SAF export/import, when one has run. */
     val transfer: TransferState? = null,
     /**
-     * Whether the screen may offer Cancel for the current run. False for a run attached from the
-     * progress file: this process cannot stop it, and deleting its lock would let a second run
-     * start in parallel.
+     * Whether the screen may offer Cancel for the current run. An attached run can be stopped too:
+     * the lock records the pid and start time of the child this app started.
      */
     val canCancelRun: Boolean = false,
 )

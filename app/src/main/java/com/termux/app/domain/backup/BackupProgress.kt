@@ -66,6 +66,8 @@ data class BackupProgress(
     val state: BackupRunState,
     val phasesSeen: List<BackupPhase>,
     val startedAt: String?,
+    /** Safety archive name a restore created, if the progress file recorded one. */
+    val safety: String? = null,
 ) {
 
     companion object {
@@ -92,6 +94,7 @@ object BackupProgressParser {
         var state: BackupRunState = BackupRunState.Idle
         var startedAt: String? = null
         var command = ""
+        var safety: String? = null
         val phasesSeen = mutableListOf<BackupPhase>()
 
         for (line in text.split('\n')) {
@@ -118,11 +121,15 @@ object BackupProgressParser {
                         val exitCode = event.optInt("exit_code", DEFAULT_EXIT_CODE)
                         state = BackupRunState.Finished(command, exitCode, exitCode == 0)
                     }
+
+                    "safety" -> {
+                        safety = event.optString("name").ifEmpty { null }
+                    }
                 }
             }
         }
 
-        return BackupProgress(state, phasesSeen, startedAt)
+        return BackupProgress(state, phasesSeen, startedAt, safety)
     }
 
     /** Parse [file]; a missing or unreadable file is [BackupProgress.EMPTY]. */

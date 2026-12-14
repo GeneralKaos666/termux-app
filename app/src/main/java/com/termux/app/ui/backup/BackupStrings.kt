@@ -13,6 +13,8 @@ interface BackupStrings {
     fun transferRunning(): String
     fun created(name: String?, size: String?, packages: Int?): String
     fun restored(name: String?, safety: String?): String
+    /** Summary for a restore attached after the fact, where only the safety name survived. */
+    fun restoredSafety(safety: String): String = restored(safety, safety)
     fun deleted(name: String?): String
     fun pruned(removed: Int?, kept: Int?): String
     fun verified(name: String?, valid: Boolean?): String

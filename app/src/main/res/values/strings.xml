@@ -603,6 +603,10 @@
     <string name="backup_share_failed">Could not pack the backup into one file.</string>
     <string name="backup_import_action">Import backup…</string>
     <string name="backup_cancel_action">Cancel</string>
+    <string name="backup_leave_title">Run still in progress</string>
+    <string name="backup_leave_message">Leaving this screen keeps the run going, but hides its Cancel button and final result. Leave anyway?</string>
+    <string name="backup_leave_confirm">Leave</string>
+    <string name="backup_leave_stay">Stay</string>
     <string name="backup_reinstall_action">Reinstall script</string>
     <string name="backup_grant_storage_action">Grant storage access</string>
     <string name="backup_refresh_action">Refresh</string>
@@ -641,7 +645,7 @@
     <string name="backup_result_failure">Failed (exit %1$d): %2$s</string>
     <string name="backup_restore_targets">Files in $HOME and $PREFIX/etc are overwritten. Nothing is deleted.</string>
     <string name="backup_restore_safety_off">Without a safety archive this restore cannot be undone.</string>
-    <string name="backup_invalid_label">Use letters, digits, dots, dashes and underscores only.</string>
+    <string name="backup_invalid_label">Use up to 48 letters, digits, dots, dashes and underscores only.</string>
     <string name="backup_sdcard_warning">This directory is shared storage: other apps can read the backups, including any secrets they contain.</string>
     <string name="backup_transfer_running">A transfer is already running</string>
     <string name="backup_created">Backup created</string>
@@ -652,6 +656,7 @@
     <string name="backup_restored">Backup restored</string>
     <string name="backup_restored_detail">Restored %1$s</string>
     <string name="backup_restored_safety">Restored %1$s; safety archive %2$s</string>
+    <string name="backup_restored_attached">Restore finished; safety archive %1$s</string>
     <string name="backup_deleted">Backup deleted</string>
     <string name="backup_deleted_detail">Deleted %1$s</string>
     <string name="backup_pruned">Backups pruned</string>
