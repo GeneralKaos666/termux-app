@@ -76,6 +76,10 @@ public class Logger {
         // -8 for prefix "(xx/xx)" (max 99 sections), - log tag length, -4 for log tag prefix "D/" and suffix ": "
         int maxEntrySize = LOGGER_ENTRY_MAX_PAYLOAD - 8 - getFullTag(tag).length() - 4;
 
+        // A tag that long leaves no room for a message; without this the loop below would cut at
+        // index <= 0 and append empty strings until it runs out of memory.
+        if (maxEntrySize <= 0) return;
+
         List<String> messagesList = new ArrayList<>();
 
         while(!message.isEmpty()) {

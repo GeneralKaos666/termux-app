@@ -2,6 +2,8 @@ package com.termux.shared.file;
 
 import androidx.annotation.NonNull;
 
+import android.system.Os;
+
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.errors.Error;
 import com.termux.shared.errors.FunctionErrno;
@@ -206,7 +208,13 @@ public class FileContentIO {
             String writePath = filePath;
             if (!append) {
                 File target = new File(filePath);
-                tempFile = new File(target.getAbsoluteFile().getParentFile(), target.getName() + ".tmp");
+                // A unique name cannot be pre-created as a symlink, and the rename below replaces
+                // the target's mode with the temp file's, so copy the existing mode first.
+                String prefix = target.getName();
+                if (prefix.length() < 3) prefix = "tmp"; // createTempFile requires 3+ characters.
+                tempFile = File.createTempFile(prefix, ".tmp",
+                    target.getAbsoluteFile().getParentFile());
+                preservePermissions(target, tempFile);
                 writePath = tempFile.getPath();
             }
 
@@ -286,8 +294,24 @@ public class FileContentIO {
         return null;
     }
 
-    private static Error preWriteToFile(String label, String filePath) {
-        Error error;
+    /**
+     * Copy the POSIX mode of {@code from} onto {@code to} when {@code from} exists.
+     *
+     * A temp-then-rename write publishes the temp file's mode over the target, so a 0600 file such
+     * as "~/.ssh/authorized_keys" would silently become 0644. Best effort: a filesystem without
+     * modes must not fail the write.
+     */
+    private static void preservePermissions(File from, File to) {
+        try {
+            if (!from.exists()) return;
+            int mode = Os.stat(from.getAbsolutePath()).st_mode;
+            Os.chmod(to.getAbsolutePath(), mode & 07777);
+        } catch (Exception e) {
+            Logger.logVerbose(LOG_TAG, "Could not preserve permissions of \"" + from + "\": " + e.getMessage());
+        }
+    }
+
+    private static Error preWriteToFile(String label, String filePath) {        Error error;
 
         FileType fileType = FileUtils.getFileType(filePath, false);
 

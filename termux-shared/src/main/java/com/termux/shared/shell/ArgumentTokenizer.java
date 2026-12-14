@@ -101,6 +101,11 @@ public abstract class ArgumentTokenizer {
                         }
                         else if (c == '\\') {
                             // Look ahead, and only escape quotes or backslashes
+                            if (i + 1 >= len) {
+                                // A trailing backslash has nothing to escape; keep it.
+                                currArg.append(c);
+                                break;
+                            }
                             i++;
                             char next = arguments.charAt(i);
                             if (next == '"' || next == '\\') {

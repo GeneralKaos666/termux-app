@@ -234,6 +234,14 @@ public final class AppShell {
                     return;
                 }
             }
+        } else {
+            // Nothing to write: close the pipe so a command that reads stdin (cat, a script)
+            // sees EOF instead of blocking forever in waitFor().
+            try {
+                STDIN.close();
+            } catch (IOException e) {
+                // nothing to do; the process may have exited
+            }
         }
 
         // wait for our process to finish, while we gobble away in the background

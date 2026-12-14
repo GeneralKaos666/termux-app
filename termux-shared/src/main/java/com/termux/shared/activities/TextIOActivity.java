@@ -214,7 +214,6 @@ public class TextIOActivity extends AppCompatActivity {
             });
         } else {
             mTextIOTextCharacterUsage.setVisibility(View.GONE);
-            mTextIOText.addTextChangedListener(null);
         }
     }
 

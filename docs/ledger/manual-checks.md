@@ -1803,3 +1803,13 @@ The strip is an overlay inside the terminal pane, one row, above the extra-keys 
       showed no strip, switching back showed `Downloading · python · 9%` and the run kept going.
 - [ ] **TalkBack.** Turning TalkBack on announces the phase and package once per phase, not every
       percent tick.
+
+## File writes keep the existing mode
+
+`FileContentIO.writeTextToFile(..., append=false)` writes a unique sibling temp file and renames it
+over the target, copying the target's POSIX mode first. The JVM tests cannot reach that path
+(`preWriteToFile` needs Android file-type detection), so it needs a device pass.
+
+- [ ] **Secrets keep 0600.** Create `~/.ssh/authorized_keys` with mode 0600, trigger a rewrite through
+      the app (a text-IO save), then `stat -c '%a' ~/.ssh/authorized_keys` still prints `600`.
+- [ ] **No temp file survives.** After the same write, `ls -a ~/.ssh` lists no `*.tmp` entry.

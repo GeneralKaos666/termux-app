@@ -93,7 +93,9 @@ final class FilePaths {
         if (path == null) return null;
 
         path = path.replaceAll("/+", "/");
-        path = path.replaceAll("\\./", "");
+        // Only strip a "./" that starts a segment. A blanket replace would also eat the tail of
+        // "..", so "../../etc/passwd" became "..etc/passwd".
+        path = path.replaceAll("(^|/)\\./", "$1");
 
         if (path.endsWith("/")) {
             path = path.replaceAll("/+$", "");

@@ -23,6 +23,15 @@ public class FilePathsTest {
     }
 
     @Test
+    public void normalizePathKeepsParentSegments() {
+        // Stripping every "./" also ate the tail of "..", so these came back as "..etc/passwd".
+        assertEquals("../etc/passwd", FilePaths.normalizePath("../etc/passwd"));
+        assertEquals("../../etc/passwd", FilePaths.normalizePath("../../etc/passwd"));
+        assertEquals("a/../b", FilePaths.normalizePath("a/../b"));
+        assertEquals("a/b", FilePaths.normalizePath("a/./b/"));
+    }
+
+    @Test
     public void testPathEqualOrUnderDirPath() {
         // Without ensureUnder the directory itself counts as inside it.
         assertTrue(FilePaths.isPathInDirPath("/a/b", "/a/b", false));
