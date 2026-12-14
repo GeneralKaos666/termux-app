@@ -74,6 +74,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-59 | Active extra-key state, dialog contrast and shell theme | **passed 2026-12-10** on NX769J / API 36 (active key cell `#9E9E9E` with black glyph, discard dialog dark, palette and find bar render) | §47 below |
 | D-60 | Default text colour on secondary screens | **passed 2026-12-10** on NX769J / API 36 (Appearance, Snippets, Backup and Report titles and labels readable on black) | §47 below |
 | D-61 | Single Compose Settings, plugin screens, search, and chrome-painted Report/FileReceiver surfaces | **pending**; run §50 after installing the 2026-12-12 debug APK | §50 below |
+| D-62 | Package progress strip follows an apt/dpkg run and never resizes the terminal | **pending**; run §59 after installing the 2026-12-13 debug APK | §59 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -1780,3 +1781,22 @@ One corner setting now reaches every Material surface, and the extra keys gained
 - [ ] **Bar gap.** At radius 0, 12 and 24 in both Rounded and Cut, the collapse chevron and the
       first session pill no longer touch; 8 dp of bar surface separates them. With zero sessions the
       empty-bar prompt sits where it did before.
+
+## 59. Package progress strip (2026-12-13) — pending
+
+The strip is an overlay inside the terminal pane, one row, above the extra-keys bar.
+
+- [ ] **It appears during the download.** `pkg upgrade -y` in a session whose tab is open: the strip
+      shows `Downloading · <pkg> · i/n · p%` while archives download.
+- [ ] **It follows the phases.** After the download it moves to `Unpacking`, `Configuring`,
+      `Triggers` with the package name of the current line.
+- [ ] **The terminal never resizes.** The prompt does not reflow when the strip appears or hides;
+      `stty size` is unchanged inside the session.
+- [ ] **It hides on its own.** Within ~2 s of the run ending the strip fades out and the snackbar
+      slot is back to normal.
+- [ ] **No foreign bars.** `git fetch`, `gradle build` and a `curl` download that prints a
+      percentage never raise the strip.
+- [ ] **Tab switch.** Start the run, switch to a session with no run: no strip. Switch back: the
+      strip returns while the run is still going.
+- [ ] **TalkBack.** Turning TalkBack on announces the phase and package once per phase, not every
+      percent tick.
