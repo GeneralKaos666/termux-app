@@ -51,8 +51,7 @@ object BackupArchive {
 
     private fun writeHeader(out: java.io.OutputStream, name: String, size: Long) {
         val header = ByteArray(BLOCK_SIZE)
-        putName(header, name)
-        // 0755 for a directory, 0644 for a regular file.
+        putName(header, name)        // 0755 for a directory, 0644 for a regular file.
         putOctal(header, 100, 8, if (name.endsWith("/")) 493 else 420)
         putOctal(header, 108, 8, 0)
         putOctal(header, 116, 8, 0)
@@ -69,10 +68,30 @@ object BackupArchive {
         out.write(header)
     }
 
+    /**
+     * Writes the member path. The ustar `name` field holds 100 bytes and the `prefix` field 155
+     * more; a backup name of up to 120 characters plus a member path overflows the first on its
+     * own, so long paths are split at a `/` boundary instead of failing the export.
+     */
     private fun putName(header: ByteArray, name: String) {
         val bytes = name.toByteArray(Charsets.UTF_8)
-        require(bytes.size <= 100) { "tar name too long: $name" }
-        bytes.copyInto(header, 0)
+        require(bytes.size <= NAME_FIELD_LENGTH + 1 + PREFIX_FIELD_LENGTH) { "tar name too long: $name" }
+        if (bytes.size <= NAME_FIELD_LENGTH) {
+            bytes.copyInto(header, 0)
+            return
+        }
+
+        // Keep the longest directory prefix that fits both fields; the last component stays in name.
+        var split = -1
+        for (index in bytes.indices) {
+            if (bytes[index] != SLASH) continue
+            val prefixLength = index
+            val nameLength = bytes.size - index - 1
+            if (prefixLength <= PREFIX_FIELD_LENGTH && nameLength <= NAME_FIELD_LENGTH) split = index
+        }
+        require(split > 0) { "tar name has no valid prefix split: $name" }
+        bytes.copyInto(header, 0, split + 1, bytes.size)
+        bytes.copyInto(header, PREFIX_OFFSET, 0, split)
     }
 
     private fun putOctal(header: ByteArray, offset: Int, length: Int, value: Long) {
@@ -129,5 +148,9 @@ object BackupArchive {
     }
 
     private const val BLOCK_SIZE = 512
+    private const val NAME_FIELD_LENGTH = 100
+    private const val PREFIX_OFFSET = 345
+    private const val PREFIX_FIELD_LENGTH = 155
+    private const val SLASH = '/'.code.toByte()
     private const val CACHE_TTL_MS = 24L * 60 * 60 * 1000
 }

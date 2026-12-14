@@ -49,6 +49,21 @@ class BackupArchiveTest {
         assertTrue(File(entry, "home.txt").exists())
     }
 
+    @Test
+    fun theArchiveHandlesANameLongerThanTheTarNameField() {
+        // SafBackupName allows 120 characters; `<name>/<member>` exceeds the 100-byte ustar name.
+        val longName = "b".repeat(120)
+        val root = temporaryFolder.newFolder("root")
+        val entry = File(root, longName).apply { mkdirs() }
+        File(entry, "home.tar.gz").writeText("payload")
+
+        val target = File(temporaryFolder.root, "long.tar.gz")
+        BackupArchive.write(entry, target)
+
+        val names = tarEntryNames(target)
+        assertEquals(listOf("$longName/", "$longName/home.tar.gz"), names)
+    }
+
     /** The file names in the tar, skipping padding and the two end-of-archive blocks. */
     private fun tarEntryNames(archive: File): List<String> {
         val names = ArrayList<String>()
@@ -64,7 +79,8 @@ class BackupArchiveTest {
                 if (header.all { it.toInt() == 0 }) return names
 
                 val name = String(header, 0, 100, Charsets.UTF_8).trimEnd('\u0000')
-                names.add(name)
+                val prefix = String(header, 345, 155, Charsets.UTF_8).trimEnd('\u0000')
+                names.add(if (prefix.isEmpty()) name else "$prefix/$name")
                 val size = String(header, 124, 11, Charsets.US_ASCII).trim().toLong(8)
                 var skip = (size + 511) / 512 * 512
                 while (skip > 0) {

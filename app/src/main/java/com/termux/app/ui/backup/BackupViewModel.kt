@@ -17,6 +17,7 @@ import com.termux.app.domain.backup.BackupStatus
 import com.termux.app.domain.backup.formatBytes
 import com.termux.shared.shell.command.ExecutionCommand
 import com.termux.terminal.TerminalSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -247,6 +248,9 @@ class BackupViewModel(
             try {
                 val outcome = try {
                     execute(command)
+                } catch (e: CancellationException) {
+                    // The screen was destroyed; this is not a command failure. Let the scope unwind.
+                    throw e
                 } catch (e: Exception) {
                     mutableState.update {
                         it.copy(message = e.message ?: strings.commandFailed(), messageIsError = true)

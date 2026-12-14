@@ -365,7 +365,18 @@ class FloatController @JvmOverloads constructor(
             )
         }
         bubbleOverlay = overlay
-        windowManager?.addView(overlay.view, params)
+        try {
+            windowManager?.addView(overlay.view, params)
+        } catch (e: Exception) {
+            // The permission can be revoked between the check and addView. A detached overlay left
+            // in the field would make every later showBubble return early, so clear it.
+            com.termux.shared.logger.Logger.logStackTraceWithMessage(
+                "FloatController", "Failed to add the float bubble overlay", e,
+            )
+            overlay.destroy()
+            bubbleOverlay = null
+            bubbleParams = null
+        }
     }
 
     /** Re-applies a changed bubble size to the window; safe when no bubble is shown. */
@@ -384,7 +395,13 @@ class FloatController @JvmOverloads constructor(
 
     private fun removeBubble() {
         bubbleOverlay?.let { overlay ->
-            windowManager?.removeView(overlay.view)
+            // A revoked app-op can drop the window first; removeView on a detached view throws.
+            if (overlay.view.isAttachedToWindow) {
+                runCatching { windowManager?.removeView(overlay.view) }
+                    .onFailure { com.termux.shared.logger.Logger.logStackTraceWithMessage(
+                        "FloatController", "Failed to remove the float bubble overlay", it,
+                    ) }
+            }
             overlay.destroy()
         }
         bubbleOverlay = null

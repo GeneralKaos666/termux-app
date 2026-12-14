@@ -166,7 +166,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun showDonate(): Boolean {
         val digest = PackageUtils.getSigningCertificateSHA256DigestForPackage(this)
-        return shouldShowDonate(digest, digest?.let(TermuxUtils::getAPKRelease))
+        return shouldShowDonate(digest)
     }
 
     private fun openAbout() {
@@ -212,11 +212,14 @@ internal fun appearanceTabFor(key: String): AppearanceTab = when {
 }
 
 /**
- * Donate is hidden unless the build is a known non-Play release.
+ * Donate is hidden for the Google Play signing certificate.
  *
- * Google Play does not allow donation links, and an unknown signing digest must fail closed.
+ * Google Play does not allow donation links, and an unknown signing digest (no digest at all)
+ * must fail closed.
  */
-internal fun shouldShowDonate(signingDigest: String?, apkRelease: String?): Boolean =
+internal fun shouldShowDonate(signingDigest: String?): Boolean =
     signingDigest != null &&
-        apkRelease != null &&
-        apkRelease != TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE_SIGNING_CERTIFICATE_SHA256_DIGEST
+        !signingDigest.equals(
+            TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE_SIGNING_CERTIFICATE_SHA256_DIGEST,
+            ignoreCase = true,
+        )

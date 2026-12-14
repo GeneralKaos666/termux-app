@@ -18,22 +18,21 @@ class SettingsActivityTargetsTest {
 
     @Test
     fun `donate stays hidden without a signing digest`() {
-        assertFalse(shouldShowDonate(null, null))
+        assertFalse(shouldShowDonate(null))
     }
 
     @Test
-    fun `donate stays hidden when the release is unknown or the Play Store`() {
-        assertFalse(shouldShowDonate("digest", null))
+    fun `donate stays hidden for the Play Store signing certificate`() {
         assertFalse(
             shouldShowDonate(
-                "digest",
-                com.termux.shared.termux.TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE_SIGNING_CERTIFICATE_SHA256_DIGEST,
+                com.termux.shared.termux.TermuxConstants
+                    .APK_RELEASE_GOOGLE_PLAYSTORE_SIGNING_CERTIFICATE_SHA256_DIGEST,
             ),
         )
     }
 
     @Test
-    fun `donate is shown for a github release`() {
-        assertTrue(shouldShowDonate("digest", "github"))
+    fun `donate is shown for a non-Play signing certificate`() {
+        assertTrue(shouldShowDonate("738f0a30a04d3c8a1be304af18d0779bcf3ea88fb60808f657a3521861c2ebf0"))
     }
 }

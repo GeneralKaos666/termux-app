@@ -16,6 +16,7 @@ import com.termux.app.domain.backup.BackupEntry
 import com.termux.app.domain.backup.BackupKind
 import com.termux.shared.shell.command.ExecutionCommand
 import com.termux.terminal.TerminalSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
@@ -25,6 +26,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -499,6 +501,23 @@ class BackupViewModelTest {
         assertEquals(BackupRunState.Interrupted, viewModel.state.value.run?.state)
     }
 
+    @Test
+    fun `a cancelled run is not reported as a command failure`() {
+        // The screen was destroyed and the scope cancelled while the command was starting.
+        val runner = FakeRunner(startError = CancellationException("screen destroyed"))
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+
+        try {
+            viewModel.onVerify(entry)
+            fail("the cancellation must propagate to the caller's scope")
+        } catch (expected: CancellationException) {
+            // expected
+        }
+
+        assertNull(viewModel.state.value.message)
+        assertFalse(viewModel.state.value.busy)
+    }
+
     private fun viewModel(
         provisioner: BackupProvisioner,
         runner: BackupSessionRunner,
@@ -541,6 +560,7 @@ class BackupViewModelTest {
         private val refuse: String? = null,
         private val exit: Int = 0,
         private val fixedTranscript: String? = null,
+        private val startError: Throwable? = null,
         private val attachState: BackupProgress = BackupProgress(BackupRunState.Idle, emptyList(), null),
     ) : BackupSessionRunner {
 
@@ -564,6 +584,7 @@ class BackupViewModelTest {
             releaseSession: (TerminalSession) -> Unit,
             startSession: (ExecutionCommand, BackupSessionClient) -> TerminalSession?,
         ): StartResult {
+            startError?.let { throw it }
             startCount++
             lastCommand = command
             commands += command
