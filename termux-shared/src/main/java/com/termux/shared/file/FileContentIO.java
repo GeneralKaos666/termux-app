@@ -11,6 +11,7 @@ import com.termux.shared.logger.Logger;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.Closeable;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -198,18 +199,49 @@ public class FileContentIO {
 
         FileOutputStream fileOutputStream = null;
         BufferedWriter bufferedWriter = null;
+        File tempFile = null;
         try {
-            // Write text to file
-            fileOutputStream = new FileOutputStream(filePath, append);
+            // A non-append write goes to a sibling temp file first: opening the target with
+            // append=false truncates it, so a later failure would lose the previous contents.
+            String writePath = filePath;
+            if (!append) {
+                File target = new File(filePath);
+                tempFile = new File(target.getAbsoluteFile().getParentFile(), target.getName() + ".tmp");
+                writePath = tempFile.getPath();
+            }
+
+            fileOutputStream = new FileOutputStream(writePath, append);
             bufferedWriter = new BufferedWriter(new OutputStreamWriter(fileOutputStream, charset));
 
             bufferedWriter.write(dataString);
             bufferedWriter.flush();
+
+            if (!append) {
+                // Close before renaming so no descriptor keeps writing into the replaced file.
+                closeCloseable(bufferedWriter);
+                bufferedWriter = null;
+                closeCloseable(fileOutputStream);
+                fileOutputStream = null;
+
+                File target = new File(filePath);
+                if (!tempFile.renameTo(target)) {
+                    // rename(2) replaces atomically on Android; some filesystems refuse to
+                    // replace, so remove the target and retry once.
+                    if (target.exists() && !target.delete()) {
+                        throw new IOException("cannot replace " + filePath);
+                    }
+                    if (!tempFile.renameTo(target)) {
+                        throw new IOException("cannot rename " + tempFile + " to " + filePath);
+                    }
+                }
+                tempFile = null;
+            }
         } catch (Exception e) {
+            if (tempFile != null) tempFile.delete();
             return FileUtilsErrno.ERRNO_WRITING_TEXT_TO_FILE_FAILED_WITH_EXCEPTION.getError(e, label + "file", filePath, e.getMessage());
         } finally {
-            closeCloseable(fileOutputStream);
             closeCloseable(bufferedWriter);
+            closeCloseable(fileOutputStream);
         }
 
         return null;

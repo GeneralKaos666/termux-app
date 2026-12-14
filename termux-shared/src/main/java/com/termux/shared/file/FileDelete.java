@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.shared.errors.Error;
 import com.termux.shared.errors.FunctionErrno;
+import com.termux.shared.file.filesystem.FileAttributes;
 import com.termux.shared.file.filesystem.FileType;
 import com.termux.shared.file.filesystem.FileTypes;
 import com.termux.shared.logger.Logger;
@@ -325,13 +326,12 @@ public class FileDelete {
             for (File file : files) {
                 if (FileUtils.getFileType(file.getPath(), false) == FileType.DIRECTORY)
                     deleteDirectory(file);
-                else if (!file.delete() && file.exists())
-                    throw new IOException("Unable to delete file \"" + file + "\"");
+                else
+                    deleteOrThrow(file);
             }
         }
 
-        if (!directory.delete() && directory.exists())
-            throw new IOException("Unable to delete directory \"" + directory + "\"");
+        deleteOrThrow(directory);
     }
 
     /**
@@ -343,9 +343,26 @@ public class FileDelete {
     private static void forceDelete(@NonNull File file) throws IOException {
         if (FileUtils.getFileType(file.getPath(), false) == FileType.DIRECTORY) {
             deleteDirectory(file);
-        } else if (!file.delete() && file.exists()) {
-            throw new IOException("Unable to delete file \"" + file + "\"");
+        } else {
+            deleteOrThrow(file);
         }
+    }
+
+    /**
+     * Deletes {@code file}, treating only ENOENT as success. `File.delete() == false &&
+     * file.exists() == false` is also what a permission error looks like, because `exists()`
+     * hides EACCES; lstat tells the two apart.
+     */
+    private static void deleteOrThrow(@NonNull File file) throws IOException {
+        if (file.delete()) return;
+
+        try {
+            FileAttributes.get(file.getPath(), false);
+        } catch (Exception e) {
+            if (e.getMessage() != null && e.getMessage().contains("ENOENT")) return;
+            throw new IOException("Unable to delete \"" + file + "\"", e);
+        }
+        throw new IOException("Unable to delete \"" + file + "\"");
     }
 
     /**

@@ -222,7 +222,12 @@ public class FileUtils {
                     return true;
                 }
             }
-                
+
+            // An ignored path is ignored as a whole: descending into $PREFIX/tmp would make any
+            // leftover file there defeat the "only ignored files" contract.
+            if (ignoredSubFilePaths.contains(subFilePath))
+                continue;
+
             if (getFileType(subFilePath, false) == FileType.DIRECTORY) {
                 // If non ignored sub file found, then early exit, otherwise continue looking
                 if (nonIgnoredSubFileExists(subFile.listFiles(), ignoredSubFilePaths))

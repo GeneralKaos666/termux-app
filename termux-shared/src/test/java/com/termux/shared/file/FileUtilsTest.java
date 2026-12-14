@@ -155,6 +155,24 @@ public class FileUtilsTest {
         assertEquals("payload", read(new File(destination, "real.txt")));
     }
 
+    @Test
+    public void ignoredDirectoryContentsDoNotCountAsNonIgnoredFiles() throws IOException {
+        File root = Files.createTempDirectory("ignored-dir-root").toFile();
+        File ignored = new File(root, "tmp");
+        assertTrue(ignored.mkdir());
+        write(new File(ignored, "leftover.txt"), "payload");
+
+        List<String> ignoredPaths = new ArrayList<>();
+        ignoredPaths.add(ignored.getAbsolutePath());
+
+        assertFalse("contents of an ignored directory are ignored with it",
+            FileUtils.nonIgnoredSubFileExists(root.listFiles(), ignoredPaths));
+
+        write(new File(root, "real.txt"), "payload");
+        assertTrue("an unrelated file still makes the directory non-empty",
+            FileUtils.nonIgnoredSubFileExists(root.listFiles(), ignoredPaths));
+    }
+
     private static void write(File file, String data) throws IOException {
         Files.write(file.toPath(), data.getBytes(StandardCharsets.UTF_8));
     }
