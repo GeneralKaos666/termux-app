@@ -82,3 +82,48 @@ allprojects {
         }
     }
 }
+
+// Unit-test coverage, uploaded to Codecov by `.github/workflows/run_tests.yml`. Each Android module
+// gets a `jacocoTestReport` built from the debug unit-test variant that `./gradlew test` already
+// runs, so coverage never adds a second test execution to the CI gate.
+def configureUnitTestCoverage = { Project module ->
+    module.apply plugin: "jacoco"
+
+    module.tasks.withType(Test).configureEach { testTask ->
+        // Android and Robolectric synthesize classes without source locations.
+        testTask.jacoco {
+            includeNoLocationClasses = true
+            excludes = ["jdk.internal.*"]
+        }
+    }
+
+    module.tasks.register("jacocoTestReport", org.gradle.testing.jacoco.tasks.JacocoReport) {
+        group = "verification"
+        description = "Generates unit-test coverage reports in XML and HTML."
+        dependsOn module.tasks.named("testDebugUnitTest")
+
+        reports {
+            xml.required = true
+            html.required = true
+        }
+
+        // AGP's built-in Kotlin compiler and the Java compiler write to separate trees.
+        def buildDir = module.layout.buildDirectory.get().asFile
+        classDirectories.setFrom(module.files(
+            new File(buildDir, "intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"),
+            new File(buildDir, "tmp/kotlin-classes/debug"),
+            new File(buildDir, "intermediates/javac/debug/compileDebugJavaWithJavac/classes")
+        ).asFileTree.matching {
+            exclude "**/R.class", "**/R\$*.class", "**/BuildConfig.class"
+        })
+
+        executionData.setFrom(module.fileTree(new File(buildDir, "jacoco")) {
+            include "*.exec"
+        })
+    }
+}
+
+subprojects { Project module ->
+    module.pluginManager.withPlugin("com.android.application") { configureUnitTestCoverage(module) }
+    module.pluginManager.withPlugin("com.android.library") { configureUnitTestCoverage(module) }
+}

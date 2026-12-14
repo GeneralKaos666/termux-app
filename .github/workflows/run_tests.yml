@@ -52,6 +52,19 @@ jobs:
     - name: Execute tests
       run: |
         ./gradlew test
+    - name: Generate unit-test coverage
+      # Runs even after a failed test so Codecov still shows which paths the run reached.
+      if: ${{ !cancelled() }}
+      run: |
+        ./gradlew jacocoTestReport
+    - name: Upload coverage reports to Codecov
+      if: ${{ !cancelled() }}
+      uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        slug: GeneralKaos666/termux-app
+        files: '**/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml'
+        fail_ci_if_error: false
     - name: Save Gradle cache
       # After the tests so the cache holds the downloaded dependencies, and even
       # when they fail so a transient download error does not keep the cache cold.
