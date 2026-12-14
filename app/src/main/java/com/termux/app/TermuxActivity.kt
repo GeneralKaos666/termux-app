@@ -79,6 +79,7 @@ import com.termux.app.ui.background.TerminalBackgroundState
 import com.termux.app.ui.firstrun.BootstrapStage
 import com.termux.app.ui.firstrun.FirstRunState
 import com.termux.app.ui.installTerminalShellHost
+import com.termux.app.ui.terminal.PackageProgressState
 import com.termux.app.ui.keys.ExtraKeysState
 import com.termux.app.ui.palette.PaletteState
 import com.termux.app.ui.palette.isPaletteShortcut
@@ -207,6 +208,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      * The Compose-observable snapshot of the sessions shown in the top sessions bar.
      */
     private var mSessionsState: SessionsState? = null
+
+    /** The package run the progress strip shows for the visible session. */
+    private var mPackageProgressState: PackageProgressState? = null
 
     /**
      * Assigns each live [TerminalSession] the stable id shown by the Compose sessions bar.
@@ -946,6 +950,11 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         mLinkActionState = linkActionState
         val terminalActionsState = TerminalActionsState()
         mTerminalActionsState = terminalActionsState
+        val packageProgressState = PackageProgressState()
+        mPackageProgressState = packageProgressState
+        packageProgressState.provider {
+            mTermuxService?.packageProgress(getCurrentSession())
+        }
         refreshSnippetChips()
 
         val savedTextInput = savedInstanceState?.getString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT)
@@ -956,7 +965,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             terminalShellHost, mTerminalView, sessionsState,
             extraKeysState, snackbarState, terminalBackgroundState, shellChromeState, firstRunState,
             paletteState, snippetChipsState, linkActionState, savedTextInput, mShellHostCallbacks,
-            mSearchSession, terminalActionsState,
+            mSearchSession, terminalActionsState, packageProgressState,
         )
 
         mTermuxTerminalViewClient?.onCreate()
@@ -977,6 +986,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      * attached session. Called on service connect and whenever the session list or titles change.
      */
     fun refreshSessionsBar() {
+        // The strip follows the visible session only, so a tab switch re-reads it here.
+        mPackageProgressState?.refresh()
+
         val sessionsState = mSessionsState ?: return
 
         val sessions = mTermuxService?.getTermuxSessions()

@@ -38,6 +38,7 @@ import com.termux.app.ui.terminal.LinkActionState
 import com.termux.app.ui.palette.PaletteState
 import com.termux.app.ui.search.SearchSession
 import com.termux.app.ui.sessions.sessionsBarAboveTerminal
+import com.termux.app.ui.terminal.PackageProgressState
 import com.termux.app.ui.terminal.TerminalActionsState
 import com.termux.app.ui.sessions.SessionsState
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
@@ -146,6 +147,7 @@ fun installTerminalShellHost(
     callbacks: ShellHostCallbacks,
     searchSession: SearchSession? = null,
     actionsState: TerminalActionsState,
+    packageProgressState: PackageProgressState,
 ) {
     composeView.setContent {
         TerminalShellHost(
@@ -163,6 +165,7 @@ fun installTerminalShellHost(
             callbacks,
             searchSession,
             actionsState,
+            packageProgressState,
         )
     }
 }
@@ -183,6 +186,7 @@ private fun TerminalShellHost(
     callbacks: ShellHostCallbacks,
     searchSession: SearchSession?,
     actionsState: TerminalActionsState,
+    packageProgressState: PackageProgressState,
 ) {
     val hostView = LocalView.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -257,6 +261,7 @@ private fun TerminalShellHost(
                     snackbarHostState = snackbarHostState,
                     shellChromeState = shellChromeState,
                     actionsState = actionsState,
+                    packageProgressState = packageProgressState,
                 )
 
                 if (!sessionsAbove) {
