@@ -113,6 +113,22 @@ public class GraphemeClustersTest extends TestCase {
 		assertEquals(2, GraphemeClusters.clusterEnd(text, 0, text.length));
 	}
 
+	public void testClusterWidthFollowsVariationSelectors() {
+		// The engine promotes a narrow base to two columns when it is followed by VS16.
+		char[] heart = charsOf(0x2764, VS16);
+		assertEquals(1, GraphemeClusters.baseWidth(0x2764));
+		assertEquals(2, GraphemeClusters.clusterWidth(heart, 0, heart.length));
+
+		// ...and demotes a wide base to one column when it is followed by VS15.
+		char[] checkMark = charsOf(0x2705, VS15);
+		assertEquals(2, GraphemeClusters.baseWidth(0x2705));
+		assertEquals(1, GraphemeClusters.clusterWidth(checkMark, 0, checkMark.length));
+
+		// Without a selector the table width still applies.
+		char[] plain = charsOf(0x2764);
+		assertEquals(1, GraphemeClusters.clusterWidth(plain, 0, plain.length));
+	}
+
 	public void testLoneHighSurrogateAtTheEndOfTheUsedText() {
 		char[] text = new char[] { 'a', '\uD800' };
 		// The high surrogate has no low surrogate inside the used text, so it is one char wide and

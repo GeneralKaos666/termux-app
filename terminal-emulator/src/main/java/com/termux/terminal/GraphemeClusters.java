@@ -113,7 +113,23 @@ public final class GraphemeClusters {
      */
     public static int clusterWidth(char[] text, int index, int spaceUsed) {
         if (index < 0 || index >= spaceUsed) return 0;
-        return baseWidth(codePointAt(text, index, spaceUsed));
+        int base = codePointAt(text, index, spaceUsed);
+        int width = baseWidth(base);
+        int end = clusterEnd(text, index, spaceUsed);
+        boolean textPresentation = false;
+        boolean emojiPresentation = false;
+        for (int i = index; i < end; ) {
+            int codePoint = codePointAt(text, i, spaceUsed);
+            if (codePoint == VS15) textPresentation = true;
+            else if (codePoint == VS16) emojiPresentation = true;
+            i += Character.charCount(codePoint);
+        }
+        // Match the engine's variation-selector rule: VS16 promotes a narrow base to two columns,
+        // VS15 demotes a wide base to one. Without this the renderer advances one column over a
+        // glyph that draws two (or two over one), shifting the rest of the row.
+        if (emojiPresentation && width == 1) return 2;
+        if (textPresentation && width == 2) return 1;
+        return width;
     }
 
     private static int charCountAt(char[] text, int index, int spaceUsed) {

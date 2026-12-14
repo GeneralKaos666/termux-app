@@ -104,6 +104,12 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         }
     }
 
+    /** Grid columns the engine gave this cell: a wide cell is followed by its spacer. */
+    private fun cellColumnWidth(row: Array<TerminalCell>, index: Int, limit: Int): Int {
+        if (row[index].isWideSpacer) return 0
+        return if (index + 1 < limit && row[index + 1].isWideSpacer) 2 else 1
+    }
+
     fun getSelectedText(x1: Int, y1: Int, x2: Int, y2: Int): String =
         getSelectedText(x1, y1, x2, y2, joinBackLines = true)
 
@@ -129,7 +135,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         val lastRow = minOf(y2, state.rows.size - 1)
         if (firstRow > lastRow) return ""
 
-        val builder = StringBuilder((lastRow - firstRow + 1) * columns + 16)
+        val builder = StringBuilder()
         for (row in firstRow..lastRow) {
             val cells = rowAt(state, row) ?: continue
             // x1 at the column count is past the end: the row contributes nothing (old engine).
@@ -447,9 +453,11 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
                     // column wide, so a blank keeps the packed row aligned with the column arrays.
                     val isPlaceholder = cell.codepoint == KITTY_PLACEHOLDER_CODEPOINT
                     packed.append(if (isPlaceholder) ' ' else cell.glyphString())
-                    // The renderer advances by the cluster width of the chars packed here, so the
-                    // covered columns come from the same rule, not from the char count.
-                    coveredColumns += if (isPlaceholder) 1 else GraphemeClusters.baseWidth(cell.codepoint)
+                    // The renderer advances by the cluster width of the chars packed here. Derive
+                    // that width from the engine grid (a wide cell owns the spacer after it), not
+                    // from WcWidth: the engine promotes VS16 emoji and demotes VS15 text, so the
+                    // packed row must follow the same columns or everything after the glyph shifts.
+                    coveredColumns += if (isPlaceholder) 1 else cellColumnWidth(row, c, limit)
                     styles[c] = encodeStyle(cell)
                     val url = cell.hyperlinkUrl
                     if (url != null) linkIds[c] = idForUrl(url)
@@ -518,7 +526,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
                 // together and a wide glyph's spacer takes no slot.
                 val clusterChars = if (cell.codepoint > 0xFFFF) 2 else 1
                 packedChars += if (isPlaceholder) 1 else clusterChars + (cell.extraCluster?.length ?: 0)
-                coveredColumns += if (isPlaceholder) 1 else GraphemeClusters.baseWidth(cell.codepoint)
+                coveredColumns += if (isPlaceholder) 1 else cellColumnWidth(row, c, limit)
             }
         }
         // A short row pads by columns, the same way snapshotRow does.
