@@ -94,15 +94,18 @@ public class LocalClientSocket implements Closeable {
 
     /** Implementation for {@link Closeable#close()} to close client socket. */
     @Override
-    public void close() throws IOException {
-        if (mFD >= 0) {
+    public synchronized void close() throws IOException {
+        int fd = mFD;
+        if (fd >= 0) {
             Logger.logVerbose(LOG_TAG, "Client socket close for \"" + mLocalSocketRunConfig.getTitle() + "\" server: " + getPeerCred().getMinimalString());
-            JniResult result = LocalSocketManager.closeSocket(mLocalSocketRunConfig.getLogTitle() + " (client)", mFD);
+            // Clear the fd before the native close so two threads cannot close the same number
+            // twice (the second could hit a recycled fd).
+            setFD(-1);
+            JniResult result = LocalSocketManager.closeSocket(mLocalSocketRunConfig.getLogTitle() + " (client)", fd);
             if (result == null || result.retval != 0) {
+                setFD(fd);
                 throw new IOException(JniResult.getErrorString(result));
             }
-            // Update fd to signify that client socket has been closed
-            setFD(-1);
         }
     }
 
@@ -487,7 +490,8 @@ public class LocalClientSocket implements Closeable {
                 return -1;
             }
 
-            return mBytes[0];
+            // InputStream defines -1 as EOF; widen without sign so byte 0xFF is data, not EOF.
+            return mBytes[0] & 0xFF;
         }
 
         @Override

@@ -98,6 +98,9 @@ public class LocalServerSocket implements Closeable {
     /** The backoff, in milliseconds, applied after the first failed {@link #accept()}. */
     static final int ACCEPT_BACKOFF_BASE_MILLIS = 50;
 
+    /** How long {@link #stop()} waits for the accept loop to finish its finally block. */
+    static final long LISTENER_STOP_JOIN_TIMEOUT_MS = 1000L;
+
     /** The maximum backoff, in milliseconds, applied after a failed {@link #accept()}. */
     static final int ACCEPT_BACKOFF_MAX_MILLIS = 500;
 
@@ -272,34 +275,49 @@ public class LocalServerSocket implements Closeable {
     }
 
     /** Stop server. */
-    public synchronized Error stop() {
+    public Error stop() {
         Logger.logDebug(LOG_TAG, "stop");
 
-        Thread clientSocketListener = mClientSocketListener;
-        if (clientSocketListener != null) {
-            try {
-                // Shut the fd down before interrupting: interrupt() cannot break a native accept(),
-                // and close() does not reliably wake it either, but shutdown(SHUT_RDWR) does.
-                int fd = mLocalSocketRunConfig.getFD();
-                if (fd >= 0)
-                    mSocketOps.shutdown(mLocalSocketRunConfig.getLogTitle() + " (server)", fd);
-                clientSocketListener.interrupt();
-            } catch (Throwable t) {
-                if (!isNormalListenerExit(t))
-                    logListenerError(t, "mClientSocketListener interrupt failed");
+        Thread clientSocketListener;
+        Error error;
+        synchronized (this) {
+            clientSocketListener = mClientSocketListener;
+            if (clientSocketListener != null) {
+                try {
+                    // Shut the fd down before interrupting: interrupt() cannot break a native accept(),
+                    // and close() does not reliably wake it either, but shutdown(SHUT_RDWR) does.
+                    int fd = mLocalSocketRunConfig.getFD();
+                    if (fd >= 0)
+                        mSocketOps.shutdown(mLocalSocketRunConfig.getLogTitle() + " (server)", fd);
+                    clientSocketListener.interrupt();
+                } catch (Throwable t) {
+                    if (!isNormalListenerExit(t))
+                        logListenerError(t, "mClientSocketListener interrupt failed");
+                }
             }
+
+            error = closeServerSocket(false);
+            if (error == null) error = deleteServerSocketFile();
+
+            // The listener Thread is single-use, so drop the reference once it has been signalled. A
+            // later start() then creates a fresh listener instead of failing with "already started".
+            mClientSocketListener = null;
         }
 
-        Error error = closeServerSocket(false);
-
-        // The listener Thread is single-use, so drop the reference once it has been signalled. A
-        // later start() then creates a fresh listener instead of failing with "already started".
-        mClientSocketListener = null;
+        // Join outside the monitor: the listener's finally block calls synchronized close(), which
+        // would otherwise deadlock against this thread for the full timeout.
+        if (clientSocketListener != null) {
+            try {
+                clientSocketListener.join(LISTENER_STOP_JOIN_TIMEOUT_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
 
         if (error != null)
             return error;
 
-        return deleteServerSocketFile();
+        return null;
     }
 
     /** Close server socket. */
