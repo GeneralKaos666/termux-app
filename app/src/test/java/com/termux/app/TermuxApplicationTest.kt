@@ -2,11 +2,11 @@ package com.termux.app
 
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
-import com.termux.app.data.appearance.ColorSchemeDirectory
-import com.termux.shared.termux.TermuxConstants
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -18,6 +18,9 @@ import java.io.File
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class TermuxApplicationTest {
 
+    @get:Rule
+    val temp = TemporaryFolder()
+
     @OptIn(ExperimentalComposeUiApi::class)
     @Test
     fun `compose unfocusable-view bypass is disabled`() {
@@ -27,21 +30,17 @@ class TermuxApplicationTest {
 
     @Test
     fun `user colour schemes are loaded into the customization repository`() {
-        val application = RuntimeEnvironment.getApplication() as TermuxApplication
-        val schemeDirectory = File(
-            requireNotNull(TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.parentFile),
-            ColorSchemeDirectory.DIRECTORY_NAME,
+        val context = RuntimeEnvironment.getApplication()
+        val schemeDirectory = temp.newFolder("colors")
+        File(schemeDirectory, "test-scheme.properties")
+            .writeText("background=#123456\nforeground=#eeeeee\n")
+
+        val repository = createCustomizationRepository(
+            context = context,
+            rawNightMode = null,
+            colorSchemesDirectory = schemeDirectory,
         )
-        val schemeFile = File(schemeDirectory, "test-scheme.properties")
-        schemeDirectory.mkdirs()
-        schemeFile.writeText("background=#123456\nforeground=#eeeeee\n")
-        try {
-            application.customizationRepository.refreshColorSchemes()
-            assertTrue(
-                application.customizationRepository.colorSchemes.value.any { it.name == "test-scheme" },
-            )
-        } finally {
-            schemeFile.delete()
-        }
+
+        assertTrue(repository.colorSchemes.value.any { it.name == "test-scheme" })
     }
 }

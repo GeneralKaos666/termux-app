@@ -75,30 +75,13 @@ class TermuxApplication : Application() {
 
         // Init the app-wide customization store. The raw property value, not the mapped getter,
         // distinguishes an explicit night-mode from an absent one.
-        val colorSchemesDirectory = File(
-            TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.parentFile,
-            ColorSchemeDirectory.DIRECTORY_NAME,
-        )
-        customizationRepository = CustomizationRepository(
-            store = AndroidCustomizationStore(context),
-            defaultMode = CustomizationRepository.modeForRawNightMode(
-                properties.getPropertyValue(TermuxPropertyConstants.KEY_NIGHT_MODE, null, true),
+        customizationRepository = createCustomizationRepository(
+            context = context,
+            rawNightMode = properties.getPropertyValue(
+                TermuxPropertyConstants.KEY_NIGHT_MODE,
+                null,
+                true,
             ),
-            readTerminalColorsAvailable = { TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.isFile },
-            // The scheme directory is read recursively; load it off the main thread below. The
-            // initial paint only needs the applied terminal colours.
-            readColorSchemes = { ColorSchemeDirectory.load(colorSchemesDirectory) },
-            readTerminalColors = {
-                AppearanceStore(
-                    colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE,
-                    fontFile = TermuxConstants.TERMUX_FONT_FILE,
-                    preferences = AndroidAppearancePreferences(context),
-                ).read().colors
-            },
-            initialTransparency = TermuxAppSharedPreferences.build(context)?.let { appPreferences ->
-                TermuxDisplayPreferences(appPreferences, AndroidUiPreferences(context))
-                    .getInterfaceTransparency()
-            } ?: 30,
         )
         CustomizationProvider.repository = customizationRepository
         // Recursive directory read: keep it off the main thread so Application.onCreate does not
@@ -161,3 +144,30 @@ class TermuxApplication : Application() {
     }
 
 }
+
+internal fun createCustomizationRepository(
+    context: Context,
+    rawNightMode: String?,
+    colorSchemesDirectory: File = File(
+        TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.parentFile,
+        ColorSchemeDirectory.DIRECTORY_NAME,
+    ),
+): CustomizationRepository = CustomizationRepository(
+    store = AndroidCustomizationStore(context),
+    defaultMode = CustomizationRepository.modeForRawNightMode(rawNightMode),
+    readTerminalColorsAvailable = { TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.isFile },
+    // The scheme directory is read recursively; load it off the main thread by the caller. The
+    // initial paint only needs the applied terminal colours.
+    readColorSchemes = { ColorSchemeDirectory.load(colorSchemesDirectory) },
+    readTerminalColors = {
+        AppearanceStore(
+            colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE,
+            fontFile = TermuxConstants.TERMUX_FONT_FILE,
+            preferences = AndroidAppearancePreferences(context),
+        ).read().colors
+    },
+    initialTransparency = TermuxAppSharedPreferences.build(context)?.let { appPreferences ->
+        TermuxDisplayPreferences(appPreferences, AndroidUiPreferences(context))
+            .getInterfaceTransparency()
+    } ?: 30,
+)
