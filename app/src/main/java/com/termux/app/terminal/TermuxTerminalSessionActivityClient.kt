@@ -466,6 +466,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
     fun removeFinishedSession(finishedSession: TerminalSession) {
         // Return pressed with finished session - remove it.
         val service = mActivity.getTermuxService() ?: return
+        val wasCurrent = mActivity.getCurrentSession() === finishedSession
 
         var index = service.removeTermuxSession(finishedSession)
         // The bar id and the allocator's reference must not outlive the session.
@@ -475,7 +476,8 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
         if (size == 0) {
             // There are no sessions to show, so finish the activity.
             mActivity.finishActivityIfNotFinishing()
-        } else {
+        } else if (wasCurrent || mActivity.getCurrentSession() == null) {
+            // Closing a background tab must not pull the user out of the session they are using.
             if (index >= size) {
                 index = size - 1
             }
