@@ -14,6 +14,7 @@ import java.io.File;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 
@@ -25,8 +26,7 @@ public abstract class TermuxSharedProperties {
     protected final Set<String> mPropertiesList;
     protected final SharedPropertiesParser mSharedPropertiesParser;
     protected File mPropertiesFile;
-    protected SharedProperties mSharedProperties;
-
+    protected volatile SharedProperties mSharedProperties;
     public static final String LOG_TAG = "TermuxSharedProperties";
 
     public TermuxSharedProperties(@NonNull Context context, @NonNull String label, List<String> propertiesFilePaths,
@@ -47,7 +47,7 @@ public abstract class TermuxSharedProperties {
         // called or a higher priority file may have been created afterward. Otherwise, if no file
         // was found, then default props would keep loading, since mSharedProperties would be null. #2836
         mPropertiesFile = SharedProperties.getPropertiesFileFromList(mPropertiesFilePaths, LOG_TAG);
-        mSharedProperties = null;
+        // Publish the new instance in one write; readers are not synchronized with this reloader.
         mSharedProperties = new SharedProperties(mContext, mPropertiesFile, mPropertiesList, mSharedPropertiesParser);
 
         mSharedProperties.loadPropertiesFromDisk();
@@ -467,7 +467,7 @@ public abstract class TermuxSharedProperties {
     public static Integer getCodePointForSessionShortcuts(String key, String value) {
         if (key == null) return null;
         if (value == null) return null;
-        String[] parts = value.toLowerCase().trim().split("\\+");
+        String[] parts = value.toLowerCase(Locale.ROOT).trim().split("\\+");
         String input = parts.length == 2 ? parts[1].trim() : null;
         if (!(parts.length == 2 && parts[0].trim().equals("ctrl")) || input.isEmpty() || input.length() > 2) {
             Logger.logError(LOG_TAG, "Keyboard shortcut '" + key + "' is not Ctrl+<something>");

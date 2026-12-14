@@ -31,6 +31,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 public class TermuxUtils {
@@ -715,7 +716,7 @@ public class TermuxUtils {
     public static String getAPKRelease(String signingCertificateSHA256Digest) {
         if (signingCertificateSHA256Digest == null) return "null";
 
-        switch (signingCertificateSHA256Digest.toUpperCase()) {
+        switch (signingCertificateSHA256Digest.toUpperCase(Locale.ROOT)) {
             case TermuxConstants.APK_RELEASE_FDROID_SIGNING_CERTIFICATE_SHA256_DIGEST:
                 return TermuxConstants.APK_RELEASE_FDROID;
             case TermuxConstants.APK_RELEASE_GITHUB_SIGNING_CERTIFICATE_SHA256_DIGEST:

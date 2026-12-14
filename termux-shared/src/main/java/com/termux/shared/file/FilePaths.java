@@ -7,6 +7,7 @@ import com.termux.shared.data.DataUtils;
 import java.io.File;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Pure path and file-name helpers extracted from {@link FileUtils}. These operate on path strings
@@ -119,7 +120,7 @@ final class FilePaths {
             fileName = fileName.replaceAll("[\\\\/:*?\"<>|]", "_");
 
         if (toLower)
-            return fileName.toLowerCase();
+            return fileName.toLowerCase(Locale.ROOT);
         else
             return fileName;
     }
