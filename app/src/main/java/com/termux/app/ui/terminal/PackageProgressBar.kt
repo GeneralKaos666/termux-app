@@ -81,7 +81,11 @@ private fun PackageProgressRow(progress: PackageProgress) {
     val row = buildList {
         add(phase)
         progress.packageName?.let(::add)
-        progress.total?.let { add("${progress.done}/$it") }
+        // Counts only exist where dpkg counts: archives fetched and packages configured. An
+        // unpack or trigger has no index, and `0/33` there would read as a stuck run.
+        if (progress.phase == PackagePhase.DOWNLOAD || progress.phase == PackagePhase.CONFIGURE) {
+            progress.total?.let { add("${progress.done}/$it") }
+        }
         progress.percent?.let { add("$it%") }
     }.joinToString(" · ")
 

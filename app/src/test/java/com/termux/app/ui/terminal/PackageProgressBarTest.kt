@@ -51,6 +51,13 @@ class PackageProgressBarTest {
     }
 
     @Test
+    fun `unpack shows no package count because dpkg counts nothing there`() {
+        render(PackageProgress(PackagePhase.UNPACK, "tree-sitter-parsers", null, 0, 33))
+
+        compose.onNodeWithText("Unpacking · tree-sitter-parsers").assertExists()
+    }
+
+    @Test
     fun `the strip appears from new output without any session change`() {
         var current: PackageProgress? = null
         val state = PackageProgressState()

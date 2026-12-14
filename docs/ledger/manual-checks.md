@@ -74,7 +74,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-59 | Active extra-key state, dialog contrast and shell theme | **passed 2026-12-10** on NX769J / API 36 (active key cell `#9E9E9E` with black glyph, discard dialog dark, palette and find bar render) | §47 below |
 | D-60 | Default text colour on secondary screens | **passed 2026-12-10** on NX769J / API 36 (Appearance, Snippets, Backup and Report titles and labels readable on black) | §47 below |
 | D-61 | Single Compose Settings, plugin screens, search, and chrome-painted Report/FileReceiver surfaces | **pending**; run §50 after installing the 2026-12-12 debug APK | §50 below |
-| D-62 | Package progress strip follows an apt/dpkg run and never resizes the terminal | **pending**; run §59 after installing the 2026-12-13 debug APK | §59 below |
+| D-62 | Package progress strip follows an apt/dpkg run and never resizes the terminal | **partial 2026-12-13** on NX769J / API 36 (`pkg upgrade -y`): `Preparing · Packages`, `Downloading · d8 · 33/33 · 0%`, `Unpacking · tree-sitter-parsers` (no bogus count), `Triggers · desktop-file-utils`, then it hid by itself. Still open: no-resize measured with `stty`, tab switch mid-run, foreign bars, TalkBack | §59 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
