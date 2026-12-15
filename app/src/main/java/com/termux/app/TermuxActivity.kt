@@ -229,6 +229,13 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     /** When the label in [mSessionLabels] was read, on the elapsed-realtime clock. */
     private val mSessionLabelReadAt: MutableMap<Int, Long> = HashMap()
 
+    /**
+     * Whether the bootstrap prefix looks installed. The check lists a directory, so it is cached and
+     * refreshed off the frame path instead of running on every sessions-bar refresh.
+     */
+    private var mBootstrapInstalled = true
+    private var mBootstrapCheckInFlight = false
+
     /** Last foreground-command read per process; the tab bar refreshes faster than `/proc` changes. */
     private val mForegroundCommands = ForegroundCommandCache(clock = { SystemClock.elapsedRealtime() })
 
@@ -546,9 +553,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
         FileReceiverActivity.updateFileReceiverActivityComponentsState(this)
 
+        val serviceIntent = Intent(this, TermuxService::class.java)
         try {
             // Start the [TermuxService] and make it run regardless of who is bound to it
-            val serviceIntent = Intent(this, TermuxService::class.java)
             startService(serviceIntent)
 
             // Attempt to bind to the service, this will call the [.onServiceConnected]
@@ -556,6 +563,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             if (!bindService(serviceIntent, this, 0))
                 throw RuntimeException("bindService() failed")
         } catch (e: Exception) {
+            // The code above may already have started the service. With no activity left to unbind
+            // it, it would keep a foreground notification until the user killed the app.
+            stopService(serviceIntent)
             Logger.logStackTraceWithMessage(LOG_TAG, "TermuxActivity failed to start TermuxService", e)
             Logger.showToast(
                 this,
@@ -981,6 +991,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      * attached session. Called on service connect and whenever the session list or titles change.
      */
     fun refreshSessionsBar() {
+        refreshBootstrapInstalled()
         val sessionsState = mSessionsState ?: return
 
         val sessions = mTermuxService?.getTermuxSessions()
@@ -1004,7 +1015,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         mSessionsById.clear()
         if (sessions == null) {
             val model = presentSessionsBar(
-                emptyList(), TermuxInstaller.isBootstrapInstalled(), mSessionOutputTracker.unseen(),
+                emptyList(), mBootstrapInstalled, mSessionOutputTracker.unseen(),
             )
             sessionsState.starterCommands = model.starterCommands
             sessionsState.sessions = model.items
@@ -1066,10 +1077,25 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         }
 
         val model = presentSessionsBar(
-            rows, TermuxInstaller.isBootstrapInstalled(), mSessionOutputTracker.unseen(),
+            rows, mBootstrapInstalled, mSessionOutputTracker.unseen(),
         )
         sessionsState.starterCommands = model.starterCommands
         sessionsState.sessions = model.items
+    }
+
+    /** Re-checks whether the bootstrap prefix is installed, without touching the frame path. */
+    private fun refreshBootstrapInstalled() {
+        if (mBootstrapCheckInFlight) return
+        mBootstrapCheckInFlight = true
+        lifecycleScope.launch {
+            val installed = withContext(Dispatchers.IO) { TermuxInstaller.isBootstrapInstalled() }
+            mBootstrapCheckInFlight = false
+            if (isDestroyed) return@launch
+            if (installed != mBootstrapInstalled) {
+                mBootstrapInstalled = installed
+                refreshSessionsBar()
+            }
+        }
     }
 
     /** Set while a trailing label refresh is queued, so a burst of refreshes posts only one. */

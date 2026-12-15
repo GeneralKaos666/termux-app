@@ -212,28 +212,28 @@ class TermuxInstaller private constructor() {
                         // Delete prefix staging directory or any file at its destination
                         error = FileUtils.deleteFile("termux prefix staging directory", TERMUX_STAGING_PREFIX_DIR_PATH, true)
                         if (error != null) {
-                            showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error))
+                            showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(error))
                             return
                         }
 
                         // Delete prefix directory or any file at its destination
                         error = FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true)
                         if (error != null) {
-                            showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error))
+                            showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(error))
                             return
                         }
 
                         // Create prefix staging directory if it does not already exist and set required permissions
                         error = TermuxFileUtils.isTermuxPrefixStagingDirectoryAccessible(true, true)
                         if (error != null) {
-                            showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error))
+                            showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(error))
                             return
                         }
 
                         // Create prefix directory if it does not already exist and set required permissions
                         error = TermuxFileUtils.isTermuxPrefixDirectoryAccessible(true, true)
                         if (error != null) {
-                            showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error))
+                            showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(error))
                             return
                         }
 
@@ -264,7 +264,7 @@ class TermuxInstaller private constructor() {
 
                                         val symlinkDirectoryError = ensureDirectoryExists(File(newPath).getParentFile())
                                         if (symlinkDirectoryError != null) {
-                                            showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(symlinkDirectoryError))
+                                            showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(symlinkDirectoryError))
                                             return
                                         }
                                     }
@@ -275,7 +275,7 @@ class TermuxInstaller private constructor() {
 
                                     val entryDirectoryError = ensureDirectoryExists(if (isDirectory) targetFile else targetFile.getParentFile())
                                     if (entryDirectoryError != null) {
-                                        showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(entryDirectoryError))
+                                        showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(entryDirectoryError))
                                         return
                                     }
 
@@ -317,10 +317,12 @@ class TermuxInstaller private constructor() {
                         TermuxShellEnvironment.writeEnvironmentToFile(activity)
 
                         installSucceeded = true
-                    } catch (e: Exception) {
+                    } catch (t: Throwable) {
+                        // loadZipBytes() can throw an Error (UnsatisfiedLinkError, OutOfMemoryError),
+                        // which would otherwise leave the overlay with no explanation at all.
                         showBootstrapErrorDialog(
-                            activity, whenDone,
-                            Logger.getStackTracesMarkdownString(null, Logger.getStackTracesStringArray(e)),
+                            activity, listener, whenDone,
+                            Logger.getStackTracesMarkdownString(null, Logger.getStackTracesStringArray(t)),
                         )
                     } finally {
                         val success = installSucceeded
@@ -345,7 +347,12 @@ class TermuxInstaller private constructor() {
         }
 
         @JvmStatic
-        fun showBootstrapErrorDialog(activity: Activity, whenDone: Runnable, message: String) {
+        fun showBootstrapErrorDialog(
+            activity: Activity,
+            listener: BootstrapProgressListener,
+            whenDone: Runnable,
+            message: String,
+        ) {
             Logger.logErrorExtended(LOG_TAG, "Bootstrap Error:\n" + message)
 
             // Send a notification with the exception so that the user knows why bootstrap setup failed
@@ -363,7 +370,9 @@ class TermuxInstaller private constructor() {
                         .setPositiveButton(R.string.bootstrap_error_try_again) { dialog, which ->
                             dialog.dismiss()
                             FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true)
-                            setupBootstrapIfNeeded(activity, whenDone)
+                            // Retry with the caller's listener: the 2-arg overload replaces it
+                            // with a no-op, so the progress overlay would never see a stage again.
+                            setupBootstrapIfNeeded(activity, listener, whenDone)
                         }
                         .show()
                     ShellDialogTheming.apply(dialog, shellColors(activity), flatBackground = true)

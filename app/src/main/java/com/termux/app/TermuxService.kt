@@ -195,6 +195,10 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
         SystemEventReceiver.unregisterPackageUpdateEvents(this)
 
         runStopForeground()
+
+        // Drop queued work (an app-shell exit callback, a notification refresh) so it cannot run
+        // once the service is destroyed.
+        mHandler.removeCallbacksAndMessages(null)
     }
 
     override fun onBind(intent: Intent): IBinder {
