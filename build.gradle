@@ -19,7 +19,7 @@ buildscript {
         resolutionStrategy.force "org.jdom:jdom2:2.0.6.1"
         resolutionStrategy.force "org.apache.commons:commons-compress:1.28.0"
         resolutionStrategy.force "io.opentelemetry:opentelemetry-api:1.68.0"
-        resolutionStrategy.force "io.opentelemetry:opentelemetry-context:1.68.0"
+        resolutionStrategy.force "io.opentelemetry:opentelemetry-context:1.69.0"
         resolutionStrategy.force "com.google.protobuf:protobuf-java:4.36.2"
         resolutionStrategy.force "com.google.protobuf:protobuf-kotlin:4.37.0"
         resolutionStrategy.eachDependency { details ->
