@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Binder
 import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.content.IntentCompat
 import com.termux.R
 import com.termux.app.terminal.notifications.ServiceNotification
@@ -73,7 +74,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
 
     private val mBinder: IBinder = LocalBinder()
 
-    private val mHandler = Handler()
+    private val mHandler = Handler(Looper.getMainLooper())
 
 
     /** The full implementation of the [TerminalSessionClient] interface to be used by [TerminalSession]
@@ -236,7 +237,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
 
     /** Make service leave foreground mode. */
     private fun runStopForeground() {
-        stopForeground(true)
+        stopForeground(Service.STOP_FOREGROUND_REMOVE)
     }
 
     /** Request to stop service. */
@@ -366,6 +367,8 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
 
     /** Process [TERMUX_SERVICE.ACTION_SERVICE_EXECUTE] intent to execute a shell command in
      * a foreground TermuxSession or in a background TermuxTask. */
+    // EXTRA_BACKGROUND is deprecated but still sent by older plugin apps; keep honoring it.
+    @Suppress("DEPRECATION")
     private fun actionServiceExecute(intent: Intent?) {
         if (intent == null) {
             Logger.logError(LOG_TAG, "Ignoring null intent to actionServiceExecute")
@@ -622,12 +625,12 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
      * notification, or applying activity styling.
      */
     @Synchronized
-    override fun createFloatSession(terminalSessionClient: TerminalSessionClient): TermuxSession? {
+    override fun createFloatSession(client: TerminalSessionClient): TermuxSession? {
         val executionCommand = ExecutionCommand(
             TermuxShellManager.getNextShellId(),
             null, null, null, null, Runner.TERMINAL_SESSION.getName(), false,
         )
-        return executeTermuxSession(executionCommand, terminalSessionClient)
+        return executeTermuxSession(executionCommand, client)
     }
 
     /**

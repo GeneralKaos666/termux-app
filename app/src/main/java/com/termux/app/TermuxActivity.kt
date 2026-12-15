@@ -33,6 +33,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.termux.R
 import com.termux.app.activities.HelpActivity
 import com.termux.app.activities.SettingsActivity
@@ -539,12 +541,14 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
         val content: View = findViewById(android.R.id.content)
         content.setOnApplyWindowInsetsListener { v, insets ->
-            mNavBarHeight = insets.systemWindowInsetBottom
+            mNavBarHeight = WindowInsetsCompat.toWindowInsetsCompat(insets)
+                .getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
             insets
         }
 
         if (mProperties.isUsingFullScreen()) {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            WindowCompat.getInsetsController(window, window.decorView)
+                .hide(WindowInsetsCompat.Type.statusBars())
         }
 
         setTermuxTerminalViewAndClients(savedInstanceState)
@@ -1502,11 +1506,11 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val b = MaterialAlertDialogBuilder(this)
         b.setIcon(android.R.drawable.ic_dialog_alert)
         b.setMessage(R.string.title_confirm_kill_process)
-        b.setPositiveButton(android.R.string.yes) { dialog, id ->
+        b.setPositiveButton(R.string.dialog_yes) { dialog, id ->
             dialog.dismiss()
             session.finishIfRunning()
         }
-        b.setNegativeButton(android.R.string.no, null)
+        b.setNegativeButton(R.string.dialog_no, null)
         val dialog = b.show()
         ShellDialogTheming.apply(dialog, shellColors(this), flatBackground = true)
     }
@@ -1517,12 +1521,12 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val b = MaterialAlertDialogBuilder(this)
         b.setIcon(android.R.drawable.ic_dialog_alert)
         b.setMessage(R.string.title_confirm_close_session)
-        b.setPositiveButton(android.R.string.yes) { dialog, id ->
+        b.setPositiveButton(R.string.dialog_yes) { dialog, id ->
             dialog.dismiss()
             mTermuxTerminalSessionActivityClient!!.closeSession(session)
             mSnackbarState?.post(getString(R.string.msg_session_closed))
         }
-        b.setNegativeButton(android.R.string.no, null)
+        b.setNegativeButton(R.string.dialog_no, null)
         val dialog = b.show()
         ShellDialogTheming.apply(dialog, shellColors(this), flatBackground = true)
     }
@@ -1801,6 +1805,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         unregisterReceiver(mTermuxActivityBroadcastReceiver)
     }
 
+    // EXTRA_RELOAD_STYLE is deprecated but old plugin apps still send it.
+    @Suppress("DEPRECATION")
     private fun fixTermuxActivityBroadcastReceiverIntent(intent: Intent) {
         val extraReloadStyle = intent.getStringExtra(TERMUX_ACTIVITY.EXTRA_RELOAD_STYLE)
         if ("storage" == extraReloadStyle) {
@@ -1810,6 +1816,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     }
 
     inner class TermuxActivityBroadcastReceiver : BroadcastReceiver() {
+        @Suppress("DEPRECATION")
         override fun onReceive(context: Context, intent: Intent?) {
             if (intent == null) return
 

@@ -279,9 +279,15 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
         // them black-on-black for opaque bars and white-on-light for the translucent terminal
         // shell, whichever mode the user picked.
         val background = colorScheme.background.toArgb()
+        // targetSdk 28 still draws platform bars from these theme colours; the getters are deprecated
+        // only for edge-to-edge targets (API 35+).
+        @Suppress("DEPRECATION")
+        val statusBarColor = window.statusBarColor
+        @Suppress("DEPRECATION")
+        val navigationBarColor = window.navigationBarColor
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = !barIconsShouldBeLight(window.statusBarColor, background)
-            isAppearanceLightNavigationBars = !barIconsShouldBeLight(window.navigationBarColor, background)
+            isAppearanceLightStatusBars = !barIconsShouldBeLight(statusBarColor, background)
+            isAppearanceLightNavigationBars = !barIconsShouldBeLight(navigationBarColor, background)
         }
     }
     MaterialTheme(colorScheme = colorScheme, typography = TermuxTypography, shapes = shapes) {

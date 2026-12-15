@@ -214,6 +214,9 @@ internal class TerminalKeyHandler(private val host: Host) {
      * https://cs.android.com/android/platform/superproject/+/master:frameworks/base/services/core/java/com/android/server/input/InputManagerService.java;l=2158
      * https://cs.android.com/android/platform/superproject/+/android-11.0.0_r40:frameworks/base/services/core/jni/com_android_server_input_InputManagerService.cpp;l=616
      */
+    // ACTION_MULTIPLE and getCharacters() are deprecated on API 29+, but physical keyboards can
+    // still deliver multi-character key events this way and there is no replacement API.
+    @Suppress("DEPRECATION")
     fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (TerminalView.TERMINAL_VIEW_KEY_LOGGING_ENABLED)
             host.client.logInfo(TerminalView.LOG_TAG, "onKeyDown(keyCode=" + keyCode + ", isSystem()=" + event.isSystem + ", event=" + event + ")")

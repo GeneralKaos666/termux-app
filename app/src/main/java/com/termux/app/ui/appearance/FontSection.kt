@@ -20,6 +20,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -215,10 +216,14 @@ internal fun BlinkRow(rate: Int?, onChange: (Int?) -> Unit) {
     }
     if (blinking) {
         val blinkLabel = stringResource(R.string.appearance_cursor_blink_rate)
+        val minRate = CursorBlink.MIN_RATE.toFloat()
+        val maxRate = CursorBlink.MAX_RATE.toFloat()
+        val shownRate = rate.toFloat().coerceIn(minRate, maxRate)
+        val rateState = rememberSliderState(shownRate, trackRange = minRate..maxRate)
+        rateState.value = shownRate
         Slider(
-            value = rate.toFloat().coerceIn(CursorBlink.MIN_RATE.toFloat(), CursorBlink.MAX_RATE.toFloat()),
+            state = rateState,
             onValueChange = { onChange(it.toInt()) },
-            valueRange = CursorBlink.MIN_RATE.toFloat()..CursorBlink.MAX_RATE.toFloat(),
             modifier = Modifier.semantics { contentDescription = blinkLabel },
         )
     }
@@ -262,11 +267,18 @@ internal fun FontSizeRow(size: Int, range: IntRange, onChange: (Int) -> Unit) {
         Text(stringResource(R.string.appearance_font_size), modifier = Modifier.weight(1f))
         Text(size.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Slider(
-        value = size.toFloat().coerceIn(range.first.toFloat(), range.last.toFloat()),
-        onValueChange = { onChange(it.toInt()) },
-        valueRange = range.first.toFloat()..range.last.toFloat(),
+    val minSize = range.first.toFloat()
+    val maxSize = range.last.toFloat()
+    val shownSize = size.toFloat().coerceIn(minSize, maxSize)
+    val sizeState = rememberSliderState(
+        value = shownSize,
         steps = (range.last - range.first - 1).coerceAtLeast(0),
+        trackRange = minSize..maxSize,
+    )
+    sizeState.value = shownSize
+    Slider(
+        state = sizeState,
+        onValueChange = { onChange(it.toInt()) },
         modifier = Modifier.semantics { contentDescription = fontSizeLabel },
     )
 }

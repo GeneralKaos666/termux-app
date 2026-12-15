@@ -117,7 +117,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         }
 
         override fun invalidate(left: Int, top: Int, right: Int, bottom: Int) {
-            this@TerminalView.invalidate(left, top, right, bottom)
+            this@TerminalView.invalidateRegion(left, top, right, bottom)
         }
     })
 
@@ -409,7 +409,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         if (decision.kind == RowInvalidation.Result.FULL) {
             invalidate()
         } else if (decision.kind == RowInvalidation.Result.RANGE) {
-            invalidate(0, decision.topPx, width, decision.bottomPx)
+            invalidateRegion(0, decision.topPx, width, decision.bottomPx)
         }
         // Result.NONE: nothing visible changed, so deliberately do not invalidate.
 
@@ -1063,10 +1063,19 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             (Math.max(oldRow, newRow) - mViewport.topRow + 1f) * mRenderer!!.mFontLineSpacing + glow
         cursorBlink.markCursorOnlyFrame()
         // Only reached from the animation runnable, which always runs on the main thread.
-        invalidate(
+        invalidateRegion(
             Math.floor(left.toDouble()).toInt(), Math.floor(top.toDouble()).toInt(),
             Math.ceil(right.toDouble()).toInt(), Math.ceil(bottom.toDouble()).toInt(),
         )
+    }
+
+    /**
+     * Partial invalidation is deprecated since API 28, but the dirty band still keeps cursor and
+     * row updates from repainting the whole view. Keep the deprecated call isolated here.
+     */
+    @Suppress("DEPRECATION")
+    private fun invalidateRegion(left: Int, top: Int, right: Int, bottom: Int) {
+        invalidate(left, top, right, bottom)
     }
 
     /**

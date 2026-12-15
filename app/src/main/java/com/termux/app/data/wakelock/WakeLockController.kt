@@ -3,6 +3,7 @@ package com.termux.app.data.wakelock
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.PowerManager
 import com.termux.shared.android.PermissionUtils
 import com.termux.shared.logger.Logger
@@ -71,6 +72,7 @@ open class WakeLockController @JvmOverloads constructor(
         Logger.logDebug(logTag, "WakeLocks released successfully")
     }
 
+    @Suppress("DEPRECATION")
     @SuppressLint("WakelockTimeout")
     protected open fun acquirePlatformLocks() {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -82,8 +84,13 @@ open class WakeLockController @JvmOverloads constructor(
 
         // http://tools.android.com/tech-docs/lint-in-studio-2-3#TOC-WifiManager-Leak
         val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val wifiLockMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        } else {
+            WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        }
         wifiLock = wm.createWifiLock(
-            WifiManager.WIFI_MODE_FULL_HIGH_PERF,
+            wifiLockMode,
             TermuxConstants.TERMUX_APP_NAME.lowercase()
         )
         wifiLock!!.acquire()

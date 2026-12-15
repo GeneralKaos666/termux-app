@@ -12,4 +12,5 @@ internal fun internalActivityFilter(): IntentFilter = IntentFilter().apply {
 }
 
 /** The one system broadcast this activity still listens to. */
+@Suppress("DEPRECATION")
 internal fun systemActivityFilter(): IntentFilter = IntentFilter(Intent.ACTION_WALLPAPER_CHANGED)

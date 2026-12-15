@@ -111,6 +111,8 @@
     <string name="action_kill_process">Kill process (%d)</string>
     <string name="title_confirm_kill_process">Really kill this session?</string>
     <string name="title_confirm_close_session">Really close this session?</string>
+    <string name="dialog_yes">Yes</string>
+    <string name="dialog_no">No</string>
 
     <string name="action_style_terminal">Style</string>
     <string name="action_toggle_keep_screen_on">Keep screen on</string>
@@ -184,7 +186,7 @@
     <string name="appearance_gallery_remove_glyph">×</string>
     <string name="appearance_background_tint">Tint</string>
     <string name="appearance_background_tint_alpha">Tint opacity</string>
-    <string name="appearance_background_tint_alpha_summary">Overlay strength from 0% to 100%.</string>
+    <string name="appearance_background_tint_alpha_summary" formatted="false">Overlay strength from 0% to 100%.</string>
     <string name="appearance_action_reset">Reset to default</string>
     <string name="appearance_action_apply">Apply</string>
     <string name="appearance_action_confirm">OK</string>
@@ -225,7 +227,7 @@
     <string name="appearance_layout_move_down_action">Move %1$s down</string>
     <string name="appearance_layout_extra_keys">Extra keys</string>
     <string name="appearance_layout_scale">Key height</string>
-    <string name="appearance_layout_scale_summary">Scale the extra-keys rows from 80% to 140%.</string>
+    <string name="appearance_layout_scale_summary" formatted="false">Scale the extra-keys rows from 80% to 140%.</string>
     <string name="appearance_layout_keycap_style">Keycap style</string>
     <string name="appearance_layout_keycap_flat">Flat</string>
     <string name="appearance_layout_keycap_outlined">Outlined</string>
@@ -261,7 +263,7 @@
     <string name="appearance_layout_outline_custom">Custom</string>
     <string name="appearance_layout_outline_summary">Auto follows the theme; a custom colour overrides every corner control.</string>
     <string name="appearance_layout_corner_transparency">Transparency</string>
-    <string name="appearance_layout_corner_transparency_summary">Fade the background from 0% to 70%; icons and text stay solid.</string>
+    <string name="appearance_layout_corner_transparency_summary" formatted="false">Fade the background from 0% to 70%; icons and text stay solid.</string>
     <string name="appearance_layout_reset">Reset layout</string>
     <!-- Quoted so the leading space survives; appended straight after the number in the slider. -->
     <string name="appearance_unit_dp">" dp"</string>
@@ -402,7 +404,7 @@
             <string name="termux_display_layout_header">Layout</string>
 
             <string name="termux_display_interface_transparency_title">Interface transparency</string>
-            <string name="termux_display_interface_transparency_summary">Fade the session tabs and extra-keys bar over the terminal background. 0% is fully opaque; the maximum keeps the bar labels readable.</string>
+            <string name="termux_display_interface_transparency_summary" formatted="false">Fade the session tabs and extra-keys bar over the terminal background. 0% is fully opaque; the maximum keeps the bar labels readable.</string>
 
 
         <!-- Keyboard Preferences -->

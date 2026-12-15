@@ -39,7 +39,6 @@ import java.io.FileInputStream
 import java.io.InputStream
 import java.util.HashSet
 import java.util.Properties
-import java.util.Set
 
 /** The [TerminalSessionClient] implementation that may require an [Activity] for its interface methods. */
 class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerminalSessionClientBase() {
@@ -567,7 +566,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
         // The selection handles follow the accent, but only while it stays visible on the terminal
         // background; HandleTint falls back to white/black when the accent would vanish.
         val current = mActivity.getCurrentSession()
-        if (current != null && current.emulator != null && mActivity.getTerminalView() != null) {
+        if (current != null && current.emulator != null) {
             val terminalBackground =
                 current.emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND]
             mActivity.getTerminalView().setSelectionHandleTint(

@@ -5,17 +5,17 @@ android {
     namespace = "com.termux.emulator"
     enableKotlin = true
 
-    compileSdkVersion project.properties.compileSdkVersion.toInteger()
-    compileSdkMinor project.properties.compileSdkMinorVersion.toInteger()
-    ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
+    compileSdkVersion providers.gradleProperty("compileSdkVersion").get().toInteger()
+    compileSdkMinor = providers.gradleProperty("compileSdkMinorVersion").get().toInteger()
+    ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: providers.gradleProperty("ndkVersion").get()
 
     defaultConfig {
         aarMetadata {
             minCompileSdk = 1
         }
 
-        minSdkVersion project.properties.minSdkVersion.toInteger()
-        targetSdkVersion project.properties.targetSdkVersion.toInteger()
+        minSdkVersion providers.gradleProperty("minSdkVersion").get().toInteger()
+        targetSdkVersion providers.gradleProperty("targetSdkVersion").get().toInteger()
         consumerProguardFiles 'proguard-rules.pro'
 
         externalNativeBuild {

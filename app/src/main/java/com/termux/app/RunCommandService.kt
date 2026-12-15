@@ -52,6 +52,8 @@ open class RunCommandService : Service() {
         runStartForeground()
     }
 
+    // EXTRA_BACKGROUND is deprecated but still sent by older plugin apps; keep honoring it.
+    @Suppress("DEPRECATION")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Logger.logDebug(LOG_TAG, "onStartCommand")
 
@@ -304,9 +306,12 @@ open class RunCommandService : Service() {
     }
 
     private fun runStopForeground() {
-        stopForeground(true)
+        stopForeground(Service.STOP_FOREGROUND_REMOVE)
     }
 
+    // Notification channels define importance on API 26+; the legacy priority is still passed to
+    // the shared NotificationUtils builder for compatibility.
+    @Suppress("DEPRECATION")
     private fun buildNotification(): Notification? {
         // Build the notification
         val builder = NotificationUtils.geNotificationBuilder(

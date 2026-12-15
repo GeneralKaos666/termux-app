@@ -235,32 +235,34 @@ class TermuxDocumentsProvider : DocumentsProvider() {
      */
     @Throws(FileNotFoundException::class)
     private fun includeFile(result: MatrixCursor, docId: String?, file: File?) {
-        var doc = docId
-        var f = file
-        if (doc == null) {
-            doc = getDocIdForFile(f!!)
+        val doc: String
+        val f: File
+        if (docId == null) {
+            f = requireNotNull(file) { "file is required when docId is null" }
+            doc = getDocIdForFile(f)
         } else {
+            doc = docId
             f = getFileForDocId(doc)
         }
 
         var flags = 0
-        if (f!!.isDirectory()) {
-            if (f!!.canWrite()) flags = flags or Document.FLAG_DIR_SUPPORTS_CREATE
-        } else if (f!!.canWrite()) {
+        if (f.isDirectory()) {
+            if (f.canWrite()) flags = flags or Document.FLAG_DIR_SUPPORTS_CREATE
+        } else if (f.canWrite()) {
             flags = flags or Document.FLAG_SUPPORTS_WRITE
         }
-        if (f!!.getParentFile().canWrite()) flags = flags or Document.FLAG_SUPPORTS_DELETE
+        if (f.parentFile?.canWrite() == true) flags = flags or Document.FLAG_SUPPORTS_DELETE
 
-        val displayName = f!!.getName()
-        val mimeType = getMimeType(f!!)
+        val displayName = f.getName()
+        val mimeType = getMimeType(f)
         if (mimeType.startsWith("image/")) flags = flags or Document.FLAG_SUPPORTS_THUMBNAIL
 
         val row = result.newRow()
         row.add(Document.COLUMN_DOCUMENT_ID, doc)
         row.add(Document.COLUMN_DISPLAY_NAME, displayName)
-        row.add(Document.COLUMN_SIZE, f!!.length())
+        row.add(Document.COLUMN_SIZE, f.length())
         row.add(Document.COLUMN_MIME_TYPE, mimeType)
-        row.add(Document.COLUMN_LAST_MODIFIED, f!!.lastModified())
+        row.add(Document.COLUMN_LAST_MODIFIED, f.lastModified())
         row.add(Document.COLUMN_FLAGS, flags)
         row.add(Document.COLUMN_ICON, R.mipmap.ic_launcher)
     }

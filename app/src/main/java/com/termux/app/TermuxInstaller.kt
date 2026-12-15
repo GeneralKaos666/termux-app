@@ -110,6 +110,8 @@ class TermuxInstaller private constructor() {
         }
 
         /** Performs bootstrap setup if necessary, reporting [listener] each stage it enters. */
+        // The legacy install path still uses ProgressDialog, a thin AlertDialog kept for older flows.
+        @Suppress("DEPRECATION")
         @JvmStatic
         fun setupBootstrapIfNeeded(
             activity: Activity,
@@ -262,7 +264,7 @@ class TermuxInstaller private constructor() {
                                         val newPath = getZipEntryTarget(TERMUX_STAGING_PREFIX_DIR, parts[1]).absolutePath
                                         symlinks.add(Pair.create(oldPath, newPath))
 
-                                        val symlinkDirectoryError = ensureDirectoryExists(File(newPath).getParentFile())
+                                        val symlinkDirectoryError = ensureDirectoryExists(File(newPath).parentFile!!)
                                         if (symlinkDirectoryError != null) {
                                             showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(symlinkDirectoryError))
                                             return
@@ -395,6 +397,8 @@ class TermuxInstaller private constructor() {
             )
         }
 
+        // getExternalMediaDirs() is the only API that maps to ~/storage/media-N; kept for legacy links.
+        @Suppress("DEPRECATION")
         @JvmStatic
         fun setupStorageSymlinks(context: Context) {
             val storageLogTag = "termux-storage"

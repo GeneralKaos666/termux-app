@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -118,6 +119,16 @@ fun ColorPickerDialog(
         hexText = colorToHex(hsvToRgb(next))
     }
 
+    val saturationValue = hsv.saturation.coerceIn(0f, 1f)
+    val brightnessValue = hsv.value.coerceIn(0f, 1f)
+    val hueValue = hsv.hue.coerceIn(0f, 360f)
+    val saturationState = rememberSliderState(saturationValue, trackRange = 0f..1f)
+    val brightnessState = rememberSliderState(brightnessValue, trackRange = 0f..1f)
+    val hueState = rememberSliderState(hueValue, trackRange = 0f..360f)
+    saturationState.value = saturationValue
+    brightnessState.value = brightnessValue
+    hueState.value = hueValue
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -139,18 +150,16 @@ fun ColorPickerDialog(
                     style = MaterialTheme.typography.labelMedium,
                 )
                 Slider(
-                    value = hsv.saturation,
+                    state = saturationState,
                     onValueChange = { saturation -> stage(hsv.copy(saturation = saturation)) },
-                    valueRange = 0f..1f,
                 )
                 Text(
                     text = stringResource(R.string.appearance_color_picker_brightness),
                     style = MaterialTheme.typography.labelMedium,
                 )
                 Slider(
-                    value = hsv.value,
+                    state = brightnessState,
                     onValueChange = { value -> stage(hsv.copy(value = value)) },
-                    valueRange = 0f..1f,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -158,9 +167,8 @@ fun ColorPickerDialog(
                     style = MaterialTheme.typography.labelMedium,
                 )
                 Slider(
-                    value = hsv.hue,
+                    state = hueState,
                     onValueChange = { hue -> stage(hsv.copy(hue = hue)) },
-                    valueRange = 0f..360f,
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(

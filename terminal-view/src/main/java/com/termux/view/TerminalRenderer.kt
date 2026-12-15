@@ -446,7 +446,7 @@ class TerminalRenderer(
             val source = ImageViewport.source(placement, bitmap.width, bitmap.height) ?: continue
             canvas.drawBitmap(
                 bitmap,
-                Rect(source.left.toInt(), source.top.toInt(), source.right.toInt(), source.bottom.toInt()),
+                Rect(source.left, source.top, source.right, source.bottom),
                 RectF(destination.left, destination.top, destination.right, destination.bottom),
                 mImagePaint,
             )

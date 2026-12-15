@@ -55,7 +55,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     val activeRows: Int get() = emulator.mRows + activeTranscriptRows
     val activeTranscriptRows: Int get() = emulator.johNan.screenState.value.scrollback.size
 
-    val changeCounter: Long get() = emulator.changeCounter.toLong()
+    val changeCounter: Long get() = emulator.changeCounter
 
     /**
      * Fingerprint of each visible row at the last draw. [isRowDirty] compares the live row against it,

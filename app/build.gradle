@@ -25,9 +25,9 @@ def releaseSigningConfigured = [releaseKeystorePath, releaseKeystorePassword, re
 android {
     namespace = "com.termux"
 
-    compileSdkVersion project.properties.compileSdkVersion.toInteger()
-    compileSdkMinor project.properties.compileSdkMinorVersion.toInteger()
-    ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
+    compileSdkVersion providers.gradleProperty("compileSdkVersion").get().toInteger()
+    compileSdkMinor = providers.gradleProperty("compileSdkMinorVersion").get().toInteger()
+    ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: providers.gradleProperty("ndkVersion").get()
     def appVersionName = System.getenv("TERMUX_APP_VERSION_NAME") ?: ""
 
     dependencies {
@@ -58,8 +58,8 @@ android {
     }
 
     defaultConfig {
-        minSdkVersion project.properties.minSdkVersion.toInteger()
-        targetSdkVersion project.properties.targetSdkVersion.toInteger()
+        minSdkVersion providers.gradleProperty("minSdkVersion").get().toInteger()
+        targetSdkVersion providers.gradleProperty("targetSdkVersion").get().toInteger()
         versionCode 1103
         versionName "3.2.1"
 
@@ -307,19 +307,19 @@ def downloadBootstrap(String arch, String expectedChecksum, String version) {
 // place by `clean`. downloadBootstrap() re-downloads any whose SHA-256 no longer matches the pinned
 // checksum, so the cache self-invalidates on a version bump without forcing a ~115 MB re-download.
 
+def bootstrapPackageVariant = project.ext.packageVariant
 task downloadBootstraps() {
     doLast {
-        def packageVariant = project.ext.packageVariant
         // Only aarch64 is packaged, so only its bootstrap is needed (termux-bootstrap-zip.S
         // incbins one per ABI).
-        if (packageVariant == "apt-android-7") {
+        if (bootstrapPackageVariant == "apt-android-7") {
             def version = "2026.02.12-r1" + "%2B" + "apt.android-7"
             downloadBootstrap("aarch64", "ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3", version)
-        } else if (packageVariant == "apt-android-5") {
-            def version = "2022.04.28-r6" + "+" + packageVariant
+        } else if (bootstrapPackageVariant == "apt-android-5") {
+            def version = "2022.04.28-r6" + "+" + bootstrapPackageVariant
             downloadBootstrap("aarch64", "913609d439415c828c5640be1b0561467e539cb1c7080662decaaca2fb4820e7", version)
         } else {
-            throw new GradleException("Unsupported TERMUX_PACKAGE_VARIANT \"" + packageVariant + "\"")
+            throw new GradleException("Unsupported TERMUX_PACKAGE_VARIANT \"" + bootstrapPackageVariant + "\"")
         }
     }
 }

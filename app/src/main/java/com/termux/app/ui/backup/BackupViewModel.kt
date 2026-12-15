@@ -263,7 +263,8 @@ class BackupViewModel(
                     // is only useful to discover at creation, not when a restore is already running.
                     if (command is BackupCommand.Backup && outcome.exitCode == 0) {
                         createdName(outcome.transcript)?.let { name ->
-                            execute(BackupCommand.Verify(name))?.let { verify -> recordVerdict(name, verify) }
+                            val verify = execute(BackupCommand.Verify(name))
+                            recordVerdict(name, verify)
                         }
                     }
                 } else if (state.value.result !is RunResult.Cancelled && state.value.message == null) {

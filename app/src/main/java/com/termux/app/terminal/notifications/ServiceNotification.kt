@@ -24,6 +24,9 @@ class ServiceNotification(private val context: Context) {
         )
     }
 
+    // Notification channels define importance on API 26+; the legacy priority is still passed to
+    // the shared NotificationUtils builder for compatibility.
+    @Suppress("DEPRECATION")
     fun build(sessionCount: Int, taskCount: Int, wakeLockHeld: Boolean): Notification? {
         val res: Resources = context.resources
 
@@ -71,9 +74,11 @@ class ServiceNotification(private val context: Context) {
         // Set Exit button action
         val exitIntent = Intent(context, TermuxService::class.java).setAction(TERMUX_SERVICE.ACTION_STOP_SERVICE)
         builder.addAction(
-            android.R.drawable.ic_delete,
-            res.getString(R.string.notification_action_exit),
-            PendingIntent.getService(context, 0, exitIntent, PendingIntent.FLAG_IMMUTABLE)
+            Notification.Action.Builder(
+                android.R.drawable.ic_delete,
+                res.getString(R.string.notification_action_exit),
+                PendingIntent.getService(context, 0, exitIntent, PendingIntent.FLAG_IMMUTABLE),
+            ).build(),
         )
 
         // Set Wakelock button actions
@@ -84,17 +89,21 @@ class ServiceNotification(private val context: Context) {
         )
         val actionIcon = if (wakeLockHeld) android.R.drawable.ic_lock_idle_lock else android.R.drawable.ic_lock_lock
         builder.addAction(
-            actionIcon,
-            actionTitle,
-            PendingIntent.getService(context, 0, toggleWakeLockIntent, PendingIntent.FLAG_IMMUTABLE),
+            Notification.Action.Builder(
+                actionIcon,
+                actionTitle,
+                PendingIntent.getService(context, 0, toggleWakeLockIntent, PendingIntent.FLAG_IMMUTABLE),
+            ).build(),
         )
 
         // Set Float button action to toggle the in-app floating terminal
         val toggleFloatIntent = Intent(context, TermuxService::class.java).setAction(TermuxService.ACTION_TOGGLE_FLOAT)
         builder.addAction(
-            android.R.drawable.ic_menu_view,
-            res.getString(R.string.notification_action_float),
-            PendingIntent.getService(context, 0, toggleFloatIntent, PendingIntent.FLAG_IMMUTABLE)
+            Notification.Action.Builder(
+                android.R.drawable.ic_menu_view,
+                res.getString(R.string.notification_action_float),
+                PendingIntent.getService(context, 0, toggleFloatIntent, PendingIntent.FLAG_IMMUTABLE),
+            ).build(),
         )
 
         return builder.build()

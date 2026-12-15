@@ -11,6 +11,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -91,11 +92,15 @@ private fun SliderBlock(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+    val minValue = range.first.toFloat()
+    val maxValue = range.last.toFloat()
+    val shownValue = sliderValue.coerceIn(minValue, maxValue)
+    val sliderState = rememberSliderState(shownValue, trackRange = minValue..maxValue)
+    sliderState.value = shownValue
     Slider(
-        value = sliderValue.coerceIn(range.first.toFloat(), range.last.toFloat()),
+        state = sliderState,
         onValueChange = onChange,
         onValueChangeFinished = onCommit,
-        valueRange = range.first.toFloat()..range.last.toFloat(),
         modifier = Modifier
             .testTag(tag)
             .semantics { contentDescription = titleText },
