@@ -1795,3 +1795,16 @@ over the target, copying the target's POSIX mode first. Verified on NX769J (Andr
       owns (the report save goes to external storage, and shell writes are its own), so the
       `preservePermissions` branch was not exercised on device; it stays covered by review only.
 
+
+## File copy and serialized writes
+
+`FileCopyMove` now copies a regular file to a unique sibling temp and renames it over the
+destination, copies the source's POSIX mode, and deletes a destination only right before a step
+that needs it gone. `FileContentIO.writeSerializableObjectToFile` uses the same temp+rename scheme
+as its text path. The JVM tests cannot reach either (`android.system.Os` is a stub, and
+`preWriteToFile` needs Android file-type detection), so both need a device pass.
+
+- [ ] **Mode is kept.** Copy a 0600 file over an existing 0644 destination; the destination ends 0600
+      and no `*.tmp` entry remains beside it (`ls -a`).
+- [ ] **A failed copy keeps the old destination.** Make the destination directory unwritable, copy
+      over it, and confirm the previous contents are still there.
