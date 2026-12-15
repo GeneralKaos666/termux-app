@@ -28,8 +28,9 @@ public class AndroidUtils {
         // multiline values will be ignored
         Pattern propertiesPattern = Pattern.compile("^\\[([^]]+)]: \\[(.+)]$");
 
+        Process process = null;
         try {
-            Process process = new ProcessBuilder()
+            process = new ProcessBuilder()
                 .command("/system/bin/getprop")
                 .redirectErrorStream(true)
                 .start();
@@ -49,10 +50,11 @@ public class AndroidUtils {
             }
 
             bufferedReader.close();
-            process.destroy();
-
         } catch (IOException e) {
             Logger.logStackTraceWithMessage(null, logTag, "Failed to get run \"/system/bin/getprop\" to get system properties.", e);
+        } finally {
+            // A read failure used to skip both, leaking the stream and the child process.
+            if (process != null) process.destroy();
         }
 
         //for (String key : systemProperties.stringPropertyNames()) {

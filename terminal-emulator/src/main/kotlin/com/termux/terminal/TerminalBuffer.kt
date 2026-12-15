@@ -64,15 +64,21 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
      */
     private val rowFingerprints = HashMap<Int, Long>()
 
+    /** Rows the frame being drawn asked about; [clearDirtyState] keeps only these. */
+    private val rowsInFrame = HashSet<Int>()
+
     fun clearDirtyState() {
-        // Re-prime the rows this frame covered instead of dropping them: an empty map would make the
-        // next update report every row clean and skip the repaint of a row that changes afterwards.
-        for (row in rowFingerprints.keys.toList()) {
-            rowFingerprints[row] = rowFingerprint(row)
-        }
+        // Re-prime only the rows this frame covered. Re-priming every row ever fingerprinted made a
+        // frame O(transcript × columns) after a long scroll, and kept stale rows alive forever.
+        val next = HashMap<Int, Long>(rowsInFrame.size)
+        for (row in rowsInFrame) next[row] = rowFingerprint(row)
+        rowFingerprints.clear()
+        rowFingerprints.putAll(next)
+        rowsInFrame.clear()
     }
 
     fun isRowDirty(row: Int): Boolean {
+        rowsInFrame.add(row)
         val fingerprint = rowFingerprint(row)
         val previous = rowFingerprints.put(row, fingerprint)
         return previous == null || previous != fingerprint

@@ -509,12 +509,7 @@ class TerminalEmulator(
                 val delta = newRows - oldRows
                 // Only rows that actually exist in the transcript can be revealed; the rest of the
                 // grown area stays blank below the old screen.
-                val revealed = ArrayList<Any?>()
-                while (revealed.size < delta && scrollback.isNotEmpty()) {
-                    val row = scrollback.removeLast()
-                    if (rowMatchesColumns(row, currentCols)) revealed.add(row)
-                }
-                revealed.reverse()
+                val revealed = revealTranscriptRows(scrollback, delta) { rowMatchesColumns(it, currentCols) }
                 val actual = revealed.size
                 for (i in 0 until actual) {
                     buffer[i] = revealed[i]
@@ -662,4 +657,25 @@ class TerminalEmulator(
     fun search(query: String, ignoreCase: Boolean, useRegex: Boolean, wholeWord: Boolean): List<SearchMatch> =
         screen.search(query, ignoreCase, useRegex, wholeWord)
 
+}
+
+/**
+ * Rows revealed at the top when the screen grows by [delta]: the newest transcript rows that fit
+ * [matches], oldest first. A row that does not match (it was written at another column count) is put
+ * back where it was instead of being dropped, so a later resize can still reveal it.
+ */
+internal fun revealTranscriptRows(
+    scrollback: ArrayDeque<Any?>,
+    delta: Int,
+    matches: (Any?) -> Boolean,
+): List<Any?> {
+    val revealed = ArrayList<Any?>()
+    val skipped = ArrayList<Any?>()
+    while (revealed.size < delta && scrollback.isNotEmpty()) {
+        val row = scrollback.removeLast()
+        if (matches(row)) revealed.add(row) else skipped.add(row)
+    }
+    for (i in skipped.indices.reversed()) scrollback.addLast(skipped[i])
+    revealed.reverse()
+    return revealed
 }

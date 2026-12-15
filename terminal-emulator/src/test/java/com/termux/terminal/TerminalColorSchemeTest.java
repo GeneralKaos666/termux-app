@@ -52,6 +52,20 @@ public class TerminalColorSchemeTest {
     }
 
     @Test(expected = IllegalArgumentException.class)
+    public void updateWithRejectsAnOutOfRangeColorIndex() {
+        Properties props = new Properties();
+        props.setProperty("color999", "#ff0000");
+        new TerminalColorScheme().updateWith(props);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void updateWithRejectsANegativeColorIndex() {
+        Properties props = new Properties();
+        props.setProperty("color-1", "#ff0000");
+        new TerminalColorScheme().updateWith(props);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
     public void updateWithRejectsInvalidColor() {
         Properties props = new Properties();
         props.setProperty("foreground", "notacolor");

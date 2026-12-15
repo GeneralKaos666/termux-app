@@ -78,4 +78,17 @@ public class WcWidthTest extends TestCase {
 		assertWidthIs(2, 0x1F643); // UPSIDE-DOWN FACE (Unicode 8).
 	}
 
+	public void testCharArrayBoundsDoNotThrow() {
+		// A trailing high surrogate has no low half to pair with; the old code read one past the
+		// array end.
+		assertEquals(1, WcWidth.width(new char[] {'a'}, 0));
+		assertEquals(1, WcWidth.width(new char[] {'\uD83D'}, 0));
+		assertEquals(1, WcWidth.width(new char[] {}, 0));
+		assertEquals(1, WcWidth.width(new char[] {'a'}, 1));
+	}
+
+	public void testZeroWidthCountIgnoresATrailingHighSurrogate() {
+		assertEquals(0, WcWidth.zeroWidthCharsCount(new char[] {'\uD83D'}, 0, 1));
+	}
+
 }

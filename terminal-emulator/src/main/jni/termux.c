@@ -19,7 +19,11 @@
 static int throw_runtime_exception(JNIEnv* env, char const* message)
 {
     jclass exClass = (*env)->FindClass(env, "java/lang/RuntimeException");
+    // FindClass leaves a pending exception (and NULL) on failure; ThrowNew with a NULL class aborts
+    // the VM, so just leave the original exception queued.
+    if (!exClass) return -1;
     (*env)->ThrowNew(env, exClass, message);
+    (*env)->DeleteLocalRef(env, exClass);
     return -1;
 }
 

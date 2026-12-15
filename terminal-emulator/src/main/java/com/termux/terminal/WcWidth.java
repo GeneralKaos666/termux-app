@@ -534,8 +534,12 @@ public final class WcWidth {
 
     /** The width at an index position in a java char array. */
     public static int width(char[] chars, int index) {
+        if (chars == null || index < 0 || index >= chars.length) return 1;
         char c = chars[index];
-        return Character.isHighSurrogate(c) ? width(Character.toCodePoint(c, chars[index + 1])) : width(c);
+        if (!Character.isHighSurrogate(c)) return width(c);
+        // A trailing high surrogate has no low half to pair with; treat it as one column.
+        if (index + 1 >= chars.length) return width(c);
+        return width(Character.toCodePoint(c, chars[index + 1]));
     }
 
     /**
@@ -548,7 +552,7 @@ public final class WcWidth {
 
         int count = 0;
         for (int i = start; i < end && i < chars.length;) {
-            if (Character.isHighSurrogate(chars[i])) {
+            if (Character.isHighSurrogate(chars[i]) && i + 1 < chars.length) {
                 if (width(Character.toCodePoint(chars[i], chars[i + 1])) <= 0) {
                     count++;
                 }

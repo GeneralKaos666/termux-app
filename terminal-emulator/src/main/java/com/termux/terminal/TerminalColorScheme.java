@@ -90,6 +90,10 @@ public final class TerminalColorScheme {
                 } catch (NumberFormatException e) {
                     throw new IllegalArgumentException("Invalid property: '" + key + "'");
                 }
+                // A property such as "color999" would otherwise throw ArrayIndexOutOfBoundsException
+                // instead of the documented IllegalArgumentException.
+                if (colorIndex < 0 || colorIndex >= mDefaultColors.length)
+                    throw new IllegalArgumentException("Property '" + key + "' has an invalid color index: '" + colorIndex + "'");
             } else {
                 throw new IllegalArgumentException("Invalid property: '" + key + "'");
             }
