@@ -1,11 +1,9 @@
 package com.termux.app.api.file
 
-import android.content.ContentResolver
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.OpenableColumns
 import android.util.Patterns
 import androidx.appcompat.app.AppCompatActivity
@@ -342,15 +340,11 @@ class FileReceiverActivity : AppCompatActivity() {
     }
 
     /**
-     * Starts [intent] as a foreground service on API 26+, where a background [startService] from
-     * this activity would be refused, and as an ordinary service on older releases.
+     * Starts [intent] as a foreground service; a background [startService] from this activity
+     * would be refused.
      */
     private fun startServiceCompat(intent: Intent) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
-        }
+        startForegroundService(intent)
     }
 
     companion object {

@@ -1,7 +1,6 @@
 package com.termux.app.ui
 
 import android.app.Activity
-import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.ui.keys.QuickActionIcons
+import androidx.core.graphics.drawable.toDrawable
 
 /**
  * The common secondary-screen frame.
@@ -51,7 +51,7 @@ fun ScreenScaffold(
     val view = LocalView.current
     SideEffect {
         // The window shows through before Compose draws and behind scrolled content.
-        (view.context as? Activity)?.window?.setBackgroundDrawable(ColorDrawable(backdrop.toArgb()))
+        (view.context as? Activity)?.window?.setBackgroundDrawable(backdrop.toArgb().toDrawable())
     }
     Column(
         modifier = modifier

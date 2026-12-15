@@ -2,7 +2,6 @@ package com.termux.app.activities
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
@@ -14,6 +13,7 @@ import android.widget.RelativeLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import com.termux.shared.termux.TermuxConstants
+import androidx.core.net.toUri
 
 /** Basic embedded browser for viewing help pages. */
 class HelpActivity : AppCompatActivity() {
@@ -61,7 +61,7 @@ class HelpActivity : AppCompatActivity() {
 
                 try {
                     startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                 } catch (e: ActivityNotFoundException) {
                     // Android TV does not have a system browser.

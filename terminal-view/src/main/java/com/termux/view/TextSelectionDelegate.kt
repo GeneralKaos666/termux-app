@@ -1,6 +1,5 @@
 package com.termux.view
 
-import android.os.Build
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MotionEvent
@@ -108,7 +107,7 @@ class TextSelectionDelegate(
     }
 
     fun updateFloatingToolbarVisibility(event: MotionEvent) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && actionMode() != null) {
+        if (actionMode() != null) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_MOVE -> hideFloatingToolbar()
 

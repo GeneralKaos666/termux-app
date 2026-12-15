@@ -1,6 +1,7 @@
 package com.termux.app.data.appearance
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * A monotonically increasing revision of the applied appearance, kept app-local.
@@ -18,7 +19,7 @@ object AppearanceStyling {
     @JvmStatic
     fun bumpRevision(context: Context): Long {
         val next = revision(context) + 1
-        preferences(context).edit().putLong(AppearancePreferenceKeys.STYLING_REVISION, next).apply()
+        preferences(context).edit { putLong(AppearancePreferenceKeys.STYLING_REVISION, next) }
         return next
     }
 

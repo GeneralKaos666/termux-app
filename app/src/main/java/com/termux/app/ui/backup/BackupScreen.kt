@@ -1,6 +1,5 @@
 package com.termux.app.ui.backup
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -41,7 +41,6 @@ import com.termux.app.data.backup.ProvisionResult
 import com.termux.app.ui.ScreenScaffold
 import com.termux.app.domain.backup.BackupCommand
 import com.termux.app.domain.backup.BackupEntry
-import com.termux.app.domain.backup.BackupPhase
 import com.termux.app.domain.backup.BackupKind
 import com.termux.app.domain.backup.BackupRunState
 import com.termux.app.domain.backup.formatBytes
@@ -146,7 +145,8 @@ fun BackupScreen(
         state.run?.state?.let { run ->
             if (run is BackupRunState.Running) {
                 item {
-                    val strings = remember(context) { AndroidBackupStrings(context.resources) }
+                    val resources = LocalResources.current
+                    val strings = remember(resources) { AndroidBackupStrings(resources) }
                     RunningCard(
                         state,
                         canCancel = state.canCancelRun,

@@ -3,6 +3,7 @@ package com.termux.app.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 
 /**
  * Compose-observable state for the shell chrome (the sessions tab bar and the extra-keys bar, whose
@@ -16,7 +17,7 @@ class ShellChromeState {
      * bars fade over the full-screen terminal background; past [MAX_TRANSPARENCY_PERCENT] the bar
      * labels lose their contrast against a light or busy background picture.
      */
-    var barTransparencyPercent by mutableStateOf(DEFAULT_TRANSPARENCY_PERCENT)
+    var barTransparencyPercent by mutableIntStateOf(DEFAULT_TRANSPARENCY_PERCENT)
         private set
 
     fun update(barTransparencyPercent: Int) {
@@ -32,10 +33,10 @@ class ShellChromeState {
      * sessions bar and below the extra-keys bar, so a 1dp margin showed up as a thin black line over
      * the chrome.
      */
-    var terminalMarginHorizontalDp by mutableStateOf(0)
+    var terminalMarginHorizontalDp by mutableIntStateOf(0)
         private set
 
-    var terminalMarginVerticalDp by mutableStateOf(0)
+    var terminalMarginVerticalDp by mutableIntStateOf(0)
         private set
 
     /**
@@ -49,7 +50,7 @@ class ShellChromeState {
      * Increments on every bell, so a bell that arrives while a flash is running restarts the
      * host's timer instead of being swallowed by the already-running effect.
      */
-    var bellSequence by mutableStateOf(0)
+    var bellSequence by mutableIntStateOf(0)
         private set
 
     /**

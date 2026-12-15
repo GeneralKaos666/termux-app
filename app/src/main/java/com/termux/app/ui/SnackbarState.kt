@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 
 /** How long a visual bell is kept from repeating, in milliseconds. */
 internal const val BELL_THROTTLE_MILLIS = 400L
@@ -22,7 +23,7 @@ class SnackbarState @JvmOverloads constructor(
         private set
     var undoLabel by mutableStateOf<String?>(null)
         private set
-    var sequence by mutableStateOf(0)
+    var sequence by mutableIntStateOf(0)
         private set
 
     /** When the last bell was shown, or `null` when none has been shown yet. */

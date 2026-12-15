@@ -14,7 +14,6 @@ import android.view.WindowManager
 import android.widget.PopupWindow
 import com.termux.view.R
 import com.termux.view.TerminalView
-import com.termux.view.support.PopupWindowCompatGingerbread
 
 @SuppressLint("ViewConstructor")
 class TextSelectionHandleView(
@@ -80,13 +79,9 @@ class TextSelectionHandleView(
         handle.setBackgroundDrawable(null)
         handle.animationStyle = 0
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            handle.windowLayoutType = WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL
-            handle.enterTransition = null
-            handle.exitTransition = null
-        } else {
-            PopupWindowCompatGingerbread.setWindowLayoutType(handle, WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL)
-        }
+        handle.windowLayoutType = WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL
+        handle.enterTransition = null
+        handle.exitTransition = null
         handle.contentView = this
         mHandle = handle
     }

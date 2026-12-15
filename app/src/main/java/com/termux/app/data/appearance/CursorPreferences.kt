@@ -4,6 +4,7 @@ import com.termux.app.domain.appearance.CursorStyle
 
 import android.content.Context
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
+import androidx.core.content.edit
 
 /**
  * The effective cursor style and blink rate the terminal uses: the app-local appearance preference
@@ -61,8 +62,8 @@ class CursorPreferences @JvmOverloads constructor(
     fun setCursorBlinkRate(rate: Int?) = putPreference(AppearancePreferenceKeys.CURSOR_BLINK_RATE, rate)
 
     private fun putPreference(key: String, value: Int?) {
-        appearancePreferences.edit().apply {
+        appearancePreferences.edit {
             if (value == null) remove(key) else putInt(key, value)
-        }.apply()
+        }
     }
 }

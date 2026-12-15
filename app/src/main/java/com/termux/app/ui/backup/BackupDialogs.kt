@@ -1,5 +1,10 @@
+// The warning is about where the user's backup root points, which the script reports as a path
+// starting with "/sdcard" or "/storage/".
+@file:SuppressLint("SdCardPath")
+
 package com.termux.app.ui.backup
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row

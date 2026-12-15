@@ -1,8 +1,8 @@
 package com.termux.app.ui.settings
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import com.termux.app.domain.settings.LogLevels
 import com.termux.app.domain.settings.PluginKind
 import com.termux.app.domain.settings.PluginPreferences
@@ -21,7 +21,7 @@ class PluginSettingsState(
     /** False when the companion app is missing; the row must not open the picker. */
     val enabled: Boolean = preferences != null
 
-    var logLevel: Int by mutableStateOf(
+    var logLevel: Int by mutableIntStateOf(
         preferences?.getLogLevel()?.takeIf { it in LogLevels.VALUES } ?: LogLevels.DEFAULT,
     )
         private set

@@ -31,6 +31,7 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.Locale;
 
 /**
  * Represents the value of a file's time stamp attribute. For example, it may
@@ -147,7 +148,7 @@ public final class FileTime {
         try {
             Calendar calendar = Calendar.getInstance();
             calendar.setTimeInMillis(milliSeconds);
-            return new SimpleDateFormat(format).format(calendar.getTime());
+            return new SimpleDateFormat(format, Locale.US).format(calendar.getTime());
         } catch(Exception e) {
             return Long.toString(milliSeconds);
         }

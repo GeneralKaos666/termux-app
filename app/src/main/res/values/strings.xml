@@ -221,8 +221,6 @@
     <string name="appearance_layout_actions">Actions</string>
     <string name="appearance_layout_action_float">Floating session</string>
     <string name="appearance_layout_action_palette">Command palette</string>
-    <string name="appearance_layout_move_up">Move up</string>
-    <string name="appearance_layout_move_down">Move down</string>
     <string name="appearance_layout_move_up_action">Move %1$s up</string>
     <string name="appearance_layout_move_down_action">Move %1$s down</string>
     <string name="appearance_layout_extra_keys">Extra keys</string>
@@ -357,8 +355,6 @@
     <string name="settings_donate_summary">Support Termux development</string>
 
     <!-- Termux App Preferences -->
-    <string name="termux_preferences_title">&TERMUX_APP_NAME;</string>
-    <string name="termux_preferences_summary">Preferences for &TERMUX_APP_NAME; app</string>
 
         <!-- Advanced Preferences -->
         <string name="termux_advanced_preferences_title">Advanced</string>
@@ -369,8 +365,6 @@
 
 
         <!-- Debugging Preferences -->
-        <string name="termux_debugging_preferences_title">Debugging</string>
-        <string name="termux_debugging_preferences_summary">Preferences for debugging</string>
 
             <!-- Logging Category -->
             <string name="termux_logging_header">Logging</string>
@@ -561,7 +555,6 @@
     <string name="title_activity_key_layouts">Key layouts</string>
     <string name="key_gallery_title">Key layouts</string>
     <string name="key_gallery_body">Pick the extra-keys layout that fits how you type. A custom extra-keys property in termux.properties still wins.</string>
-    <string name="key_gallery_use">Use</string>
     <string name="key_gallery_in_use">In use</string>
     <string name="termux_keyboard_key_layouts_title">Key layouts</string>
     <string name="termux_keyboard_key_layouts_summary">Preview and pick the extra-keys layout</string>

@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.logger.Logger;
+import android.annotation.SuppressLint;
 
 public class ResourceUtils {
 
@@ -45,6 +46,7 @@ public class ResourceUtils {
      * raised or resource was not found.
      */
     @Nullable
+    @SuppressLint("DiscouragedApi")
     public static Integer getResourceId(@NonNull Context context, String name,
                                         @Nullable String defType, @Nullable String defPackage,
                                         boolean logErrorMessage) {

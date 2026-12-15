@@ -12,7 +12,6 @@ import com.termux.app.domain.floating.FloatWindowGeometry
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
@@ -27,6 +26,7 @@ import com.termux.shared.view.KeyboardUtils
 import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
 import kotlin.math.roundToInt
+import androidx.core.net.toUri
 
 /**
  * Narrow seam through which [FloatController] creates its dedicated floating session, so the
@@ -430,7 +430,7 @@ class FloatController @JvmOverloads constructor(
         ).show()
         val intent = Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:${context.packageName}"),
+            "package:${context.packageName}".toUri(),
         )
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)

@@ -1,9 +1,6 @@
 package com.termux.app.data.backup
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.os.Build
-import android.system.Os
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -182,42 +179,25 @@ class BackupScriptProvisioner(
         }
     }
 
-    /**
-     * Replaces [binLink] with a symlink to [target], removing any stale link first.
-     *
-     * `java.nio.file` arrived in API 26, so older devices use [android.system.Os] instead.
-     */
-    @SuppressLint("NewApi")
+    /** Replaces [binLink] with a symlink to [target], removing any stale link first. */
     private fun refreshLink(target: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Files.deleteIfExists(binLink.toPath())
-            Files.createSymbolicLink(binLink.toPath(), File(target).toPath())
-        } else {
-            if (!binLink.delete() && binLink.exists()) {
-                throw IOException("${binLink.path}: cannot remove the old link")
-            }
-            Os.symlink(target, binLink.path)
-        }
+        Files.deleteIfExists(binLink.toPath())
+        Files.createSymbolicLink(binLink.toPath(), File(target).toPath())
     }
 
     /**
      * Makes [file] mode 700: owner rwx only. The shell runs under this app's own uid, so group and
      * other bits buy nothing and would only widen what the script exposes.
      */
-    @SuppressLint("NewApi")
     private fun makeExecutable(file: File) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                Files.setPosixFilePermissions(
-                    file.toPath(),
-                    java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"),
-                )
-                return
-            } catch (_: UnsupportedOperationException) {
-                // Fall through to the portable calls below.
-            }
-        } else if (runCatching { Os.chmod(file.path, 0x1C0) }.isSuccess) {
+        try {
+            Files.setPosixFilePermissions(
+                file.toPath(),
+                java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"),
+            )
             return
+        } catch (_: UnsupportedOperationException) {
+            // Fall through to the portable calls below.
         }
         file.setReadable(true, true)
         file.setExecutable(true, true)

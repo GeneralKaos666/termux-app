@@ -23,6 +23,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import android.annotation.SuppressLint;
 
 public class TermuxFileUtils {
 
@@ -124,6 +125,7 @@ public class TermuxFileUtils {
      * @param path The {@code path} to check.
      * @return Returns the allowed path if it {@code path} is under it, otherwise {@link TermuxConstants#TERMUX_FILES_DIR_PATH}.
      */
+    @SuppressLint("SdCardPath")
     public static String getMatchedAllowedTermuxWorkingDirectoryParentPathForPath(String path) {
         if (path == null || path.isEmpty()) return TermuxConstants.TERMUX_FILES_DIR_PATH;
 

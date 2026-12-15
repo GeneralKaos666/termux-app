@@ -3,6 +3,7 @@ package com.termux.app.ui.keys
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 
 /**
  * Compose-observable state of the bottom extra-keys bar.
@@ -28,7 +29,7 @@ class ExtraKeysState {
             pageState = value.coerceIn(PAGE_KEYS, PAGE_WRITING)
         }
 
-    private var pageState: Int by mutableStateOf(PAGE_KEYS)
+    private var pageState: Int by mutableIntStateOf(PAGE_KEYS)
 
     /**
      * Whether the "type a line and send" field is showing, i.e. the pager is on [PAGE_WRITING].
@@ -43,10 +44,10 @@ class ExtraKeysState {
         }
 
     /** Total height of the first key grid in pixels, or 0 when there are no keys to show. */
-    var gridHeightPx: Int by mutableStateOf(0)
+    var gridHeightPx: Int by mutableIntStateOf(0)
 
     /** Total height of the second key grid in pixels, or 0 when there are no keys to show. */
-    var grid2HeightPx: Int by mutableStateOf(0)
+    var grid2HeightPx: Int by mutableIntStateOf(0)
 
     companion object {
         /** Page index of the first extra-keys grid. */

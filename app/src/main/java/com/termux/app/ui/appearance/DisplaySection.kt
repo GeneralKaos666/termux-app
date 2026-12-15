@@ -13,9 +13,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -36,7 +36,7 @@ internal fun LabeledSlider(
     unit: String = "",
     onChange: (Int) -> Unit,
 ) {
-    var sliderValue by remember(value) { mutableStateOf(value.toFloat()) }
+    var sliderValue by remember(value) { mutableFloatStateOf(value.toFloat()) }
     // The slider and both labels read the drag value in [SliderBlock]'s own scope: a drag
     // recomposes that block once per frame, and keeping the read out of this composable keeps the
     // surrounding form still.

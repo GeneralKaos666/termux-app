@@ -52,7 +52,6 @@ import com.termux.app.domain.customization.paletteShortcutEnabled
 import com.termux.app.domain.customization.resolveMargins
 import com.termux.app.domain.customization.nightModeName
 import com.termux.app.domain.customization.scaledExtraKeysHeight
-import com.termux.app.domain.palette.PaletteAction
 import com.termux.app.domain.sessions.SessionIdAllocator
 import com.termux.app.terminal.applyChromeNightMode
 import com.termux.app.domain.sessions.SessionOutputTracker
@@ -61,7 +60,6 @@ import com.termux.app.domain.sessions.FOREGROUND_LABEL_REFRESH_MS
 import com.termux.app.domain.sessions.ForegroundCommandCache
 import com.termux.app.domain.sessions.shouldReadForegroundLabel
 import com.termux.app.domain.sessions.tabSubtitle
-import com.termux.app.domain.terminal.LinkAction
 import com.termux.app.domain.terminal.canOpenLink
 import com.termux.app.terminal.FirstRunFlow
 import com.termux.app.terminal.SessionActions
@@ -111,8 +109,6 @@ import com.termux.shared.termux.TermuxUtils
 import com.termux.shared.termux.crash.TermuxCrashUtils
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo
 import com.termux.shared.termux.extrakeys.ExtraKeysView
-import com.termux.shared.termux.extrakeys.SpecialButton
-import com.termux.shared.termux.extrakeys.SpecialButtonState
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession
@@ -853,6 +849,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     }
 
 
+    // view_terminal is the root of the terminal host, so there is no parent to inflate into.
+    @android.annotation.SuppressLint("InflateParams")
     private fun setTermuxTerminalViewAndClients(savedInstanceState: Bundle?) {
         // Set termux terminal view and session clients
         val sessionActivityClient = TermuxTerminalSessionActivityClient(this)

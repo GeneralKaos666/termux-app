@@ -1,15 +1,12 @@
 package com.termux.app.terminal
 
 import android.content.Context
-import android.graphics.Rect
 import android.inputmethodservice.InputMethodService
-import android.os.Build
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
-import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.core.view.WindowInsetsCompat
@@ -128,9 +125,7 @@ class TermuxActivityRootView : LinearLayout, ViewTreeObserver.OnGlobalLayoutList
 
         // Skip in multi/floating window mode as the soft keyboard is detached from
         // the app window and wrong calculations may cause flicker.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
-            activity.isInMultiWindowMode
-        ) {
+        if (activity.isInMultiWindowMode) {
             if (params.bottomMargin != 0) {
                 if (root_view_logging_enabled)
                     Logger.logVerbose(LOG_TAG, "Resetting bottom margin in multi-window mode")

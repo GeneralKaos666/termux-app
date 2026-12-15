@@ -1,5 +1,9 @@
+// "/sdcard" is the shell script's documented default root, not a Java-side storage lookup.
+@file:SuppressLint("SdCardPath")
+
 package com.termux.app.data.backup
 
+import android.annotation.SuppressLint
 import com.termux.shared.termux.TermuxConstants
 import java.io.File
 

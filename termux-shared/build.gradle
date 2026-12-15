@@ -80,6 +80,8 @@ android {
         toolchain {
             languageVersion = org.gradle.jvm.toolchain.JavaLanguageVersion.of(21)
         }
+        // JitPack publishes every ABI; ChromeOS x86_64 support is not a goal of this fork.
+        disable 'ChromeOsAbiSupport'
     }
 
     testOptions {
@@ -105,10 +107,10 @@ android {
 
 dependencies {
     testImplementation libs.junit
-    androidTestImplementation "androidx.test:runner:1.7.0"
-    androidTestImplementation "androidx.test.ext:junit:1.3.0"
-    androidTestImplementation 'com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava'
-    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.5"
+    androidTestImplementation libs.androidx.test.runner
+    androidTestImplementation libs.androidx.test.ext.junit
+    androidTestImplementation libs.listenablefuture
+    coreLibraryDesugaring libs.desugar.jdk.libs
 }
 
 afterEvaluate {

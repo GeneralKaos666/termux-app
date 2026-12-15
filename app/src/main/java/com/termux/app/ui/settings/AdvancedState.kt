@@ -3,6 +3,7 @@ package com.termux.app.ui.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import com.termux.app.domain.settings.AdvancedPreferences
 import com.termux.app.domain.settings.LogLevels
 
@@ -14,7 +15,7 @@ class AdvancedState(private val preferences: AdvancedPreferences) {
 
     // A stale/out-of-range stored value is shown as the default; the next explicit pick corrects
     // storage, so opening the screen does not silently rewrite a preference.
-    var logLevel: Int by mutableStateOf(
+    var logLevel: Int by mutableIntStateOf(
         preferences.getLogLevel().takeIf { it in LogLevels.VALUES } ?: LogLevels.DEFAULT,
     )
         private set

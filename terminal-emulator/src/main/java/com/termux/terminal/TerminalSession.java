@@ -343,6 +343,7 @@ public final class TerminalSession extends TerminalOutput {
         return null;
     }
 
+    @SuppressLint("DiscouragedPrivateApi")
     private static FileDescriptor wrapFileDescriptor(int fileDescriptor, TerminalSessionClient client) {
         FileDescriptor result = new FileDescriptor();
         try {

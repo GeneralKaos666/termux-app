@@ -192,11 +192,6 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
             }
         }
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            mActionMode = terminalView.startActionMode(callback)
-            return
-        }
-
         //noinspection NewApi
         mActionMode = terminalView.startActionMode(object : ActionMode.Callback2() {
             override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {

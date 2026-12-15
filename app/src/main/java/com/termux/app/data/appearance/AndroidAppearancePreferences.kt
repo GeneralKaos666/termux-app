@@ -2,6 +2,7 @@ package com.termux.app.data.appearance
 
 import android.content.Context
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
+import androidx.core.content.edit
 
 /**
  * The Android-backed [AppearancePreferences]. Font size uses the app's existing preference; the
@@ -54,7 +55,7 @@ class AndroidAppearancePreferences(context: Context) : AppearancePreferences {
         )
 
     override fun setLigatures(enabled: Boolean) {
-        appearancePreferences.edit().putBoolean(AppearancePreferenceKeys.LIGATURES, enabled).apply()
+        appearancePreferences.edit { putBoolean(AppearancePreferenceKeys.LIGATURES, enabled) }
     }
 
     override fun getFontWeight(): Int = appearancePreferences.getInt(
@@ -63,6 +64,6 @@ class AndroidAppearancePreferences(context: Context) : AppearancePreferences {
     )
 
     override fun setFontWeight(weight: Int) {
-        appearancePreferences.edit().putInt(AppearancePreferenceKeys.FONT_WEIGHT, weight).apply()
+        appearancePreferences.edit { putInt(AppearancePreferenceKeys.FONT_WEIGHT, weight) }
     }
 }

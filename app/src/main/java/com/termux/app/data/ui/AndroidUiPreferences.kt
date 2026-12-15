@@ -1,6 +1,7 @@
 package com.termux.app.data.ui
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * [UiPreferences] backed by the app-private `termux_ui` preferences file.
@@ -16,21 +17,21 @@ class AndroidUiPreferences(context: Context) : UiPreferences {
     override fun getBoolean(key: String, def: Boolean): Boolean = preferences.getBoolean(key, def)
 
     override fun setBoolean(key: String, value: Boolean) {
-        preferences.edit().putBoolean(key, value).apply()
+        preferences.edit { putBoolean(key, value) }
     }
 
     override fun getString(key: String, def: String?): String? = preferences.getString(key, def)
 
     override fun setString(key: String, value: String?) {
-        val editor = preferences.edit()
-        if (value == null) editor.remove(key) else editor.putString(key, value)
-        editor.apply()
+        preferences.edit {
+            if (value == null) remove(key) else putString(key, value)
+        }
     }
 
     override fun getInt(key: String, def: Int): Int = preferences.getInt(key, def)
 
     override fun setInt(key: String, value: Int) {
-        preferences.edit().putInt(key, value).apply()
+        preferences.edit { putInt(key, value) }
     }
 
     private companion object {

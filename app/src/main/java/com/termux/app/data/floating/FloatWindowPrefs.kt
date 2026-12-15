@@ -2,6 +2,7 @@ package com.termux.app.data.floating
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /** The position and size of the in-app floating terminal window, in dp. */
 data class FloatWindowState(
@@ -30,12 +31,12 @@ class FloatWindowPrefs(
 
     /** Stores the given geometry. */
     fun write(state: FloatWindowState) {
-        prefs.edit()
-            .putInt(KEY_X, state.x)
-            .putInt(KEY_Y, state.y)
-            .putInt(KEY_WIDTH, state.width)
-            .putInt(KEY_HEIGHT, state.height)
-            .apply()
+        prefs.edit {
+            putInt(KEY_X, state.x)
+            putInt(KEY_Y, state.y)
+            putInt(KEY_WIDTH, state.width)
+            putInt(KEY_HEIGHT, state.height)
+        }
     }
 
     companion object {

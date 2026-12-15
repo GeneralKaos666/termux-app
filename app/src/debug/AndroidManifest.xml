@@ -3,7 +3,8 @@
   Debug-only components. Nothing here is merged into a release manifest, and nothing in `src/main`
   references it, so a release build cannot expose the fault-injection receiver.
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application>
 
@@ -13,7 +14,8 @@
         -->
         <receiver
             android:name="com.termux.app.debug.D54FaultReceiver"
-            android:exported="true">
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
             <intent-filter>
                 <action android:name="com.termux.debug.D54" />
             </intent-filter>

@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -131,7 +132,7 @@ internal fun SessionTab(
     val currentOnTabBoundsChanged by rememberUpdatedState(onTabBoundsChanged)
     val currentSnapshotTabBounds by rememberUpdatedState(snapshotTabBounds)
 
-    var dragOffsetX by remember(item.id) { mutableStateOf(0f) }
+    var dragOffsetX by remember(item.id) { mutableFloatStateOf(0f) }
     var isDragging by remember(item.id) { mutableStateOf(false) }
     val liftSpec = if (animationsEnabled) shellSpringSpec() else snap<Float>()
     val lift by animateFloatAsState(
@@ -144,7 +145,7 @@ internal fun SessionTab(
     // order changes, so without this it would snap back to its pre-drag slot before gliding out;
     // instead the finger's offset decays to 0 over the settle spring, so the drop continues from
     // where the tab was let go without overshooting the slot.
-    var releaseOffsetX by remember(item.id) { mutableStateOf(0f) }
+    var releaseOffsetX by remember(item.id) { mutableFloatStateOf(0f) }
     var releaseTick by remember(item.id) { mutableIntStateOf(0) }
     // Tab extent captured when the drag starts. The drop maths measures the dragged centre against
     // the layout as it was before the drag, so the tab changing place mid-drag cannot skew it.

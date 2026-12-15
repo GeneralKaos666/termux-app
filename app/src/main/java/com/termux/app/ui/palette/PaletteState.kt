@@ -3,6 +3,7 @@ package com.termux.app.ui.palette
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import com.termux.app.domain.palette.PaletteEntry
 import com.termux.app.domain.palette.filterPalette
 
@@ -24,7 +25,7 @@ class PaletteState {
 
     var filtered: List<PaletteEntry> by mutableStateOf(emptyList())
 
-    var selectedIndex: Int by mutableStateOf(0)
+    var selectedIndex: Int by mutableIntStateOf(0)
 
     /** Replaces the source rows and re-applies the current query. */
     fun updateEntries(newEntries: List<PaletteEntry>) {

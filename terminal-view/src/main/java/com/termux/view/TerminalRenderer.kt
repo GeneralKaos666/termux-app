@@ -8,7 +8,6 @@ import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.os.Build
 import com.termux.terminal.GraphemeClusters
 import com.termux.terminal.ImagePlacementInfo
 import com.termux.terminal.SearchMatch
@@ -795,13 +794,9 @@ class TerminalRenderer(
         }
     }
 
-    /** Draws the glyphs of one span, shaped when the platform can shape them (API 23+). */
+    /** Draws the glyphs of one span, shaped by the platform. */
     private fun drawGlyphText(canvas: Canvas, text: CharArray, startCharIndex: Int, spanChars: Int, x: Float, y: Float) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            canvas.drawTextRun(text, startCharIndex, spanChars, startCharIndex, spanChars, x, y - mFontLineSpacingAndAscent, false, mTextPaint)
-        } else {
-            canvas.drawText(text, startCharIndex, spanChars, x, y - mFontLineSpacingAndAscent, mTextPaint)
-        }
+        canvas.drawTextRun(text, startCharIndex, spanChars, startCharIndex, spanChars, x, y - mFontLineSpacingAndAscent, false, mTextPaint)
     }
 
     private fun ensureRunAdvancesBuffer(chars: Int) {

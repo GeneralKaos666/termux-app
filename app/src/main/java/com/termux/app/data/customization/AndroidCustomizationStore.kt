@@ -14,6 +14,7 @@ import com.termux.app.domain.customization.SessionAction
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
 import com.termux.app.domain.customization.sanitized
+import androidx.core.content.edit
 
 /** The persistence seam the repository and its tests use. */
 interface CustomizationStore {
@@ -48,36 +49,36 @@ class AndroidCustomizationStore(context: android.content.Context) : Customizatio
 
     override fun saveChrome(settings: ChromeThemeSettings) {
         val chrome = settings.sanitized()
-        val editor = preferences.edit()
-            .putString(KEY_SOURCE, chrome.source.name.lowercase())
-            .putString(KEY_MODE, chrome.mode.name.lowercase())
-            .putString(KEY_PRESET, chrome.presetName)
-        if (chrome.accent == null) editor.remove(KEY_ACCENT) else editor.putInt(KEY_ACCENT, chrome.accent)
-        editor.apply()
+        preferences.edit {
+            putString(KEY_SOURCE, chrome.source.name.lowercase())
+            putString(KEY_MODE, chrome.mode.name.lowercase())
+            putString(KEY_PRESET, chrome.presetName)
+            if (chrome.accent == null) remove(KEY_ACCENT) else putInt(KEY_ACCENT, chrome.accent)
+        }
     }
 
     override fun saveLayout(settings: LayoutSettings) {
         val layout = settings.sanitized()
-        val editor = preferences.edit()
-            .putString(KEY_PLACEMENT, layout.sessionBarPlacement.name.lowercase())
-            .putString(KEY_DENSITY, layout.sessionBarDensity.name.lowercase())
-            .putString(KEY_ACTIONS, layout.visibleSessionActions.joinToString(",") { it.name.lowercase() })
-            .putInt(KEY_EXTRA_KEYS_SCALE, layout.extraKeysScalePercent)
-            .putString(KEY_KEYCAP_STYLE, layout.keycapStyle.name.lowercase())
-            .putInt(KEY_EXTRA_KEYS_PAGES, layout.extraKeysPages)
-            .putString(KEY_MARGIN_MODE, layout.marginMode.name.lowercase())
-            .putString(KEY_PALETTE_TRIGGER, layout.paletteTrigger.name.lowercase())
-            .putString(KEY_BUBBLE_SIZE, layout.bubbleSize.name.lowercase())
-            .putString(KEY_CORNER_STYLE, layout.cornerStyle.name.lowercase())
-            .putInt(KEY_CORNER_RADIUS, layout.cornerRadiusDp)
-            .putInt(KEY_CORNER_TRANSPARENCY, layout.cornerTransparencyPercent)
-        if (layout.outlineColor == null) editor.remove(KEY_OUTLINE_COLOR) else
-            editor.putInt(KEY_OUTLINE_COLOR, layout.outlineColor)
-        if (layout.marginHorizontalDp == null) editor.remove(KEY_MARGIN_H) else
-            editor.putInt(KEY_MARGIN_H, layout.marginHorizontalDp)
-        if (layout.marginVerticalDp == null) editor.remove(KEY_MARGIN_V) else
-            editor.putInt(KEY_MARGIN_V, layout.marginVerticalDp)
-        editor.apply()
+        preferences.edit {
+            putString(KEY_PLACEMENT, layout.sessionBarPlacement.name.lowercase())
+            putString(KEY_DENSITY, layout.sessionBarDensity.name.lowercase())
+            putString(KEY_ACTIONS, layout.visibleSessionActions.joinToString(",") { it.name.lowercase() })
+            putInt(KEY_EXTRA_KEYS_SCALE, layout.extraKeysScalePercent)
+            putString(KEY_KEYCAP_STYLE, layout.keycapStyle.name.lowercase())
+            putInt(KEY_EXTRA_KEYS_PAGES, layout.extraKeysPages)
+            putString(KEY_MARGIN_MODE, layout.marginMode.name.lowercase())
+            putString(KEY_PALETTE_TRIGGER, layout.paletteTrigger.name.lowercase())
+            putString(KEY_BUBBLE_SIZE, layout.bubbleSize.name.lowercase())
+            putString(KEY_CORNER_STYLE, layout.cornerStyle.name.lowercase())
+            putInt(KEY_CORNER_RADIUS, layout.cornerRadiusDp)
+            putInt(KEY_CORNER_TRANSPARENCY, layout.cornerTransparencyPercent)
+            if (layout.outlineColor == null) remove(KEY_OUTLINE_COLOR) else
+                putInt(KEY_OUTLINE_COLOR, layout.outlineColor)
+            if (layout.marginHorizontalDp == null) remove(KEY_MARGIN_H) else
+                putInt(KEY_MARGIN_H, layout.marginHorizontalDp)
+            if (layout.marginVerticalDp == null) remove(KEY_MARGIN_V) else
+                putInt(KEY_MARGIN_V, layout.marginVerticalDp)
+        }
     }
 
     private fun readChrome(defaultMode: AppearanceMode): ChromeThemeSettings = ChromeThemeSettings(

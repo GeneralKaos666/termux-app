@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import com.termux.app.domain.appearance.WallpaperFit
 
 /**
@@ -15,15 +17,15 @@ class TerminalBackgroundState {
         private set
 
     /** Dim percentage applied over the picture for text readability, 0-90. */
-    var dimPercent by mutableStateOf(60)
+    var dimPercent by mutableIntStateOf(60)
         private set
 
     /** Blur radius applied to the picture in pixels, 0 = sharp. */
-    var blurRadius by mutableStateOf(0f)
+    var blurRadius by mutableFloatStateOf(0f)
         private set
 
     /** Opacity of the picture, 0.1-1.0. Independent of [dimPercent]. */
-    var pictureOpacity by mutableStateOf(1f)
+    var pictureOpacity by mutableFloatStateOf(1f)
         private set
 
     /** How the picture maps into the shell area. */
@@ -31,11 +33,11 @@ class TerminalBackgroundState {
         private set
 
     /** Overlay tint drawn above the picture. */
-    var tintColor by mutableStateOf(0xFF000000.toInt())
+    var tintColor by mutableIntStateOf(0xFF000000.toInt())
         private set
 
     /** Tint alpha percentage, 0–100. */
-    var tintAlpha by mutableStateOf(0)
+    var tintAlpha by mutableIntStateOf(0)
         private set
 
     /** Keeps callers that predate blur/opacity working with today's sharp, opaque picture. */

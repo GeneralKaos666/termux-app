@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:installLocation="internalOnly"
     android:sharedUserId="${TERMUX_PACKAGE_NAME}"
+    tools:ignore="Deprecated"
     android:sharedUserLabel="@string/shared_user_label">
 
     <uses-feature
@@ -42,6 +43,7 @@
         android:allowBackup="false"
         android:banner="@drawable/banner"
         android:enableOnBackInvokedCallback="true"
+        tools:targetApi="33"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/application_name"
         android:requestLegacyExternalStorage="true"
@@ -55,8 +57,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxActivity.DayNight.NoActionBar"
-            tools:targetApi="n">
+            android:theme="@style/Theme.TermuxActivity.DayNight.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -91,8 +92,7 @@
             android:name=".app.activities.HelpActivity"
             android:exported="false"
             android:parentActivityName=".app.TermuxActivity"
-            android:resizeableActivity="true"
-            tools:targetApi="n" />
+            android:resizeableActivity="true" />
 
         <activity
             android:name=".app.activities.SettingsActivity"
@@ -106,8 +106,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/title_activity_key_layouts"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxSecondaryActivity"
-            tools:targetApi="n" />
+            android:theme="@style/Theme.TermuxSecondaryActivity" />
 
         <activity
             android:name=".app.ui.snippets.SnippetsActivity"
@@ -115,8 +114,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/title_activity_snippets"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxSecondaryActivity"
-            tools:targetApi="n" />
+            android:theme="@style/Theme.TermuxSecondaryActivity" />
 
         <activity
             android:name=".app.activities.AdvancedActivity"
@@ -124,8 +122,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/termux_advanced_preferences_title"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxSecondaryActivity"
-            tools:targetApi="n" />
+            android:theme="@style/Theme.TermuxSecondaryActivity" />
 
         <activity
             android:name=".app.activities.KeyboardActivity"
@@ -133,8 +130,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/termux_keyboard_preferences_title"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxSecondaryActivity"
-            tools:targetApi="n" />
+            android:theme="@style/Theme.TermuxSecondaryActivity" />
 
         <activity
             android:name=".app.ui.appearance.AppearanceActivity"
@@ -142,8 +138,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/title_activity_appearance"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxSecondaryActivity"
-            tools:targetApi="n" />
+            android:theme="@style/Theme.TermuxSecondaryActivity" />
 
         <activity
             android:name=".app.ui.backup.BackupActivity"
@@ -151,8 +146,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/title_activity_backup"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.TermuxSecondaryActivity"
-            tools:targetApi="n" />
+            android:theme="@style/Theme.TermuxSecondaryActivity" />
 
         <activity
             android:name=".shared.activities.ReportActivity"
@@ -167,8 +161,7 @@
             android:noHistory="true"
             android:resizeableActivity="true"
             android:taskAffinity="${TERMUX_PACKAGE_NAME}.filereceiver"
-            android:theme="@style/Theme.TermuxSecondaryActivity"
-            tools:targetApi="n">
+            android:theme="@style/Theme.TermuxSecondaryActivity">
         </activity>
 
         <activity-alias

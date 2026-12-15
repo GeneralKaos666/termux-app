@@ -284,11 +284,7 @@ open class RunCommandService : Service() {
         }
 
         // Start TERMUX_SERVICE and pass it execution intent
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            this.startForegroundService(execIntent)
-        } else {
-            this.startService(execIntent)
-        }
+        this.startForegroundService(execIntent)
 
         return finish(startId)
     }
@@ -302,17 +298,13 @@ open class RunCommandService : Service() {
     internal open fun requestStopSelf(startId: Int): Boolean = stopSelfResult(startId)
 
     private fun runStartForeground() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            setupNotificationChannel()
-            val notification = buildNotification() ?: return
-            startForeground(TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_ID, notification)
-        }
+        setupNotificationChannel()
+        val notification = buildNotification() ?: return
+        startForeground(TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_ID, notification)
     }
 
     private fun runStopForeground() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            stopForeground(true)
-        }
+        stopForeground(true)
     }
 
     private fun buildNotification(): Notification? {
@@ -337,8 +329,6 @@ open class RunCommandService : Service() {
     }
 
     private fun setupNotificationChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         NotificationUtils.setupNotificationChannel(
             this, TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_CHANNEL_ID,
             TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW,

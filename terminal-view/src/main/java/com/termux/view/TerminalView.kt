@@ -1,7 +1,6 @@
 package com.termux.view
 
 import android.annotation.SuppressLint
-import android.annotation.TargetApi
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -10,7 +9,6 @@ import android.database.ContentObserver
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.Typeface
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -25,14 +23,12 @@ import android.view.KeyEvent
 import android.view.Menu
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityManager
 import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.Scroller
-import androidx.annotation.RequiresApi
 import com.termux.terminal.SearchMatch
 import com.termux.terminal.TerminalBuffer
 import com.termux.terminal.TerminalEmulator
@@ -558,7 +554,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         mGestureHandler.onGenericMotionEvent(event)
 
     @SuppressLint("ClickableViewAccessibility")
-    @TargetApi(23)
     override fun onTouchEvent(event: MotionEvent): Boolean = mGestureHandler.onTouchEvent(event)
 
     override fun onKeyPreIme(keyCode: Int, event: KeyEvent): Boolean {
@@ -853,34 +848,27 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     /**
      * Define functions required for AutoFill API
      */
-    @RequiresApi(Build.VERSION_CODES.O)
     override fun autofill(value: AutofillValue) {
         mAutoFill.autofill(if (value.isText) value.textValue.toString() else null)
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     override fun getAutofillType(): Int {
         return mAutoFill.type
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     override fun getAutofillHints(): Array<String> {
         return mAutoFill.hints
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     override fun getAutofillValue(): AutofillValue {
         return AutofillValue.forText("")
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     override fun getImportantForAutofill(): Int {
         return mAutoFill.importance
     }
 
     fun getAutoFillManagerService(): AutofillManager? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
-
         return try {
             val context = context ?: return null
             context.getSystemService(AutofillManager::class.java)
@@ -891,8 +879,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     }
 
     fun isAutoFillEnabled(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-
         return try {
             val autofillManager = getAutoFillManagerService()
             autofillManager != null && autofillManager.isEnabled
@@ -904,22 +890,16 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     @Synchronized
     fun requestAutoFillUsername() {
-        requestAutoFill(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) arrayOf(View.AUTOFILL_HINT_USERNAME) else null,
-        )
+        requestAutoFill(arrayOf(View.AUTOFILL_HINT_USERNAME))
     }
 
     @Synchronized
     fun requestAutoFillPassword() {
-        requestAutoFill(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) arrayOf(View.AUTOFILL_HINT_PASSWORD) else null,
-        )
+        requestAutoFill(arrayOf(View.AUTOFILL_HINT_PASSWORD))
     }
 
     @Synchronized
     fun requestAutoFill(autoFillHints: Array<String>?) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         try {
             mAutoFill.request(autoFillHints)
         } catch (e: Exception) {
@@ -929,8 +909,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     @Synchronized
     fun cancelRequestAutoFill() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         try {
             mAutoFill.cancel()
         } catch (e: Exception) {
@@ -1168,7 +1146,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         mEmulator?.sendFocusEvent(hasWindowFocus)
     }
 
-    @RequiresApi(Build.VERSION_CODES.M)
     fun hideFloatingToolbar() {
         selection.hideFloatingToolbar()
     }

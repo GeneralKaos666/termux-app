@@ -2,7 +2,6 @@ package com.termux.app.ui.snippets
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -46,8 +45,8 @@ fun SnippetsScreen(
     state: SnippetsState,
     onApply: () -> Unit,
     onDiscard: () -> Unit,
-    onBack: () -> Unit = onDiscard,
     modifier: Modifier = Modifier,
+    onBack: () -> Unit = onDiscard,
 ) {
     var confirmDiscard by remember { mutableStateOf(false) }
 

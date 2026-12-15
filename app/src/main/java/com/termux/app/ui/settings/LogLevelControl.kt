@@ -14,9 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -66,7 +66,7 @@ internal fun LogLevelDialog(
     onDismiss: () -> Unit,
     optionTestTag: (Int) -> String = AdvancedTags::logLevelOption,
 ) {
-    var choice by remember(selected) { mutableStateOf(selected) }
+    var choice by remember(selected) { mutableIntStateOf(selected) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

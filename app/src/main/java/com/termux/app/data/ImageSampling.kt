@@ -1,5 +1,6 @@
 package com.termux.app.data
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import kotlin.math.max
@@ -64,7 +65,13 @@ internal fun decodeSampledBitmap(
     null
 }
 
-/** Applies the JPEG EXIF orientation so a camera photo is not shown sideways. */
+/**
+ * Applies the JPEG EXIF orientation so a camera photo is not shown sideways.
+ *
+ * The platform reader is enough here: it only reads one tag from a local file, and pulling in
+ * androidx.exifinterface for that would add a dependency for nothing.
+ */
+@SuppressLint("ExifInterface")
 private fun applyExifOrientation(path: String, bitmap: Bitmap): Bitmap {
     val orientation = runCatching {
         android.media.ExifInterface(path)

@@ -233,6 +233,7 @@ public class ReportActivity extends AppCompatActivity {
     }
 
     /** Binds the report body to {@code adapter}, including a rebuilt adapter with a new link colour. */
+    @SuppressLint("NotifyDataSetChanged")
     private void bindReportMarkdown(MarkwonAdapter adapter) {
         if (adapter != null) {
             adapter.setMarkdown(mMarkwon(), mReportActivityMarkdownString);

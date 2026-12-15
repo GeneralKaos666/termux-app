@@ -4,17 +4,17 @@ import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.DisplayMetrics
-import androidx.annotation.NonNull
-import androidx.annotation.Nullable
 import com.termux.app.domain.background.BackgroundFx
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import androidx.core.graphics.scale
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.set
 
 interface WallpaperSource {
     fun systemWallpaper(): Bitmap?
@@ -47,7 +47,6 @@ class AndroidWallpaperSource @JvmOverloads constructor(
     private val appContext = context.applicationContext
     private val resources = appContext.resources
 
-    @Nullable
     @SuppressWarnings("deprecation")
     override fun systemWallpaper(): Bitmap? = containImageFailure("system wallpaper") {
         val wallpaperManager = WallpaperManager.getInstance(appContext)
@@ -67,7 +66,6 @@ class AndroidWallpaperSource @JvmOverloads constructor(
         }
     }
 
-    @Nullable
     override fun customImage(path: String?): Bitmap? {
         if (path.isNullOrEmpty()) return null
         return containImageFailure("custom terminal background image") {
@@ -76,8 +74,7 @@ class AndroidWallpaperSource @JvmOverloads constructor(
         }
     }
 
-    @Nullable
-    override fun downscaleForBlur(@Nullable bitmap: Bitmap?, blurRadius: Float): Bitmap? {
+    override fun downscaleForBlur(bitmap: Bitmap?, blurRadius: Float): Bitmap? {
         if (bitmap == null || blurRadius <= 0f) return bitmap
         if (sdkInt >= Build.VERSION_CODES.S) return bitmap
         val divisor = BackgroundFx.blurDownscale(blurRadius)
@@ -85,11 +82,10 @@ class AndroidWallpaperSource @JvmOverloads constructor(
         val width = max(1, (bitmap.width / divisor).roundToInt())
         val height = max(1, (bitmap.height / divisor).roundToInt())
         if (width == bitmap.width && height == bitmap.height) return bitmap
-        return Bitmap.createScaledBitmap(bitmap, width, height, true)
+        return bitmap.scale(width, height)
     }
 
-    @NonNull
-    private fun wallpaperFallbackBitmap(@NonNull wallpaperManager: WallpaperManager): Bitmap {
+    private fun wallpaperFallbackBitmap(wallpaperManager: WallpaperManager): Bitmap {
         val terminalBackgroundColor =
             com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND]
         var colorsAvailable = false
@@ -102,11 +98,10 @@ class AndroidWallpaperSource @JvmOverloads constructor(
         val color = BackgroundFx.wallpaperFallbackColor(colorsAvailable, primaryColor, terminalBackgroundColor)
         com.termux.shared.logger.Logger.logDebug(LOG_TAG, "Live-wallpaper fallback colour: "
             + if (colorsAvailable) "wallpaper primary" else "terminal background")
-        return Bitmap.createBitmap(intArrayOf(color), 1, 1, Bitmap.Config.ARGB_8888)
+        return createBitmap(1, 1).apply { this[0, 0] = color }
     }
 
-    @Nullable
-    private fun drawableToScreenBitmap(@NonNull drawable: Drawable): Bitmap? {
+    private fun drawableToScreenBitmap(drawable: Drawable): Bitmap? {
         val displayMetrics = resources.displayMetrics
         if (displayMetrics.widthPixels <= 0 || displayMetrics.heightPixels <= 0) return null
 
@@ -116,7 +111,7 @@ class AndroidWallpaperSource @JvmOverloads constructor(
         val dstW = max(1, (srcW * scale).roundToInt())
         val dstH = max(1, (srcH * scale).roundToInt())
 
-        val bitmap = Bitmap.createBitmap(dstW, dstH, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(dstW, dstH)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, dstW, dstH)
         drawable.draw(canvas)

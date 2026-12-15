@@ -1,7 +1,6 @@
 package com.termux.app.activities
 
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import androidx.appcompat.app.AppCompatActivity
@@ -12,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.termux.R
 import com.termux.app.TermuxService
 import com.termux.app.data.settings.AndroidPluginPreferences
 import com.termux.app.domain.customization.nightModeName
@@ -137,11 +135,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun toggleFloat() {
         val toggleIntent = Intent(applicationContext, TermuxService::class.java)
             .setAction(TermuxService.ACTION_TOGGLE_FLOAT)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            applicationContext.startForegroundService(toggleIntent)
-        } else {
-            applicationContext.startService(toggleIntent)
-        }
+        applicationContext.startForegroundService(toggleIntent)
     }
 
     /**

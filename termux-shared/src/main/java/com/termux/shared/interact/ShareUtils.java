@@ -23,6 +23,7 @@ import com.termux.shared.errors.Error;
 import com.termux.shared.android.PermissionUtils;
 
 import java.nio.charset.Charset;
+import android.annotation.SuppressLint;
 
 public class ShareUtils {
 
@@ -191,6 +192,7 @@ public class ShareUtils {
      * @param showToast If set to {@code true}, then a toast is shown if saving to file is successful.
      * @param storagePermissionRequestCode The request code to use while asking for permission.
      */
+    @SuppressLint("SdCardPath")
     public static void saveTextToFile(final Context context, final String label, final String filePath, final String text, final boolean showToast, final int storagePermissionRequestCode) {
         if (context == null || filePath == null || filePath.isEmpty() || text == null) return;
 
@@ -200,7 +202,7 @@ public class ShareUtils {
             !PermissionUtils.checkPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
             Logger.logErrorAndShowToast(context, LOG_TAG, context.getString(R.string.msg_storage_permission_not_granted));
 
-            if (storagePermissionRequestCode >= 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (storagePermissionRequestCode >= 0) {
                 if (context instanceof AppCompatActivity)
                     PermissionUtils.requestPermission(((AppCompatActivity) context), Manifest.permission.WRITE_EXTERNAL_STORAGE, storagePermissionRequestCode);
                 else if (context instanceof Activity)
