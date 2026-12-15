@@ -210,10 +210,7 @@ public class FileContentIO {
                 File target = new File(filePath);
                 // A unique name cannot be pre-created as a symlink, and the rename below replaces
                 // the target's mode with the temp file's, so copy the existing mode first.
-                String prefix = target.getName();
-                if (prefix.length() < 3) prefix = "tmp"; // createTempFile requires 3+ characters.
-                tempFile = File.createTempFile(prefix, ".tmp",
-                    target.getAbsoluteFile().getParentFile());
+                tempFile = createSiblingTempFile(target);
                 preservePermissions(target, tempFile);
                 writePath = tempFile.getPath();
             }
@@ -231,17 +228,7 @@ public class FileContentIO {
                 closeCloseable(fileOutputStream);
                 fileOutputStream = null;
 
-                File target = new File(filePath);
-                if (!tempFile.renameTo(target)) {
-                    // rename(2) replaces atomically on Android; some filesystems refuse to
-                    // replace, so remove the target and retry once.
-                    if (target.exists() && !target.delete()) {
-                        throw new IOException("cannot replace " + filePath);
-                    }
-                    if (!tempFile.renameTo(target)) {
-                        throw new IOException("cannot rename " + tempFile + " to " + filePath);
-                    }
-                }
+                replaceWithTempFile(tempFile, filePath);
                 tempFile = null;
             }
         } catch (Exception e) {
@@ -277,21 +264,55 @@ public class FileContentIO {
 
         FileOutputStream fileOutputStream = null;
         ObjectOutputStream objectOutputStream = null;
+        File tempFile = null;
         try {
-            // Write serializable object to file
-            fileOutputStream = new FileOutputStream(filePath);
+            // Same temp-then-rename scheme as the text path: a failed write must not leave a
+            // truncated object file behind.
+            File target = new File(filePath);
+            tempFile = createSiblingTempFile(target);
+            preservePermissions(target, tempFile);
+
+            fileOutputStream = new FileOutputStream(tempFile);
             objectOutputStream = new ObjectOutputStream(fileOutputStream);
 
             objectOutputStream.writeObject(serializableObject);
             objectOutputStream.flush();
+
+            // Close outermost first: the object stream writes its trailer through the file stream,
+            // so closing the file stream first would fail the write it still needs to make.
+            closeCloseable(objectOutputStream);
+            objectOutputStream = null;
+            closeCloseable(fileOutputStream);
+            fileOutputStream = null;
+
+            replaceWithTempFile(tempFile, filePath);
+            tempFile = null;
         } catch (Exception e) {
+            if (tempFile != null) tempFile.delete();
             return FileUtilsErrno.ERRNO_WRITING_SERIALIZABLE_OBJECT_TO_FILE_FAILED_WITH_EXCEPTION.getError(e, label + "file", filePath, e.getMessage());
         } finally {
-            closeCloseable(fileOutputStream);
             closeCloseable(objectOutputStream);
+            closeCloseable(fileOutputStream);
         }
 
         return null;
+    }
+
+    /** Creates a unique sibling temp file for [target], so a pre-created symlink cannot be followed. */
+    private static File createSiblingTempFile(File target) throws IOException {
+        String prefix = target.getName();
+        if (prefix.length() < 3) prefix = "tmp"; // createTempFile requires 3+ characters.
+        return File.createTempFile(prefix, ".tmp", target.getAbsoluteFile().getParentFile());
+    }
+
+    /** Renames [tempFile] over [filePath], replacing the target that a filesystem refused to replace. */
+    private static void replaceWithTempFile(File tempFile, String filePath) throws IOException {
+        File target = new File(filePath);
+        if (tempFile.renameTo(target)) return;
+        // rename(2) replaces atomically on Android; some filesystems refuse to replace, so remove
+        // the target and retry once.
+        if (target.exists() && !target.delete()) throw new IOException("cannot replace " + filePath);
+        if (!tempFile.renameTo(target)) throw new IOException("cannot rename " + tempFile + " to " + filePath);
     }
 
     /**

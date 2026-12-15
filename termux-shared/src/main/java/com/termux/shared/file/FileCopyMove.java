@@ -282,7 +282,8 @@ public class FileCopyMove {
                 return FileUtilsErrno.ERRNO_COPYING_OR_MOVING_FILE_TO_SAME_PATH.getError(mode + " " + label + "source file", srcFilePath, destFilePath);
 
             // If destination exists
-            if (destFileType != FileType.NO_EXIST) {
+            boolean destExists = destFileType != FileType.NO_EXIST;
+            if (destExists) {
                 // If destination must not be overwritten
                 if (!overwrite) {
                     return null;
@@ -292,10 +293,8 @@ public class FileCopyMove {
                 if (overwriteOnlyIfDestSameFileTypeAsSrc && destFileType != srcFileType)
                     return FileUtilsErrno.ERRNO_CANNOT_OVERWRITE_A_DIFFERENT_FILE_TYPE.getError(label + "source file", mode.toLowerCase(Locale.ROOT), srcFilePath, destFilePath, destFileType.getName(), srcFileType.getName());
 
-                // Delete the destination file
-                error = FileDelete.deleteFile(label + "destination", destFilePath, true);
-                if (error != null)
-                    return error;
+                // The destination is deleted only right before the step that needs it gone: deleting
+                // it here lost the previous copy when the copy itself then failed.
             }
 
 
@@ -316,9 +315,16 @@ public class FileCopyMove {
                     if (srcFileType == FileType.DIRECTORY && destFileCanonicalPath.startsWith(srcFileCanonicalPath + File.separator))
                         return FileUtilsErrno.ERRNO_CANNOT_MOVE_DIRECTORY_TO_SUB_DIRECTORY_OF_ITSELF.getError(label + "source directory", srcFilePath, destFilePath);
 
-                    // If rename failed, then we copy
                     Logger.logVerbose(LOG_TAG, "Renaming " + label + "source file to destination failed, attempting to copy.");
-                    copyFile = true;
+                    if (destExists) {
+                        // Some filesystems refuse to rename over an existing entry: remove it and
+                        // retry before falling back to a copy.
+                        error = FileDelete.deleteFile(label + "destination", destFilePath, true);
+                        if (error != null)
+                            return error;
+                        destExists = false;
+                    }
+                    copyFile = !srcFile.renameTo(destFile);
                 }
             }
 
@@ -331,6 +337,13 @@ public class FileCopyMove {
                 if (error != null)
                     return error;
 
+                if (destExists) {
+                    // A directory copy and a symlink both need the entry to be gone first.
+                    error = FileDelete.deleteFile(label + "destination", destFilePath, true);
+                    if (error != null)
+                        return error;
+                }
+
                 if (srcFileType == FileType.DIRECTORY) {
                     copyDirectory(srcFile, destFile, true);
                 } else if (srcFileType == FileType.SYMLINK) {
@@ -341,7 +354,9 @@ public class FileCopyMove {
                     if (error != null)
                         return error;
                 } else {
-                    copyFile(srcFile, destFile, true);
+                    // A regular file is copied beside the destination and renamed over it, so a
+                    // failed copy leaves the previous contents in place.
+                    copyFileAtomically(srcFile, destFile, true);
                 }
             }
 
@@ -553,6 +568,41 @@ public class FileCopyMove {
 
         if (preserveFileDate)
             destination.setLastModified(source.lastModified());
+        preserveMode(source, destination);
+    }
+
+    /** Copies a regular file beside [destination] and renames it over the destination. */
+    private static void copyFileAtomically(@NonNull File source, @NonNull File destination,
+                                           boolean preserveFileDate) throws IOException {
+        File parent = destination.getAbsoluteFile().getParentFile();
+        String prefix = destination.getName();
+        if (prefix.length() < 3) prefix = "tmp"; // createTempFile requires 3+ characters.
+        File temp = File.createTempFile(prefix, ".tmp", parent);
+        try {
+            copyFile(source, temp, preserveFileDate);
+            if (!temp.renameTo(destination)) {
+                if (destination.exists() && !destination.delete())
+                    throw new IOException("Unable to replace \"" + destination + "\"");
+                if (!temp.renameTo(destination))
+                    throw new IOException("Unable to rename \"" + temp + "\" to \"" + destination + "\"");
+            }
+            temp = null;
+        } finally {
+            if (temp != null) temp.delete();
+        }
+    }
+
+    /**
+     * Copies the POSIX mode of [source] onto [destination]. Best effort: a filesystem without modes,
+     * or a JVM stub for `android.system.Os`, must not fail the copy. Without it a 0600 source became
+     * an umask-dependent, possibly world-readable copy.
+     */
+    private static void preserveMode(@NonNull File source, @NonNull File destination) {
+        try {
+            int mode = Os.stat(source.getPath()).st_mode;
+            Os.chmod(destination.getPath(), mode & 07777);
+        } catch (Throwable ignored) {
+        }
     }
 
 }

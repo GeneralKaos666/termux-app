@@ -9,6 +9,12 @@ import com.termux.shared.errors.Error;
 import com.termux.shared.jni.models.JniResult;
 import com.termux.shared.logger.Logger;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
 /**
  * Manager for an AF_UNIX/SOCK_STREAM local server.
  *
@@ -94,7 +100,9 @@ public class LocalSocketManager {
         if (mIsRunning) {
             Logger.logDebugExtended(LOG_TAG, "stop\n" + mLocalSocketRunConfig);
             mIsRunning = false;
-            return mServerSocket.stop();
+            Error error = mServerSocket.stop();
+            shutdownClientThreadPool();
+            return error;
         }
         return null;
     }
@@ -349,13 +357,41 @@ public class LocalSocketManager {
 
     /** All client accept logic must be run on separate threads so that incoming client acceptance is not blocked. */
     public void startLocalSocketManagerClientThread(@NonNull Runnable runnable) {
-        Thread thread = new Thread(runnable);
-        thread.setUncaughtExceptionHandler(getLocalSocketManagerClientThreadUEH());
         try {
-            thread.start();
-        } catch (Exception e) {
+            getClientThreadPool().execute(runnable);
+        } catch (RejectedExecutionException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "LocalSocketManagerClientThread start failed", e);
         }
+    }
+
+    /** At most this many client callbacks run at once; a surplus runs on the caller instead. */
+    private static final int CLIENT_THREADS_MAX = 16;
+
+    /** Pool running client callbacks, capped so an erroring accept loop cannot spawn unbounded threads. */
+    @Nullable
+    private ExecutorService mClientThreadPool;
+
+    @NonNull
+    private synchronized ExecutorService getClientThreadPool() {
+        if (mClientThreadPool == null || mClientThreadPool.isShutdown()) {
+            mClientThreadPool = new ThreadPoolExecutor(0, CLIENT_THREADS_MAX, 60L, TimeUnit.SECONDS,
+                new SynchronousQueue<Runnable>(),
+                runnable -> {
+                    Thread thread = new Thread(runnable);
+                    thread.setUncaughtExceptionHandler(getLocalSocketManagerClientThreadUEH());
+                    return thread;
+                },
+                // Backpressure instead of dropping a callback: run it on the accept thread.
+                new ThreadPoolExecutor.CallerRunsPolicy());
+        }
+        return mClientThreadPool;
+    }
+
+    /** Interrupts queued client callbacks; called from {@link #stop()} so none outlive the server. */
+    private synchronized void shutdownClientThreadPool() {
+        ExecutorService pool = mClientThreadPool;
+        mClientThreadPool = null;
+        if (pool != null) pool.shutdownNow();
     }
 
 

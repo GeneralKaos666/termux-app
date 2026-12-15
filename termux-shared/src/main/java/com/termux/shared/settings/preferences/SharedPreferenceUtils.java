@@ -203,8 +203,10 @@ public class SharedPreferenceUtils {
      * otherwise returns default if failed to read a valid value, like in case of an exception.
      */
     @SuppressLint("ApplySharedPref")
-    public static int getAndIncrementInt(SharedPreferences sharedPreferences, String key, int def,
-                                         boolean commitToFile, Integer resetValue) {
+    public static synchronized int getAndIncrementInt(SharedPreferences sharedPreferences, String key, int def,
+                                                      boolean commitToFile, Integer resetValue) {
+        // Read-modify-write on a MODE_MULTI_PROCESS file: without a lock two callers can return the
+        // same value (a shell counter, a notification id).
         if (sharedPreferences == null) {
             Logger.logError(LOG_TAG, "Ignoring incrementing int value for the \"" + key + "\" key into null shared preferences.");
             return def;

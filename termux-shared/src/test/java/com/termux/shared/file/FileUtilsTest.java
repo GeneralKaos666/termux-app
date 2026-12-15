@@ -180,4 +180,9 @@ public class FileUtilsTest {
     private static String read(File file) throws IOException {
         return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
+    @Test
+    public void shorteningANullErrorIsNull() {
+        assertNull(FileUtils.getShortFileUtilsError(null));
+    }
+
 }

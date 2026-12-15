@@ -134,7 +134,15 @@ public class AmSocketServer {
      */
     static void dispatchAmCommand(@NonNull Context context, @NonNull LocalSocketManager localSocketManager,
                                   @NonNull LocalClientSocket clientSocket, @NonNull String[] amCommandArray) {
-        AmSocketServerRunConfig amSocketServerRunConfig = (AmSocketServerRunConfig) localSocketManager.getLocalSocketRunConfig();
+        LocalSocketRunConfig runConfig = localSocketManager.getLocalSocketRunConfig();
+        if (!(runConfig instanceof AmSocketServerRunConfig)) {
+            // A consumer can start the server with any LocalSocketRunConfig; report that instead of
+            // throwing ClassCastException inside a client callback thread.
+            Error error = AmSocketServerErrno.ERRNO_INVALID_AM_SOCKET_SERVER_RUN_CONFIG.getError(runConfig.getClass().getName());
+            sendOneResult(localSocketManager, clientSocket, error, "", "");
+            return;
+        }
+        AmSocketServerRunConfig amSocketServerRunConfig = (AmSocketServerRunConfig) runConfig;
 
         StringBuilder stdout = new StringBuilder();
         StringBuilder stderr = new StringBuilder();

@@ -257,6 +257,9 @@ public class ReportActivity extends AppCompatActivity {
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
+        // updateUI() finishes the activity when the intent carried no report, which leaves mBundle
+        // null while the system can still save state.
+        if (mBundle == null) return;
         if (mBundle.containsKey(EXTRA_REPORT_INFO_OBJECT_FILE_PATH)) {
             outState.putString(EXTRA_REPORT_INFO_OBJECT_FILE_PATH, mReportInfoFilePath);
         } else {

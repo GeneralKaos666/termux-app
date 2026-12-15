@@ -964,6 +964,7 @@ public class FileUtils {
      * @return Returns the shorter {@link Error} if one exists, otherwise original {@code error}.
      */
     public static Error getShortFileUtilsError(final Error error) {
+        if (error == null) return null;
         String type = error.getType();
         if (!FileUtilsErrno.TYPE.equals(type)) return error;
 

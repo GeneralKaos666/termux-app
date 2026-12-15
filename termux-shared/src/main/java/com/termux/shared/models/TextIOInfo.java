@@ -199,8 +199,10 @@ public class TextIOInfo implements Serializable {
     }
 
     public void setTextLengthLimit(int textLengthLimit) {
-        if (textLengthLimit < TEXT_SIZE_LIMIT_IN_BYTES)
-            mTextLengthLimit = textLengthLimit;
+        // Clamp to the hard limit instead of ignoring a larger value, so a caller that first set a
+        // small limit can raise it back to the maximum.
+        if (textLengthLimit > 0)
+            mTextLengthLimit = Math.min(textLengthLimit, TEXT_SIZE_LIMIT_IN_BYTES);
     }
 
     public int getTextColor() {

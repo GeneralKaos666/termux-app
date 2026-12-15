@@ -499,6 +499,8 @@ public class LocalClientSocket implements Closeable {
             if (bytes == null) {
                 throw new NullPointerException("Read buffer can't be null");
             }
+            // A zero-length read asks for no data; report 0 rather than EOF.
+            if (bytes.length == 0) return 0;
 
             MutableInt bytesRead = new MutableInt(0);
             Error error = LocalClientSocket.this.read(bytes, bytesRead);
