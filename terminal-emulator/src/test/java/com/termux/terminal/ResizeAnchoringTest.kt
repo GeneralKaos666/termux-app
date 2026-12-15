@@ -74,6 +74,27 @@ class ResizeAnchoringTest {
         assertEquals("the cursor follows the prompt", 3, emu.cursorRow)
     }
 
+    /**
+     * Non-blank rows below the cursor must not be dropped just because blank rows sit above them.
+     * The old blank-row probe kept decrementing the shift past the bottom status row, so shrinking
+     * kept the top rows and discarded the bottom row instead of moving content into the transcript.
+     */
+    @Test
+    fun shrinkKeepsNonBlankRowsBelowTheCursor() {
+        val emu = TerminalEmulator(FakeTerminalOutput(), COLUMNS, 10, 10, 20, 100, null)
+        val content = "line 1\r\nline 2\r\n~ $" + "\r\n".repeat(5) + "STATUS BAR" + "\u001B[3;1H"
+        val bytes = content.toByteArray()
+        emu.append(bytes, bytes.size)
+
+        emu.resize(COLUMNS, 5, 10, 20)
+
+        assertEquals("the bottom status row stays visible", "STATUS BAR", rowText(emu, 4))
+        val text = emu.screen.getTranscriptTextWithFullLinesJoined()
+        assertTrue("the prompt moved into the transcript", text.contains("~ $"))
+        assertTrue("the earlier lines stay in the transcript", text.contains("line 1"))
+        assertTrue("the earlier lines stay in the transcript", text.contains("line 2"))
+    }
+
     /** Growing back must reveal the transcript rows the shrink hid, marker included. */
     @Test
     fun growRevealsTheTranscriptRowsInOrder() {

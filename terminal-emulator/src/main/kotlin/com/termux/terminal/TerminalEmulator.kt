@@ -477,8 +477,10 @@ class TerminalEmulator(
             val currentCols = screen.cols
 
             if (newRows < oldRows) {
-                // Drop blank rows below the cursor before moving content into the transcript, so the
-                // prompt stays visible instead of being scrolled away by empty space.
+                // Drop only the contiguous blank rows at the bottom below the cursor before moving
+                // content into the transcript, so the prompt stays visible instead of being scrolled
+                // away by empty space. A non-blank row below the cursor must never be discarded,
+                // even when blank rows sit above it.
                 var shift = oldRows - newRows
                 for (i in oldRows - 1 downTo 1) {
                     if (oldCursorRow >= i) break
@@ -487,10 +489,9 @@ class TerminalEmulator(
                     // has no non-default cells. Casting to Array<TerminalCell> threw here and
                     // silently fell back to the top-anchored resize (the prompt survived, the
                     // motd bar above it did not).
-                    if (isBlankRow(row)) {
-                        shift--
-                        if (shift == 0) break
-                    }
+                    if (!isBlankRow(row)) break
+                    shift--
+                    if (shift == 0) break
                 }
                 if (maxScrollback > 0) {
                     for (i in 0 until shift) {
