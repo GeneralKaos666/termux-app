@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -324,7 +325,11 @@ private fun KeysPage(page: Int, gridHeight: Dp, callbacks: ShellHostCallbacks) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(gridHeight),
+            // requiredHeight, not height: while the pager is collapsed the parent is 0px tall,
+            // and measuring the weighted GridLayout at zero height makes Android GridLayout drop
+            // its upper-bound arc. On expand every row then takes the full bar height. Keeping the
+            // grid laid out at its configured height lets the pager clip it instead.
+            .requiredHeight(gridHeight),
     ) {
         AndroidView(
             factory = { context ->

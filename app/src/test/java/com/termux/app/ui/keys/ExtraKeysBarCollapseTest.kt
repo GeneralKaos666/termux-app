@@ -1,0 +1,117 @@
+package com.termux.app.ui.keys
+
+import android.view.ContextThemeWrapper
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.junit4.createComposeRule
+import com.termux.app.domain.palette.PaletteAction
+import com.termux.app.domain.terminal.LinkAction
+import com.termux.app.ui.ShellHostCallbacks
+import com.termux.app.ui.theme.TermuxShellTheme
+import com.termux.shared.termux.extrakeys.ExtraKeysConstants
+import com.termux.shared.termux.extrakeys.ExtraKeysInfo
+import com.termux.shared.termux.extrakeys.ExtraKeysView
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.ConscryptMode
+
+/**
+ * Collapsing the extra-keys pager gives its pages zero height. Reopening must restore both key rows
+ * instead of stretching the first row to the full bar height.
+ */
+@RunWith(RobolectricTestRunner::class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+class ExtraKeysBarCollapseTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val layout = """[
+        ['ESC','/',{key: '-', popup: '|'},'HOME','UP','END','PGUP'],
+        ['TAB','CTRL','ALT','LEFT','DOWN','RIGHT','PGDN']
+    ]"""
+
+    private var firstView: ExtraKeysView? = null
+
+    private val callbacks = object : ShellHostCallbacks {
+        override fun onSessionSelected(id: Int) {}
+        override fun onSessionRename(id: Int) {}
+        override fun onSessionClose(id: Int) {}
+        override fun onSessionMoved(id: Int, toIndex: Int) {}
+        override fun onNewSession() {}
+        override fun onNewFloatSession() {}
+        override fun onStarterCommand(command: String) {}
+        override fun onOpenPalette() {}
+        override fun onPaletteAction(action: PaletteAction, payload: String?) {}
+        override fun onInsertText(text: String) {}
+        override fun onExtraKeysViewCreated(page: Int, view: ExtraKeysView) {
+            if (page == ExtraKeysState.PAGE_KEYS) firstView = view
+            view.setKeycapStyle(ExtraKeysView.KEYCAP_STYLE_DIVIDED)
+            view.reload(
+                ExtraKeysInfo(layout, "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES),
+                104f,
+            )
+        }
+        override fun onExtraKeysViewReleased(page: Int) {}
+        override fun onExtraKeysTextSend(text: String) {}
+        override fun onSnackbarUndo() {}
+        override fun onFirstRunInstall() {}
+        override fun onFirstRunSkip() {}
+        override fun onLinkAction(action: LinkAction, url: String) {}
+    }
+
+    @Test
+    fun `reopening the collapsed keys keeps every row half of the grid height`() {
+        val state = ExtraKeysState()
+        state.gridHeightPx = 208
+        var keysVisible by mutableStateOf(true)
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    ExtraKeysBar(
+                        state = state,
+                        keysVisible = keysVisible,
+                        initialText = null,
+                        animationsEnabled = false,
+                        callbacks = callbacks,
+                        onLeaveWritingPage = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val view = requireNotNull(firstView) { "first key grid was not created" }
+        assertEquals(208, view.height)
+        val initialRow = view.getChildAt(0).height
+        assertTrue("initial row height: $initialRow", initialRow in 100..104)
+
+        keysVisible = false
+        compose.waitForIdle()
+        keysVisible = true
+        compose.waitForIdle()
+
+        assertEquals("the bar must reopen at its full two-row height", 208, view.height)
+        val firstRow = view.getChildAt(0).height
+        val secondRow = view.getChildAt(7).height
+        assertTrue("first row stretched to the whole bar: $firstRow", firstRow <= 104)
+        assertTrue("second row stretched open: $secondRow", secondRow <= 104)
+        assertTrue("second row must be laid out below the first", view.getChildAt(7).top >= firstRow)
+    }
+}
