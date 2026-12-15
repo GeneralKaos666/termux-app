@@ -12,6 +12,7 @@ import android.view.View
 import com.termux.terminal.GraphemeClusters
 import com.termux.terminal.TerminalBuffer
 import com.termux.view.R
+import com.termux.view.SelectionToolbarStyle
 import com.termux.view.TerminalView
 
 class TextSelectionCursorController(private val terminalView: TerminalView) : CursorController {
@@ -29,6 +30,7 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
     private var mSelY2 = -1
 
     private var mActionMode: ActionMode? = null
+    private var mSelectionToolbar: SelectionToolbar? = null
     private var mLastRenderedX1 = Int.MIN_VALUE
     private var mLastRenderedY1 = Int.MIN_VALUE
     private var mLastRenderedX2 = Int.MIN_VALUE
@@ -61,9 +63,9 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
         mStartHandle.positionAtCursor(mSelX1, mSelY1, true)
         mEndHandle.positionAtCursor(mSelX2 + 1, mSelY2, true)
 
-        setActionModeCallBacks()
         mShowStartTime = System.currentTimeMillis()
         mIsSelectingText = true
+        setActionModeCallBacks()
     }
 
     override fun hide(): Boolean = hide(force = false)
@@ -85,7 +87,10 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
         mEndHandle.hide()
 
         // This will hide the TextSelectionCursorController
+        mSelectionToolbar?.dismiss()
+        mSelectionToolbar = null
         mActionMode?.finish()
+        mActionMode = null
 
         mSelX1 = -1
         mSelY1 = -1
@@ -112,6 +117,7 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
             mLastRenderedX2 = mSelX2
             mLastRenderedY2 = mSelY2
             mActionMode?.invalidate()
+            mSelectionToolbar?.updatePosition()
         }
     }
 
@@ -139,6 +145,12 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
     }
 
     fun setActionModeCallBacks() {
+        val style = terminalView.mClient.selectionToolbarStyle()
+        if (style != null) {
+            startStyledSelectionToolbar(style)
+            return
+        }
+
         val callback = object : ActionMode.Callback {
             override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
                 val show = MenuItem.SHOW_AS_ACTION_IF_ROOM or MenuItem.SHOW_AS_ACTION_WITH_TEXT
@@ -156,36 +168,7 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
             }
 
             override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
-                if (!isActive()) {
-                    // Fix issue where the dialog is pressed while being dismissed.
-                    return true
-                }
-
-                when (item.itemId) {
-                    ACTION_COPY -> {
-                        val selectedText = selectedText
-                        terminalView.mTermSession!!.onCopyTextToClipboard(selectedText)
-                        terminalView.stopTextSelectionMode()
-                    }
-
-                    ACTION_PASTE -> {
-                        terminalView.stopTextSelectionMode()
-                        terminalView.mTermSession!!.onPasteTextFromClipboard()
-                    }
-
-                    ACTION_MORE -> {
-                        // We first store the selected text in case TerminalViewClient needs the
-                        // selected text before MORE button was pressed since we are going to
-                        // stop selection mode
-                        mStoredSelectedText = selectedText
-                        // The text selection needs to be stopped before showing context menu,
-                        // otherwise handles will show above popup
-                        terminalView.stopTextSelectionMode()
-                        terminalView.showContextMenu()
-                    }
-                }
-
-                return true
+                return onSelectionAction(item.itemId)
             }
 
             override fun onDestroyActionMode(mode: ActionMode) {
@@ -211,26 +194,99 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
             }
 
             override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
-                var x1 = Math.round(mSelX1 * terminalView.mRenderer!!.getFontWidth())
-                var x2 = Math.round(mSelX2 * terminalView.mRenderer!!.getFontWidth())
-                val y1 = (mSelY1 - 1 - terminalView.getTopRow()) * terminalView.mRenderer!!.getFontLineSpacing()
-                val y2 = (mSelY2 + 1 - terminalView.getTopRow()) * terminalView.mRenderer!!.getFontLineSpacing()
-
-                if (x1 > x2) {
-                    val tmp = x1
-                    x1 = x2
-                    x2 = tmp
-                }
-
-                val terminalBottom = terminalView.bottom
-                var top = y1 + mHandleHeight
-                var bottom = y2 + mHandleHeight
-                if (top > terminalBottom) top = terminalBottom
-                if (bottom > terminalBottom) bottom = terminalBottom
-
-                outRect.set(x1, top, x2, bottom)
+                computeSelectionRect(outRect)
             }
         }, ActionMode.TYPE_FLOATING)
+    }
+
+    private fun startStyledSelectionToolbar(style: SelectionToolbarStyle) {
+        val clipboard = terminalView.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager?
+        val items = listOf(
+            SelectionToolbar.Item(ACTION_COPY, R.string.copy_text),
+            SelectionToolbar.Item(
+                ACTION_PASTE,
+                R.string.paste_text,
+                clipboard != null && clipboard.hasPrimaryClip(),
+            ),
+            SelectionToolbar.Item(ACTION_MORE, R.string.text_selection_more),
+        )
+        val toolbar = SelectionToolbar(
+            anchor = terminalView,
+            style = style,
+            selectionRect = { rect -> computeSelectionRect(rect) },
+            items = items,
+            onAction = { actionId -> onSelectionAction(actionId) },
+        )
+        mSelectionToolbar = toolbar
+        toolbar.show()
+    }
+
+    private fun onSelectionAction(actionId: Int): Boolean {
+        if (!isActive()) {
+            // Fix issue where the dialog is pressed while being dismissed.
+            return true
+        }
+
+        when (actionId) {
+            ACTION_COPY -> {
+                val selectedText = selectedText
+                terminalView.mTermSession!!.onCopyTextToClipboard(selectedText)
+                terminalView.stopTextSelectionMode()
+            }
+
+            ACTION_PASTE -> {
+                terminalView.stopTextSelectionMode()
+                terminalView.mTermSession!!.onPasteTextFromClipboard()
+            }
+
+            ACTION_MORE -> {
+                // We first store the selected text in case TerminalViewClient needs the
+                // selected text before MORE button was pressed since we are going to
+                // stop selection mode
+                mStoredSelectedText = selectedText
+                // The text selection needs to be stopped before showing context menu,
+                // otherwise handles will show above popup
+                terminalView.stopTextSelectionMode()
+                terminalView.showContextMenu()
+            }
+        }
+
+        return true
+    }
+
+    private fun computeSelectionRect(outRect: Rect) {
+        val renderer = terminalView.mRenderer ?: return
+        var x1 = Math.round(mSelX1 * renderer.getFontWidth())
+        var x2 = Math.round(mSelX2 * renderer.getFontWidth())
+        val y1 = (mSelY1 - 1 - terminalView.getTopRow()) * renderer.getFontLineSpacing()
+        val y2 = (mSelY2 + 1 - terminalView.getTopRow()) * renderer.getFontLineSpacing()
+
+        if (x1 > x2) {
+            val tmp = x1
+            x1 = x2
+            x2 = tmp
+        }
+
+        val terminalBottom = terminalView.bottom
+        var top = y1 + mHandleHeight
+        var bottom = y2 + mHandleHeight
+        if (top > terminalBottom) top = terminalBottom
+        if (bottom > terminalBottom) bottom = terminalBottom
+
+        outRect.set(x1, top, x2, bottom)
+    }
+
+    fun hasToolbar(): Boolean = mActionMode != null || mSelectionToolbar != null
+
+    fun hideToolbar() {
+        mSelectionToolbar?.hide()
+        mActionMode?.hide(-1)
+    }
+
+    fun restoreToolbar() {
+        if (!isActive()) return
+        mSelectionToolbar?.show()
+        mActionMode?.hide(0)
     }
 
     override fun updatePosition(handle: TextSelectionHandleView, x: Int, y: Int) {

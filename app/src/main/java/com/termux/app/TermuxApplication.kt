@@ -26,6 +26,7 @@ import com.termux.app.data.customization.CustomizationRepository
 import com.termux.app.domain.customization.nightModeName
 import com.termux.app.ui.theme.installTermuxThemeBridge
 import com.termux.app.ui.theme.shellColors
+import com.termux.app.ui.theme.shellLayout
 import com.termux.app.ui.theme.toTermuxThemeColors
 import com.termux.shared.theme.TermuxThemeProvider
 import kotlinx.coroutines.CoroutineScope
@@ -90,7 +91,7 @@ class TermuxApplication : Application() {
             customizationRepository.refreshColorSchemes()
         }
         // Publish the palette synchronously first, then keep it current as the user edits chrome.
-        TermuxThemeProvider.setColors(shellColors(this).toTermuxThemeColors())
+        TermuxThemeProvider.setColors(shellColors(this).toTermuxThemeColors(shellLayout()))
         installTermuxThemeBridge(this, customizationRepository, appScope)
         TermuxThemeUtils.setAppNightMode(customizationRepository.state.value.chrome.mode.nightModeName())
 
@@ -127,7 +128,7 @@ class TermuxApplication : Application() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // A day/night switch changes the resolved scheme even when no flow emits.
-        TermuxThemeProvider.setColors(shellColors(this).toTermuxThemeColors())
+        TermuxThemeProvider.setColors(shellColors(this).toTermuxThemeColors(shellLayout()))
     }
 
     companion object {

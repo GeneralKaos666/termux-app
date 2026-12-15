@@ -58,6 +58,13 @@ interface TerminalViewClient {
      */
     fun onShowContextMenu(): Boolean = false
 
+    /**
+     * Supplies the styled selection toolbar, or null to keep the platform floating ActionMode.
+     * The app returns its corner-customized surface so the toolbar follows the same shape as the
+     * shell; callers that do not override this keep the platform behaviour.
+     */
+    fun selectionToolbarStyle(): SelectionToolbarStyle? = null
+
     fun readControlKey(): Boolean
 
     fun readAltKey(): Boolean

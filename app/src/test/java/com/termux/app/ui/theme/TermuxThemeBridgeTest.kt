@@ -9,6 +9,7 @@ import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.shared.theme.TermuxThemeProvider
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +61,31 @@ class TermuxThemeBridgeTest {
         assertEquals(colors.onSurface, mapped.onSurface)
         assertEquals(colors.onSurfaceVariant, mapped.onSurfaceVariant)
         assertEquals(colors.primary, mapped.primary)
+    }
+
+    @Test
+    fun `layout corner settings map into the shared palette`() {
+        val colors = ShellColors(
+            background = 0xFF000000.toInt(),
+            onBackground = 0xFFFFFFFF.toInt(),
+            surface = 0xFF101014.toInt(),
+            surfaceVariant = 0xFF26222C.toInt(),
+            onSurface = 0xFFFFFFFF.toInt(),
+            onSurfaceVariant = 0xFFBDBDBD.toInt(),
+            primary = 0xFFD0BCFF.toInt(),
+            onPrimary = 0xFF000000.toInt(),
+        )
+        val layout = LayoutSettings(
+            cornerStyle = CornerStyle.CUT,
+            cornerRadiusDp = 8,
+            outlineColor = 0xFFB56CFF.toInt(),
+        )
+
+        val mapped = colors.toTermuxThemeColors(layout)
+
+        assertEquals(true, mapped.cornerCut)
+        assertEquals(8, mapped.cornerRadiusDp)
+        assertEquals(0xFFB56CFF.toInt(), mapped.cornerOutlineColor)
     }
 
     @Test

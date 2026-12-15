@@ -38,6 +38,7 @@ import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.domain.customization.ColorMath
+import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.ThemePalette
 import com.termux.app.ui.ShellChromeState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -145,6 +146,10 @@ fun shellColors(context: Context): ShellColors {
         onPrimary = scheme.onPrimary.toArgb(),
     )
 }
+
+/** Resolves the current layout customization for non-Compose surfaces. */
+fun shellLayout(): LayoutSettings =
+    CustomizationProvider.repository?.state?.value?.layout ?: LayoutSettings()
 
 /** The shell's primary colour for [context], used for the text-selection handle tint. */
 fun shellAccentColor(context: Context): Int = shellColors(context).primary

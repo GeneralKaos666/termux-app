@@ -2,6 +2,8 @@ package com.termux.app.ui.theme
 
 import android.content.Context
 import com.termux.app.data.customization.CustomizationRepository
+import com.termux.app.domain.customization.CornerStyle
+import com.termux.app.domain.customization.LayoutSettings
 import com.termux.shared.theme.TermuxThemeColors
 import com.termux.shared.theme.TermuxThemeProvider
 import kotlinx.coroutines.CoroutineScope
@@ -9,15 +11,19 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /** Maps the resolved Compose scheme onto the palette the shared activities can read. */
-fun ShellColors.toTermuxThemeColors(): TermuxThemeColors = TermuxThemeColors(
-    background,
-    surface,
-    surfaceVariant,
-    onBackground,
-    onSurface,
-    onSurfaceVariant,
-    primary,
-)
+fun ShellColors.toTermuxThemeColors(layout: LayoutSettings = LayoutSettings()): TermuxThemeColors =
+    TermuxThemeColors(
+        background,
+        surface,
+        surfaceVariant,
+        onBackground,
+        onSurface,
+        onSurfaceVariant,
+        primary,
+        layout.cornerStyle == CornerStyle.CUT,
+        layout.cornerRadiusDp,
+        layout.outlineColor ?: 0,
+    )
 
 /**
  * Publishes the chrome palette to `:termux-shared` now and on every customization change.
@@ -38,9 +44,11 @@ fun installTermuxThemeBridge(
             repository.state,
             repository.terminalColors,
             repository.terminalColorsAvailable,
-        ) { _, _, _ -> Unit }
-            .collect {
-                TermuxThemeProvider.setColors(shellColors(appContext).toTermuxThemeColors())
+        ) { customization, _, _ -> customization.layout }
+            .collect { layout ->
+                TermuxThemeProvider.setColors(
+                    shellColors(appContext).toTermuxThemeColors(layout),
+                )
             }
     }
 }

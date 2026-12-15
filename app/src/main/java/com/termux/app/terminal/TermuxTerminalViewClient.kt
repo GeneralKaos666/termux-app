@@ -17,7 +17,10 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.termux.app.models.UserAction
 import com.termux.app.terminal.io.KeyboardShortcut
 import com.termux.app.ui.theme.ShellDialogTheming
+import com.termux.app.ui.theme.buildSelectionToolbarStyle
 import com.termux.app.ui.theme.shellColors
+import com.termux.app.ui.theme.shellLayout
+import com.termux.view.SelectionToolbarStyle
 import com.termux.shared.activities.ReportActivity
 import com.termux.shared.android.AndroidUtils
 import com.termux.shared.data.DataUtils
@@ -79,6 +82,14 @@ class TermuxTerminalViewClient(
     fun getActivity(): TermuxActivity {
         return mActivity
     }
+
+    override fun selectionToolbarStyle(): SelectionToolbarStyle? = runCatching {
+        buildSelectionToolbarStyle(
+            context = mActivity,
+            layout = shellLayout(),
+            colors = shellColors(mActivity),
+        )
+    }.getOrNull()
 
     /**
      * Should be called when mActivity.onCreate() is called

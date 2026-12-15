@@ -2,6 +2,8 @@ package com.termux.app.ui.theme
 
 import android.app.Dialog
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckedTextView
@@ -10,6 +12,8 @@ import android.widget.ImageView
 import android.widget.RadioButton
 import android.widget.TextView
 import androidx.appcompat.R
+import com.termux.app.domain.customization.CornerStyle
+import com.termux.shared.theme.TermuxCornerDrawable
 
 /**
  * Paints a platform/AppCompat dialog with the chrome scheme.
@@ -21,9 +25,21 @@ import androidx.appcompat.R
 object ShellDialogTheming {
 
     fun apply(dialog: Dialog, colors: ShellColors, flatBackground: Boolean = false) {
-        val decor = dialog.window?.decorView ?: return
+        val window = dialog.window ?: return
+        val decor = window.decorView
         if (flatBackground) {
-            decor.setBackgroundColor(colors.surface)
+            val layout = shellLayout()
+            val density = dialog.context.resources.displayMetrics.density
+            // The decor carries the shaped surface; the window behind it must not paint a square
+            // rectangle into the cut or rounded corners.
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            decor.background = TermuxCornerDrawable.create(
+                colors.surface,
+                layout.cornerStyle == CornerStyle.CUT,
+                layout.cornerRadiusDp,
+                layout.outlineColor ?: 0,
+                density,
+            )
             // AppCompat's dialog window background is a nine-patch with 24dp horizontal and 80dp
             // vertical transparent shadow insets. They become decor padding, so painting the decor
             // flat while keeping them leaves a short confirmation dialog inside a tall empty card.

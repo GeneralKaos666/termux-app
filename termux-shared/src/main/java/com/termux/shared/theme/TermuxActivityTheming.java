@@ -2,6 +2,7 @@ package com.termux.shared.theme;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.view.View;
 import android.view.ViewGroup;
@@ -91,7 +92,17 @@ public final class TermuxActivityTheming {
         Window window = dialog.getWindow();
         if (window == null) return;
         View decor = window.getDecorView();
-        decor.setBackgroundColor(colors.surface);
+        float density = dialog.getContext().getResources().getDisplayMetrics().density;
+        // The decor carries the shaped surface; the window behind it must not paint a square
+        // rectangle into the cut or rounded corners.
+        window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        decor.setBackground(TermuxCornerDrawable.create(
+                colors.surface,
+                colors.cornerCut,
+                colors.cornerRadiusDp,
+                colors.cornerOutlineColor,
+                density
+        ));
         tintTextViews(decor, colors);
     }
 }

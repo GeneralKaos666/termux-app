@@ -23,8 +23,8 @@ class TextSelectionDelegate(
             controller?.setHandleTint(value)
         }
 
-    private val hideToolbarRunnable = Runnable {
-        actionMode()?.hide(0)
+    private val restoreToolbarRunnable = Runnable {
+        controller?.restoreToolbar()
     }
 
     /** The controller, created and registered with the touch-mode observer on first use. */
@@ -65,6 +65,7 @@ class TextSelectionDelegate(
     /** Starts selection; returns false when the view cannot take focus. */
     fun start(event: MotionEvent): Boolean {
         if (!view.requestFocus()) return false
+        view.removeCallbacks(restoreToolbarRunnable)
         controller().show(event)
         client().copyModeChanged(isSelecting())
         view.invalidate()
@@ -78,6 +79,7 @@ class TextSelectionDelegate(
     fun stop(force: Boolean): Boolean {
         val hidden = if (force) controller?.hideNow() ?: false else controller?.hide() ?: false
         if (!hidden) return false
+        view.removeCallbacks(restoreToolbarRunnable)
         client().copyModeChanged(isSelecting())
         view.invalidate()
         return true
@@ -93,21 +95,21 @@ class TextSelectionDelegate(
     }
 
     fun hideFloatingToolbar() {
-        if (actionMode() != null) {
-            view.removeCallbacks(hideToolbarRunnable)
-            actionMode()!!.hide(-1)
+        if (controller?.hasToolbar() == true) {
+            view.removeCallbacks(restoreToolbarRunnable)
+            controller?.hideToolbar()
         }
     }
 
     fun hideFloatingToolbarAfterDelay() {
-        if (actionMode() != null) {
+        if (controller?.hasToolbar() == true) {
             val delay = ViewConfiguration.getDoubleTapTimeout()
-            view.postDelayed(hideToolbarRunnable, delay.toLong())
+            view.postDelayed(restoreToolbarRunnable, delay.toLong())
         }
     }
 
     fun updateFloatingToolbarVisibility(event: MotionEvent) {
-        if (actionMode() != null) {
+        if (controller?.hasToolbar() == true) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_MOVE -> hideFloatingToolbar()
 

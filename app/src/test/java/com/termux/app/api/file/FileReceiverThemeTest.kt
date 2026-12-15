@@ -1,7 +1,6 @@
 package com.termux.app.api.file
 
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -16,6 +15,7 @@ import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.ui.theme.shellColors
+import com.termux.shared.theme.TermuxCornerDrawable
 import com.termux.shared.theme.TermuxThemeProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -72,7 +72,7 @@ class FileReceiverThemeTest {
         val dialog = ShadowDialog.getLatestDialog()
         assertEquals(
             expected,
-            (dialog.window!!.decorView.background as ColorDrawable).color,
+            (dialog.window!!.decorView.background as TermuxCornerDrawable).fillColor,
         )
         assertNotEquals("the dialog must not fall back to the fixed black theme", Color.BLACK, expected)
     }
