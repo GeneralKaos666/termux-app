@@ -16,15 +16,21 @@ class AndroidAppearancePreferences(context: Context) : AppearancePreferences {
 
     private val cursorPreferences = CursorPreferences(context)
 
-    /**
-     * The selectable font-size range in physical pixels, from the app's density-aware defaults
-     * (index 1 is the minimum, index 2 the maximum), so the slider matches what the terminal clamps to.
-     */
-    val fontSizeRange: IntRange =
-        TermuxAppSharedPreferences.getDefaultFontSizes(context.applicationContext).let { it[1]..it[2] }
+    /** The app's density-aware font sizes: index 0 is the default, 1 the minimum, 2 the maximum. */
+    private val defaultFontSizes =
+        TermuxAppSharedPreferences.getDefaultFontSizes(context.applicationContext)
 
-    /** Density-aware default for a missing preference; a literal 14 would be unreadable at 3x. */
-    private val defaultFontSize: Int = fontSizeRange.first
+    /**
+     * The selectable font-size range in physical pixels, so the slider matches what the terminal
+     * clamps to.
+     */
+    val fontSizeRange: IntRange = defaultFontSizes[1]..defaultFontSizes[2]
+
+    /**
+     * Density-aware default for a missing preference; a literal 14 would be unreadable at 3x. This is
+     * the default, not the range minimum, which would start an unconfigured terminal at 4dp.
+     */
+    private val defaultFontSize: Int = defaultFontSizes[0]
 
     override fun getFontSize(): Int = appPreferences?.getFontSize() ?: defaultFontSize
 

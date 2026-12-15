@@ -309,7 +309,9 @@ class FileReceiverActivity : AppCompatActivity() {
                     }
                 }
                 return SaveResult.Saved(outFile)
-            } catch (e: IOException) {
+            } catch (e: Exception) {
+                // SecurityException when a provider revokes access mid-read, and any other runtime
+                // failure, used to escape the coroutine and crash the app.
                 Logger.logStackTraceWithMessage(LOG_TAG, "Error saving file", e)
                 return SaveResult.Failed("Error saving file:\n\n$e")
             }

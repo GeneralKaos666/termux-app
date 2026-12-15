@@ -68,7 +68,9 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
             val root = viewModel.state.value.status?.root ?: return@registerForActivityResult
             if (uri == null || entry == null) return@registerForActivityResult
             persistTreePermission(uri)
-            coordinator.startExport(File(root, entry.name), AndroidSafDocumentTree(this, uri))
+            // applicationContext: the app-scoped coordinator's transfer coroutine outlives this
+            // activity, and a captured Activity would leak the destroyed screen for the copy.
+            coordinator.startExport(File(root, entry.name), AndroidSafDocumentTree(applicationContext, uri))
         }
 
     private val storagePermission =

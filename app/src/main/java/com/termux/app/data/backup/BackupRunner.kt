@@ -66,8 +66,12 @@ class BackupRunner(
     private val mutableState = MutableStateFlow(BackupProgressParser.parseFile(progressFile))
     override val state: StateFlow<BackupProgress> = mutableState.asStateFlow()
 
+    // Read by the polling coroutine on an IO thread and written by start()/cancel() on the caller's.
+    @Volatile
     private var session: TerminalSession? = null
+    @Volatile
     private var client: BackupSessionClient? = null
+    @Volatile
     private var pollJob: Job? = null
 
     @Volatile
@@ -414,9 +418,10 @@ class BackupRunner(
             return try {
                 android.system.Os.kill(pid, 0)
                 true
-            } catch (_: android.system.ErrnoException) {
-                // EPERM means the process exists but belongs to someone else.
-                false
+            } catch (e: android.system.ErrnoException) {
+                // EPERM means the process exists but belongs to another uid: still alive, not dead,
+                // so its lock must not be swept.
+                e.errno == android.system.OsConstants.EPERM
             }
         }
     }

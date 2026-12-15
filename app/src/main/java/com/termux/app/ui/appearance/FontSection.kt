@@ -21,6 +21,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,19 +45,35 @@ import com.termux.app.domain.appearance.CursorStyle
 import com.termux.app.domain.appearance.FontValidator
 import com.termux.app.domain.appearance.TerminalAppearance
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/** Builds the preview typeface, falling back to monospace for a missing or invalid font file. */
+/**
+ * Builds the preview typeface, falling back to monospace for a missing or invalid font file.
+ *
+ * Validating the file and constructing the font reads it, so both run off the composition thread;
+ * the pane draws monospace until the typeface is ready.
+ */
 @Composable
-internal fun previewFontFamily(file: File?): FontFamily = remember(file) {
-    if (file != null && FontValidator.validate(file) == null) {
-        try {
-            FontFamily(Font(file))
-        } catch (t: Throwable) {
+internal fun previewFontFamily(file: File?): FontFamily {
+    val family by produceState<FontFamily>(FontFamily.Monospace, file) {
+        value = if (file == null) {
             FontFamily.Monospace
+        } else {
+            withContext(Dispatchers.IO) {
+                if (FontValidator.validate(file) != null) {
+                    FontFamily.Monospace
+                } else {
+                    try {
+                        FontFamily(Font(file))
+                    } catch (t: Throwable) {
+                        FontFamily.Monospace
+                    }
+                }
+            }
         }
-    } else {
-        FontFamily.Monospace
     }
+    return family
 }
 
 /** Sample terminal output rendered with the staged colours, cursor and typeface. */
