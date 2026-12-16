@@ -3,6 +3,37 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.2.2] - 2026-12-15
+
+### Changed
+
+- Session tabs grow and shrink with their title again, capped at 240 dp
+  regular and 200 dp compact; subtitles and overflow never widen a tab.
+- Terminal inline-image memory follows the upstream limits: 100 MiB before
+  Android 15 and 150 MiB on Android 15+, respecting the device texture limit.
+
+### Fixed
+
+- OSC 52 copies text to the clipboard instead of typing it into the shell,
+  and BEL now runs the configured bell preference.
+- Shrinking the terminal keeps non-blank rows below the cursor, growing keeps
+  transcript rows, and zero-width cells no longer stall rendering.
+- Session tab subtitles track the foreground command through its process group
+  and refresh while visible.
+- Colour schemes under `~/.termux/colors` reach bundled chrome, and the default
+  font size is no longer the range minimum.
+- Native dialogs and the text-selection toolbar follow corner style, radius and
+  outline; collapsed divided extra keys keep their rows and sizing.
+- Backup: long export names no longer fail, a failed save reports the revoked
+  provider, and an active run is not treated as interrupted on EPERM.
+- Files: failed copies keep the previous destination, copies keep the source
+  mode, writes use unique temp files, and `../` paths normalize correctly.
+- The app service no longer orphans its notification after a failed bind, and
+  bootstrap "Try again" keeps its stage listener and reports load failures.
+- Shared library fixes: stdin is closed for AppShell commands that read it,
+  text length limits can be raised, and socket worker threads stop with their
+  manager.
+
 ## [3.2.1] - 2026-12-13
 
 ### Fixed
