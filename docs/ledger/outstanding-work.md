@@ -266,8 +266,9 @@ regression, not a fix.
 - Unseen output is appended to the tab's `stateDescription` (`SessionTab.kt:109`).
 - The text-input hint colour is explicit (`res/layout/view_terminal_toolbar_text_input.xml:12`,
   `@color/termux_toolbar_text_hint`).
-- Tab width is fixed: 142dp capsule with a 44dp marqueed text column (`SessionTabWidth`,
-  `SessionTabTextWidth`, 9e1c966d), so a live title cannot reflow the strip.
+- Tab width follows title content, capped at 240dp regular or 200dp compact including the 98dp
+  chrome; subtitles and overflow never widen it (`SessionTab.kt`, changed 2026-12-15, replacing the
+  fixed 142dp width from 9e1c966d).
 
 **P3 — polish and i18n** — all verified fixed 2026-12-10 except the contrast item
 
@@ -283,7 +284,7 @@ regression, not a fix.
   `ThemeContrastTest` asserts the preset is no longer flagged.
 
 **Test gap** — closed: Compose UI and semantics tests exist under `app/src/test/.../ui/`
-(`createComposeRule`), including `SessionTabTest` for the fixed tab width.
+(`createComposeRule`), including `SessionTabTest` for the title-fitting tab width and density caps.
 
 ### 1.6 Shell chrome review — 2026-12-13 (8 commits after 3.1.0)
 

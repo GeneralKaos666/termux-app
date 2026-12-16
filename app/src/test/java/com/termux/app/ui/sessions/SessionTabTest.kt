@@ -1,14 +1,19 @@
 package com.termux.app.ui.sessions
 
 import androidx.compose.foundation.layout.Row
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.sessions.SessionItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 
-// A phone-width viewport: two fixed-width tabs must both fit on screen to be measured.
+// A phone-width viewport: tabs in these tests must fit on screen to be measured.
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp")
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -34,7 +39,10 @@ class SessionTabTest {
         subtitle = subtitle,
     )
 
-    private fun setContent(vararg items: SessionItem) {
+    private fun setContent(
+        vararg items: SessionItem,
+        density: SessionBarDensity = SessionBarDensity.REGULAR,
+    ) {
         compose.setContent {
             Row {
                 items.forEachIndexed { index, item ->
@@ -51,6 +59,7 @@ class SessionTabTest {
                         snapshotTabBounds = { emptyList() },
                         animationsEnabled = false,
                         onDragStateChanged = {},
+                        density = density,
                     )
                 }
             }
@@ -58,59 +67,79 @@ class SessionTabTest {
     }
 
     @Test
-    fun `a live title does not resize the tab`() {
-        setContent(
-            tab("bash", active = true),
-            tab("a terminal title far too long for a single tab, as an agent session produces"),
-        )
+    fun `a long title caps at 240dp in regular density`() {
+        val title = "x".repeat(400)
+        setContent(tab(title, active = true))
 
-        compose.onNodeWithContentDescription("bash")
-            .assertWidthIsEqualTo(sessionTabWidth(SessionBarDensity.REGULAR, fontScale = 1f))
-        compose.onNodeWithContentDescription(
-            "a terminal title far too long for a single tab, as an agent session produces",
-        ).assertWidthIsEqualTo(sessionTabWidth(SessionBarDensity.REGULAR, fontScale = 1f))
+        compose.onNodeWithContentDescription(title).assertWidthIsEqualTo(240.dp)
     }
 
     @Test
-    fun `a subtitle appearing does not resize the tab`() {
+    fun `a short title makes a narrower tab than a longer title`() {
         setContent(
-            tab("bash", subtitle = "~/repos/termux-app", active = true),
             tab("sh"),
+            tab("a moderately long session title"),
         )
 
-        compose.onNodeWithContentDescription("bash")
-            .assertWidthIsEqualTo(sessionTabWidth(SessionBarDensity.REGULAR, fontScale = 1f))
-        compose.onNodeWithContentDescription("sh")
-            .assertWidthIsEqualTo(sessionTabWidth(SessionBarDensity.REGULAR, fontScale = 1f))
+        val short = compose.onNodeWithContentDescription("sh")
+            .getUnclippedBoundsInRoot().let { it.right - it.left }
+        val long = compose.onNodeWithContentDescription("a moderately long session title")
+            .getUnclippedBoundsInRoot().let { it.right - it.left }
+        assertTrue("expected long ($long) wider than short ($short)", long > short)
     }
 
     @Test
-    fun `tab width grows with the font scale without following the title`() {
+    fun `a subtitle does not widen the tab`() {
+        val subtitle = "a very long subtitle that must not affect the tab width"
+        setContent(
+            tab("bash"),
+            tab("bash", subtitle = subtitle),
+        )
+
+        val plain = compose.onAllNodesWithContentDescription("bash")[0]
+            .getUnclippedBoundsInRoot().let { it.right - it.left }
+        val withSubtitle = compose.onAllNodesWithContentDescription("bash")[1]
+            .getUnclippedBoundsInRoot().let { it.right - it.left }
+        assertEquals(plain, withSubtitle)
+    }
+
+    @Test
+    fun `a long title caps at 200dp in compact density`() {
+        val title = "x".repeat(400)
+        setContent(tab(title, active = true), density = SessionBarDensity.COMPACT)
+
+        compose.onNodeWithContentDescription(title).assertWidthIsEqualTo(200.dp)
+    }
+
+    @Test
+    fun `a title update resizes the tab`() {
+        var title by mutableStateOf("sh")
+        val item = tab("sh")
         compose.setContent {
-            val density = LocalDensity.current
-            CompositionLocalProvider(
-                LocalDensity provides Density(density.density, fontScale = 2f),
-            ) {
-                Row {
-                    SessionTab(
-                        item = tab("bash", active = true),
-                        unseen = false,
-                        fromIndex = 0,
-                        sessionCount = 1,
-                        onSelect = {},
-                        onRename = {},
-                        onClose = {},
-                        onMove = { _, _ -> },
-                        onTabBoundsChanged = { _, _ -> },
-                        snapshotTabBounds = { emptyList() },
-                        animationsEnabled = false,
-                        onDragStateChanged = {},
-                    )
-                }
+            Row {
+                SessionTab(
+                    item = item.copy(title = title),
+                    unseen = false,
+                    fromIndex = 0,
+                    sessionCount = 1,
+                    onSelect = {},
+                    onRename = {},
+                    onClose = {},
+                    onMove = { _, _ -> },
+                    onTabBoundsChanged = { _, _ -> },
+                    snapshotTabBounds = { emptyList() },
+                    animationsEnabled = false,
+                    onDragStateChanged = {},
+                )
             }
         }
 
-        compose.onNodeWithContentDescription("bash")
-            .assertWidthIsEqualTo(sessionTabWidth(SessionBarDensity.REGULAR, fontScale = 2f))
+        val before = compose.onNodeWithContentDescription("sh")
+            .getUnclippedBoundsInRoot().let { it.right - it.left }
+        compose.runOnIdle { title = "a much longer session title" }
+        compose.waitForIdle()
+        val after = compose.onNodeWithContentDescription("a much longer session title")
+            .getUnclippedBoundsInRoot().let { it.right - it.left }
+        assertTrue("expected tab to grow from $before to $after", after > before)
     }
 }

@@ -45,6 +45,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -86,7 +88,8 @@ internal fun SessionTab(
     var menuExpanded by remember { mutableStateOf(false) }
     val view = LocalView.current
     val layout = LocalAppCustomization.current.layout
-    val fontScale = LocalDensity.current.fontScale
+    val localDensity = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
     val tabShape = cornerShape(layout.cornerStyle, layout.cornerRadiusDp)
     val backgroundAlpha = cornerBackgroundAlpha(layout.cornerTransparencyPercent)
     val outlineColor = cornerOutlineColor(
@@ -124,6 +127,20 @@ internal fun SessionTab(
     val menuLabel = stringResource(R.string.action_session_menu)
     val unseenLabel = stringResource(R.string.session_unseen_output)
     val spokenState = if (unseen) "$stateLabel, $unseenLabel" else stateLabel
+
+    val titleStyle = MaterialTheme.typography.titleSmall
+    val measuredTitleWidth = with(localDensity) {
+        textMeasurer.measure(
+            text = AnnotatedString(item.title),
+            style = titleStyle,
+            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
+            maxLines = 1,
+            density = localDensity,
+        ).size.width.toDp()
+    }
+    val maxTextWidth = sessionTabMaxWidth(density) - SessionTabChromeWidth
+    val textWidth = measuredTitleWidth.coerceIn(0.dp, maxTextWidth)
 
     // The gesture handler is created once per session and outlives a composition, so read the
     // values it needs through rememberUpdatedState rather than capturing a stale snapshot of them.
@@ -185,10 +202,10 @@ internal fun SessionTab(
                 .clip(tabShape)
                 .background(containerColor.copy(alpha = backgroundAlpha))
                 .border(CornerOutlineWidth, outlineColor, tabShape)
-                // The tab is one 48dp touch target with a fixed width. A live terminal title, a
-                // subtitle appearing and the unseen-output halo must never resize the capsule:
-                // tabs stay put and overflowing text is ellipsized inside the width it is given.
-                .width(sessionTabWidth(density, fontScale))
+                // The capsule follows the title width up to the density cap and always stays
+                // wider than a 48dp touch target. A subtitle never widens it, and overflow is
+                // ellipsized.
+                .width(textWidth + SessionTabChromeWidth)
                 .heightIn(min = 48.dp)
                 .onGloballyPositioned { coordinates ->
                     val bounds = coordinates.boundsInRoot()
@@ -248,12 +265,12 @@ internal fun SessionTab(
         ) {
             SessionStateDot(state, unseen)
             Spacer(Modifier.width(6.dp))
-            // Fills what is left of the fixed capsule width. A title longer than that is
-            // ellipsized instead of widening the tab.
-            Column(modifier = Modifier.width(sessionTabTextWidth(density, fontScale))) {
+            // Wide enough for the measured title. Longer text is ellipsized instead of widening
+            // the tab, and the subtitle fits this same width without affecting it.
+            Column(modifier = Modifier.width(textWidth)) {
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = titleStyle,
                     color = contentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -299,30 +316,11 @@ internal fun SessionTab(
     }
 }
 
-/**
- * Fixed width of the title/subtitle column inside a tab. It deliberately does not follow the text,
- * so a live terminal title cannot reflow the strip or shift its neighbours; longer text is
- * ellipsized.
- */
-internal val SessionTabTextWidth = 64.dp
-
 /** Capsule padding (12dp x 2) + status dot (16dp) + its gap (6dp) + text gap (4dp) + menu (48dp). */
 private val SessionTabChromeWidth = 98.dp
 
-/** Text-column width for each density, scaled with the user's font size. */
-internal fun sessionTabTextWidth(
-    density: SessionBarDensity,
-    fontScale: Float = 1f,
-): Dp = when (density) {
-    SessionBarDensity.COMPACT -> 40.dp
-    SessionBarDensity.REGULAR -> SessionTabTextWidth
-} * fontScale.coerceIn(1f, 2f)
-
-/** Full capsule width for each density, scaled with the user's font size. */
-internal fun sessionTabWidth(
-    density: SessionBarDensity,
-    fontScale: Float = 1f,
-): Dp = sessionTabTextWidth(density, fontScale) + SessionTabChromeWidth
-
-/** The font-scale-1 capsule width, kept for callers that do not read the density. */
-internal val SessionTabWidth: Dp = sessionTabWidth(SessionBarDensity.REGULAR)
+/** Maximum capsule width for each density, including the fixed chrome. */
+private fun sessionTabMaxWidth(density: SessionBarDensity): Dp = when (density) {
+    SessionBarDensity.COMPACT -> 200.dp
+    SessionBarDensity.REGULAR -> 240.dp
+}
