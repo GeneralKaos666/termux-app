@@ -140,11 +140,11 @@ public class FeatureFlagUtils {
     }
 
     /**
-     * Check if a feature flag exists.
+     * Check if a feature flag is enabled.
      *
      * @param context The {@link Context} for operations.
      * @param feature The {@link String} name for feature.
-     * @return Returns {@code true} if flag exists, otherwise {@code false}. This will be
+     * @return Returns {@code true} if flag is enabled, otherwise {@code false}. This will be
      * {@code null} if an exception is raised.
      */
     @Nullable

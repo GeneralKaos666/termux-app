@@ -25,7 +25,8 @@ class BackgroundImageStoreTest {
         val path = store().copyFrom(ByteArrayInputStream("image".toByteArray()))
 
         assertArrayEquals("image".toByteArray(), File(path!!).readBytes())
-        assertFalse("the temp file must not survive", File(temp.root, "terminal_background.jpg.tmp").exists())
+        val leftovers = temp.root.listFiles().orEmpty().filter { it.name.endsWith(".tmp") }
+        assertTrue("temp files must not survive: $leftovers", leftovers.isEmpty())
     }
 
     @Test

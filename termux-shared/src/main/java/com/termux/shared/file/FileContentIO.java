@@ -116,7 +116,9 @@ public class FileContentIO {
      * @param readObjectType The {@link Class} of the object.
      * @param ignoreNonExistentFile The {@code boolean} that decides if it should be considered an
      *                              error if file to read doesn't exist.
-     * @return Returns the {@code error} if reading was not successful, otherwise {@code null}.
+     * @return Returns a non-null {@link FileUtils.ReadSerializableObjectResult}: on success
+     * {@code error} is {@code null} and {@code serializableObject} is set; on failure
+     * {@code serializableObject} is {@code null} and {@code error} is set.
      */
     @NonNull
     public static <T extends Serializable> FileUtils.ReadSerializableObjectResult readSerializableObjectFromFile(String label, final String filePath, Class<T> readObjectType, final boolean ignoreNonExistentFile) {

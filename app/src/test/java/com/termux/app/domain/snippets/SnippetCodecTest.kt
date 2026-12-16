@@ -13,8 +13,8 @@ class SnippetCodecTest {
 
     @Test
     fun `tabs inside command are preserved`() {
-        val snippets = parseSnippets("build\tnpm run build -- --watch")
-        assertEquals("npm run build -- --watch", snippets.single().command)
+        val snippets = parseSnippets("build\tnpm\trun\tbuild -- --watch")
+        assertEquals("npm\trun\tbuild -- --watch", snippets.single().command)
     }
 
     @Test

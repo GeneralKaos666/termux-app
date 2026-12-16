@@ -40,7 +40,7 @@ class TermuxThemeBridgeTest {
     }
 
     @Test
-    fun `shell colors map every role into the shared palette`() {
+    fun `shell colors map exposed roles into the shared palette`() {
         val colors = ShellColors(
             background = 0xFF101820.toInt(),
             onBackground = 0xFFE6EDF3.toInt(),

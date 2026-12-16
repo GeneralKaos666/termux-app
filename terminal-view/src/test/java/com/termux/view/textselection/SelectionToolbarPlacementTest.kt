@@ -84,7 +84,7 @@ class SelectionToolbarPlacementTest {
             anchorLeft = 0,
             anchorTop = 0,
             anchorWidth = 400,
-            anchorHeight = 500,
+            anchorHeight = 60,
             selectionLeft = 100,
             selectionTop = 10,
             selectionRight = 200,
@@ -94,7 +94,7 @@ class SelectionToolbarPlacementTest {
             gapPx = 8,
         )
 
-        assertEquals(38, point.y)
+        assertEquals(12, point.y)
         assertEquals(75, point.x)
     }
 }

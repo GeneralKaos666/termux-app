@@ -29,15 +29,15 @@ import com.termux.R
 import com.termux.app.ui.keys.QuickActionIcons
 import androidx.core.graphics.drawable.toDrawable
 
+/** The page colour every secondary screen shares: the scheme background, with cards carrying the lift. */
+internal fun secondaryScreenBackdrop(scheme: ColorScheme): Color = scheme.background
+
 /**
  * The common secondary-screen frame.
  *
  * The back control and title live in a fixed row, so they cannot scroll away. Screens provide only
  * their body; dialog hosts stay outside the scaffold.
  */
-/** The page colour every secondary screen shares: the scheme background, with cards carrying the lift. */
-internal fun secondaryScreenBackdrop(scheme: ColorScheme): Color = scheme.background
-
 @Composable
 fun ScreenScaffold(
     title: String,

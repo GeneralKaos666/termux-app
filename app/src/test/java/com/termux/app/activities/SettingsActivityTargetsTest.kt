@@ -33,6 +33,11 @@ class SettingsActivityTargetsTest {
 
     @Test
     fun `donate is shown for a non-Play signing certificate`() {
-        assertTrue(shouldShowDonate("738f0a30a04d3c8a1be304af18d0779bcf3ea88fb60808f657a3521861c2ebf0"))
+        assertTrue(
+            shouldShowDonate(
+                com.termux.shared.termux.TermuxConstants
+                    .APK_RELEASE_FDROID_SIGNING_CERTIFICATE_SHA256_DIGEST,
+            ),
+        )
     }
 }

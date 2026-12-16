@@ -81,7 +81,7 @@ interface ShellHostCallbacks {
     /** Start a new floating session. */
     fun onNewFloatSession()
 
-    /** Start a session and insert [command] (the empty bar's starter chips). */
+    /** Start a session and run [command] (the empty bar's starter chips). */
     fun onStarterCommand(command: String)
 
     /** Open the command palette. */

@@ -8,7 +8,7 @@ import org.junit.Test
 /** Unit tests for the bundled color scheme presets. */
 class ColorSchemesTest {
 
-    /** Every preset must carry all 18 managed colors as opaque, serializable hex. */
+    /** Every preset must carry all 259 managed colors as opaque, serializable hex. */
     @Test
     fun `every preset is complete and serializable`() {
         ColorSchemes.presets.forEach { preset ->

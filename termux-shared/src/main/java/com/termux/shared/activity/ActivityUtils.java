@@ -84,7 +84,7 @@ public class ActivityUtils {
      *                is not {@code null}.
      * @param requestCode The request code to use while sending intent. This must be >= 0, otherwise
      *                    exception will be raised. This is ignored if {@code activityResultLauncher}
-     *                    is {@code null}.
+     *                    is not {@code null}.
      * @param intent The {@link Intent} to send to start the activity.
      * @param logErrorMessage If an error message should be logged if failed to start activity.
      * @param showErrorMessage If an error message toast should be shown if failed to start activity

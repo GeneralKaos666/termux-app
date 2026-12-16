@@ -20,8 +20,8 @@ class ExtraKeysState {
     /**
      * Which page of the bar's pager is showing: [PAGE_KEYS] (the first key grid), [PAGE_KEYS_2] (the
      * second key grid, with its own layout) or [PAGE_WRITING] (the text-send field). Written by
-     * Compose when the user swipes or taps a page dot, and by [textInputVisible] when Java toggles
-     * the writing page. Out-of-range assignments are clamped.
+     * Compose when the user swipes the pager, and by [textInputVisible] when Java toggles the
+     * writing page. Out-of-range assignments are clamped.
      */
     var page: Int
         get() = pageState

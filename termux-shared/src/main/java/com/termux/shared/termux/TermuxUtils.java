@@ -267,7 +267,7 @@ public class TermuxUtils {
      * Note that the value returned is from the APK file and not the current value loaded in Termux
      * app process, so only default values will be returned.
      *
-     * Trying to access {@code null} fields will result in {@link NoSuchFieldException}.
+     * Access failures, including {@code null} fields, are logged and return {@code null}.
      *
      * @param currentPackageContext The context of current package.
      * @param clazzName The name of the class from which to get the field.

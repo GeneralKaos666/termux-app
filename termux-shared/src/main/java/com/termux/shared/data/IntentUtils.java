@@ -19,9 +19,10 @@ public class IntentUtils {
      * @param intent The {@link Intent} to get the extra from.
      * @param key The {@link String} key name.
      * @param def The default value if extra is not set.
-     * @param throwExceptionIfNotSet If set to {@code true}, then an exception will be thrown if extra
-     *                               is not set.
-     * @return Returns the {@link String} extra if set, otherwise {@code null}.
+     * @param throwExceptionIfNotSet If set to {@code true}, then an exception will be thrown if
+     *                               neither the extra nor a non-empty default is set.
+     * @return Returns the {@link String} extra if set, otherwise {@code def} if non-empty,
+     * otherwise {@code null}.
      */
     public static String getStringExtraIfSet(@NonNull Intent intent, String key, String def, boolean throwExceptionIfNotSet) throws Exception {
         String value = getStringExtraIfSet(intent, key, def);
@@ -36,7 +37,8 @@ public class IntentUtils {
      * @param intent The {@link Intent} to get the extra from.
      * @param key The {@link String} key name.
      * @param def The default value if extra is not set.
-     * @return Returns the {@link String} extra if set, otherwise {@code null}.
+     * @return Returns the {@link String} extra if set, otherwise {@code def} if non-empty,
+     * otherwise {@code null}.
      */
     public static String getStringExtraIfSet(@NonNull Intent intent, String key, String def) {
         String value = intent.getStringExtra(key);
@@ -55,8 +57,9 @@ public class IntentUtils {
      *
      * @param intent The {@link Intent} to get the extra from.
      * @param key The {@link String} key name.
-     * @param def The default value if extra is not set.
-     * @return Returns the {@link Integer} extra if set, otherwise {@code null}.
+     * @param def The default value if extra is not set or cannot be parsed as an integer.
+     * @return Returns the parsed {@link Integer} extra if set and valid, otherwise {@code def}
+     * (which may be {@code null}).
      */
     public static Integer getIntegerExtraIfSet(@NonNull Intent intent, String key, Integer def) {
         try {
@@ -80,9 +83,10 @@ public class IntentUtils {
      * @param intent The {@link Intent} to get the extra from.
      * @param key The {@link String} key name.
      * @param def The default value if extra is not set.
-     * @param throwExceptionIfNotSet If set to {@code true}, then an exception will be thrown if extra
-     *                               is not set.
-     * @return Returns the {@link String[]} extra if set, otherwise {@code null}.
+     * @param throwExceptionIfNotSet If set to {@code true}, then an exception will be thrown if
+     *                               neither the extra nor a non-empty default is set.
+     * @return Returns the {@link String[]} extra if set, otherwise {@code def} if non-empty,
+     * otherwise {@code null}.
      */
     public static String[] getStringArrayExtraIfSet(@NonNull Intent intent, String key, String[] def, boolean throwExceptionIfNotSet) throws Exception {
         String[] value = getStringArrayExtraIfSet(intent, key, def);
@@ -97,7 +101,8 @@ public class IntentUtils {
      * @param intent The {@link Intent} to get the extra from.
      * @param key The {@link String} key name.
      * @param def The default value if extra is not set.
-     * @return Returns the {@link String[]} extra if set, otherwise {@code null}.
+     * @return Returns the {@link String[]} extra if set, otherwise {@code def} if non-empty,
+     * otherwise {@code null}.
      */
     public static String[] getStringArrayExtraIfSet(Intent intent, String key, String[] def) {
         String[] value = intent.getStringArrayExtra(key);

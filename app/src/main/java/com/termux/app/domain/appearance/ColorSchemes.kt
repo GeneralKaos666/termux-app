@@ -1,6 +1,6 @@
 package com.termux.app.domain.appearance
 
-/** A named bundle of the 18 colors the appearance screen manages. */
+/** A named preset of the 259 colors the appearance screen manages. */
 data class ColorSchemePreset(val name: String, val colors: TerminalColorSet)
 
 /**

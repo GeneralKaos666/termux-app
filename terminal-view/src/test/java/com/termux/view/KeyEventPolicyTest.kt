@@ -26,7 +26,7 @@ class KeyEventPolicyTest {
     }
 
     @Test
-    fun controlIsAppliedBeforeNormalisation() {
+    fun controlIsAppliedForSoftKeyboardSource() {
         assertEquals(1, KeyEventPolicy.resolve('a'.code, true, 0))
     }
 

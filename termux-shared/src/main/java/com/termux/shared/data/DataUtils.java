@@ -184,7 +184,7 @@ public class DataUtils {
      * Add a tab indent to a {@link String}. Each indent is 1 tab character long.
      *
      * @param string The {@link String} to add indent to.
-     * @param count The indent count.
+     * @param count The indent count; values less than 1 produce one indent.
      * @return Returns the indented {@link String}.
      */
     public static String getTabIndentedString(String string, int count) {
@@ -199,7 +199,7 @@ public class DataUtils {
      *
      * @param string The {@link String} to add indent to.
      * @param indent The indent characters.
-     * @param count The indent count.
+     * @param count The indent count; values less than 1 produce one indent.
      * @return Returns the indented {@link String}.
      */
     public static String getIndentedString(String string, @NonNull String indent, int count) {

@@ -21,6 +21,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 /**
  * The provider is mostly a thin shell over {@link File}, but its document-id checks and its search
@@ -68,7 +69,7 @@ public class TermuxDocumentsProviderTest {
     public void testChildDocumentsOfAnUnlistableDirectoryIsEmptyInsteadOfCrashing() throws Exception {
         File locked = dir("locked");
         file(locked, "hidden.txt");
-        if (!lock(locked)) return;
+        assumeTrue("filesystem ignores directory permissions", lock(locked));
 
         try {
             Cursor cursor = provider.queryChildDocuments(locked.getAbsolutePath(), null, (String) null);
@@ -127,7 +128,7 @@ public class TermuxDocumentsProviderTest {
     public void testSearchSkipsAnUnlistableDirectory() throws Exception {
         File locked = dir("locked");
         file(locked, "hidden.txt");
-        if (!lock(locked)) return;
+        assumeTrue("filesystem ignores directory permissions", lock(locked));
 
         try {
             Cursor cursor = provider.querySearchDocuments(root.getAbsolutePath(), "hidden", null);
@@ -176,7 +177,8 @@ public class TermuxDocumentsProviderTest {
         try {
             java.nio.file.Files.createSymbolicLink(link.toPath(), sibling.toPath());
         } catch (IOException | UnsupportedOperationException e) {
-            return; // a filesystem without symlinks cannot exercise the boundary
+            assumeTrue("filesystem cannot create symlinks: " + e, false);
+            return;
         }
 
         try {

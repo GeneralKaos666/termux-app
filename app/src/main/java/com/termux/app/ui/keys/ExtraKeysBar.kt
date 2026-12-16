@@ -92,15 +92,15 @@ internal fun extraKeysPageHeight(
 }
 
 /**
- * The bottom extra-keys bar: a three-page pager (two key grids with independent layouts, plus the
- * text-send field). Pages are reached by swiping the pager. The bar has no collapse control of its
- * own: a floating handle in [com.termux.app.ui.ShellHandleLayer] sits just above it, so it never
- * covers a key, and while the keys are collapsed the bar has no height left and the handle sits at
- * the bottom edge.
+ * The bottom extra-keys bar: a pager with one or two key grids (each with an independent layout)
+ * plus the text-send field. Pages are reached by swiping the pager. The bar has no collapse
+ * control of its own: a floating handle in [com.termux.app.ui.ShellHandleLayer] sits just above it,
+ * so it never covers a key, and while the keys are collapsed the bar has no height left and the
+ * handle sits at the bottom edge.
  *
  * Both key grids are the shared `ExtraKeysView` engine, embedded through [AndroidView] so a user's
  * custom `extra-keys` / `extra-keys-page2` layouts, modifier buttons, swipe-up popups and long-press
- * repeat keep working unchanged. All three pages stay composed while the bar is up, so the field
+ * repeat keep working unchanged. All pages stay composed while the bar is up, so the field
  * keeps its draft text and the view contracts below fire only on whole-bar hide or teardown.
  *
  * @param state Shell-owned bar state (visibility, grid heights, current page).

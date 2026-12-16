@@ -183,11 +183,6 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
     }
 
     /**
-     * Creates the hidden session on the main thread. The session constructor builds a `Handler`
-     * for its screen updates, and a handler cannot be created on a dispatcher thread with no
-     * `Looper`, which is where the runner calls this from.
-     */
-    /**
      * Packs [entry] into a single archive in the cache and opens a share sheet.
      *
      * The backup directory is left untouched; the archive is rewritten on every share so a stale

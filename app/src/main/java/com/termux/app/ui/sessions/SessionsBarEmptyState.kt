@@ -96,7 +96,7 @@ internal fun SessionsBarEmptyState(
     }
 }
 
-/** Display label for a starter command; the command itself is what gets inserted. */
+/** Display label for a starter command; the command itself is what gets run. */
 @Composable
 internal fun starterLabel(command: String): String = when (command) {
     "pkg upgrade" -> stringResource(R.string.starter_command_pkg_upgrade)

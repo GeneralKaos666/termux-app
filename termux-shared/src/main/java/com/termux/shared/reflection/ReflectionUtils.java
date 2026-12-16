@@ -81,7 +81,8 @@ public class ReflectionUtils {
     /**
      * Get a value for a {@link Field} of an object for the specified class.
      *
-     * Trying to access {@code null} fields will result in {@link NoSuchFieldException}.
+     * Access failures, including {@code null} fields, are caught and represented by a failed
+     * {@link FieldInvokeResult}.
      *
      * @param clazz The {@link Class} to which the object belongs to.
      * @param fieldName The name of the {@link Field}.

@@ -48,7 +48,7 @@ private fun presetTitle(preset: KeySetPresets.Preset): String = when (preset.id)
 /**
  * The preset picker: a horizontal list of cards, each a miniature of the layout it applies, so the
  * shape of a preset is visible before it replaces the user's key bar. The selected card carries a
- * primary border; its Use button applies the choice.
+ * primary border; tapping the card applies the choice.
  */
 @Composable
 fun KeyLayoutGallery(

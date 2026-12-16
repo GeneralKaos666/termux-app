@@ -315,9 +315,6 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      */
     private var mSnackbarUndoAction: Runnable? = null
 
-    /**
-     * The callbacks from the Compose sessions bar back into this activity.
-     */
     /** Find-bar state; Compose observes it through [SearchSession.state]. */
     private lateinit var mSearchSession: SearchSession
 

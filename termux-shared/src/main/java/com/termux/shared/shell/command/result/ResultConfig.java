@@ -48,7 +48,7 @@ public class ResultConfig {
     /** Defines the error {@link Formatter} format of the {@link #resultFileBasename} result file. */
     public String resultFileErrorFormat;
     /** Defines the suffix of the result files that should be created in {@link #resultDirectoryPath}
-     * if {@link #resultSingleFile} is {@code true}. */
+     * if {@link #resultSingleFile} is {@code false}. */
     public String resultFilesSuffix;
 
 

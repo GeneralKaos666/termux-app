@@ -10,12 +10,16 @@ import com.termux.shared.errors.Errno;
 import com.termux.shared.errors.Error;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.file.FileUtilsErrno;
+import com.termux.shared.file.filesystem.FileType;
 import com.termux.shared.logger.Logger;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.nio.charset.Charset;
@@ -231,8 +235,10 @@ public class FileUtilsTests {
 
     @Test
     public void testGetFileType() throws Exception {
-        FileUtils.getFileType("/dev/ptmx", false);
-        FileUtils.getFileType("/dev/null", false);
+        FileType ptmx = FileUtils.getFileType("/dev/ptmx", false);
+        assertTrue("unexpected /dev/ptmx type: " + ptmx,
+            ptmx == FileType.CHARACTER || ptmx == FileType.SYMLINK);
+        assertEquals(FileType.CHARACTER, FileUtils.getFileType("/dev/null", false));
     }
 
     private void createDir1WithSymlink() throws Exception {

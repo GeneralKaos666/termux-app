@@ -22,14 +22,14 @@ class BackupScreenComponentsTest {
         var toggled = false
         compose.setContent {
             SwitchRow(
-                text = "Include home",
+                text = "Include home directory",
                 checked = false,
                 enabled = true,
                 onCheckedChange = { toggled = it },
             )
         }
 
-        compose.onNodeWithText("Include home").performClick()
+        compose.onNodeWithText("Include home directory").performClick()
 
         assertTrue(toggled)
     }

@@ -30,12 +30,14 @@ public class SearchHighlightsTest {
     }
 
     @Test
-    public void transcriptRowsShiftTheMatchDown() {
+    public void transcriptRowsShiftTheMatchToTheViewportTop() {
         List<float[]> rects = SearchHighlights.rectsFor(
                 new SearchMatch(2, 0, 2, 1), -1, 3, -1, 6, CELL_W, ROW_H, ORIGIN, 10);
 
         assertEquals(1, rects.size());
-        assertEquals("external row 2 - 3 = -1 sits one row above the viewport", ORIGIN, rects.get(0)[1], 0.01f);
+        assertEquals(
+                "external row 2 - 3 = -1 equals topRow -1, placing the highlight at the origin",
+                ORIGIN, rects.get(0)[1], 0.01f);
     }
 
     @Test

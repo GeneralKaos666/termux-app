@@ -24,7 +24,7 @@ object TerminalGeometry {
         return ((y - 40) / lineSpacing + topRow).toInt()
     }
 
-    /** Left edge of `column`, clamped to the last column so a past-the-end point stays inside. */
+    /** Left edge of `column`, clamped to `columns` (the right edge) so a past-the-end point stays inside. */
     @JvmStatic
     fun pointX(column: Int, columns: Int, fontWidth: Float): Int {
         val clamped = if (column > columns) columns else column

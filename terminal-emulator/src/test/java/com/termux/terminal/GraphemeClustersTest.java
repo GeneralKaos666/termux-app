@@ -107,9 +107,9 @@ public class GraphemeClustersTest extends TestCase {
 		assertEquals(2, GraphemeClusters.clusterWidth(text, 0, text.length));
 	}
 
-	public void testClusterEndOfEmptyText() {
+	public void testClusterEndOfLoneRegionalIndicator() {
 		char[] text = charsOf(REGIONAL_INDICATOR_A);
-		// An empty cluster is impossible: clusterEnd() always advances past the base code point.
+		// A lone regional indicator is a single two-char cluster.
 		assertEquals(2, GraphemeClusters.clusterEnd(text, 0, text.length));
 	}
 

@@ -15,7 +15,7 @@ import androidx.compose.ui.text.TextStyle
 
 /**
  * Types [text] out one character at a time over [durationMs], or shows all of it at once when
- * animations are disabled. Shared by the intro splash and the first-run boot panel.
+ * animations are disabled. Used by the first-run boot panel.
  */
 @Composable
 fun TypewriterText(

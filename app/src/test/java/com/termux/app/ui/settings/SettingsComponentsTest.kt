@@ -51,7 +51,7 @@ class SettingsComponentsTest {
     }
 
     @Test
-    fun `a switch row keeps its role inside a group`() {
+    fun `a switch row toggles when clicked`() {
         var checked = false
         compose.setContent {
             TermuxShellTheme {

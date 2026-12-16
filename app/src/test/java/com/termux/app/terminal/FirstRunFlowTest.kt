@@ -13,8 +13,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 
 /**
- * The first-run overlay transitions: the install starts exactly once, the installer's stages land
- * in the Compose state, and a failure returns the overlay to its retry state.
+ * The first-run overlay transitions: the install starts when requested, the installer's stages
+ * land in the Compose state, and a failure returns the overlay to its retry state.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])

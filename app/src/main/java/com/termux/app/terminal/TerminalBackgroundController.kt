@@ -42,7 +42,6 @@ class TerminalBackgroundController(
     private val isDestroyed: () -> Boolean = { false },
 ) {
 
-    /** The in-flight decode, cancelled when the request it serves is superseded. */
     /** Dim and opacity are re-read after the decode; the rest of the snapshot is stale by then. */
     private fun currentPrefsDim(): Int = prefs().dim
     private fun currentPrefsOpacity(): Float = BackgroundFx.clampOpacity(prefs().opacity)
