@@ -20,7 +20,7 @@ buildscript {
         resolutionStrategy.force "org.apache.commons:commons-compress:1.28.0"
         resolutionStrategy.force "io.opentelemetry:opentelemetry-api:1.68.0"
         resolutionStrategy.force "io.opentelemetry:opentelemetry-context:1.69.0"
-        resolutionStrategy.force "com.google.protobuf:protobuf-java:4.36.2"
+        resolutionStrategy.force "com.google.protobuf:protobuf-java:4.37.0"
         resolutionStrategy.force "com.google.protobuf:protobuf-kotlin:4.37.0"
         // AGP still pulls Tink 1.7.0, whose protobuf gencode triggers the DoS warning.
         resolutionStrategy.force "com.google.crypto.tink:tink:1.18.0"
