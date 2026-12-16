@@ -22,4 +22,10 @@ class JohNanFacadeSmokeTest {
         assertEquals(100, emu.mColumns)
         assertEquals(30, emu.mRows)
     }
+
+    @Test
+    fun engineReceivesTheTerminalImageAllowance() {
+        val emu = TerminalEmulator(FakeTerminalOutput(), 80, 24, 10, 20, 1000, null)
+        assertEquals(TerminalImageLimits.maxBytes.toInt(), emu.johNan.config.maxImageMemoryBytes)
+    }
 }

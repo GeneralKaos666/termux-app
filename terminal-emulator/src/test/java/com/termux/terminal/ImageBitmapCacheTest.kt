@@ -62,4 +62,31 @@ class ImageBitmapCacheTest {
         assertTrue(canDecodeImage(10, 10, 400))
         assertFalse("above the decoded-pixel budget", canDecodeImage(9000, 9000, 9000L * 9000 * 4))
     }
+
+    @Test
+    fun eightKFrameFitsThe150MiBAllowance() {
+        val limit = 150L * 1024 * 1024
+        // 7680 x 4320 ARGB_8888 = 132,710,400 bytes.
+        assertTrue(canDecodeImage(7680, 4320, 132710400L, limit))
+        // 9000 x 9000 ARGB_8888 = 324,000,000 bytes.
+        assertFalse(canDecodeImage(9000, 9000, 324000000L, limit))
+    }
+
+    @Test
+    fun frameIsAcceptedUpToTheExactAllowanceAndRejectedOnePixelAbove() {
+        val limit = 100L * 1024 * 1024
+        // 5120 x 5120 = 26,214,400 pixels = exactly 104,857,600 bytes.
+        assertTrue(canDecodeImage(5120, 5120, 104857600L, limit))
+        // 5121 x 5120 = 104,878,080 bytes.
+        assertFalse(canDecodeImage(5121, 5120, 104878080L, limit))
+    }
+
+    @Test
+    fun defaultCacheBudgetKeepsOneAllowanceSizedFrame() {
+        val maxBytes = TerminalImageLimits.maxBytes
+        val cache = ImageBitmapCache<Long, String>(maxEntries = 32)
+        cache.put(imageId = 1, version = 1, key = 1L, bytes = maxBytes, value = "large")
+        assertEquals("large", cache.get(1L))
+        assertEquals(1, cache.size)
+    }
 }

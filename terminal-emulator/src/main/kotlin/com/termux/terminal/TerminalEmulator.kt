@@ -49,6 +49,7 @@ class TerminalEmulator(
             initialRows = rows,
             initialCols = columns,
             maxScrollback = transcriptRows ?: DEFAULT_TERMINAL_TRANSCRIPT_ROWS,
+            maxImageMemoryBytes = TerminalImageLimits.maxBytes.toInt(),
         ),
         // OSC 52 asks the host to set the clipboard. The payload is the text to copy, never input
         // for the child: writing it to the PTY would type it into the shell.

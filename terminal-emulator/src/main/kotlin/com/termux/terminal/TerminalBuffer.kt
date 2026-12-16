@@ -21,7 +21,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         /** Same cap the old in-house buffer applied before dropping its link registry. */
         const val LINK_IDS_MAX = 4096
 
-        /** Decoded images kept for redraws; the engine caps source data at 32 MB. */
+        /** Decoded images kept for redraws; each frame is bounded by [TerminalImageLimits.maxBytes]. */
         const val IMAGE_CACHE_MAX = 32
 
         /** Codepoint kitty uses for unicode placeholder cells. */

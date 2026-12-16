@@ -599,8 +599,10 @@ accepted these gaps:
 
 - **Graphics — static placements done 2026-12-05.** `TerminalBuffer.getImagePlacements()` /
   `getImageBitmap()` feed `TerminalRenderer`, which paints placements in the engine's three z
-  buckets. The cache is access-ordered with a 32-entry/64 MB budget, drops older versions of
-  the same image, uses the native PNG decoder, and rejects oversized extents before allocating.
+  buckets. The cache is access-ordered with a 32-entry budget matching the inline-image
+  allowance (100 MiB pre-Android 15, 150 MiB on Android 15+, system-property override), drops
+  older versions of the same image, uses the native PNG decoder, and rejects oversized extents
+  before allocating.
   `graphicsVersion` forces a repaint for placements, deletions and alt-screen changes; alt-screen
   anchors are normalized to absolute rows. Animation frames and virtual/unicode placeholders are
   done (below). Large raw sixel payloads still
