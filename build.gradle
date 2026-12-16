@@ -23,7 +23,7 @@ buildscript {
         resolutionStrategy.force "com.google.protobuf:protobuf-java:4.37.0"
         resolutionStrategy.force "com.google.protobuf:protobuf-kotlin:4.37.0"
         // AGP still pulls Tink 1.7.0, whose protobuf gencode triggers the DoS warning.
-        resolutionStrategy.force "com.google.crypto.tink:tink:1.18.0"
+        resolutionStrategy.force "com.google.crypto.tink:tink:1.24.0"
         resolutionStrategy.eachDependency { details ->
             if (details.requested.group == "io.netty") details.useVersion("4.1.141.Final")
             if (details.requested.group == "org.bouncycastle") details.useVersion("1.87")
