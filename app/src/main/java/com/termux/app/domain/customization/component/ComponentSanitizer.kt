@@ -1,5 +1,7 @@
 package com.termux.app.domain.customization.component
 
+import com.termux.app.domain.snippets.isValidSnippetId
+
 /** Aggregate customization for both component bars. */
 data class ComponentCustomization(
     val sessionBar: SessionBarCustomization = SessionBarCustomization(),
@@ -76,8 +78,8 @@ private fun sanitizeAction(action: SessionBarAction): SessionBarAction? = when (
         ?.let { SessionBarAction.SendText(it.take(ComponentLimits.MAX_PAYLOAD_LENGTH), action.submit) }
     is SessionBarAction.RunCommand -> action.command.trim().takeIf { it.isNotEmpty() }
         ?.let { SessionBarAction.RunCommand(it.take(ComponentLimits.MAX_PAYLOAD_LENGTH)) }
-    is SessionBarAction.InsertSnippet -> action.snippetId.trim().takeIf { it.isNotEmpty() }
-        ?.let { SessionBarAction.InsertSnippet(it.take(ComponentLimits.MAX_PAYLOAD_LENGTH), action.submit) }
+    is SessionBarAction.InsertSnippet -> action.snippetId.trim().takeIf(::isValidSnippetId)
+        ?.let { SessionBarAction.InsertSnippet(it, action.submit) }
 }
 
 private fun SessionBarControl.sanitized(): SessionBarControl? {
@@ -110,10 +112,14 @@ private fun List<SessionBarControl>.capEnabled(): List<SessionBarControl> {
     }
 }
 
+/** Sanitizes a control list, dropping invalid entries and applying the enable caps. */
+internal fun List<SessionBarControl>.sanitizedControls(): List<SessionBarControl> =
+    mapNotNull { it.sanitized() }.capEnabled()
+
 /** Sanitizes session-bar styles and controls; null controls stay null. */
 fun SessionBarCustomization.sanitized(): SessionBarCustomization = copy(
     style = style.sanitized(),
-    controls = controls?.mapNotNull { it.sanitized() }?.capEnabled(),
+    controls = controls?.sanitizedControls(),
 )
 
 private fun ExtraKeysStyle.sanitized(): ExtraKeysStyle = ExtraKeysStyle(
@@ -127,25 +133,19 @@ private fun ExtraKeysStyle.sanitized(): ExtraKeysStyle = ExtraKeysStyle(
     snippetChip = snippetChip.sanitized(ComponentPart.EXTRA_SNIPPET_CHIP),
 )
 
-private fun ExtraKeySpec.sanitizedPopups(): ExtraKeySpec? {
+private fun ExtraKeySpec.sanitized(allowPopup: Boolean): ExtraKeySpec? {
     val cleanValue = value.trim().take(ComponentLimits.MAX_KEY_VALUE_LENGTH)
     if (cleanValue.isEmpty()) return null
     return ExtraKeySpec(
         value = cleanValue,
         label = label?.trimmedOrNull()?.take(ComponentLimits.MAX_KEY_LABEL_LENGTH),
-        popup = null,
+        popup = if (allowPopup) popup?.sanitizedPopup() else null,
     )
 }
 
-private fun ExtraKeySpec.sanitized(): ExtraKeySpec? {
-    val cleanValue = value.trim().take(ComponentLimits.MAX_KEY_VALUE_LENGTH)
-    if (cleanValue.isEmpty()) return null
-    return ExtraKeySpec(
-        value = cleanValue,
-        label = label?.trimmedOrNull()?.take(ComponentLimits.MAX_KEY_LABEL_LENGTH),
-        popup = popup?.sanitizedPopups(),
-    )
-}
+private fun ExtraKeySpec.sanitized(): ExtraKeySpec? = sanitized(allowPopup = true)
+
+private fun ExtraKeySpec.sanitizedPopup(): ExtraKeySpec? = sanitized(allowPopup = false)
 
 private fun ExtraKeysPage.sanitized(): ExtraKeysPage? {
     val cleanRows = rows

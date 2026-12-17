@@ -54,6 +54,14 @@ data class SessionBarStyle(
     val actionButton: PartStyle = PartStyle(),
 )
 
+/** Stable ids of the seeded built-in controls, shared by the composer and tag mapping. */
+object SessionBarBuiltInIds {
+    const val COLLAPSE = "builtin.collapse"
+    const val NEW_SESSION = "builtin.new-session"
+    const val NEW_FLOAT = "builtin.float"
+    const val OPEN_PALETTE = "builtin.palette"
+}
+
 /** Session-bar style and contents; null controls mean the legacy layout seed. */
 data class SessionBarCustomization(
     val style: SessionBarStyle = SessionBarStyle(),
@@ -62,8 +70,8 @@ data class SessionBarCustomization(
 
 /** Built-in control layout used before a saved layout exists. */
 fun defaultSessionBarControls(): List<SessionBarControl> = listOf(
-    SessionBarControl("builtin.collapse", SessionBarAction.Collapse, SessionBarSlot.LEADING),
-    SessionBarControl("builtin.new-session", SessionBarAction.NewSession, SessionBarSlot.TRAILING),
-    SessionBarControl("builtin.float", SessionBarAction.NewFloat, SessionBarSlot.TRAILING),
-    SessionBarControl("builtin.palette", SessionBarAction.OpenPalette, SessionBarSlot.TRAILING),
+    SessionBarControl(SessionBarBuiltInIds.COLLAPSE, SessionBarAction.Collapse, SessionBarSlot.LEADING),
+    SessionBarControl(SessionBarBuiltInIds.NEW_SESSION, SessionBarAction.NewSession, SessionBarSlot.TRAILING),
+    SessionBarControl(SessionBarBuiltInIds.NEW_FLOAT, SessionBarAction.NewFloat, SessionBarSlot.TRAILING),
+    SessionBarControl(SessionBarBuiltInIds.OPEN_PALETTE, SessionBarAction.OpenPalette, SessionBarSlot.TRAILING),
 )

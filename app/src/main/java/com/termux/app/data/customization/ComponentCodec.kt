@@ -13,12 +13,15 @@ import com.termux.app.domain.customization.component.SessionBarIcon
 import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
 import com.termux.app.domain.customization.component.sanitized
+import com.termux.shared.logger.Logger
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Versioned JSON codec for component customization preferences. */
 object ComponentCodec {
     const val VERSION = 1
+
+    private const val LOG_TAG = "ComponentCodec"
 
     fun encodeSessionBar(value: SessionBarCustomization): String {
         val clean = value.sanitized()
@@ -47,7 +50,10 @@ object ComponentCodec {
                     }
                 },
             )
-        }.getOrDefault(SessionBarCustomization())
+        }.getOrElse {
+            Logger.logDebug(LOG_TAG, "Ignoring unreadable session bar preferences; using defaults")
+            SessionBarCustomization()
+        }
         return decoded.sanitized()
     }
 
@@ -69,7 +75,10 @@ object ComponentCodec {
                 page1 = decodePage(root.optJSONObject("page1")),
                 page2 = decodePage(root.optJSONObject("page2")),
             )
-        }.getOrDefault(ExtraKeysCustomization())
+        }.getOrElse {
+            Logger.logDebug(LOG_TAG, "Ignoring unreadable extra keys preferences; using defaults")
+            ExtraKeysCustomization()
+        }
         return decoded.sanitized()
     }
 
@@ -191,9 +200,18 @@ object ComponentCodec {
 
     private fun decodeControl(obj: JSONObject?): SessionBarControl? {
         if (obj == null) return null
-        val id = obj.optStringOrNull("id") ?: return null
-        val actionObj = obj.optJSONObject("action") ?: return null
-        val action = decodeAction(actionObj) ?: return null
+        val id = obj.optStringOrNull("id") ?: run {
+            Logger.logDebug(LOG_TAG, "Ignoring session bar control without an id")
+            return null
+        }
+        val actionObj = obj.optJSONObject("action") ?: run {
+            Logger.logDebug(LOG_TAG, "Ignoring session bar control without an action")
+            return null
+        }
+        val action = decodeAction(actionObj) ?: run {
+            Logger.logDebug(LOG_TAG, "Ignoring session bar control with an unsupported action")
+            return null
+        }
         return SessionBarControl(
             id = id,
             action = action,

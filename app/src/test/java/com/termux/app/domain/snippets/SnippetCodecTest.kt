@@ -1,6 +1,8 @@
 package com.termux.app.domain.snippets
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SnippetCodecTest {
@@ -49,5 +51,16 @@ class SnippetCodecTest {
     fun `serialize round trips through parse`() {
         val snippets = parseSnippets("build\tnpm run build\nls\tls -la")
         assertEquals(snippets.map { it.label to it.command }, parseSnippets(serializeSnippets(snippets)).map { it.label to it.command })
+    }
+
+    @Test
+    fun `snippet ids use the generated format and bounds`() {
+        assertTrue(isValidSnippetId("snippet-1"))
+        assertTrue(isValidSnippetId("snippet-20"))
+        assertFalse(isValidSnippetId("snippet-0"))
+        assertFalse(isValidSnippetId("snippet-21"))
+        assertFalse(isValidSnippetId("snippet-01"))
+        assertFalse(isValidSnippetId("snippet-" + "1".repeat(5000)))
+        assertFalse(isValidSnippetId("keep-me"))
     }
 }

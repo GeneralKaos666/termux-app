@@ -4,6 +4,7 @@ import com.termux.app.data.ui.UiPreferenceKeys
 import com.termux.app.data.ui.UiPreferences
 import com.termux.app.domain.snippets.MAX_SNIPPETS
 import com.termux.app.domain.snippets.Snippet
+import com.termux.app.domain.snippets.snippetIdFor
 import com.termux.app.domain.snippets.parseSnippets
 import com.termux.app.domain.snippets.serializeSnippets
 
@@ -48,7 +49,7 @@ class SnippetStore(private val prefs: UiPreferences) {
 
     private fun nextId(usedIds: MutableSet<String>): String {
         var index = 1
-        while (!usedIds.add("snippet-$index")) index++
-        return "snippet-$index"
+        while (!usedIds.add(snippetIdFor(index))) index++
+        return snippetIdFor(index)
     }
 }

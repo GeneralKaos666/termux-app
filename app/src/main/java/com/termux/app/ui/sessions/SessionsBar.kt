@@ -7,6 +7,7 @@ import com.termux.app.domain.customization.component.PartStyle
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.customization.component.ResolvedSessionBarStyle
 import com.termux.app.domain.customization.component.SessionBarAction
+import com.termux.app.domain.customization.component.SessionBarBuiltInIds
 import com.termux.app.domain.customization.component.SessionBarControl
 import com.termux.app.domain.customization.component.SessionBarCustomization
 import com.termux.app.domain.customization.component.composeSessionBarControls
@@ -488,8 +489,8 @@ private fun baseControlStyle(
 
 /** Keeps the legacy tags for the seeded built-ins and exposes a stable tag for custom controls. */
 private fun controlTag(control: SessionBarControl): String = when (control.id) {
-    "builtin.collapse" -> SessionsBarTags.COLLAPSE
-    "builtin.new-session" -> SessionsBarTags.NEW_SESSION
+    SessionBarBuiltInIds.COLLAPSE -> SessionsBarTags.COLLAPSE
+    SessionBarBuiltInIds.NEW_SESSION -> SessionsBarTags.NEW_SESSION
     else -> SessionsBarTags.control(control.id)
 }
 

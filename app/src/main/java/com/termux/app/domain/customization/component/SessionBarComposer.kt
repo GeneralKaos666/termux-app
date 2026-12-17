@@ -15,12 +15,12 @@ data class SessionBarPlan(
  * layout action in order. Both the runtime composer and the studio editor use this seed.
  */
 fun legacySessionBarControls(layout: LayoutSettings): List<SessionBarControl> = buildList {
-    add(SessionBarControl("builtin.collapse", SessionBarAction.Collapse, SessionBarSlot.LEADING))
-    add(SessionBarControl("builtin.new-session", SessionBarAction.NewSession, SessionBarSlot.TRAILING))
+    add(SessionBarControl(SessionBarBuiltInIds.COLLAPSE, SessionBarAction.Collapse, SessionBarSlot.LEADING))
+    add(SessionBarControl(SessionBarBuiltInIds.NEW_SESSION, SessionBarAction.NewSession, SessionBarSlot.TRAILING))
     layout.visibleSessionActions.forEach { action ->
         val (id, barAction) = when (action) {
-            SessionAction.FLOAT -> "builtin.float" to SessionBarAction.NewFloat
-            SessionAction.PALETTE -> "builtin.palette" to SessionBarAction.OpenPalette
+            SessionAction.FLOAT -> SessionBarBuiltInIds.NEW_FLOAT to SessionBarAction.NewFloat
+            SessionAction.PALETTE -> SessionBarBuiltInIds.OPEN_PALETTE to SessionBarAction.OpenPalette
         }
         add(SessionBarControl(id, barAction, SessionBarSlot.TRAILING))
     }
@@ -36,12 +36,9 @@ fun composeSessionBarControls(
     layout: LayoutSettings,
 ): SessionBarPlan {
     val source = customization.controls ?: legacySessionBarControls(layout)
-    val clean = SessionBarCustomization(
-        style = customization.style,
-        controls = source,
-    ).sanitized()
+    val cleanControls = source.sanitizedControls()
     val paletteEnabled = paletteBarEnabled(layout.paletteTrigger)
-    val visible = clean.controls.orEmpty().filter { control ->
+    val visible = cleanControls.filter { control ->
         control.enabled && (paletteEnabled || control.action != SessionBarAction.OpenPalette)
     }
     return SessionBarPlan(

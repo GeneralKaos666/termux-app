@@ -12,11 +12,14 @@ import com.termux.app.domain.customization.component.SessionBarCustomization
 import com.termux.app.domain.customization.component.SessionBarIcon
 import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
+import com.termux.shared.logger.Logger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -137,5 +140,23 @@ class ComponentCodecTest {
     @Test
     fun `wrong types decode to defaults`() {
         assertEquals(SessionBarCustomization(), ComponentCodec.decodeSessionBar("[1,2]"))
+    }
+
+    @Test
+    fun `corrupt json logs the fallback without leaking the stored payload`() {
+        val previousLevel = Logger.getLogLevel()
+        Logger.setLogLevel(null, Logger.LOG_LEVEL_DEBUG)
+        try {
+            ShadowLog.clear()
+            assertEquals(
+                SessionBarCustomization(),
+                ComponentCodec.decodeSessionBar("{bad secret-token"),
+            )
+            val logs = ShadowLog.getLogs()
+            assertTrue(logs.any { it.msg?.contains("Ignoring unreadable session bar preferences") == true })
+            assertTrue(logs.none { it.msg?.contains("secret-token") == true })
+        } finally {
+            Logger.setLogLevel(null, previousLevel)
+        }
     }
 }

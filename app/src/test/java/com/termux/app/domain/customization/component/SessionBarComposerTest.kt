@@ -56,7 +56,7 @@ class SessionBarComposerTest {
             SessionBarControl("d", SessionBarAction.OpenPalette, SessionBarSlot.LEADING),
             SessionBarControl("e", SessionBarAction.SendText("x", false), SessionBarSlot.TRAILING),
             SessionBarControl("f", SessionBarAction.RunCommand("ls"), SessionBarSlot.TRAILING),
-            SessionBarControl("g", SessionBarAction.InsertSnippet("s", true), SessionBarSlot.TRAILING),
+            SessionBarControl("g", SessionBarAction.InsertSnippet("snippet-1", true), SessionBarSlot.TRAILING),
             SessionBarControl("h", SessionBarAction.NewSession, SessionBarSlot.TRAILING),
         )
         val plan = composeSessionBarControls(SessionBarCustomization(controls = controls), LayoutSettings())

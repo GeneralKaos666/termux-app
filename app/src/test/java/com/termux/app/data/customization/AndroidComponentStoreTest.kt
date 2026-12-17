@@ -14,6 +14,7 @@ import com.termux.app.domain.customization.component.SessionBarControl
 import com.termux.app.domain.customization.component.SessionBarCustomization
 import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
+import com.termux.shared.logger.Logger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,6 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -123,6 +125,27 @@ class AndroidComponentStoreTest {
         assertEquals(extraKeys, loaded.extraKeys)
     }
 
+
+    @Test
+    fun `unsupported version logs the fallback without leaking stored payload`() {
+        val previousLevel = Logger.getLogLevel()
+        Logger.setLogLevel(null, Logger.LOG_LEVEL_DEBUG)
+        try {
+            preferences().edit()
+                .putInt("components_version", 99)
+                .putString("session_bar", "secret-token")
+                .commit()
+            ShadowLog.clear()
+
+            assertEquals(ComponentCustomization(), store.load())
+
+            val logs = ShadowLog.getLogs()
+            assertTrue(logs.any { it.msg?.contains("Unsupported component preferences version 99") == true })
+            assertTrue(logs.none { it.msg?.contains("secret-token") == true })
+        } finally {
+            Logger.setLogLevel(null, previousLevel)
+        }
+    }
     private fun preferences() = context.getSharedPreferences("termux_components", Context.MODE_PRIVATE)
 }
 

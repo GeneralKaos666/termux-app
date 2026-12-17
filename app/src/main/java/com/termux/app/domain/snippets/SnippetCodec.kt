@@ -6,6 +6,22 @@ private const val FIELD_SEPARATOR = '\t'
 /** Most snippets kept; beyond this the list stops growing. */
 const val MAX_SNIPPETS = 20
 
+/** Prefix of the ids assigned to saved snippets by the store and reader. */
+const val SNIPPET_ID_PREFIX = "snippet-"
+
+/** Longest id the generated `snippet-N` format can produce within [MAX_SNIPPETS]. */
+const val MAX_SNIPPET_ID_LENGTH = SNIPPET_ID_PREFIX.length + MAX_SNIPPETS.toString().length
+
+/** The persisted id for the snippet at one-based [index]. */
+fun snippetIdFor(index: Int): String = "$SNIPPET_ID_PREFIX$index"
+
+/** Whether [id] is a valid id for a saved snippet: `snippet-N` with 1 <= N <= [MAX_SNIPPETS]. */
+fun isValidSnippetId(id: String): Boolean {
+    if (id.length > MAX_SNIPPET_ID_LENGTH || !id.startsWith(SNIPPET_ID_PREFIX)) return false
+    val index = id.removePrefix(SNIPPET_ID_PREFIX).toIntOrNull() ?: return false
+    return index in 1..MAX_SNIPPETS && id == snippetIdFor(index)
+}
+
 /**
  * Parses the persisted snippet value: one `label<TAB>command` per line.
  *
@@ -18,7 +34,7 @@ fun parseSnippets(raw: String?): List<Snippet> {
     return raw.lineSequence()
         .mapNotNull { line -> parseSnippetLine(line) }
         .take(MAX_SNIPPETS)
-        .mapIndexed { index, snippet -> snippet.copy(id = "snippet-${index + 1}") }
+        .mapIndexed { index, snippet -> snippet.copy(id = snippetIdFor(index + 1)) }
         .toList()
 }
 

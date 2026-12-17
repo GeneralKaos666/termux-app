@@ -57,6 +57,61 @@ class ComponentSanitizerTest {
         assertEquals("toolongl", page.rows[0][1].label)
         assertNull(ExtraKeysCustomization(page1 = ExtraKeysPage(emptyList())).sanitized().page1)
     }
+    @Test fun `enabled controls are capped at six total across both slots`() {
+        val controls = (1..4).map { SessionBarControl("lead$it", SessionBarAction.Collapse, SessionBarSlot.LEADING) } +
+            (1..4).map { SessionBarControl("trail$it", SessionBarAction.NewSession, SessionBarSlot.TRAILING) }
+        val out = SessionBarCustomization(controls = controls).sanitized().controls!!
+        assertEquals(
+            listOf("lead1", "lead2", "lead3", "trail1", "trail2", "trail3"),
+            out.filter { it.enabled }.map(SessionBarControl::id),
+        )
+        assertEquals(8, out.size)
+        assertEquals(listOf("lead4", "trail4"), out.filterNot { it.enabled }.map(SessionBarControl::id))
+    }
+    @Test fun `extra keys truncate values to 64 chars and drop blank labels and popups`() {
+        val page = ExtraKeysCustomization(page1 = ExtraKeysPage(listOf(listOf(
+            ExtraKeySpec("v".repeat(100), label = "   "),
+            ExtraKeySpec("A", label = "  Label  ", popup = ExtraKeySpec("   ", label = "x")),
+        )))).sanitized().page1!!
+        assertEquals(64, page.rows[0][0].value.length)
+        assertNull(page.rows[0][0].label)
+        assertEquals("Label", page.rows[0][1].label)
+        assertNull(page.rows[0][1].popup)
+    }
+    @Test fun `blank control labels become null`() {
+        val out = SessionBarCustomization(controls = listOf(
+            SessionBarControl("id", SessionBarAction.Collapse, SessionBarSlot.LEADING, label = "   "),
+        )).sanitized().controls!!.single()
+        assertNull(out.label)
+    }
+    @Test fun `blank run command and insert snippet actions are dropped`() {
+        val controls = listOf(
+            SessionBarControl("run", SessionBarAction.RunCommand("   "), SessionBarSlot.LEADING),
+            SessionBarControl("snippet", SessionBarAction.InsertSnippet("  ", false), SessionBarSlot.TRAILING),
+            SessionBarControl("keep", SessionBarAction.RunCommand("ls"), SessionBarSlot.TRAILING),
+        )
+        val out = SessionBarCustomization(controls = controls).sanitized().controls!!
+        assertEquals(listOf("keep"), out.map(SessionBarControl::id))
+    }
+    @Test fun `payloads are truncated to 4096 for every bounded custom action`() {
+        val huge = "x".repeat(5000)
+        val out = SessionBarCustomization(controls = listOf(
+            SessionBarControl("send", SessionBarAction.SendText(huge, true), SessionBarSlot.LEADING),
+            SessionBarControl("run", SessionBarAction.RunCommand(huge), SessionBarSlot.TRAILING),
+        )).sanitized().controls!!
+        assertEquals(4096, (out[0].action as SessionBarAction.SendText).text.length)
+        assertEquals(4096, (out[1].action as SessionBarAction.RunCommand).command.length)
+    }
+    @Test fun `insert snippet requires existing snippet id format`() {
+        val valid = SessionBarControl("valid", SessionBarAction.InsertSnippet(" snippet-1 ", true), SessionBarSlot.TRAILING)
+        val invalid = listOf("snippet-0", "snippet-21", "snippet-01", "s1", "snippet-" + "1".repeat(5000))
+            .mapIndexed { index, id ->
+                SessionBarControl("bad$index", SessionBarAction.InsertSnippet(id, false), SessionBarSlot.TRAILING)
+            }
+        val out = SessionBarCustomization(controls = listOf(valid) + invalid).sanitized().controls!!
+        assertEquals(listOf("valid"), out.map(SessionBarControl::id))
+        assertEquals(SessionBarAction.InsertSnippet("snippet-1", true), out.single().action)
+    }
     @Test fun `default controls keep the built-in layout`() {
         assertEquals(listOf("builtin.collapse", "builtin.new-session", "builtin.float", "builtin.palette"),
             defaultSessionBarControls().map { it.id })

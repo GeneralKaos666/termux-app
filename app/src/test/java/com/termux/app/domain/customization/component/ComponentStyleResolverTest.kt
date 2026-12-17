@@ -1,7 +1,6 @@
 package com.termux.app.domain.customization.component
 
 import com.termux.app.domain.appearance.ColorSchemes
-import com.termux.app.domain.customization.ChromePalette
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.LayoutSettings

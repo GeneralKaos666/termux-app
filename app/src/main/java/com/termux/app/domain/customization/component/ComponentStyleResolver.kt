@@ -57,48 +57,30 @@ data class ResolvedComponentStyles(
 private const val DEFAULT_OUTLINE_WIDTH_DP = 1
 private const val TRANSPARENT_FILL = 0x00000000
 
-private fun resolvePart(
-    part: ComponentPart,
-    inherited: PartStyle,
-    override: PartStyle,
-): ResolvedPartStyle {
+private fun ResolvedPartStyle.merging(override: PartStyle, part: ComponentPart): ResolvedPartStyle {
     val tokens = override.sanitized(part)
-    val merged = PartStyle(
-        fill = tokens.fill ?: inherited.fill,
-        content = tokens.content ?: inherited.content,
-        outline = tokens.outline ?: inherited.outline,
-        outlineWidthDp = tokens.outlineWidthDp ?: inherited.outlineWidthDp,
-        transparencyPercent = tokens.transparencyPercent ?: inherited.transparencyPercent,
-        cornerStyle = tokens.cornerStyle ?: inherited.cornerStyle,
-        cornerRadiusDp = tokens.cornerRadiusDp ?: inherited.cornerRadiusDp,
-        size = tokens.size ?: inherited.size,
-    )
-    return ResolvedPartStyle(
-        fill = requireNotNull(merged.fill),
-        content = requireNotNull(merged.content),
-        outline = requireNotNull(merged.outline),
-        outlineWidthDp = requireNotNull(merged.outlineWidthDp),
-        transparencyPercent = requireNotNull(merged.transparencyPercent),
-        cornerStyle = requireNotNull(merged.cornerStyle),
-        cornerRadiusDp = requireNotNull(merged.cornerRadiusDp),
-        size = requireNotNull(merged.size),
+    return copy(
+        fill = tokens.fill ?: fill,
+        content = tokens.content ?: content,
+        outline = tokens.outline ?: outline,
+        outlineWidthDp = tokens.outlineWidthDp ?: outlineWidthDp,
+        transparencyPercent = tokens.transparencyPercent ?: transparencyPercent,
+        cornerStyle = tokens.cornerStyle ?: cornerStyle,
+        cornerRadiusDp = tokens.cornerRadiusDp ?: cornerRadiusDp,
+        size = tokens.size ?: size,
     )
 }
+
+private fun resolvePart(
+    part: ComponentPart,
+    inherited: ResolvedPartStyle,
+    override: PartStyle,
+): ResolvedPartStyle = inherited.merging(override, part)
 
 /** Layers a per-control override over the already-resolved base part style. */
 fun resolveControlStyle(base: ResolvedPartStyle, override: PartStyle?): ResolvedPartStyle {
     if (override == null) return base
-    val tokens = override.sanitized(ComponentPart.SESSION_CONTROL)
-    return base.copy(
-        fill = tokens.fill ?: base.fill,
-        content = tokens.content ?: base.content,
-        outline = tokens.outline ?: base.outline,
-        outlineWidthDp = tokens.outlineWidthDp ?: base.outlineWidthDp,
-        transparencyPercent = tokens.transparencyPercent ?: base.transparencyPercent,
-        cornerStyle = tokens.cornerStyle ?: base.cornerStyle,
-        cornerRadiusDp = tokens.cornerRadiusDp ?: base.cornerRadiusDp,
-        size = tokens.size ?: base.size,
-    )
+    return base.merging(override, ComponentPart.SESSION_CONTROL)
 }
 
 private fun inheritedBase(
@@ -107,9 +89,9 @@ private fun inheritedBase(
     fill: Int,
     content: Int,
     size: Float,
-): PartStyle {
+): ResolvedPartStyle {
     val outline = layout.outlineColor ?: chrome.outlineVariant
-    return PartStyle(
+    return ResolvedPartStyle(
         fill = fill,
         content = content,
         outline = outline,
