@@ -77,7 +77,8 @@ class ComponentStyleResolverTest {
         assertEquals(palette.outlineVariant, bar.bar.outline)
         assertEquals(1, bar.bar.outlineWidthDp)
         assertEquals(24f, bar.collapse.size)
-        assertEquals(8f, bar.tabActive.size)
+        assertEquals(12f, bar.tabActive.size)
+        assertEquals(12f, bar.tabInactive.size)
         assertEquals(2f, bar.indicator.size)
     }
 

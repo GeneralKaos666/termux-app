@@ -142,12 +142,12 @@ fun resolveComponentStyles(
         ),
         tabActive = resolvePart(
             ComponentPart.SESSION_TAB_ACTIVE,
-            sessionBase(chrome.secondaryContainer, chrome.onSecondaryContainer, 8f),
+            sessionBase(chrome.secondaryContainer, chrome.onSecondaryContainer, 12f),
             sessionStyle.tabActive,
         ),
         tabInactive = resolvePart(
             ComponentPart.SESSION_TAB_INACTIVE,
-            sessionBase(TRANSPARENT_FILL, chrome.onSurfaceVariant, 8f),
+            sessionBase(TRANSPARENT_FILL, chrome.onSurfaceVariant, 12f),
             sessionStyle.tabInactive,
         ),
         indicator = resolvePart(

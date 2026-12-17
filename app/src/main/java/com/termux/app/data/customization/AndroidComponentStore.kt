@@ -1,17 +1,23 @@
 package com.termux.app.data.customization
 
-import androidx.core.content.edit
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.SharedPreferences
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.SessionBarCustomization
 import com.termux.app.domain.customization.component.sanitized
 
 /** Shared-preferences storage for component customization, isolated in `termux_components`. */
-class AndroidComponentStore(context: android.content.Context) : ComponentStore {
+class AndroidComponentStore internal constructor(
+    private val preferences: SharedPreferences,
+) : ComponentStore {
 
-    private val preferences = context.applicationContext.getSharedPreferences(
-        PREFERENCES_FILE,
-        android.content.Context.MODE_PRIVATE,
+    constructor(context: Context) : this(
+        context.applicationContext.getSharedPreferences(
+            PREFERENCES_FILE,
+            Context.MODE_PRIVATE,
+        ),
     )
 
     override fun load(): ComponentCustomization {
@@ -26,14 +32,16 @@ class AndroidComponentStore(context: android.content.Context) : ComponentStore {
         return ComponentCustomization(sessionBar = sessionBar, extraKeys = extraKeys).sanitized()
     }
 
+    // Must return commit()'s boolean result so the repository keeps prior state on a failed write;
+    // the KTX edit() extension returns Unit and discards that result.
+    @SuppressLint("UseKtx")
     override fun save(customization: ComponentCustomization): Boolean {
         val clean = customization.sanitized()
-        preferences.edit(commit = true) {
-            putInt(KEY_VERSION, ComponentCodec.VERSION)
-            putString(KEY_SESSION_BAR, ComponentCodec.encodeSessionBar(clean.sessionBar))
-            putString(KEY_EXTRA_KEYS, ComponentCodec.encodeExtraKeys(clean.extraKeys))
-        }
-        return true
+        val editor = preferences.edit()
+        editor.putInt(KEY_VERSION, ComponentCodec.VERSION)
+        editor.putString(KEY_SESSION_BAR, ComponentCodec.encodeSessionBar(clean.sessionBar))
+        editor.putString(KEY_EXTRA_KEYS, ComponentCodec.encodeExtraKeys(clean.extraKeys))
+        return editor.commit()
     }
 
     private fun readString(key: String): String? =
