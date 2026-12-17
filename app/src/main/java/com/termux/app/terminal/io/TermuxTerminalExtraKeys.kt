@@ -5,10 +5,13 @@ import android.content.Intent
 import android.view.View
 import com.termux.app.TermuxActivity
 import com.termux.app.activities.SettingsActivity
+import com.termux.app.data.customization.CustomizationProvider
+import com.termux.app.domain.customization.component.ExtraKeysCustomization
+import com.termux.app.domain.keys.ExtraKeysPage2Presets
 import com.termux.app.domain.keys.KeySetPresets
+import com.termux.app.domain.keys.resolveExtraKeysLayouts
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient
 import com.termux.app.terminal.TermuxTerminalViewClient
-import com.termux.app.domain.keys.ExtraKeysPage2Presets
 import com.termux.shared.logger.Logger
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo
@@ -58,22 +61,43 @@ class TermuxTerminalExtraKeys(
             // The mMap stores the extra key and style string values while loading properties
             // Check {@link #getExtraKeysInternalPropertyValueFromValue(String)} and
             // {@link #getExtraKeysStyleInternalPropertyValueFromValue(String)}
-            var extrakeys = mActivity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS, true) as String?
+            val properties = mActivity.getProperties()
+            val preferences = mActivity.getPreferences()
+            val customization = CustomizationProvider.componentRepository?.state?.value?.extraKeys
+                ?: ExtraKeysCustomization()
 
-            // A preset selected in Settings only applies while the user has not set their own
-            // extra-keys property in the properties file; the custom property always wins.
-            if (mActivity.getProperties().getPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS, null, true) == null) {
-                extrakeys = KeySetPresets.jsonFor(mActivity.getPreferences().getExtraKeysPreset())
+            // An explicit property in the properties file beats the selected preset; a saved app
+            // layout beats both. The internal value only counts once the property is present.
+            val propertyPage1 = if (properties.getPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS, null, true) != null) {
+                properties.getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS, true) as String?
+            } else {
+                null
+            }
+            val propertyPage2 = if (properties.getPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_PAGE2, null, true) != null) {
+                properties.getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_PAGE2, true) as String?
+            } else {
+                null
             }
 
-            var extrakeysPage2 = mActivity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_PAGE2, true) as String?
+            // The default preset is the built-in default, so only pass a non-default preset.
+            val presetPage1 = preferences.getExtraKeysPreset()
+                ?.takeIf { it != KeySetPresets.PRESET_DEFAULT }
+                ?.let { KeySetPresets.jsonFor(it) }
+            val presetPage2 = preferences.getExtraKeysPage2Preset()
+                ?.takeIf { it != ExtraKeysPage2Presets.PRESET_DEFAULT }
+                ?.let { ExtraKeysPage2Presets.jsonFor(it) }
 
-            // Same contract as the first keys page: the custom property wins over the Settings preset.
-            if (mActivity.getProperties().getPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_PAGE2, null, true) == null) {
-                extrakeysPage2 = ExtraKeysPage2Presets.jsonFor(mActivity.getPreferences().getExtraKeysPage2Preset())
-            }
+            val extraKeysLayout = resolveExtraKeysLayouts(
+                customization = customization,
+                propertyPage1 = propertyPage1,
+                propertyPage2 = propertyPage2,
+                presetPage1 = presetPage1,
+                presetPage2 = presetPage2,
+                defaultPage1 = TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS,
+                defaultPage2 = TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_PAGE2,
+            )
 
-            var extraKeysStyle = mActivity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE, true) as String?
+            var extraKeysStyle = properties.getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE, true) as String?
 
             val extraKeyDisplayMap = ExtraKeysInfo.getCharDisplayMapForStyle(extraKeysStyle)
             if (ExtraKeysConstants.EXTRA_KEY_DISPLAY_MAPS.DEFAULT_CHAR_DISPLAY == extraKeyDisplayMap && TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE != extraKeysStyle) {
@@ -81,8 +105,8 @@ class TermuxTerminalExtraKeys(
                 extraKeysStyle = TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE
             }
 
-            mExtraKeysInfo = ExtraKeysInfo(extrakeys!!, extraKeysStyle, ExtraKeysConstants.CONTROL_CHARS_ALIASES)
-            mExtraKeysInfoPage2 = ExtraKeysInfo(extrakeysPage2!!, extraKeysStyle, ExtraKeysConstants.CONTROL_CHARS_ALIASES)
+            mExtraKeysInfo = ExtraKeysInfo(extraKeysLayout.page1.json, extraKeysStyle, ExtraKeysConstants.CONTROL_CHARS_ALIASES)
+            mExtraKeysInfoPage2 = ExtraKeysInfo(extraKeysLayout.page2.json, extraKeysStyle, ExtraKeysConstants.CONTROL_CHARS_ALIASES)
         } catch (e: JSONException) {
             Logger.showToast(mActivity, "Could not load and set the \"" + TermuxPropertyConstants.KEY_EXTRA_KEYS + "\" property from the properties file: " + e.toString(), true)
             Logger.logStackTraceWithMessage(LOG_TAG, "Could not load and set the \"" + TermuxPropertyConstants.KEY_EXTRA_KEYS + "\" property from the properties file: ", e)
