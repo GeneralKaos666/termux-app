@@ -216,6 +216,9 @@ public class ExtraKeysView extends GridLayout {
     private final Map<MaterialButton, ColorStateList> mStockBackgroundTints = new IdentityHashMap<>();
     private final Map<MaterialButton, Float> mBaseTextSizes = new IdentityHashMap<>();
 
+    /** Bumped whenever the live style changes so touch restore can tell a stale snapshot. */
+    private int mStyleVersion;
+
 
     /**
      * Defines the duration in milliseconds before a press turns into a long press. The default
@@ -383,6 +386,7 @@ public class ExtraKeysView extends GridLayout {
     /** Selects the keycap treatment; [KEYCAP_STYLE_ELEVATED] adds a subtle normal-state fill. */
     public void setKeycapStyle(int keycapStyle) {
         mKeycapStyle = keycapStyle;
+        mStyleVersion++;
     }
 
     /** Get {@link #mKeycapStyle}. */
@@ -403,6 +407,7 @@ public class ExtraKeysView extends GridLayout {
      */
     public void setExtraKeysStyle(@Nullable ExtraKeysStyle extraKeysStyle) {
         mExtraKeysStyle = extraKeysStyle;
+        mStyleVersion++;
         for (Map.Entry<MaterialButton, ExtraKeyButton> entry : mButtonInfos.entrySet()) {
             MaterialButton button = entry.getKey();
             if (button.getParent() != this) continue;
@@ -521,6 +526,7 @@ public class ExtraKeysView extends GridLayout {
                 // them before the next press.
                 final Drawable[] gestureRestingBackground = new Drawable[1];
                 final ColorStateList[] gestureRestingTint = new ColorStateList[1];
+                final int[] gestureStyleVersion = new int[1];
 
                 button.setOnClickListener(view -> {
                     performExtraKeyButtonHapticFeedback(view, buttonInfo, button);
@@ -542,6 +548,7 @@ public class ExtraKeysView extends GridLayout {
                             dismissPopupIfAny();
                             gestureRestingBackground[0] = view.getBackground();
                             gestureRestingTint[0] = view.getBackgroundTintList();
+                            gestureStyleVersion[0] = mStyleVersion;
                             applyPressedAppearance((MaterialButton) view);
                             // Start long press scheduled executors which will be stopped in next MotionEvent
                             startScheduledExecutors(view, buttonInfo, button);
@@ -552,9 +559,10 @@ public class ExtraKeysView extends GridLayout {
                                 // Show popup on swipe up
                                 if (mPopupWindow == null && event.getY() < 0) {
                                     stopScheduledExecutors();
-                                    view.setBackground(gestureRestingBackground[0]);
-                                    view.setBackgroundTintList(gestureRestingTint[0]);
-                                    restoreRestingForeground((MaterialButton) view, buttonInfo);
+                                    restoreTouchRestingAppearance(
+                                        (MaterialButton) view, buttonInfo,
+                                        gestureRestingBackground[0], gestureRestingTint[0],
+                                        gestureStyleVersion[0]);
                                     showPopup(view, buttonInfo.getPopup());
                                 }
                                 if (mPopupWindow != null && event.getY() > 0) {
@@ -565,20 +573,21 @@ public class ExtraKeysView extends GridLayout {
                             return true;
 
                         case MotionEvent.ACTION_CANCEL:
-                            view.setBackground(gestureRestingBackground[0]);
-                            view.setBackgroundTintList(gestureRestingTint[0]);
-                            restoreRestingForeground((MaterialButton) view, buttonInfo);
+                            restoreTouchRestingAppearance(
+                                (MaterialButton) view, buttonInfo,
+                                gestureRestingBackground[0], gestureRestingTint[0],
+                                gestureStyleVersion[0]);
                             stopScheduledExecutors();
                             return true;
 
                         case MotionEvent.ACTION_UP:
-                            // Restore the stock background and its tint exactly so a gesture can
-                            // never leave the key painted. setBackgroundColor() would keep the key
-                            // filled with the theme's normal button color (black), which is why a
-                            // pressed key used to stay shaded forever until its view was recreated.
-                            view.setBackground(gestureRestingBackground[0]);
-                            view.setBackgroundTintList(gestureRestingTint[0]);
-                            restoreRestingForeground((MaterialButton) view, buttonInfo);
+                            // Restore the resting look exactly so a gesture can never leave the
+                            // key painted. A style changed mid-press is restored from the live
+                            // style rather than the press-start snapshot.
+                            restoreTouchRestingAppearance(
+                                (MaterialButton) view, buttonInfo,
+                                gestureRestingBackground[0], gestureRestingTint[0],
+                                gestureStyleVersion[0]);
                             stopScheduledExecutors();
                             // If ACTION_UP up was not from a repetitive key or was with a key with a popup button
                             if (mLongPressCount == 0 || mPopupWindow != null) {
@@ -718,6 +727,7 @@ public class ExtraKeysView extends GridLayout {
         if (isSpecialButton(extraButton)) {
             button = createSpecialButton(extraButton.getKey(), false);
             if (button == null) return;
+            forgetButtonRecords(button);
         } else {
             button = new MaterialButton(getContext(), null, android.R.attr.buttonBarButtonStyle);
             button.setTextColor(mButtonTextColor);
@@ -733,9 +743,7 @@ public class ExtraKeysView extends GridLayout {
         button.setHeight(height);
         // Match how extra keys are colored/styled
         if (defaultButtonBackground != null) {
-            button.setBackground(defaultButtonBackground.getConstantState() != null
-                ? defaultButtonBackground.getConstantState().newDrawable()
-                : defaultButtonBackground);
+            button.setBackground(copyDrawableForPopup(defaultButtonBackground));
             button.setBackgroundTintList(defaultButtonBackgroundTint);
         } else {
             button.setBackground(new ColorDrawable(mButtonBackgroundColor));
@@ -766,6 +774,50 @@ public class ExtraKeysView extends GridLayout {
     /** Dismiss the popup window if one is shown. */
     private void dismissPopupIfAny() {
         if (mPopupWindow != null) dismissPopup();
+    }
+
+    /** Copies the source keycap for the popup, preserving the chamfered subclass. */
+    private static Drawable copyDrawableForPopup(Drawable background) {
+        if (background instanceof ChamferedKeycapDrawable) {
+            return ((ChamferedKeycapDrawable) background).copy();
+        }
+        Drawable.ConstantState state = background.getConstantState();
+        return state != null ? state.newDrawable() : background;
+    }
+
+    /** Drops stock-appearance records for a temporary button such as the popup's special key. */
+    private void forgetButtonRecords(MaterialButton button) {
+        mStockBackgrounds.remove(button);
+        mStockBackgroundTints.remove(button);
+        mBaseTextSizes.remove(button);
+    }
+
+    /** Restores the resting appearance after a press or cancelled popup gesture. */
+    private void restoreTouchRestingAppearance(
+        MaterialButton button,
+        ExtraKeyButton buttonInfo,
+        @Nullable Drawable snapshotBackground,
+        @Nullable ColorStateList snapshotTint,
+        int snapshotStyleVersion
+    ) {
+        if (snapshotStyleVersion == mStyleVersion) {
+            button.setBackground(snapshotBackground);
+            button.setBackgroundTintList(snapshotTint);
+            restoreRestingForeground(button, buttonInfo);
+            return;
+        }
+        if (isSpecialButton(buttonInfo)) {
+            applySpecialButtonAppearance(button, buttonInfo.getKey(), false);
+        } else {
+            applyNormalButtonRestingAppearance(button, buttonInfo);
+        }
+        applyPopupAffordance(button, buttonInfo);
+    }
+
+    /** Refreshes a key's popup affordance after its current text color changed. */
+    void refreshPopupAffordance(MaterialButton button) {
+        ExtraKeyButton buttonInfo = mButtonInfos.get(button);
+        if (buttonInfo != null) applyPopupAffordance(button, buttonInfo);
     }
 
     @Override
@@ -1033,13 +1085,19 @@ public class ExtraKeysView extends GridLayout {
     private static final class ChamferedKeycapDrawable extends GradientDrawable {
         private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int fillColor;
+        private final int outlineColor;
         private final float cutPx;
         private final int strokeWidthPx;
+        private final float strokeInsetPx;
 
         ChamferedKeycapDrawable(int fillColor, int outlineColor, int strokeWidthPx, float cutPx) {
             super();
+            this.fillColor = fillColor;
+            this.outlineColor = outlineColor;
             this.cutPx = Math.max(0f, cutPx);
             this.strokeWidthPx = strokeWidthPx;
+            this.strokeInsetPx = chamferStrokeInsetPx(strokeWidthPx);
             setShape(GradientDrawable.RECTANGLE);
             setColor(fillColor);
             setCornerRadius(this.cutPx);
@@ -1051,6 +1109,10 @@ public class ExtraKeysView extends GridLayout {
             strokePaint.setColor(outlineColor);
         }
 
+        ChamferedKeycapDrawable copy() {
+            return new ChamferedKeycapDrawable(fillColor, outlineColor, strokeWidthPx, cutPx);
+        }
+
         @Override
         public void draw(@NonNull Canvas canvas) {
             Rect bounds = getBounds();
@@ -1058,20 +1120,35 @@ public class ExtraKeysView extends GridLayout {
             float top = bounds.top;
             float right = bounds.right;
             float bottom = bounds.bottom;
-            float cut = Math.min(cutPx, Math.min(right - left, bottom - top) / 2f);
-            Path path = new Path();
-            path.moveTo(left + cut, top);
-            path.lineTo(right - cut, top);
-            path.lineTo(right, top + cut);
-            path.lineTo(right, bottom - cut);
-            path.lineTo(right - cut, bottom);
-            path.lineTo(left + cut, bottom);
-            path.lineTo(left, bottom - cut);
-            path.lineTo(left, top + cut);
-            path.close();
-            canvas.drawPath(path, fillPaint);
-            if (strokeWidthPx > 0) canvas.drawPath(path, strokePaint);
+            canvas.drawPath(chamferPath(left, top, right, bottom, cutPx), fillPaint);
+            if (strokeWidthPx > 0) {
+                canvas.drawPath(
+                    chamferPath(
+                        left + strokeInsetPx, top + strokeInsetPx,
+                        right - strokeInsetPx, bottom - strokeInsetPx, cutPx),
+                    strokePaint);
+            }
         }
+    }
+
+    /** Half the stroke width, so an inset outline keeps its full width inside the bounds. */
+    static float chamferStrokeInsetPx(int strokeWidthPx) {
+        return strokeWidthPx / 2f;
+    }
+
+    private static Path chamferPath(float left, float top, float right, float bottom, float cutPx) {
+        float cut = Math.max(0f, Math.min(cutPx, Math.min(right - left, bottom - top) / 2f));
+        Path path = new Path();
+        path.moveTo(left + cut, top);
+        path.lineTo(right - cut, top);
+        path.lineTo(right, top + cut);
+        path.lineTo(right, bottom - cut);
+        path.lineTo(right - cut, bottom);
+        path.lineTo(left + cut, bottom);
+        path.lineTo(left, bottom - cut);
+        path.lineTo(left, top + cut);
+        path.close();
+        return path;
     }
 
     /** The gutter between divided keycaps, in pixels; no other style separates keys. */
@@ -1104,7 +1181,7 @@ public class ExtraKeysView extends GridLayout {
     /** Installs or refreshes the popup affordance using the key's current content color. */
     private void applyPopupAffordance(MaterialButton button, ExtraKeyButton buttonInfo) {
         if (!mKeycapVisuals || !ExtraKeysAffordance.showsPopupChevron(buttonInfo)) return;
-        int affordanceColor = mExtraKeysStyle != null ? button.getCurrentTextColor() : mButtonTextColor;
+        int affordanceColor = button.getCurrentTextColor();
         button.setCompoundDrawablesRelativeWithIntrinsicBounds(
             null, null, popupAffordanceDrawable(buttonInfo, affordanceColor), null);
         button.setCompoundDrawablePadding(Math.round(dpToPx(1)));

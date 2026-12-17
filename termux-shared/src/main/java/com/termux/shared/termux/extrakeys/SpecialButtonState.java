@@ -62,6 +62,7 @@ public class SpecialButtonState {
                 button.setBackgroundTintList(defaultBackgroundTints.get(button));
             }
             mExtraKeysView.applySpecialButtonTextSize(button, value);
+            mExtraKeysView.refreshPopupAffordance(button);
         }
     }
 

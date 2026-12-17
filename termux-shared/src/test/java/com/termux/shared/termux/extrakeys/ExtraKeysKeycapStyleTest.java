@@ -43,4 +43,11 @@ public class ExtraKeysKeycapStyleTest {
         assertEquals(0, ExtraKeysView.keycapStrokeWidthPx(ExtraKeysView.KEYCAP_STYLE_DIVIDED, 3f));
         assertEquals(0, ExtraKeysView.keycapStrokeWidthPx(ExtraKeysView.KEYCAP_STYLE_FLAT, 3f));
     }
+
+    @Test
+    public void chamferStrokeIsInsetByHalfItsWidth() {
+        assertEquals(1f, ExtraKeysView.chamferStrokeInsetPx(2), 0.001f);
+        assertEquals(0.5f, ExtraKeysView.chamferStrokeInsetPx(1), 0.001f);
+        assertEquals(0f, ExtraKeysView.chamferStrokeInsetPx(0), 0.001f);
+    }
 }
