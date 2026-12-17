@@ -49,6 +49,7 @@ import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.customization.component.ResolvedSessionBarStyle
 import com.termux.app.domain.customization.component.SessionBarStyle
 import com.termux.app.domain.customization.component.sizeRange
+import com.termux.app.ui.hasAnyToken
 import com.termux.app.ui.keys.QuickActionIcons
 import kotlin.math.roundToInt
 
@@ -420,11 +421,6 @@ internal fun ResolvedSessionBarStyle.partStyle(part: SessionBarStylePart): Resol
         SessionBarStylePart.NEW_SESSION -> newSession
         SessionBarStylePart.ACTION_BUTTON -> actionButton
     }
-
-internal fun PartStyle.hasAnyToken(): Boolean =
-    fill != null || content != null || outline != null || outlineWidthDp != null ||
-        transparencyPercent != null || cornerStyle != null || cornerRadiusDp != null ||
-        size != null
 
 private fun PartStyle.tokenCount(): Int = listOf(
     fill,

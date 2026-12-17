@@ -48,6 +48,33 @@ class SessionBarActionRunnerTest {
     }
 
     @Test
+    fun `missing snippet is reported before no running session`() {
+        var wrote = false
+        assertEquals(
+            SessionBarDispatchResult.MissingSnippet,
+            dispatchSessionBarWrite(
+                SessionBarAction.InsertSnippet("gone", true),
+                emptyList(),
+                false,
+            ) { wrote = true },
+        )
+        assertFalse(wrote)
+    }
+
+    @Test
+    fun `existing snippet without a running session reports no running session`() {
+        val s = Snippet(id = "id1", label = "Build", command = "gradle build")
+        assertEquals(
+            SessionBarDispatchResult.NoRunningSession,
+            dispatchSessionBarWrite(
+                SessionBarAction.InsertSnippet("id1", true),
+                listOf(s),
+                false,
+            ) {},
+        )
+    }
+
+    @Test
     fun `built-ins are not custom writes`() {
         assertEquals(
             SessionBarDispatchResult.NotCustomAction,

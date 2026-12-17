@@ -3,9 +3,6 @@ package com.termux.app.ui.sessions
 import com.termux.app.domain.sessions.SessionItem
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
-import com.termux.app.domain.customization.component.PartStyle
-import com.termux.app.domain.customization.component.ResolvedPartStyle
-import com.termux.app.domain.customization.component.ResolvedSessionBarStyle
 import com.termux.app.domain.customization.component.SessionBarAction
 import com.termux.app.domain.customization.component.SessionBarBuiltInIds
 import com.termux.app.domain.customization.component.SessionBarControl
@@ -16,41 +13,32 @@ import com.termux.app.domain.sessions.StarterCommand
 import com.termux.app.domain.sessions.TabBounds
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -62,26 +50,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.ui.partOutlineColor
+import com.termux.app.ui.partShape
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.LocalComponentCustomization
 import com.termux.app.ui.theme.LocalResolvedComponentStyles
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.ShellEaseOut
-import com.termux.app.ui.theme.shellSettleSpec
 import com.termux.app.ui.theme.shellSpringSpec
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collect
@@ -92,13 +72,15 @@ private const val MAX_ACTIVE_TAB_SCROLL_STEPS = 8
 
 /** Test tags exposed by the sessions bar. */
 object SessionsBarTags {
-    const val NEW_SESSION = "sessions_new_session"
-    const val COLLAPSE = "sessions_collapse"
+    private const val CONTROL_PREFIX = "sessions_control_"
+    const val NEW_SESSION = CONTROL_PREFIX + SessionBarBuiltInIds.NEW_SESSION
+    const val COLLAPSE = CONTROL_PREFIX + SessionBarBuiltInIds.COLLAPSE
     const val TABS = "sessions_tabs"
     const val EMPTY_STATE = "sessions_empty_state"
+    const val INDICATOR = "sessions_indicator"
 
     /** Tag for a configurable session-bar control. */
-    fun control(id: String): String = "sessions_control_$id"
+    fun control(id: String): String = CONTROL_PREFIX + id
 }
 
 /**
@@ -149,7 +131,7 @@ fun SessionsBar(
     val barOverride = customization.style.bar
     val hasBarOverride = barOverride.hasBarOverrideToken()
     val barStyle = resolvedStyles.bar
-    val barShape = barStyle.toShape()
+    val barShape = barStyle.partShape()
     val barBackground = resolveBarBackground(
         style = barStyle,
         hasBarOverride = hasBarOverride,
@@ -274,7 +256,7 @@ fun SessionsBar(
                             if (barStyle.outlineWidthDp > 0) {
                                 Modifier.border(
                                     barStyle.outlineWidthDp.dp,
-                                    barStyle.outlineColor(),
+                                    barStyle.partOutlineColor(),
                                     barShape,
                                 )
                             } else {
@@ -439,6 +421,7 @@ fun SessionsBar(
                     animationsEnabled = animationsEnabled,
                     style = resolvedStyles.indicator,
                     styleOverride = customization.style.indicator,
+                    tabStyle = resolvedStyles.tabActive,
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -476,160 +459,3 @@ fun SessionsBar(
 /** Whether the sessions bar is laid out above the terminal. */
 internal fun sessionsBarAboveTerminal(placement: SessionBarPlacement): Boolean =
     placement == SessionBarPlacement.TOP
-
-/** The base resolved style a control inherits from its action role. */
-private fun baseControlStyle(
-    action: SessionBarAction,
-    styles: ResolvedSessionBarStyle,
-): ResolvedPartStyle = when (action) {
-    SessionBarAction.Collapse -> styles.collapse
-    SessionBarAction.NewSession -> styles.newSession
-    else -> styles.actionButton
-}
-
-/** Keeps the legacy tags for the seeded built-ins and exposes a stable tag for custom controls. */
-private fun controlTag(control: SessionBarControl): String = when (control.id) {
-    SessionBarBuiltInIds.COLLAPSE -> SessionsBarTags.COLLAPSE
-    SessionBarBuiltInIds.NEW_SESSION -> SessionsBarTags.NEW_SESSION
-    else -> SessionsBarTags.control(control.id)
-}
-
-private fun defaultControlLabelRes(action: SessionBarAction): Int = when (action) {
-    SessionBarAction.Collapse -> R.string.action_hide_sessions_bar
-    SessionBarAction.NewSession -> R.string.action_new_session
-    SessionBarAction.NewFloat -> R.string.action_new_float_session
-    SessionBarAction.OpenPalette -> R.string.action_open_command_palette
-    is SessionBarAction.SendText -> R.string.session_bar_action_send_text
-    is SessionBarAction.RunCommand -> R.string.session_bar_action_run_command
-    is SessionBarAction.InsertSnippet -> R.string.session_bar_action_insert_snippet
-}
-
-/**
- * One data-driven control. The touch box stays 48dp while the glyph takes the resolved control
- * size, and the resolved fill, corner shape and outline follow the user's customization.
- */
-@Composable
-private fun SessionBarControlButton(
-    control: SessionBarControl,
-    style: ResolvedPartStyle,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-) {
-    val defaultLabel = stringResource(defaultControlLabelRes(control.action))
-    val label = control.label ?: defaultLabel
-    val icon = SessionBarIcons.forControl(control)
-    val shape = style.toShape()
-    val clickModifier = if (onLongClick != null) {
-        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
-    } else {
-        Modifier.clickable(onClick = onClick)
-    }
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .partStyle(style, shape, style.backgroundColor())
-            .then(clickModifier)
-            .testTag(controlTag(control))
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = style.contentColor(),
-            modifier = Modifier.size(style.size.dp),
-        )
-    }
-}
-
-/**
- * The pill under the active tab, in root pixels.
- *
- * Its input ([bounds]) is rewritten from layout on every scroll frame, so the read happens here
- * and not in [SessionsBar]: reading it in the row's scope would re-execute the row content (and
- * re-derive the LazyRow item content) once per frame while the strip is flung.
- */
-@Composable
-private fun ActiveTabIndicator(
-    bounds: State<TabBounds?>,
-    rowLeftPx: Int,
-    listState: LazyListState,
-    animationsEnabled: Boolean,
-    style: ResolvedPartStyle,
-    styleOverride: PartStyle,
-    modifier: Modifier = Modifier,
-) {
-    val tabBounds = bounds.value ?: return
-    val layout = LocalAppCustomization.current.layout
-    val density = LocalDensity.current
-    val indicatorColor = resolveIndicatorColor(style, styleOverride)
-    val indicatorShape = if (
-        styleOverride.cornerStyle != null || styleOverride.cornerRadiusDp != null
-    ) {
-        style.toShape()
-    } else {
-        RoundedCornerShape(1.dp)
-    }
-    val indicatorOutlineWidthDp = if (
-        styleOverride.outline != null || styleOverride.outlineWidthDp != null
-    ) {
-        style.outlineWidthDp
-    } else {
-        0
-    }
-    // Inset by the tab's corner radius so the pill stays under the flat part of the capsule
-    // instead of poking past its rounded ends. A square tab needs no inset at all.
-    val insetDp = minOf(TabIndicatorInset, layout.cornerRadiusDp.dp)
-    val insetPx = with(density) { insetDp.toPx() }.roundToInt()
-    val targetOffset = IntOffset(tabBounds.startPx - rowLeftPx + insetPx, 0)
-    val targetWidth = (tabBounds.endPx - tabBounds.startPx - 2 * insetPx).coerceAtLeast(0)
-    // While the row scrolls, the measured bounds move every frame: snap so the pill stays glued to
-    // its tab instead of trailing behind the fling. The settle spring is for the slide between
-    // tabs, which only happens once scrolling has settled; critically damped, because a pill that
-    // overshoots its tab edge reads as a miss.
-    val offsetSpec = if (animationsEnabled && !listState.isScrollInProgress) {
-        shellSettleSpec<IntOffset>()
-    } else {
-        snap<IntOffset>()
-    }
-    val offsetX by animateIntOffsetAsState(
-        targetValue = targetOffset,
-        animationSpec = offsetSpec,
-        label = "activeTabIndicatorOffset",
-    )
-    // Same spring as the offset, so the pill's left edge and its width move on one beat and it
-    // never briefly straddles two tabs. Critically damped, so it cannot grow wider than the tab.
-    val indicatorWidth by animateDpAsState(
-        targetValue = with(density) { targetWidth.toDp() },
-        animationSpec = if (animationsEnabled) shellSettleSpec() else snap(),
-        label = "activeTabIndicatorWidth",
-    )
-    // Clipped to the row so the pill never draws over the chevron or the "+" when the active tab
-    // is scrolled out of view. Only this layer is clipped, not the row: a dragged tab must still
-    // be drawn outside it while it is being moved.
-    Box(modifier = modifier.clipToBounds()) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .offset { offsetX }
-                .width(indicatorWidth)
-                .height(style.size.dp)
-                .clip(indicatorShape)
-                .background(indicatorColor, indicatorShape)
-                .then(
-                    if (indicatorOutlineWidthDp > 0) {
-                        Modifier.border(
-                            indicatorOutlineWidthDp.dp,
-                            style.outlineColor(),
-                            indicatorShape,
-                        )
-                    } else {
-                        Modifier
-                    },
-                ),
-        )
-    }
-}
-
-/** Horizontal inset of the active-tab pill, so it stays under the flat part of the tab capsule. */
-private val TabIndicatorInset = 10.dp

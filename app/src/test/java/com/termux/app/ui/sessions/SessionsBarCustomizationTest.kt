@@ -20,6 +20,7 @@ import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.PartStyle
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.customization.component.SessionBarAction
+import com.termux.app.domain.customization.component.SessionBarBuiltInIds
 import com.termux.app.domain.customization.component.SessionBarControl
 import com.termux.app.domain.customization.component.SessionBarCustomization
 import com.termux.app.domain.customization.component.SessionBarSlot
@@ -27,6 +28,9 @@ import com.termux.app.domain.customization.component.SessionBarStyle
 import com.termux.app.domain.customization.component.resolveComponentStyles
 import com.termux.app.domain.sessions.SessionItem
 import com.termux.app.ui.theme.LocalAppCustomization
+import com.termux.app.ui.theme.LocalComponentCustomization
+import com.termux.app.ui.theme.LocalResolvedComponentStyles
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,9 +66,21 @@ class SessionsBarCustomizationTest {
         onNewSession: () -> Unit = {},
         onSessionBarAction: (SessionBarAction) -> Unit = {},
     ) {
+        val palette = ThemePalette.build(
+            ChromeThemeSettings(),
+            ColorSchemes.TERMUX_DEFAULT.colors,
+            dark = true,
+        )
+        val componentCustomization = ComponentCustomization(sessionBar = customization)
+        val resolvedStyles = resolveComponentStyles(palette, layout, componentCustomization)
         compose.setContent {
             TermuxShellTheme {
-                CompositionLocalProvider(LocalAppCustomization provides AppCustomization(layout = layout)) {
+                CompositionLocalProvider(
+                    LocalAppCustomization provides AppCustomization(layout = layout),
+                    LocalComponentCustomization provides componentCustomization,
+                    LocalResolvedComponentStyles provides resolvedStyles,
+                    LocalShellAnimationsEnabled provides false,
+                ) {
                     SessionsBar(
                         sessions = sessions,
                         onSelect = {},
@@ -207,13 +223,40 @@ class SessionsBarCustomizationTest {
     fun `legacy layout still renders collapse plus and visible actions`() {
         setBar(
             customization = SessionBarCustomization(controls = null),
-            layout = LayoutSettings(visibleSessionActions = listOf(SessionAction.FLOAT)),
+            layout = LayoutSettings(
+                visibleSessionActions = listOf(SessionAction.FLOAT, SessionAction.PALETTE),
+                paletteTrigger = PaletteTrigger.HARDWARE_SHORTCUT,
+            ),
         )
 
         compose.onNodeWithTag(SessionsBarTags.COLLAPSE).assertExists()
         compose.onNodeWithTag(SessionsBarTags.NEW_SESSION).assertExists()
         compose.onNodeWithTag(SessionsBarTags.control("builtin.float")).assertExists()
         compose.onNodeWithTag(SessionsBarTags.control("builtin.palette")).assertDoesNotExist()
+        // The legacy built-in tags alias the shared control tag scheme.
+        compose.onNodeWithTag(SessionsBarTags.control(SessionBarBuiltInIds.COLLAPSE)).assertExists()
+        compose.onNodeWithTag(SessionsBarTags.control(SessionBarBuiltInIds.NEW_SESSION)).assertExists()
+    }
+
+    @Test
+    fun `indicator inset follows resolved active tab corner radius`() {
+        setBar(
+            sessions = listOf(session),
+            customization = SessionBarCustomization(
+                style = SessionBarStyle(tabActive = PartStyle(cornerRadiusDp = 4)),
+            ),
+            layout = LayoutSettings(cornerStyle = CornerStyle.ROUNDED, cornerRadiusDp = 24),
+        )
+
+        val tab = compose.onNodeWithContentDescription("bash").getUnclippedBoundsInRoot()
+        val indicator = compose.onNodeWithTag(SessionsBarTags.INDICATOR).getUnclippedBoundsInRoot()
+        val inset = indicator.left - tab.left
+        assertEquals(
+            "indicator starts ${inset} from the tab edge; expected 4dp from the active-tab radius",
+            4f,
+            inset.value,
+            0.5f,
+        )
     }
 
     @Test

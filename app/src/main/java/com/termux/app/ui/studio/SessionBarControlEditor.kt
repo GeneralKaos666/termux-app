@@ -52,6 +52,7 @@ import com.termux.app.domain.customization.component.SessionBarIcon
 import com.termux.app.domain.customization.component.ValidationIssue
 import com.termux.app.domain.customization.component.resolveControlStyle
 import com.termux.app.domain.snippets.Snippet
+import com.termux.app.ui.hasAnyToken
 import com.termux.app.ui.sessions.SessionBarIcons
 
 private enum class CustomActionKind(val key: String) {

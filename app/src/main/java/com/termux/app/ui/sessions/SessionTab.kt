@@ -58,6 +58,10 @@ import com.termux.app.domain.sessions.TabBounds
 import com.termux.app.domain.sessions.dropIndex
 import com.termux.app.domain.sessions.sessionState
 import com.termux.app.domain.customization.component.ResolvedPartStyle
+import com.termux.app.ui.fillColor
+import com.termux.app.ui.partContentColor
+import com.termux.app.ui.partOutlineColor
+import com.termux.app.ui.partShape
 import com.termux.app.ui.theme.LocalResolvedComponentStyles
 import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.app.domain.customization.SessionBarDensity
@@ -89,8 +93,8 @@ internal fun SessionTab(
     val localDensity = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     val tabStyle = if (item.active) activeStyle else inactiveStyle
-    val tabShape = tabStyle.toShape()
-    val outlineColor = tabStyle.outlineColor()
+    val tabShape = tabStyle.partShape()
+    val outlineColor = tabStyle.partOutlineColor()
 
     val state = sessionState(item.running, item.exitCode)
     val stateLabel = stringResource(
@@ -105,12 +109,12 @@ internal fun SessionTab(
     // would overshoot the blend past the target colour and flash brighter than either end state.
     val colorSpec = if (animationsEnabled) tween<Color>(durationMillis = 200, easing = ShellEaseOut) else snap<Color>()
     val containerColor by animateColorAsState(
-        targetValue = tabStyle.backgroundColor(),
+        targetValue = tabStyle.fillColor(),
         animationSpec = colorSpec,
         label = "sessionTabContainerColor",
     )
     val contentColor by animateColorAsState(
-        targetValue = tabStyle.contentColor(),
+        targetValue = tabStyle.partContentColor(),
         animationSpec = colorSpec,
         label = "sessionTabContentColor",
     )
