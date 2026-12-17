@@ -20,7 +20,9 @@ import com.termux.app.data.appearance.ColorSchemeDirectory
 import com.termux.app.data.appearance.TermuxDisplayPreferences
 import com.termux.app.data.ui.AndroidUiPreferences
 import com.termux.app.data.appearance.AppearanceStore
+import com.termux.app.data.customization.AndroidComponentStore
 import com.termux.app.data.customization.AndroidCustomizationStore
+import com.termux.app.data.customization.ComponentCustomizationRepository
 import com.termux.app.data.customization.CustomizationProvider
 import com.termux.app.data.customization.CustomizationRepository
 import com.termux.app.domain.customization.nightModeName
@@ -43,6 +45,10 @@ class TermuxApplication : Application() {
 
     /** The app-wide chrome and layout settings, read by every Compose host. */
     lateinit var customizationRepository: CustomizationRepository
+        private set
+
+    /** The app-wide session-bar and extra-keys customization, read by Compose and Studio. */
+    lateinit var componentCustomizationRepository: ComponentCustomizationRepository
         private set
 
     /** Application-lifetime scope for configuration observers. */
@@ -85,6 +91,8 @@ class TermuxApplication : Application() {
             ),
         )
         CustomizationProvider.repository = customizationRepository
+        componentCustomizationRepository = ComponentCustomizationRepository(AndroidComponentStore(context))
+        CustomizationProvider.componentRepository = componentCustomizationRepository
         // Recursive directory read: keep it off the main thread so Application.onCreate does not
         // block on the user's colors directory.
         appScope.launch(Dispatchers.IO) {
