@@ -50,6 +50,7 @@ import com.termux.app.domain.appearance.isUsableBackgroundImage
 import com.termux.app.domain.customization.KeycapStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.SessionBarAction
 import com.termux.app.domain.customization.keycapVisualsEnabled
 import com.termux.app.domain.customization.paletteShortcutEnabled
 import com.termux.app.domain.customization.resolveMargins
@@ -66,7 +67,9 @@ import com.termux.app.domain.sessions.tabSubtitle
 import com.termux.app.domain.terminal.canOpenLink
 import com.termux.app.terminal.FirstRunFlow
 import com.termux.app.terminal.SessionActions
+import com.termux.app.terminal.SessionBarDispatchResult
 import com.termux.app.terminal.ShellChromeController
+import com.termux.app.terminal.dispatchSessionBarWrite
 import com.termux.app.terminal.TerminalBackgroundController
 import com.termux.app.terminal.TerminalBackgroundPrefs
 import com.termux.app.terminal.TermuxActivityRootView
@@ -375,6 +378,23 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         override fun writeToSession(session: TerminalSession, text: String) = session.write(text)
         override fun openPalette() {
             mPaletteState?.open()
+        }
+        override fun handleSessionBarAction(action: SessionBarAction) {
+            val session = getCurrentSession()
+            val result = dispatchSessionBarWrite(
+                action = action,
+                snippets = mSnippetChipsState?.items.orEmpty(),
+                hasRunningSession = session?.isRunning() == true,
+            ) { session?.write(it) }
+            when (result) {
+                SessionBarDispatchResult.MissingSnippet ->
+                    mSnackbarState?.post(getString(R.string.session_bar_snippet_missing))
+                SessionBarDispatchResult.NoRunningSession ->
+                    mSnackbarState?.post(getString(R.string.session_bar_no_running_session))
+                SessionBarDispatchResult.Written,
+                SessionBarDispatchResult.NotCustomAction,
+                -> Unit
+            }
         }
         override fun openAppearance() = launchAppearanceScreen()
         override fun openSettings() {

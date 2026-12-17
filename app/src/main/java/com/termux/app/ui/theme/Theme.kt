@@ -314,6 +314,7 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
             LocalContentColor provides colorScheme.onBackground,
             LocalAppCustomization provides customization,
             LocalChromePalette provides chromePalette,
+            LocalComponentCustomization provides componentCustomization,
             LocalResolvedComponentStyles provides resolvedComponentStyles,
             LocalChromeTransparency provides transparency,
             LocalShellAnimationsEnabled provides animationsEnabled,

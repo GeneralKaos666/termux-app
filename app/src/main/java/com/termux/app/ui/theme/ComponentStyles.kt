@@ -30,6 +30,9 @@ private val DEFAULT_RESOLVED_COMPONENT_STYLES: ResolvedComponentStyles by lazy {
 /** The resolved chrome palette provided by [TermuxShellTheme]. */
 val LocalChromePalette = staticCompositionLocalOf { DEFAULT_CHROME_PALETTE }
 
+/** The current session-bar and extra-keys customization provided by [TermuxShellTheme]. */
+val LocalComponentCustomization = staticCompositionLocalOf { ComponentCustomization() }
+
 /** The resolved session-bar and extra-keys styles provided by [TermuxShellTheme]. */
 val LocalResolvedComponentStyles = staticCompositionLocalOf { DEFAULT_RESOLVED_COMPONENT_STYLES }
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import com.termux.R
+import com.termux.app.domain.customization.component.SessionBarAction
 import com.termux.app.domain.palette.PaletteLabels
 import com.termux.app.domain.palette.paletteEntries
 import com.termux.app.ui.background.TerminalBackgroundState
@@ -86,6 +87,9 @@ interface ShellHostCallbacks {
 
     /** Open the command palette. */
     fun onOpenPalette()
+
+    /** Run a custom session-bar control [action] against the current session. */
+    fun onSessionBarAction(action: SessionBarAction) {}
 
     /** Run the palette row the user chose; [payload] is the session id or snippet command. */
     fun onPaletteAction(action: com.termux.app.domain.palette.PaletteAction, payload: String?)
