@@ -203,6 +203,9 @@ class TerminalEmulator(
     var changeCounter: Long = 0
         private set
 
+    /** Workaround for terminal-core 1.2.1 treating DECSTBM `0` margins as invalid. */
+    private val scrollRegionNormalizer = DecstbmNormalizer()
+
     init {
         johNan.setCellDimensionsPx(cellWidthPixels, cellHeightPixels)
         lastScrollbackVersion = johNan.getScreenBuffer().scrollbackVersion
@@ -261,7 +264,8 @@ class TerminalEmulator(
     // screen property already provides getScreen() JVM accessor.
 
     fun append(buffer: ByteArray, length: Int) {
-        johNan.processOutputSync(buffer, length)
+        val normalized = scrollRegionNormalizer.process(buffer, length, mRows)
+        johNan.processOutputSync(normalized, scrollRegionNormalizer.outputLength)
         syncWindowTitle()
         syncBell()
         val state = johNan.screenState.value
@@ -326,6 +330,7 @@ class TerminalEmulator(
     }
 
     fun reset() {
+        scrollRegionNormalizer.reset()
         johNan.resetSync()
         // The engine keeps OSC 4/10/11/12 overrides across resetSync(); clear them through the
         // parser so a program's palette cannot come back with the next output chunk.
