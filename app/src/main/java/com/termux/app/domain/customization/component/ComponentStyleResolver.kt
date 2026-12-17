@@ -18,9 +18,10 @@ data class ResolvedPartStyle(
     val size: Float,
 )
 
-/** The part fill with [transparencyPercent] applied as alpha on the background only. */
+/** The part fill with [transparencyPercent] applied on top of the fill's own alpha. */
 fun ResolvedPartStyle.backgroundArgb(): Int {
-    val alpha = (255 * (1f - transparencyPercent / 100f)).roundToInt().coerceIn(0, 255)
+    val fillAlpha = (fill ushr 24) and 0xFF
+    val alpha = (fillAlpha * (1f - transparencyPercent / 100f)).roundToInt().coerceIn(0, 255)
     return (fill and 0x00FFFFFF) or (alpha shl 24)
 }
 

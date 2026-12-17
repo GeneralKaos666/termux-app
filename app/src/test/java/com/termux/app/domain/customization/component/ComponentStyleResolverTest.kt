@@ -52,6 +52,13 @@ class ComponentStyleResolverTest {
         assertEquals(0x4D102030, part.backgroundArgb())
     }
 
+    @Test fun `background alpha preserves transparent fill`() {
+        val transparent = ResolvedPartStyle(0x00000000, 0, 0, 0, 0, CornerStyle.ROUNDED, 0, 0f)
+        assertEquals(0, transparent.backgroundArgb())
+        val partial = ResolvedPartStyle(0x80102030.toInt(), 0, 0, 0, 50, CornerStyle.ROUNDED, 0, 0f)
+        assertEquals(0x40102030, partial.backgroundArgb())
+    }
+
     @Test fun `session bar parts inherit documented renderer roles and sizes`() {
         val custom = ComponentCustomization()
         val resolved = resolveComponentStyles(palette, LayoutSettings(), custom)
