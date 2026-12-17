@@ -55,6 +55,20 @@ class ExtraKeysPageHeightTest {
     }
 
     @Test
+    fun `the writing page uses an overridden writing height`() {
+        assertEquals(
+            72.dp,
+            extraKeysPageHeight(
+                ExtraKeysState.PAGE_WRITING,
+                keysVisible = true,
+                gridHeight = 120.dp,
+                grid2Height = 80.dp,
+                writingPageHeight = 72.dp,
+            ),
+        )
+    }
+
+    @Test
     fun `the writing page stays reachable without a key grid`() {
         assertNotEquals(
             0.dp,

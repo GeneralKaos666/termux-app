@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.ChromeThemeSettings
@@ -45,6 +46,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -305,5 +307,156 @@ class ExtraKeysBarStyleTest {
             "unstyled writing field must keep its stock background",
             background == null || background.color != AndroidColor.TRANSPARENT,
         )
+    }
+
+    @Test
+    fun `writing field size 72 expands the writing page and field height`() {
+        val custom = ComponentCustomization(
+            extraKeys = ExtraKeysCustomization(
+                style = ExtraKeysStyle(
+                    writingField = PartStyle(
+                        fill = 0xFF112233.toInt(),
+                        content = 0xFFAABBCC.toInt(),
+                        size = 72f,
+                    ),
+                ),
+            ),
+        )
+        val styles = stylesFor(custom)
+        val state = ExtraKeysState().apply {
+            gridHeightPx = 208
+            page = ExtraKeysState.PAGE_WRITING
+        }
+        var rootView: View? = null
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(base, com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar)
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    CompositionLocalProvider(
+                        LocalAppCustomization provides AppCustomization(
+                            layout = LayoutSettings(extraKeysPages = 1),
+                        ),
+                        LocalComponentCustomization provides custom,
+                        LocalResolvedComponentStyles provides styles,
+                    ) {
+                        val view = LocalView.current
+                        SideEffect { rootView = view }
+                        Box {
+                            ExtraKeysBar(
+                                state = state,
+                                keysVisible = true,
+                                initialText = null,
+                                animationsEnabled = false,
+                                callbacks = hostCallbacks(),
+                                onLeaveWritingPage = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        assertEquals(
+            72.dp,
+            extraKeysPageHeight(
+                ExtraKeysState.PAGE_WRITING,
+                keysVisible = true,
+                gridHeight = 120.dp,
+                writingPageHeight = 72.dp,
+            ),
+        )
+        val view = requireNotNull(rootView)
+        val editText = requireNotNull(findEditText(view)) {
+            "writing field EditText was not created"
+        }
+        val expectedPx = 72f * view.resources.displayMetrics.density
+        assertTrue(
+            "writing field height ${editText.height}px, expected ${expectedPx}px",
+            kotlin.math.abs(editText.height - expectedPx) <= 1f,
+        )
+    }
+
+    @Test
+    fun `toggling writing field style preserves draft and keeps the same field focused`() {
+        val styledCustom = ComponentCustomization(
+            extraKeys = ExtraKeysCustomization(
+                style = ExtraKeysStyle(
+                    writingField = PartStyle(
+                        fill = 0xFF112233.toInt(),
+                        content = 0xFFAABBCC.toInt(),
+                    ),
+                ),
+            ),
+        )
+        val defaultStyles = stylesFor(ComponentCustomization())
+        val styledStyles = stylesFor(styledCustom)
+        var custom by mutableStateOf(ComponentCustomization())
+        var resolvedStyles by mutableStateOf(defaultStyles)
+        val state = ExtraKeysState().apply { gridHeightPx = 208 }
+        var rootView: View? = null
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(base, com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar)
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    CompositionLocalProvider(
+                        LocalAppCustomization provides AppCustomization(
+                            layout = LayoutSettings(extraKeysPages = 1),
+                        ),
+                        LocalComponentCustomization provides custom,
+                        LocalResolvedComponentStyles provides resolvedStyles,
+                    ) {
+                        val view = LocalView.current
+                        SideEffect { rootView = view }
+                        Box {
+                            ExtraKeysBar(
+                                state = state,
+                                keysVisible = true,
+                                initialText = null,
+                                animationsEnabled = false,
+                                callbacks = hostCallbacks(),
+                                onLeaveWritingPage = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val first = requireNotNull(findEditText(requireNotNull(rootView))) {
+            "writing field EditText was not created"
+        }
+        first.setText("draft line")
+        assertEquals("draft line", first.text.toString())
+
+        custom = styledCustom
+        resolvedStyles = styledStyles
+        compose.waitForIdle()
+
+        val styled = requireNotNull(findEditText(requireNotNull(rootView)))
+        assertSame("style toggle must not recreate the writing field", first, styled)
+        assertEquals("draft line", styled.text.toString())
+
+        // Focus is requested through editTextRef when the writing page settles; if the style
+        // toggle cleared the ref, focus would not be requested.
+        state.page = ExtraKeysState.PAGE_WRITING
+        compose.waitForIdle()
+        assertTrue("writing field must stay focusable after style toggle", styled.isFocused)
+        assertEquals("draft line", styled.text.toString())
+
+        custom = ComponentCustomization()
+        resolvedStyles = defaultStyles
+        compose.waitForIdle()
+
+        val unstyled = requireNotNull(findEditText(requireNotNull(rootView)))
+        assertSame("clearing the style must not recreate the writing field", first, unstyled)
+        assertEquals("draft line", unstyled.text.toString())
     }
 }

@@ -84,20 +84,21 @@ internal val WritingPageHeight = 56.dp
 /**
  * Target height of the extra-keys bar's pager for the given [page]: each key grid page uses its own
  * configured grid height ([gridHeight] for [ExtraKeysState.PAGE_KEYS], [grid2Height] for
- * [ExtraKeysState.PAGE_KEYS_2]), the writing page its own natural height, and the whole pager
- * collapses to nothing while the keys are hidden (only the floating chevron restore handle stays
- * visible).
+ * [ExtraKeysState.PAGE_KEYS_2]), the writing page uses [writingPageHeight] (its natural height, or
+ * the resolved writing-field size when overridden), and the whole pager collapses to nothing while
+ * the keys are hidden (only the floating chevron restore handle stays visible).
  */
 internal fun extraKeysPageHeight(
     page: Int,
     keysVisible: Boolean,
     gridHeight: Dp,
     grid2Height: Dp = gridHeight,
+    writingPageHeight: Dp = WritingPageHeight,
 ): Dp = when {
     !keysVisible -> 0.dp
     page == ExtraKeysState.PAGE_KEYS -> gridHeight
     page == ExtraKeysState.PAGE_KEYS_2 -> grid2Height
-    else -> WritingPageHeight
+    else -> writingPageHeight
 }
 
 /**
@@ -142,6 +143,12 @@ fun ExtraKeysBar(
     val gridHeight = with(density) { state.gridHeightPx.toDp() }
     val grid2Height = with(density) { state.grid2HeightPx.toDp() }
     val keyPages = LocalAppCustomization.current.layout.extraKeysPages.coerceIn(1, 2)
+    val styleOverrides = LocalComponentCustomization.current.extraKeys.style
+    val resolvedStyles = LocalResolvedComponentStyles.current.extraKeys
+    val barStyle = resolvedStyles.bar.onlyIfOverridden(styleOverrides.bar)
+    val writingFieldStyle = resolvedStyles.writingField.onlyIfOverridden(styleOverrides.writingField)
+    val snippetChipStyle = resolvedStyles.snippetChip.onlyIfOverridden(styleOverrides.snippetChip)
+    val writingPageHeight = writingFieldStyle?.size?.dp ?: WritingPageHeight
     val writingPage = if (keyPages == 1) 1 else 2
     fun pagerPage(statePage: Int): Int = when {
         statePage == ExtraKeysState.PAGE_KEYS -> ExtraKeysState.PAGE_KEYS
@@ -243,6 +250,7 @@ fun ExtraKeysBar(
         keysVisible || !collapsePager,
         gridHeight,
         grid2Height,
+        writingPageHeight,
     )
     val pagerAlpha by animateFloatAsState(
         targetValue = if (keysVisible) 1f else 0f,
@@ -252,11 +260,6 @@ fun ExtraKeysBar(
 
     val backLabel = stringResource(R.string.action_back_to_keys)
     val showSnippets = snippets.isNotEmpty()
-    val styleOverrides = LocalComponentCustomization.current.extraKeys.style
-    val resolvedStyles = LocalResolvedComponentStyles.current.extraKeys
-    val barStyle = resolvedStyles.bar.onlyIfOverridden(styleOverrides.bar)
-    val writingFieldStyle = resolvedStyles.writingField.onlyIfOverridden(styleOverrides.writingField)
-    val snippetChipStyle = resolvedStyles.snippetChip.onlyIfOverridden(styleOverrides.snippetChip)
 
     Column(
         modifier = modifier
@@ -399,33 +402,31 @@ private fun TextInputPage(
                 .padding(start = 4.dp),
         )
 
-        if (style == null) {
+        // Always keep one WritingField and one wrapper call site: toggling the writing-field style
+        // must not recompose into a different group and recreate the AndroidView (which would drop
+        // the draft and let the old onRelease clear editTextRef).
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .then(if (style != null) Modifier.heightIn(min = style.size.dp) else Modifier)
+                .fillMaxSize()
+                .then(
+                    if (style != null) {
+                        Modifier
+                            .partBackground(style)
+                            .padding(horizontal = 8.dp)
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
             WritingField(
                 pendingText = pendingText,
                 editTextRef = editTextRef,
                 callbacks = callbacks,
-                style = null,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxSize(),
+                style = style,
+                modifier = Modifier.fillMaxSize(),
             )
-        } else {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = style.size.dp)
-                    .fillMaxSize()
-                    .partBackground(style)
-                    .padding(horizontal = 8.dp),
-            ) {
-                WritingField(
-                    pendingText = pendingText,
-                    editTextRef = editTextRef,
-                    callbacks = callbacks,
-                    style = style,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
         }
     }
 }
