@@ -1,5 +1,6 @@
 package com.termux.app.ui.keys
 
+import android.graphics.Paint
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
@@ -17,6 +18,7 @@ import com.termux.shared.termux.extrakeys.SpecialButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -171,6 +173,90 @@ class ExtraKeysViewStyleTest {
         assertEquals(0xFF111111.toInt(), fillOf(key))
         assertEquals(0xFFAAAAAA.toInt(), key.currentTextColor)
         assertEquals(expectedPx(13f), key.textSize, 0.01f)
+    }
+
+    @Test
+    fun `style set after reload restores current styled cap after touch`() {
+        val first = keyStyle(fill = 0xFF111111.toInt(), content = 0xFFAAAAAA.toInt())
+        val second = keyStyle(fill = 0xFF222222.toInt(), content = 0xFFBBBBBB.toInt())
+        val pressed = keyStyle(fill = 0xFF444444.toInt(), content = 0xFFDDDDDD.toInt())
+        val view = viewFor(nativeStyle(normal = first), layout = """[["A"]]""")
+        val key = button(view, 0)
+
+        view.setExtraKeysStyle(nativeStyle(normal = second, pressed = pressed))
+        val restingBackground = key.background
+        assertEquals(0xFF222222.toInt(), fillOf(key))
+
+        touch(key, MotionEvent.ACTION_DOWN)
+        assertEquals(0xFF444444.toInt(), fillOf(key))
+        assertEquals(0xFFDDDDDD.toInt(), key.currentTextColor)
+        touch(key, MotionEvent.ACTION_UP)
+        assertSame(restingBackground, key.background)
+        assertEquals(0xFF222222.toInt(), fillOf(key))
+        assertEquals(0xFFBBBBBB.toInt(), key.currentTextColor)
+
+        touch(key, MotionEvent.ACTION_DOWN)
+        touch(key, MotionEvent.ACTION_CANCEL)
+        assertSame(restingBackground, key.background)
+        assertEquals(0xFF222222.toInt(), fillOf(key))
+        assertEquals(0xFFBBBBBB.toInt(), key.currentTextColor)
+    }
+
+    @Test
+    fun `clearing style after reload restores legacy background after touch`() {
+        val normal = keyStyle(fill = 0xFF111111.toInt(), content = 0xFFAAAAAA.toInt())
+        val pressed = keyStyle(fill = 0xFF444444.toInt(), content = 0xFFDDDDDD.toInt())
+        val view = viewFor(nativeStyle(normal = normal, pressed = pressed), layout = """[["A"]]""")
+        val key = button(view, 0)
+
+        view.setExtraKeysStyle(null)
+        val legacyBackground = key.background
+        val legacyTint = key.backgroundTintList
+        assertTrue(legacyBackground !is GradientDrawable)
+        assertEquals(view.buttonTextColor, key.currentTextColor)
+
+        touch(key, MotionEvent.ACTION_DOWN)
+        touch(key, MotionEvent.ACTION_UP)
+        assertSame(legacyBackground, key.background)
+        assertSame(legacyTint, key.backgroundTintList)
+        assertEquals(view.buttonTextColor, key.currentTextColor)
+
+        touch(key, MotionEvent.ACTION_DOWN)
+        touch(key, MotionEvent.ACTION_CANCEL)
+        assertSame(legacyBackground, key.background)
+        assertSame(legacyTint, key.backgroundTintList)
+        assertEquals(view.buttonTextColor, key.currentTextColor)
+    }
+
+    @Test
+    fun `popup affordance color updates after in place style change`() {
+        val view = viewFor(null, layout = """[["A",{"key":"-","popup":"|"}]]""")
+        val key = button(view, 1)
+        val before = affordanceDrawable(key)
+        assertNotNull(before)
+        assertEquals(view.buttonTextColor, affordancePaintColor(before))
+
+        val styled = keyStyle(fill = 0xFF111111.toInt(), content = 0xFF123456.toInt())
+        view.setExtraKeysStyle(nativeStyle(normal = styled))
+        val after = affordanceDrawable(key)
+        assertNotNull(after)
+        assertNotSame(before, after)
+        assertEquals(0xFF123456.toInt(), affordancePaintColor(after))
+
+        view.setExtraKeysStyle(null)
+        val legacy = affordanceDrawable(key)
+        assertNotNull(legacy)
+        assertNotSame(after, legacy)
+        assertEquals(view.buttonTextColor, affordancePaintColor(legacy))
+    }
+
+    private fun affordanceDrawable(button: MaterialButton) =
+        button.compoundDrawablesRelative.filterNotNull().single()
+
+    private fun affordancePaintColor(drawable: android.graphics.drawable.Drawable): Int {
+        val field = drawable.javaClass.getDeclaredField("paint")
+        field.isAccessible = true
+        return (field.get(drawable) as Paint).color
     }
 
     @Test

@@ -412,6 +412,7 @@ public class ExtraKeysView extends GridLayout {
             } else {
                 applyNormalButtonRestingAppearance(button, info);
             }
+            applyPopupAffordance(button, info);
         }
     }
 
@@ -511,22 +512,15 @@ public class ExtraKeysView extends GridLayout {
                 button.setPadding(0, 0, 0, 0);
                 if (!special) applyNormalButtonRestingAppearance(button, buttonInfo);
 
-                if (mKeycapVisuals && ExtraKeysAffordance.showsPopupChevron(buttonInfo)) {
-                    // A compound drawable, not a canvas overlay: the key is a MaterialButton and
-                    // still needs its stock ripple background and text baseline.
-                    int affordanceColor = mExtraKeysStyle != null ? button.getCurrentTextColor() : mButtonTextColor;
-                    button.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                        null, null, popupAffordanceDrawable(buttonInfo, affordanceColor), null);
-                    button.setCompoundDrawablePadding(Math.round(dpToPx(1)));
-                }
+                // A compound drawable, not a canvas overlay: the key is a MaterialButton and
+                // still needs its stock ripple background and text baseline.
+                applyPopupAffordance(button, buttonInfo);
 
-                // Capture the MaterialButton's stock background and its theme background tint before
-                // any gesture can replace them. The stock background is a RippleDrawable whose
-                // backgroundTint is fully transparent in the normal state, so a pressed color painted
-                // with setBackground(setBackgroundColor()) alone would be tinted away. Both must be
-                // saved and restored on release, or a press would leave the key shaded forever.
-                final Drawable defaultButtonBackground = button.getBackground();
-                final ColorStateList defaultButtonBackgroundTint = button.getBackgroundTintList();
+                // Snapshot the current resting background/tint at touch down rather than caching the
+                // reload-time values in the listener: an in-place setExtraKeysStyle() can replace
+                // them before the next press.
+                final Drawable[] gestureRestingBackground = new Drawable[1];
+                final ColorStateList[] gestureRestingTint = new ColorStateList[1];
 
                 button.setOnClickListener(view -> {
                     performExtraKeyButtonHapticFeedback(view, buttonInfo, button);
@@ -546,6 +540,8 @@ public class ExtraKeysView extends GridLayout {
                             // A popup left over from a cancelled or abandoned gesture must not linger
                             // over the keys.
                             dismissPopupIfAny();
+                            gestureRestingBackground[0] = view.getBackground();
+                            gestureRestingTint[0] = view.getBackgroundTintList();
                             applyPressedAppearance((MaterialButton) view);
                             // Start long press scheduled executors which will be stopped in next MotionEvent
                             startScheduledExecutors(view, buttonInfo, button);
@@ -556,8 +552,8 @@ public class ExtraKeysView extends GridLayout {
                                 // Show popup on swipe up
                                 if (mPopupWindow == null && event.getY() < 0) {
                                     stopScheduledExecutors();
-                                    view.setBackground(defaultButtonBackground);
-                                    view.setBackgroundTintList(defaultButtonBackgroundTint);
+                                    view.setBackground(gestureRestingBackground[0]);
+                                    view.setBackgroundTintList(gestureRestingTint[0]);
                                     restoreRestingForeground((MaterialButton) view, buttonInfo);
                                     showPopup(view, buttonInfo.getPopup());
                                 }
@@ -569,8 +565,8 @@ public class ExtraKeysView extends GridLayout {
                             return true;
 
                         case MotionEvent.ACTION_CANCEL:
-                            view.setBackground(defaultButtonBackground);
-                            view.setBackgroundTintList(defaultButtonBackgroundTint);
+                            view.setBackground(gestureRestingBackground[0]);
+                            view.setBackgroundTintList(gestureRestingTint[0]);
                             restoreRestingForeground((MaterialButton) view, buttonInfo);
                             stopScheduledExecutors();
                             return true;
@@ -580,8 +576,8 @@ public class ExtraKeysView extends GridLayout {
                             // never leave the key painted. setBackgroundColor() would keep the key
                             // filled with the theme's normal button color (black), which is why a
                             // pressed key used to stay shaded forever until its view was recreated.
-                            view.setBackground(defaultButtonBackground);
-                            view.setBackgroundTintList(defaultButtonBackgroundTint);
+                            view.setBackground(gestureRestingBackground[0]);
+                            view.setBackgroundTintList(gestureRestingTint[0]);
                             restoreRestingForeground((MaterialButton) view, buttonInfo);
                             stopScheduledExecutors();
                             // If ACTION_UP up was not from a repetitive key or was with a key with a popup button
@@ -1103,6 +1099,15 @@ public class ExtraKeysView extends GridLayout {
             Math.round(Color.red(color) * factor),
             Math.round(Color.green(color) * factor),
             Math.round(Color.blue(color) * factor));
+    }
+
+    /** Installs or refreshes the popup affordance using the key's current content color. */
+    private void applyPopupAffordance(MaterialButton button, ExtraKeyButton buttonInfo) {
+        if (!mKeycapVisuals || !ExtraKeysAffordance.showsPopupChevron(buttonInfo)) return;
+        int affordanceColor = mExtraKeysStyle != null ? button.getCurrentTextColor() : mButtonTextColor;
+        button.setCompoundDrawablesRelativeWithIntrinsicBounds(
+            null, null, popupAffordanceDrawable(buttonInfo, affordanceColor), null);
+        button.setCompoundDrawablePadding(Math.round(dpToPx(1)));
     }
 
     /**
