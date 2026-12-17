@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
@@ -36,13 +37,13 @@ internal fun SessionsBarEmptyState(
     onStarterCommand: (String) -> Unit,
     startSessionLabel: String,
     modifier: Modifier = Modifier,
-    backgroundAlpha: Float = 1f,
 ) {
     Row(
         // The three starter chips can exceed a narrow screen; scrolling them keeps the trailing
-        // "+" reachable instead of letting the row push it off the edge.
+        // "+" reachable instead of letting the row push it off the edge. The row stays transparent
+        // so the parent bar's fill/transparency (and bell flash) show through the middle area.
         modifier = modifier
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha))
+            .testTag(SessionsBarTags.EMPTY_STATE)
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

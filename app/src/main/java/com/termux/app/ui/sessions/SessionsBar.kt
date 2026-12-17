@@ -94,6 +94,7 @@ object SessionsBarTags {
     const val NEW_SESSION = "sessions_new_session"
     const val COLLAPSE = "sessions_collapse"
     const val TABS = "sessions_tabs"
+    const val EMPTY_STATE = "sessions_empty_state"
 
     /** Tag for a configurable session-bar control. */
     fun control(id: String): String = "sessions_control_$id"
@@ -144,28 +145,18 @@ fun SessionsBar(
     val plan = remember(customization, layout) {
         composeSessionBarControls(customization, layout)
     }
-    val legacyControls = customization.controls == null
     val barOverride = customization.style.bar
-    val hasBarOverride = barOverride.hasAnyToken()
+    val hasBarOverride = barOverride.hasBarOverrideToken()
     val barStyle = resolvedStyles.bar
     val barShape = barStyle.toShape()
-    val barBackground = when {
-        bellFlash -> MaterialTheme.colorScheme.primary.copy(alpha = BELL_FLASH_ALPHA * backgroundAlpha)
-        hasBarOverride -> {
-            val fill = if (barOverride.fill != null) {
-                Color(barStyle.fill)
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
-            val alpha = if (barOverride.transparencyPercent != null) {
-                1f - barStyle.transparencyPercent.coerceIn(0, 70) / 100f
-            } else {
-                backgroundAlpha
-            }
-            fill.copy(alpha = alpha)
-        }
-        else -> MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha)
-    }
+    val barBackground = resolveBarBackground(
+        style = barStyle,
+        hasBarOverride = hasBarOverride,
+        backgroundAlpha = backgroundAlpha,
+        bellFlash = bellFlash,
+        primary = MaterialTheme.colorScheme.primary,
+        legacyFill = MaterialTheme.colorScheme.surface,
+    )
     val runControl: (SessionBarControl) -> Unit = { control ->
         if (control.action != SessionBarAction.NewSession) {
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -330,7 +321,6 @@ fun SessionsBar(
                 onStarterCommand = onStarterCommand,
                 startSessionLabel = startSessionLabel,
                 modifier = Modifier.weight(1f),
-                backgroundAlpha = backgroundAlpha,
             )
         } else {
             val fadeColor = barBackground
@@ -453,8 +443,7 @@ fun SessionsBar(
             }
         }
 
-        val showTrailing = plan.trailing.isNotEmpty() && (sessions.isNotEmpty() || !legacyControls)
-        if (showTrailing) {
+        if (plan.trailing.isNotEmpty()) {
             Spacer(Modifier.width(SESSION_CONTROL_GAP))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(SESSION_CONTROL_GAP),
@@ -572,7 +561,7 @@ private fun ActiveTabIndicator(
     val tabBounds = bounds.value ?: return
     val layout = LocalAppCustomization.current.layout
     val density = LocalDensity.current
-    val indicatorColor = if (styleOverride.hasAnyToken()) style.backgroundColor() else Color(style.fill)
+    val indicatorColor = resolveIndicatorColor(style, styleOverride)
     val indicatorShape = if (
         styleOverride.cornerStyle != null || styleOverride.cornerRadiusDp != null
     ) {
@@ -640,9 +629,6 @@ private fun ActiveTabIndicator(
         )
     }
 }
-
-/** How strongly the visual bell tints the chrome. */
-private const val BELL_FLASH_ALPHA = 0.45f
 
 /** Horizontal inset of the active-tab pill, so it stays under the flat part of the tab capsule. */
 private val TabIndicatorInset = 10.dp
