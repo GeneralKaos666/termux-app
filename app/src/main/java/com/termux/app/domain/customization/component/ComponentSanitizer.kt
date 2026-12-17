@@ -23,7 +23,7 @@ object ComponentLimits {
     const val MAX_KEYS_PER_ROW = 8
 }
 
-private val ComponentPart.sizeRange: ClosedFloatingPointRange<Float>?
+val ComponentPart.sizeRange: ClosedFloatingPointRange<Float>?
     get() = when (this) {
         ComponentPart.SESSION_BAR -> 48f..72f
         ComponentPart.SESSION_TAB_ACTIVE,

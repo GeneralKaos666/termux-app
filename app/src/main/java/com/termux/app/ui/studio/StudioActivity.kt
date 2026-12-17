@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import com.termux.R
 import com.termux.app.data.customization.ComponentCodec
 import com.termux.app.data.customization.CustomizationProvider
+import com.termux.app.data.snippets.SnippetStore
+import com.termux.app.data.ui.AndroidUiPreferences
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.validateComponentCustomization
 import com.termux.app.ui.theme.TermuxShellTheme
@@ -31,6 +33,7 @@ class StudioActivity : ComponentActivity() {
 
         val repository = CustomizationProvider.componentRepository
         val persisted = repository?.state?.value ?: ComponentCustomization()
+        val snippets = SnippetStore(AndroidUiPreferences(this)).load()
         val restoredDraft = savedInstanceState?.let { state ->
             val sessionBar = state.getString(STATE_SESSION_BAR)
             val extraKeys = state.getString(STATE_EXTRA_KEYS)
@@ -62,6 +65,7 @@ class StudioActivity : ComponentActivity() {
                         finish()
                     },
                     onBack = { finish() },
+                    snippets = snippets,
                 )
             }
         }

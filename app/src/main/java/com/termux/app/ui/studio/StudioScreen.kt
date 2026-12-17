@@ -56,6 +56,7 @@ import com.termux.app.domain.sessions.SessionItem
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.domain.terminal.LinkAction
 import com.termux.app.ui.ScreenScaffold
+import com.termux.app.ui.appearance.ColorPickerDialog
 import com.termux.app.ui.ShellHostCallbacks
 import com.termux.app.ui.keys.ExtraKeysBar
 import com.termux.app.ui.keys.ExtraKeysState
@@ -124,6 +125,7 @@ internal fun StudioScreen(
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onBack: () -> Unit,
+    snippets: List<Snippet> = emptyList(),
 ) {
     val draft = state.draft
     val issues = validateComponentCustomization(draft)
@@ -134,6 +136,7 @@ internal fun StudioScreen(
     }
     var confirmReset by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    var colorPicker by remember { mutableStateOf<ColorPickerRequest?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     BackHandler(enabled = state.isDirty) { confirmDiscard = true }
@@ -209,6 +212,16 @@ internal fun StudioScreen(
                             )
                         }
                     }
+                    if (tab == StudioTab.SESSION_BAR) {
+                        SessionBarEditor(
+                            state = state,
+                            errors = issues,
+                            onPickColor = { initialColor, onConfirm ->
+                                colorPicker = ColorPickerRequest(initialColor, onConfirm)
+                            },
+                            snippets = snippets,
+                        )
+                    }
                 }
 
                 HorizontalDivider()
@@ -231,6 +244,7 @@ internal fun StudioScreen(
                     }
                     Button(
                         onClick = onSave,
+                        enabled = issues.isEmpty(),
                         modifier = Modifier
                             .weight(1f)
                             .testTag(StudioTags.SAVE),
@@ -303,7 +317,24 @@ internal fun StudioScreen(
             },
         )
     }
+
+    colorPicker?.let { request ->
+        ColorPickerDialog(
+            initialColor = request.initialColor,
+            title = stringResource(R.string.studio_color_picker_title),
+            onDismiss = { colorPicker = null },
+            onConfirm = { picked ->
+                colorPicker = null
+                request.onConfirm(picked)
+            },
+        )
+    }
 }
+
+private data class ColorPickerRequest(
+    val initialColor: Int,
+    val onConfirm: (Int) -> Unit,
+)
 
 @Composable
 private fun StudioPreview(
