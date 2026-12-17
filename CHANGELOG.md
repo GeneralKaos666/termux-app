@@ -3,6 +3,41 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.3.0] - 2026-12-17
+
+### Added
+
+- Component customization Studio for the session bar and extra keys: per-part
+  colours, corners, outline, transparency and sizes, with live previews.
+- Session bar designer: reorder, enable/disable, relabel, re-icon and resize
+  controls, plus custom send-text, run-command and insert-snippet actions.
+- Extra-keys layout editor with row/key editing, macro editing, labels and
+  popups; imports the user's `termux.properties` layout into the editor, and
+  Reset restores that layout when present.
+- Native extra-key styling for normal, modifier, active, pressed and popup
+  keys; app layouts override property/preset layouts in documented order.
+
+### Changed
+
+- Custom extra-key layouts from the Studio take precedence over
+  `termux.properties`, then presets, then defaults; saving materialises both
+  pages from the effective seed unless explicitly cleared.
+- Settings search reaches the Session bar and Extra keys Studio entries.
+
+### Fixed
+
+- Preserved transparent fills in component style alpha and legacy session bar
+  empty-state, indicator and empty-session controls.
+- Writing-field height honours the configured size without recreating the
+  field or losing draft text when style changes.
+- Native extra keys restore the current style after touch and refresh popup
+  affordances on style/modifier changes; popup chamfer caps are preserved.
+- Extra-keys preview heights follow draft row counts; Studio previews replay
+  shell all-caps/display-style properties.
+- Invalid or oversized property layouts warn and fall back in the editor
+  without truncating; invalid stored component preferences log and fall back
+  safely.
+
 ## [3.2.2] - 2026-12-15
 
 ### Changed
