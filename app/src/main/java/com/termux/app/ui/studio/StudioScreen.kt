@@ -37,11 +37,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.customization.KeycapStyle
+import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.keycapVisualsEnabled
 import com.termux.app.domain.customization.extraKeysPageCount
 import com.termux.app.domain.customization.scaledExtraKeysHeight
@@ -417,11 +419,13 @@ private fun ExtraKeysPreview(
     val themedContext = remember(baseContext) {
         ContextThemeWrapper(baseContext, R.style.Theme_TermuxApp_DayNight_NoActionBar)
     }
-    val layout = LocalAppCustomization.current.layout
+    val appCustomization = LocalAppCustomization.current
+    val layout = appCustomization.layout
     val animationsEnabled = LocalShellAnimationsEnabled.current
-    val rowHeightPx = remember(baseContext, layout.extraKeysScalePercent) {
+    val resources = LocalResources.current
+    val rowHeightPx = remember(resources, layout.extraKeysScalePercent) {
         scaledExtraKeysHeight(
-            baseContext.resources.getDimensionPixelSize(R.dimen.terminal_toolbar_extra_keys_row_height),
+            resources.getDimensionPixelSize(R.dimen.terminal_toolbar_extra_keys_row_height),
             layout.extraKeysScalePercent,
         )
     }
@@ -430,12 +434,16 @@ private fun ExtraKeysPreview(
     }
     val previewState = rememberExtraKeysPreviewState(previewExtraKeys, rowHeightPx)
     val previewPage = extraKeysPreviewPageIndex(selectedPage, pageCount)
+    val previewLayout = remember(layout) { extraKeysPreviewLayout(layout) }
+    val previewAppCustomization = remember(appCustomization, previewLayout) {
+        appCustomization.copy(layout = previewLayout)
+    }
     LaunchedEffect(previewPage) {
         if (previewState.page != previewPage) previewState.page = previewPage
     }
     val extraKeysState = rememberUpdatedState(previewExtraKeys)
     val resolvedState = rememberUpdatedState(resolved)
-    val layoutState = rememberUpdatedState(layout)
+    val layoutState = rememberUpdatedState(previewLayout)
     val heightState = rememberUpdatedState(rowHeightPx.toFloat())
     val callbacks = remember {
         PreviewExtraKeysCallbacks { page, view ->
@@ -449,10 +457,13 @@ private fun ExtraKeysPreview(
             )
         }
     }
-    LaunchedEffect(previewExtraKeys, resolved.extraKeys, layout.keycapStyle, layout.extraKeysScalePercent) {
+    LaunchedEffect(previewExtraKeys, resolved.extraKeys, layout.keycapStyle, previewLayout) {
         callbacks.reloadAll()
     }
-    CompositionLocalProvider(LocalContext provides themedContext) {
+    CompositionLocalProvider(
+        LocalContext provides themedContext,
+        LocalAppCustomization provides previewAppCustomization,
+    ) {
         ExtraKeysBar(
             state = previewState,
             keysVisible = true,
@@ -466,9 +477,14 @@ private fun ExtraKeysPreview(
     }
 }
 
+/** The preview always exposes both pages so Page 2 stays previewable while runtime page count is 1. */
+internal fun extraKeysPreviewLayout(layout: LayoutSettings) =
+    layout.copy(extraKeysPages = 2)
+
 /** Maps the editor's 1/2 page selection to the preview pager's [ExtraKeysState] page index. */
+@Suppress("UNUSED_PARAMETER")
 internal fun extraKeysPreviewPageIndex(editorPage: Int, pageCount: Int): Int =
-    if (pageCount >= 2 && editorPage == EXTRA_KEYS_PAGE_2) {
+    if (editorPage == EXTRA_KEYS_PAGE_2) {
         ExtraKeysState.PAGE_KEYS_2
     } else {
         ExtraKeysState.PAGE_KEYS
@@ -559,7 +575,7 @@ private fun reloadPreviewExtraKeys(
     view: ExtraKeysView,
     extraKeys: ExtraKeysCustomization,
     resolved: ResolvedComponentStyles,
-    layout: com.termux.app.domain.customization.LayoutSettings,
+    layout: LayoutSettings,
     rowHeightPx: Float,
 ) {
     val pageJson = extraKeysPreviewPageJson(extraKeys, page)

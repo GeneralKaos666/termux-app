@@ -22,6 +22,7 @@ internal fun ExtraKeysSourceBanner(
     source: ExtraKeysLayoutSource,
     propertyPresent: Boolean,
     appPagePresent: Boolean,
+    presetSelected: Boolean,
     onUseSource: () -> Unit,
 ) {
     Column(
@@ -39,8 +40,11 @@ internal fun ExtraKeysSourceBanner(
             modifier = Modifier.testTag(ExtraKeysEditorTags.SOURCE_TEXT),
         )
         val note = when {
-            propertyPresent && !appPagePresent -> R.string.studio_extra_keys_property_note
+            !appPagePresent && propertyPresent -> R.string.studio_extra_keys_property_note
+            appPagePresent && propertyPresent && presetSelected ->
+                R.string.studio_extra_keys_precedence_note
             appPagePresent && propertyPresent -> R.string.studio_extra_keys_property_precedence_note
+            appPagePresent && presetSelected -> R.string.studio_extra_keys_preset_precedence_note
             else -> null
         }
         if (note != null) {

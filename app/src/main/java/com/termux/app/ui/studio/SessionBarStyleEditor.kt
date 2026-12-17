@@ -269,7 +269,7 @@ internal fun PartStyleControls(
             stateLabel = tokenStatus(override.size != null),
             value = resolved.size.roundToInt(),
             range = sizeRange.start.roundToInt()..sizeRange.endInclusive.roundToInt(),
-            unit = stringResource(R.string.appearance_unit_dp),
+            unit = stringResource(part.sizeUnitRes()),
             onChange = { onStyleChange(override.copy(size = it.toFloat())) },
         )
     }
@@ -441,6 +441,16 @@ private fun PartStyle.tokenCount(): Int = listOf(
 internal fun tokenStatus(overridden: Boolean): String = stringResource(
     if (overridden) R.string.studio_style_token_overridden else R.string.studio_style_token_inherited,
 )
+
+private fun ComponentPart.sizeUnitRes(): Int = when (this) {
+    ComponentPart.EXTRA_KEY_NORMAL,
+    ComponentPart.EXTRA_KEY_MODIFIER,
+    ComponentPart.EXTRA_KEY_MODIFIER_ACTIVE,
+    ComponentPart.EXTRA_KEY_PRESSED,
+    ComponentPart.EXTRA_SNIPPET_CHIP,
+    -> R.string.studio_unit_sp
+    else -> R.string.appearance_unit_dp
+}
 
 private fun requiresTextContrast(part: ComponentPart): Boolean = when (part) {
     ComponentPart.SESSION_BAR,

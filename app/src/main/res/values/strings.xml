@@ -226,10 +226,6 @@
     <string name="appearance_layout_compact">Compact</string>
     <string name="appearance_layout_regular">Regular</string>
     <string name="appearance_layout_actions">Actions</string>
-    <string name="appearance_layout_action_float">Floating session</string>
-    <string name="appearance_layout_action_palette">Command palette</string>
-    <string name="appearance_layout_move_up_action">Move %1$s up</string>
-    <string name="appearance_layout_move_down_action">Move %1$s down</string>
     <string name="appearance_layout_extra_keys">Extra keys</string>
     <string name="appearance_layout_scale">Key height</string>
     <string name="appearance_layout_scale_summary" formatted="false">Scale the extra-keys rows from 80% to 140%.</string>
@@ -300,8 +296,14 @@
     <string name="studio_validation_empty_key_value">Enter a key value.</string>
     <string name="studio_validation_empty_row">Add a key or remove this row.</string>
     <string name="studio_validation_empty_page">Add at least one row.</string>
-    <string name="studio_validation_too_many_rows">Use at most %1$d rows.</string>
-    <string name="studio_validation_too_many_keys">Use at most %1$d keys per row.</string>
+    <plurals name="studio_validation_too_many_rows">
+        <item quantity="one">Use at most %1$d row.</item>
+        <item quantity="other">Use at most %1$d rows.</item>
+    </plurals>
+    <plurals name="studio_validation_too_many_keys">
+        <item quantity="one">Use at most %1$d key per row.</item>
+        <item quantity="other">Use at most %1$d keys per row.</item>
+    </plurals>
     <string name="studio_validation_too_many_enabled">Too many enabled controls.</string>
     <string name="studio_validation_nested_popup">Popups cannot contain another popup.</string>
     <string name="studio_style_heading">Style</string>
@@ -327,6 +329,7 @@
     <string name="studio_style_corner_radius">Corner radius</string>
     <string name="studio_style_size">Size</string>
     <string name="studio_unit_percent">%</string>
+    <string name="studio_unit_sp">" sp"</string>
     <string name="studio_style_token_inherited">Inherited</string>
     <string name="studio_style_token_overridden">Overridden</string>
     <string name="studio_style_reset_part">Reset part</string>
@@ -369,7 +372,7 @@
     <string name="studio_control_action_kind">Action</string>
     <string name="studio_control_payload_text">Text</string>
     <string name="studio_control_payload_command">Command</string>
-    <string name="studio_control_submit">Submit after inserting</string>
+    <string name="studio_control_submit">Submit after sending</string>
     <string name="studio_control_command_submit_note">Runs when submitted</string>
     <string name="studio_control_snippet">Snippet</string>
     <string name="studio_control_no_snippets">No saved snippets.</string>
@@ -399,7 +402,7 @@
     <string name="studio_extra_keys_layout_title">Layout</string>
     <string name="studio_extra_keys_page_1">Page 1</string>
     <string name="studio_extra_keys_page_2">Page 2</string>
-    <string name="studio_extra_keys_page2_inactive">Page 2 is inactive while extra keys use a single page. Enable the second page in Appearance to edit it.</string>
+    <string name="studio_extra_keys_page2_inactive">Page 2 is not shown in the extra keys bar while extra keys use a single page. You can still edit it; enable the second page in Appearance to show it.</string>
     <string name="studio_extra_keys_source_label">Active source: %1$s</string>
     <string name="studio_extra_keys_source_app">App layout</string>
     <string name="studio_extra_keys_source_property">termux.properties</string>
@@ -407,6 +410,8 @@
     <string name="studio_extra_keys_source_default">Default</string>
     <string name="studio_extra_keys_property_note">termux.properties defines an extra-keys layout for this page. Custom properties are not imported; saving edits here overrides the property.</string>
     <string name="studio_extra_keys_property_precedence_note">The app layout takes precedence over the extra-keys property in termux.properties.</string>
+    <string name="studio_extra_keys_preset_precedence_note">The app layout takes precedence over the selected preset.</string>
+    <string name="studio_extra_keys_precedence_note">The app layout takes precedence over termux.properties and the selected preset.</string>
     <string name="studio_extra_keys_use_source">Use property/preset instead</string>
     <string name="studio_extra_keys_clear_title">Clear app layout for Page %1$d?</string>
     <string name="studio_extra_keys_clear_message">This draft will use the property, preset or default layout instead. Save to apply the change.</string>

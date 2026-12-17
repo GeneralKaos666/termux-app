@@ -12,8 +12,10 @@ import com.termux.R
 import com.termux.app.data.customization.ComponentCodec
 import com.termux.app.data.customization.CustomizationProvider
 import com.termux.app.data.keys.ExtraKeysSourceReader
+import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.data.snippets.SnippetStore
 import com.termux.app.data.ui.AndroidUiPreferences
+import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.validateComponentCustomization
 import com.termux.app.ui.theme.TermuxShellTheme
@@ -29,13 +31,15 @@ class StudioActivity : ComponentActivity() {
 
     internal var currentTab: StudioTab by mutableStateOf(StudioTab.SESSION_BAR)
 
+    private lateinit var sourceSnapshot: ExtraKeysSourceSnapshot
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val repository = CustomizationProvider.componentRepository
         val persisted = repository?.state?.value ?: ComponentCustomization()
         val snippets = SnippetStore(AndroidUiPreferences(this)).load()
-        val sourceSnapshot = ExtraKeysSourceReader(this).snapshot()
+        sourceSnapshot = ExtraKeysSourceReader(this).snapshot()
         val restoredDraft = savedInstanceState?.let { state ->
             val sessionBar = state.getString(STATE_SESSION_BAR)
             val extraKeys = state.getString(STATE_EXTRA_KEYS)
@@ -50,6 +54,13 @@ class StudioActivity : ComponentActivity() {
         }
         studioState = StudioState(persisted).also { state ->
             if (restoredDraft != null) state.draft = restoredDraft
+            val cleared = savedInstanceState
+                ?.getString(STATE_CLEARED_PAGES)
+                ?.split(",")
+                ?.mapNotNull { it.trim().toIntOrNull() }
+                ?.toSet()
+                .orEmpty()
+            if (cleared.isNotEmpty()) state.restoreExplicitlyClearedExtraKeysPages(cleared)
         }
         currentTab = savedInstanceState?.getString(STATE_TAB)?.toStudioTab()
             ?: intent.getStringExtra(EXTRA_TAB)?.toStudioTab()
@@ -81,7 +92,8 @@ class StudioActivity : ComponentActivity() {
             studioState.reportMessage(getString(R.string.studio_save_failed))
             return
         }
-        if (studioState.save(repository)) {
+        val layout = CustomizationProvider.repository?.state?.value?.layout ?: LayoutSettings()
+        if (studioState.save(repository, layout, sourceSnapshot)) {
             finish()
             return
         }
@@ -105,6 +117,10 @@ class StudioActivity : ComponentActivity() {
                 ComponentCodec.encodeExtraKeys(studioState.draft.extraKeys),
             )
             outState.putString(STATE_TAB, currentTab.name)
+            outState.putString(
+                STATE_CLEARED_PAGES,
+                studioState.explicitlyClearedExtraKeysPages.sorted().joinToString(","),
+            )
         }
     }
 
@@ -113,6 +129,7 @@ class StudioActivity : ComponentActivity() {
         private const val STATE_SESSION_BAR = "studio_state_session_bar"
         private const val STATE_EXTRA_KEYS = "studio_state_extra_keys"
         private const val STATE_TAB = "studio_state_tab"
+        private const val STATE_CLEARED_PAGES = "studio_state_cleared_pages"
 
         internal fun intent(context: Context, tab: StudioTab): Intent =
             Intent(context, StudioActivity::class.java).putExtra(EXTRA_TAB, tab.name)

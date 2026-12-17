@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import com.termux.app.data.customization.ComponentCustomizationRepository
 import com.termux.app.data.customization.ComponentStore
 import com.termux.app.data.customization.CustomizationProvider
+import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeySpec
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
@@ -20,6 +21,7 @@ import com.termux.app.domain.customization.component.SessionBarControl
 import com.termux.app.domain.customization.component.SessionBarCustomization
 import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.defaultSessionBarControls
+import com.termux.app.domain.customization.component.legacySessionBarControls
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,6 +93,11 @@ class StudioActivityTest {
         assertTrue("a successful save closes the studio", activity.isFinishing)
         assertNotNull(store.saved)
         assertEquals(0xFF112233.toInt(), store.saved?.sessionBar?.style?.bar?.fill)
+        assertNotNull("style-only save must materialize session bar controls", store.saved?.sessionBar?.controls)
+        assertEquals(
+            legacySessionBarControls(LayoutSettings()),
+            store.saved?.sessionBar?.controls,
+        )
         assertEquals(activity.studioState.saved, CustomizationProvider.componentRepository?.state?.value)
     }
 

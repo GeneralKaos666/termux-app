@@ -66,6 +66,7 @@ class SessionBarEditorTest {
             .performScrollTo()
             .performClick()
         compose.waitForIdle()
+        compose.onNodeWithText("48 dp", substring = true).assertExists()
         compose.onNodeWithTag(StudioEditorTags.partColor(SessionBarStylePart.BAR, "fill"))
             .performScrollTo()
             .assertExists()
@@ -178,6 +179,35 @@ class SessionBarEditorTest {
         compose.waitForIdle()
 
         assertFalse(state.draft.sessionBar.controls.orEmpty().first { it.id == "d" }.enabled)
+        compose.onNodeWithTag(StudioEditorTags.CAP_MESSAGE)
+            .performScrollTo()
+            .assertExists()
+    }
+
+    @Test
+    fun `enabling another control when six are enabled is blocked with a cap flag`() {
+        val controls = listOf(
+            SessionBarControl("l1", SessionBarAction.Collapse, SessionBarSlot.LEADING),
+            SessionBarControl("l2", SessionBarAction.NewSession, SessionBarSlot.LEADING),
+            SessionBarControl("l3", SessionBarAction.NewFloat, SessionBarSlot.LEADING),
+            SessionBarControl("t1", SessionBarAction.NewSession, SessionBarSlot.TRAILING),
+            SessionBarControl("t2", SessionBarAction.NewFloat, SessionBarSlot.TRAILING),
+            SessionBarControl("t3", SessionBarAction.OpenPalette, SessionBarSlot.TRAILING),
+            SessionBarControl("extra", SessionBarAction.SendText("hi", false), SessionBarSlot.TRAILING, enabled = false),
+        )
+        val state = StudioState(
+            ComponentCustomization(
+                sessionBar = SessionBarCustomization(controls = controls),
+            ),
+        )
+        show(state)
+
+        compose.onNodeWithTag(StudioEditorTags.controlEnable("extra"))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+
+        assertFalse(state.draft.sessionBar.controls.orEmpty().first { it.id == "extra" }.enabled)
         compose.onNodeWithTag(StudioEditorTags.CAP_MESSAGE)
             .performScrollTo()
             .assertExists()

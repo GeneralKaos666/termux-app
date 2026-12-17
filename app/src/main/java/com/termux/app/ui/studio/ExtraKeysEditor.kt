@@ -84,7 +84,11 @@ internal fun ExtraKeysEditor(
     } else {
         customization.page1 != null
     }
-    val pageInactive = pageCount <= 1 && page == EXTRA_KEYS_PAGE_2
+    val presetSelected = if (page == EXTRA_KEYS_PAGE_2) {
+        sourceSnapshot.presetPage2Selected
+    } else {
+        sourceSnapshot.presetPage1Selected
+    }
     var confirmUseSource by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<KeyEditTarget?>(null) }
 
@@ -106,6 +110,7 @@ internal fun ExtraKeysEditor(
                 },
             )
         }
+        state.markExtraKeysPageEdited(page)
     }
 
     fun moveRow(from: Int, to: Int) {
@@ -194,7 +199,7 @@ internal fun ExtraKeysEditor(
                     .testTag(ExtraKeysEditorTags.PAGE_2),
             )
         }
-        if (pageCount <= 1) {
+        if (pageCount <= 1 && page == EXTRA_KEYS_PAGE_2) {
             Text(
                 text = stringResource(R.string.studio_extra_keys_page2_inactive),
                 style = MaterialTheme.typography.bodySmall,
@@ -211,257 +216,241 @@ internal fun ExtraKeysEditor(
             source = source,
             propertyPresent = propertyPresent,
             appPagePresent = appPagePresent,
+            presetSelected = presetSelected,
             onUseSource = { confirmUseSource = true },
         )
 
-        if (!pageInactive) {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.studio_extra_keys_layout_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            errors.filter { it.path == pagePath }.forEach { issue ->
-                InlineValidationText(issue)
-            }
-            effectivePage.rows.forEachIndexed { rowIndex, row ->
-                val rowPath = "$pagePath.row.$rowIndex"
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .testTag(ExtraKeysEditorTags.row(rowIndex)),
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.studio_extra_keys_layout_title),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        errors.filter { it.path == pagePath }.forEach { issue ->
+            InlineValidationText(issue)
+        }
+        effectivePage.rows.forEachIndexed { rowIndex, row ->
+            val rowPath = "$pagePath.row.$rowIndex"
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .testTag(ExtraKeysEditorTags.row(rowIndex)),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Text(
+                        text = stringResource(R.string.studio_extra_keys_row_label, rowIndex + 1),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = { moveRow(rowIndex, rowIndex - 1) },
+                        enabled = rowIndex > 0,
+                        modifier = Modifier.testTag(ExtraKeysEditorTags.rowUp(rowIndex)),
                     ) {
-                        Text(
-                            text = stringResource(R.string.studio_extra_keys_row_label, rowIndex + 1),
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.weight(1f),
+                        Icon(
+                            imageVector = QuickActionIcons.ChevronUp,
+                            contentDescription = stringResource(
+                                R.string.studio_extra_keys_row_up,
+                                rowIndex + 1,
+                            ),
                         )
-                        IconButton(
-                            onClick = { moveRow(rowIndex, rowIndex - 1) },
-                            enabled = rowIndex > 0,
-                            modifier = Modifier.testTag(ExtraKeysEditorTags.rowUp(rowIndex)),
-                        ) {
-                            Icon(
-                                imageVector = QuickActionIcons.ChevronUp,
-                                contentDescription = stringResource(
-                                    R.string.studio_extra_keys_row_up,
-                                    rowIndex + 1,
-                                ),
-                            )
-                        }
-                        IconButton(
-                            onClick = { moveRow(rowIndex, rowIndex + 1) },
-                            enabled = rowIndex < effectivePage.rows.lastIndex,
-                            modifier = Modifier.testTag(ExtraKeysEditorTags.rowDown(rowIndex)),
-                        ) {
-                            Icon(
-                                imageVector = QuickActionIcons.ChevronDown,
-                                contentDescription = stringResource(
-                                    R.string.studio_extra_keys_row_down,
-                                    rowIndex + 1,
-                                ),
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                editTarget = null
-                                updatePage { current ->
-                                    current.copy(
-                                        rows = current.rows.filterIndexed { index, _ ->
-                                            index != rowIndex
-                                        },
-                                    )
-                                }
-                            },
-                            modifier = Modifier.testTag(ExtraKeysEditorTags.rowDelete(rowIndex)),
-                        ) {
-                            Icon(
-                                imageVector = DeleteIcon,
-                                contentDescription = stringResource(
-                                    R.string.studio_extra_keys_row_delete,
-                                    rowIndex + 1,
-                                ),
-                            )
-                        }
                     }
-                    if (row.isNotEmpty()) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            row.forEachIndexed { keyIndex, key ->
-                                val keyPath = "$rowPath.key.$keyIndex"
-                                val keyErrors = errors.filter { it.path == keyPath }
-                                val keyLabel = if (key.value.isBlank()) {
-                                    stringResource(R.string.studio_extra_keys_key_empty)
-                                } else {
-                                    key.value
-                                }
-                                val keyDescription = stringResource(
-                                    R.string.studio_extra_keys_key_edit,
-                                    keyLabel,
-                                )
-                                Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            editTarget = KeyEditTarget(page, rowIndex, keyIndex)
-                                        },
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .semantics {
-                                                contentDescription = keyDescription
-                                            }
-                                            .testTag(ExtraKeysEditorTags.key(rowIndex, keyIndex)),
-                                    ) {
-                                        Column(verticalArrangement = Arrangement.Center) {
-                                            val primary = key.label?.takeIf { it.isNotBlank() }
-                                                ?: keyLabel
-                                            Text(
-                                                text = primary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            if (key.label != null &&
-                                                key.value.isNotBlank() &&
-                                                key.label != key.value
-                                            ) {
-                                                Text(
-                                                    text = key.value,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                            key.popup?.let { popup ->
-                                                val popupFallback = if (popup.value.isBlank()) {
-                                                    stringResource(R.string.studio_extra_keys_key_empty)
-                                                } else {
-                                                    popup.value
-                                                }
-                                                val popupText = popup.label?.takeIf {
-                                                    it.isNotBlank()
-                                                } ?: popupFallback
-                                                Text(
-                                                    text = stringResource(
-                                                        R.string.studio_extra_keys_key_popup_summary,
-                                                        popupText,
-                                                    ),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (keyErrors.isNotEmpty()) {
-                                        Column(
-                                            modifier = Modifier
-                                                .width(140.dp)
-                                                .testTag(ExtraKeysEditorTags.error(keyPath)),
-                                        ) {
-                                            keyErrors.forEach { issue ->
-                                                Text(
-                                                    text = validationMessage(issue),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.error,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    IconButton(
+                        onClick = { moveRow(rowIndex, rowIndex + 1) },
+                        enabled = rowIndex < effectivePage.rows.lastIndex,
+                        modifier = Modifier.testTag(ExtraKeysEditorTags.rowDown(rowIndex)),
+                    ) {
+                        Icon(
+                            imageVector = QuickActionIcons.ChevronDown,
+                            contentDescription = stringResource(
+                                R.string.studio_extra_keys_row_down,
+                                rowIndex + 1,
+                            ),
+                        )
                     }
-                    if (errors.any { it.path == rowPath }) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag(ExtraKeysEditorTags.error(rowPath)),
-                        ) {
-                            errors.filter { it.path == rowPath }.forEach { issue ->
-                                Text(
-                                    text = validationMessage(issue),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
-                    }
-                    OutlinedButton(
+                    IconButton(
                         onClick = {
+                            editTarget = null
                             updatePage { current ->
                                 current.copy(
-                                    rows = current.rows.mapIndexed { index, rowKeys ->
-                                        if (index == rowIndex) {
-                                            rowKeys + ExtraKeySpec(value = "")
-                                        } else {
-                                            rowKeys
-                                        }
+                                    rows = current.rows.filterIndexed { index, _ ->
+                                        index != rowIndex
                                     },
                                 )
                             }
                         },
-                        enabled = row.size < ComponentLimits.MAX_KEYS_PER_ROW,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .padding(top = 4.dp)
-                            .testTag(ExtraKeysEditorTags.addKey(rowIndex)),
+                        modifier = Modifier.testTag(ExtraKeysEditorTags.rowDelete(rowIndex)),
                     ) {
-                        Icon(AddIcon, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.studio_extra_keys_add_key))
+                        Icon(
+                            imageVector = DeleteIcon,
+                            contentDescription = stringResource(
+                                R.string.studio_extra_keys_row_delete,
+                                rowIndex + 1,
+                            ),
+                        )
                     }
                 }
-            }
-            if (effectivePage.rows.any { it.size >= ComponentLimits.MAX_KEYS_PER_ROW }) {
-                Text(
-                    text = stringResource(
-                        R.string.studio_extra_keys_key_limit,
-                        ComponentLimits.MAX_KEYS_PER_ROW,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp)
-                        .testTag(ExtraKeysEditorTags.KEY_LIMIT),
-                )
-            }
-            OutlinedButton(
-                onClick = {
-                    updatePage { current ->
-                        current.copy(rows = current.rows + listOf(emptyList<ExtraKeySpec>()))
+                if (row.isNotEmpty()) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        row.forEachIndexed { keyIndex, key ->
+                            val keyPath = "$rowPath.key.$keyIndex"
+                            val keyErrors = errors.filter { it.path == keyPath }
+                            val keyLabel = if (key.value.isBlank()) {
+                                stringResource(R.string.studio_extra_keys_key_empty)
+                            } else {
+                                key.value
+                            }
+                            val keyDescription = stringResource(
+                                R.string.studio_extra_keys_key_edit,
+                                keyLabel,
+                            )
+                            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        editTarget = KeyEditTarget(page, rowIndex, keyIndex)
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .semantics {
+                                            contentDescription = keyDescription
+                                        }
+                                        .testTag(ExtraKeysEditorTags.key(rowIndex, keyIndex)),
+                                ) {
+                                    Column(verticalArrangement = Arrangement.Center) {
+                                        val primary = key.label?.takeIf { it.isNotBlank() }
+                                            ?: keyLabel
+                                        Text(
+                                            text = primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (key.label != null &&
+                                            key.value.isNotBlank() &&
+                                            key.label != key.value
+                                        ) {
+                                            Text(
+                                                text = key.value,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        key.popup?.let { popup ->
+                                            val popupFallback = if (popup.value.isBlank()) {
+                                                stringResource(R.string.studio_extra_keys_key_empty)
+                                            } else {
+                                                popup.value
+                                            }
+                                            val popupText = popup.label?.takeIf {
+                                                it.isNotBlank()
+                                            } ?: popupFallback
+                                            Text(
+                                                text = stringResource(
+                                                    R.string.studio_extra_keys_key_popup_summary,
+                                                    popupText,
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                                if (keyErrors.isNotEmpty()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .width(140.dp)
+                                            .testTag(ExtraKeysEditorTags.error(keyPath)),
+                                    ) {
+                                        keyErrors.forEach { issue ->
+                                            Text(
+                                                text = validationMessage(issue),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                },
-                enabled = effectivePage.rows.size < ComponentLimits.MAX_KEY_ROWS,
+                }
+                OutlinedButton(
+                    onClick = {
+                        updatePage { current ->
+                            current.copy(
+                                rows = current.rows.mapIndexed { index, rowKeys ->
+                                    if (index == rowIndex) {
+                                        rowKeys + ExtraKeySpec(value = "")
+                                    } else {
+                                        rowKeys
+                                    }
+                                },
+                            )
+                        }
+                    },
+                    enabled = row.size < ComponentLimits.MAX_KEYS_PER_ROW,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .padding(top = 4.dp)
+                        .testTag(ExtraKeysEditorTags.addKey(rowIndex)),
+                ) {
+                    Icon(AddIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.studio_extra_keys_add_key))
+                }
+            }
+        }
+        if (effectivePage.rows.any { it.size >= ComponentLimits.MAX_KEYS_PER_ROW }) {
+            Text(
+                text = stringResource(
+                    R.string.studio_extra_keys_key_limit,
+                    ComponentLimits.MAX_KEYS_PER_ROW,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .padding(top = 8.dp)
-                    .testTag(ExtraKeysEditorTags.ADD_ROW),
-            ) {
-                Icon(AddIcon, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.studio_extra_keys_add_row))
-            }
-            if (effectivePage.rows.size >= ComponentLimits.MAX_KEY_ROWS) {
-                Text(
-                    text = stringResource(
-                        R.string.studio_extra_keys_row_limit,
-                        ComponentLimits.MAX_KEY_ROWS,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp)
-                        .testTag(ExtraKeysEditorTags.ROW_LIMIT),
-                )
-            }
+                    .padding(vertical = 2.dp)
+                    .testTag(ExtraKeysEditorTags.KEY_LIMIT),
+            )
+        }
+        OutlinedButton(
+            onClick = {
+                updatePage { current ->
+                    current.copy(rows = current.rows + listOf(emptyList<ExtraKeySpec>()))
+                }
+            },
+            enabled = effectivePage.rows.size < ComponentLimits.MAX_KEY_ROWS,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(top = 8.dp)
+                .testTag(ExtraKeysEditorTags.ADD_ROW),
+        ) {
+            Icon(AddIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.studio_extra_keys_add_row))
+        }
+        if (effectivePage.rows.size >= ComponentLimits.MAX_KEY_ROWS) {
+            Text(
+                text = stringResource(
+                    R.string.studio_extra_keys_row_limit,
+                    ComponentLimits.MAX_KEY_ROWS,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp)
+                    .testTag(ExtraKeysEditorTags.ROW_LIMIT),
+            )
         }
 
         Spacer(Modifier.height(12.dp))
@@ -481,16 +470,7 @@ internal fun ExtraKeysEditor(
                 TextButton(
                     onClick = {
                         confirmUseSource = false
-                        state.update { current ->
-                            val extraKeys = current.extraKeys
-                            current.copy(
-                                extraKeys = if (page == EXTRA_KEYS_PAGE_2) {
-                                    extraKeys.copy(page2 = null)
-                                } else {
-                                    extraKeys.copy(page1 = null)
-                                },
-                            )
-                        }
+                        state.clearExtraKeysPage(page)
                     },
                     modifier = Modifier.testTag(ExtraKeysEditorTags.USE_SOURCE_CONFIRM),
                 ) {

@@ -1835,23 +1835,30 @@ persist only on Save. Check in both light and dark themes.
 - [ ] **Property precedence banner.** With `extra-keys` or `extra-keys-page2` in
       `~/.termux/termux.properties` and no app page, the banner says termux.properties is active,
       explains custom properties are not imported, and Save is not needed to leave them untouched.
-      With an app page saved, the banner says the app layout takes precedence. Tap Use
-      property/preset instead, confirm, cancel once (page stays), then confirm: the draft page is
-      cleared but only Save applies it; Discard keeps the saved app page.
+      With an app page saved, the banner says the app layout takes precedence over the property
+      and any selected non-default preset. Tap Use property/preset instead, confirm, cancel once
+      (page stays), then confirm: the draft page is cleared but only Save applies it; Discard keeps
+      the saved app page.
 - [ ] **Preset seeding.** Select a non-default preset for Page 1 and Page 2; opening Studio shows
       the preset rows in the editor and preview without marking the draft dirty. The first edit
       writes an explicit app page; saving overrides the preset and the property banner updates.
-- [ ] **Page 2 inactive.** With one extra-keys page configured in Appearance, open Extra keys: the
-      Page 2 inactive note explains why, Page 2 cannot be edited, and Page 1 still edits normally.
+      Saving with either page unset stores both pages seeded from the selected preset/default,
+      except a page explicitly cleared with Use property/preset instead, which stays unset.
+- [ ] **Page 2 when one page configured.** With one extra-keys page configured in Appearance, open
+      Extra keys and switch to Page 2: a note explains that Page 2 is not shown in the bar and how
+      to enable it in Appearance, but Page 2 remains editable (rows and keys edit normally) and the
+      preview follows the Page 2 layout. Page 1 still edits normally.
 - [ ] **Style parts.** Override and reset each of the eight extra-key parts (bar, normal, modifier,
       active modifier, pressed, popup, writing field, snippet chip). Check size ranges: key text
       10–20, writing field 48–72, snippet chip 10–18, with no size slider on bar or popup.
       Transparency stops at 70%, outline at 4 dp and corner radius at 24 dp.
 - [ ] **Save and Discard.** Edit both tabs; Save with a valid draft persists both and closes the
-      studio; Save with validation errors stays open with a snackbar; Discard with a dirty draft
-      asks for confirmation and discards both tabs. Reset asks for confirmation and resets only the
+      studio. With validation errors, Save is disabled and the errors appear inline next to the
+      affected part/control/key. A write failure (for example a repository save rejection) keeps the
+      studio open with an error snackbar and preserves the draft. Discard with a dirty draft asks
+      for confirmation and discards both tabs. Reset asks for confirmation and resets only the
       current tab's draft values.
-- [ ] **Rotation and process death.** Edit a session-bar control and an extra-key row, pick Page 2
-      and an expanded style part, rotate the device and restore after process death: the draft
-      values, selected tab, selected extra-key page and preview state survive; unsaved edits stay
-      dirty until Save or Discard.
+- [ ] **Rotation and process death.** Edit a session-bar control and an extra-key row, pick Page 2,
+      rotate the device and restore after process death: the draft values, selected tab, selected
+      extra-key page and preview state survive; expanded style sections are UI-only and may
+      collapse; unsaved edits stay dirty until Save or Discard.

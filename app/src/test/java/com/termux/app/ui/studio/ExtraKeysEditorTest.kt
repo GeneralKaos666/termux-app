@@ -20,6 +20,7 @@ import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.data.keys.extraKeysSourceFor
 import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.extraKeysPageCount
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeySpec
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
@@ -209,6 +210,48 @@ class ExtraKeysEditorTest {
     }
 
     @Test
+    fun `app layout banner reports precedence over selected preset`() {
+        val snapshot = ExtraKeysSourceSnapshot(
+            propertyPage1Present = false,
+            propertyPage2Present = false,
+            presetPage1Selected = true,
+            presetPage2Selected = false,
+            presetPage1Id = KeySetPresets.PRESET_VIM,
+        )
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A")))),
+                ),
+            ),
+        )
+        show(state, snapshot)
+        compose.onNodeWithTag(ExtraKeysEditorTags.SOURCE_NOTE)
+            .assertTextContains(context.getString(R.string.studio_extra_keys_preset_precedence_note))
+    }
+
+    @Test
+    fun `app layout banner notes both property and preset precedence`() {
+        val snapshot = ExtraKeysSourceSnapshot(
+            propertyPage1Present = true,
+            propertyPage2Present = false,
+            presetPage1Selected = true,
+            presetPage2Selected = false,
+            presetPage1Id = KeySetPresets.PRESET_VIM,
+        )
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A")))),
+                ),
+            ),
+        )
+        show(state, snapshot)
+        compose.onNodeWithTag(ExtraKeysEditorTags.SOURCE_NOTE)
+            .assertTextContains(context.getString(R.string.studio_extra_keys_precedence_note))
+    }
+
+    @Test
     fun `seeded preset is not written to draft until first edit`() {
         val snapshot = ExtraKeysSourceSnapshot(
             propertyPage1Present = false,
@@ -386,23 +429,58 @@ class ExtraKeysEditorTest {
         compose.onNodeWithTag(ExtraKeysEditorTags.SOURCE_NOTE)
             .assertTextContains(context.getString(R.string.studio_extra_keys_property_note))
 
-        assertTrue(state.save(repo))
+        assertTrue(state.save(repo, sourceSnapshot = snapshot))
         assertNotNull(store.saved)
         assertNull(store.saved!!.extraKeys.page1)
+        // Untouched Page 2 is still materialized from its seeded default.
+        assertEquals(seedExtraKeysPage(null, 2), store.saved!!.extraKeys.page2)
     }
 
     @Test
-    fun `page 2 shows inactive note when one page configured`() {
+    fun `saving after editing page 1 materializes both pages`() {
+        val store = RecordingStore()
+        val repo = ComponentCustomizationRepository(store)
+        val snapshot = ExtraKeysSourceSnapshot(
+            propertyPage1Present = false,
+            propertyPage2Present = false,
+            presetPage1Selected = false,
+            presetPage2Selected = true,
+            presetPage2Id = ExtraKeysPage2Presets.PRESET_FUNCTION,
+        )
+        val state = StudioState(ComponentCustomization())
+        show(state, snapshot)
+
+        assertFalse(state.isDirty)
+        clickTag(ExtraKeysEditorTags.key(0, 0))
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextClearance()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextInput("APP")
+        clickDialogTag(ExtraKeysEditorTags.KEY_SAVE)
+        assertNotNull(state.draft.extraKeys.page1)
+        assertNull(state.draft.extraKeys.page2)
+        assertTrue(state.save(repo, sourceSnapshot = snapshot))
+
+        val saved = requireNotNull(store.saved)
+        assertNotNull(saved.extraKeys.page1)
+        assertEquals("APP", saved.extraKeys.page1!!.rows[0][0].value)
+        assertEquals(
+            seedExtraKeysPage(ExtraKeysPage2Presets.PRESET_FUNCTION, 2),
+            saved.extraKeys.page2,
+        )
+    }
+
+    @Test
+    fun `page 2 stays editable with a note when one page configured`() {
         val state = StudioState(ComponentCustomization())
         show(state, layout = LayoutSettings(extraKeysPages = 1))
 
+        compose.onNodeWithTag(ExtraKeysEditorTags.PAGE2_INACTIVE).assertDoesNotExist()
+        clickTag(ExtraKeysEditorTags.PAGE_2)
+        compose.onNodeWithTag(ExtraKeysEditorTags.PAGE_2).assertIsSelected()
         compose.onNodeWithTag(ExtraKeysEditorTags.PAGE2_INACTIVE)
             .assertExists()
             .assertTextContains(context.getString(R.string.studio_extra_keys_page2_inactive))
-        clickTag(ExtraKeysEditorTags.PAGE_2)
-        compose.onNodeWithTag(ExtraKeysEditorTags.PAGE_2).assertIsSelected()
-        compose.onNodeWithTag(ExtraKeysEditorTags.PAGE2_INACTIVE).assertExists()
-        compose.onNodeWithTag(ExtraKeysEditorTags.ADD_ROW).assertDoesNotExist()
+        compose.onNodeWithTag(ExtraKeysEditorTags.ADD_ROW).assertExists()
+        compose.onNodeWithTag(ExtraKeysEditorTags.key(0, 0)).assertExists()
     }
 
     @Test
@@ -411,6 +489,7 @@ class ExtraKeysEditorTest {
         show(state)
 
         clickTag(ExtraKeysEditorTags.stylePart(ExtraKeysStylePart.KEY_NORMAL))
+        compose.onNodeWithText("14 sp", substring = true).assertExists()
         clickTag(ExtraKeysEditorTags.styleColor(ExtraKeysStylePart.KEY_NORMAL, "fill"))
         compose.onNodeWithText(context.getString(R.string.appearance_action_confirm)).performClick()
         compose.waitForIdle()
@@ -437,7 +516,12 @@ class ExtraKeysEditorTest {
         assertNotNull(state.draft.extraKeys.style.keyNormal.content)
         assertEquals(ExtraKeysState.PAGE_KEYS_2, extraKeysPreviewPageIndex(2, 2))
         assertEquals(ExtraKeysState.PAGE_KEYS, extraKeysPreviewPageIndex(1, 2))
-        assertEquals(ExtraKeysState.PAGE_KEYS, extraKeysPreviewPageIndex(2, 1))
+        assertEquals(ExtraKeysState.PAGE_KEYS_2, extraKeysPreviewPageIndex(2, 1))
+        assertEquals(ExtraKeysState.PAGE_KEYS, extraKeysPreviewPageIndex(1, 1))
+        assertEquals(
+            2,
+            extraKeysPageCount(extraKeysPreviewLayout(LayoutSettings(extraKeysPages = 1))),
+        )
     }
 
     @Test
