@@ -7,16 +7,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -34,10 +35,15 @@ import com.termux.app.domain.customization.LayoutLimits
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.MarginMode
 import com.termux.app.domain.customization.PaletteTrigger
-import com.termux.app.domain.customization.SessionAction
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
-import com.termux.app.ui.sessions.SessionIcons
+import com.termux.app.ui.studio.StudioTab
+
+/** Test tags for the Studio entry cards on the Layout tab. */
+internal object StudioEntryTags {
+    const val SESSION_BAR = "layout_entry_session_bar"
+    const val EXTRA_KEYS = "layout_entry_extra_keys"
+}
 
 /** Layout tab: session bar, extra keys, terminal padding, palette trigger, and bubble size. */
 @Composable
@@ -45,6 +51,7 @@ internal fun LayoutSection(
     layout: LayoutSettings,
     onChange: (LayoutSettings) -> Unit,
     targetKey: String? = null,
+    onOpenStudio: (StudioTab) -> Unit = {},
 ) {
     var confirmReset by remember { mutableStateOf(false) }
     var outlinePicker by remember { mutableStateOf(false) }
@@ -55,7 +62,6 @@ internal fun LayoutSection(
     ) {
         TargetAnchor(targetKey, "leaf.layout.placement")
         TargetAnchor(targetKey, "leaf.layout.density")
-        TargetAnchor(targetKey, "leaf.layout.actions")
         SectionTitle(stringResource(R.string.appearance_layout_session_bar))
         Text(
             text = stringResource(R.string.appearance_layout_placement),
@@ -93,56 +99,20 @@ internal fun LayoutSection(
             )
         }
 
-        Text(
-            text = stringResource(R.string.appearance_layout_actions),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        TargetAnchor(targetKey, "leaf.layout.actions")
+        StudioEntryCard(
+            title = stringResource(R.string.studio_session_bar_title),
+            summary = stringResource(R.string.studio_session_bar_description),
+            tag = StudioEntryTags.SESSION_BAR,
+            onClick = { onOpenStudio(StudioTab.SESSION_BAR) },
         )
-        SessionAction.entries.forEach { action ->
-            val selected = action in layout.visibleSessionActions
-            val actionLabel = stringResource(action.labelRes())
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                FilterChip(
-                    selected = selected,
-                    onClick = {
-                        val next = if (selected) {
-                            layout.visibleSessionActions - action
-                        } else {
-                            layout.visibleSessionActions + action
-                        }
-                        onChange(layout.copy(visibleSessionActions = next))
-                    },
-                    label = { Text(actionLabel) },
-                )
-                if (selected) {
-                    val index = layout.visibleSessionActions.indexOf(action)
-                    IconButton(
-                        onClick = { onChange(layout.copy(visibleSessionActions = layout.visibleSessionActions.moved(index, -1))) },
-                        enabled = index > 0,
-                    ) {
-                        Icon(
-                            SessionIcons.ChevronUp,
-                            contentDescription = stringResource(
-                                R.string.appearance_layout_move_up_action,
-                                actionLabel,
-                            ),
-                        )
-                    }
-                    IconButton(
-                        onClick = { onChange(layout.copy(visibleSessionActions = layout.visibleSessionActions.moved(index, 1))) },
-                        enabled = index in 0 until layout.visibleSessionActions.lastIndex,
-                    ) {
-                        Icon(
-                            SessionIcons.ChevronDown,
-                            contentDescription = stringResource(
-                                R.string.appearance_layout_move_down_action,
-                                actionLabel,
-                            ),
-                        )
-                    }
-                }
-            }
-        }
+        Spacer(Modifier.height(8.dp))
+        StudioEntryCard(
+            title = stringResource(R.string.studio_extra_keys_title),
+            summary = stringResource(R.string.studio_extra_keys_description),
+            tag = StudioEntryTags.EXTRA_KEYS,
+            onClick = { onOpenStudio(StudioTab.EXTRA_KEYS) },
+        )
 
         TargetAnchor(targetKey, "leaf.layout.extra_keys_scale")
         TargetAnchor(targetKey, "leaf.layout.keycap_style")
@@ -373,16 +343,30 @@ private fun ChipRow(content: @Composable () -> Unit) {
     }
 }
 
-private fun List<SessionAction>.moved(index: Int, delta: Int): List<SessionAction> {
-    if (index !in indices) return this
-    val target = (index + delta).coerceIn(indices)
-    if (target == index) return this
-    return toMutableList().also { it.add(target, it.removeAt(index)) }
-}
-
-private fun SessionAction.labelRes(): Int = when (this) {
-    SessionAction.FLOAT -> R.string.appearance_layout_action_float
-    SessionAction.PALETTE -> R.string.appearance_layout_action_palette
+@Composable
+private fun StudioEntryCard(
+    title: String,
+    summary: String,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    OutlinedCard(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag(tag),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 private fun KeycapStyle.labelRes(): Int = when (this) {

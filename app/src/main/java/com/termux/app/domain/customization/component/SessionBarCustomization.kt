@@ -1,0 +1,69 @@
+package com.termux.app.domain.customization.component
+
+/** Which side of the trail the session-bar control sits on. */
+enum class SessionBarSlot {
+    LEADING,
+    TRAILING,
+}
+
+/** Bundled icon catalogue for session-bar controls. */
+enum class SessionBarIcon {
+    COLLAPSE,
+    PLUS,
+    TERMINAL,
+    PROMPT,
+    PLAY,
+    STOP,
+    FOLDER,
+    KEYBOARD,
+    SETTINGS,
+    SNIPPET,
+    MORE,
+}
+
+/** Action a session-bar control performs against the active session. */
+sealed interface SessionBarAction {
+    data object Collapse : SessionBarAction
+    data object NewSession : SessionBarAction
+    data object NewFloat : SessionBarAction
+    data object OpenPalette : SessionBarAction
+    data class SendText(val text: String, val submit: Boolean) : SessionBarAction
+    data class RunCommand(val command: String) : SessionBarAction
+    data class InsertSnippet(val snippetId: String, val submit: Boolean) : SessionBarAction
+}
+
+/** One configurable session-bar control. */
+data class SessionBarControl(
+    val id: String,
+    val action: SessionBarAction,
+    val slot: SessionBarSlot,
+    val enabled: Boolean = true,
+    val label: String? = null,
+    val icon: SessionBarIcon? = null,
+    val style: PartStyle? = null,
+)
+
+/** Style overrides for the session-bar parts. */
+data class SessionBarStyle(
+    val bar: PartStyle = PartStyle(),
+    val tabActive: PartStyle = PartStyle(),
+    val tabInactive: PartStyle = PartStyle(),
+    val indicator: PartStyle = PartStyle(),
+    val collapse: PartStyle = PartStyle(),
+    val newSession: PartStyle = PartStyle(),
+    val actionButton: PartStyle = PartStyle(),
+)
+
+/** Session-bar style and contents; null controls mean the legacy layout seed. */
+data class SessionBarCustomization(
+    val style: SessionBarStyle = SessionBarStyle(),
+    val controls: List<SessionBarControl>? = null,
+)
+
+/** Built-in control layout used before a saved layout exists. */
+fun defaultSessionBarControls(): List<SessionBarControl> = listOf(
+    SessionBarControl("builtin.collapse", SessionBarAction.Collapse, SessionBarSlot.LEADING),
+    SessionBarControl("builtin.new-session", SessionBarAction.NewSession, SessionBarSlot.TRAILING),
+    SessionBarControl("builtin.float", SessionBarAction.NewFloat, SessionBarSlot.TRAILING),
+    SessionBarControl("builtin.palette", SessionBarAction.OpenPalette, SessionBarSlot.TRAILING),
+)

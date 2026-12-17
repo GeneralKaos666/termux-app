@@ -41,6 +41,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.termux.R
+import com.termux.app.ui.studio.StudioActivity
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.app.TermuxApplication
 import com.termux.app.domain.customization.ChromeThemeSettings
@@ -276,6 +277,7 @@ class AppearanceActivity : ComponentActivity() {
                     layout = customization.layout,
                     onChromeChanged = ::updateChrome,
                     onLayoutChanged = repository::updateLayout,
+                    onOpenStudio = { StudioActivity.start(this, it) },
                 )
             }
         }

@@ -3,6 +3,7 @@ package com.termux.app.terminal
 import com.termux.app.ui.ShellChromeState
 import com.termux.app.ui.keys.ExtraKeysState
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo
+import com.termux.shared.termux.extrakeys.ExtraKeysStyle
 import com.termux.shared.termux.extrakeys.ExtraKeysView
 import com.termux.shared.termux.extrakeys.SpecialButton
 import com.termux.shared.termux.extrakeys.SpecialButtonState
@@ -39,6 +40,7 @@ class ShellChromeController(
     private var appliedAllCaps = false
     private var appliedKeycapVisuals = true
     private var appliedKeycapStyle = ExtraKeysView.KEYCAP_STYLE_FLAT
+    private var appliedExtraKeysStyle: ExtraKeysStyle? = null
 
     /** Applies the configured interface transparency to [chromeState]. */
     fun syncTransparency() {
@@ -99,10 +101,12 @@ class ShellChromeController(
         buttonTextAllCaps: Boolean,
         keycapVisuals: Boolean,
         keycapStyle: Int = ExtraKeysView.KEYCAP_STYLE_FLAT,
+        extraKeysStyle: ExtraKeysStyle? = null,
     ) {
         appliedAllCaps = buttonTextAllCaps
         appliedKeycapVisuals = keycapVisuals
         appliedKeycapStyle = keycapStyle
+        appliedExtraKeysStyle = extraKeysStyle
         for (view in grids.values) applyStylingTo(view)
     }
 
@@ -110,6 +114,7 @@ class ShellChromeController(
         view.setButtonTextAllCaps(appliedAllCaps)
         view.setKeycapVisuals(appliedKeycapVisuals)
         view.setKeycapStyle(appliedKeycapStyle)
+        view.setExtraKeysStyle(appliedExtraKeysStyle)
     }
 
     /**
@@ -123,8 +128,9 @@ class ShellChromeController(
         info: ExtraKeysInfo?,
         infoPage2: ExtraKeysInfo?,
         heightPx: Float,
+        extraKeysStyle: ExtraKeysStyle? = null,
     ) {
-        applyStyling(buttonTextAllCaps, keycapVisuals, keycapStyle)
+        applyStyling(buttonTextAllCaps, keycapVisuals, keycapStyle, extraKeysStyle)
         reload(info, infoPage2, heightPx)
     }
 

@@ -1,5 +1,6 @@
 package com.termux.app.ui
 
+import com.termux.app.domain.customization.component.SessionBarAction
 import com.termux.app.domain.palette.PaletteAction
 import com.termux.app.domain.terminal.LinkAction
 import com.termux.shared.termux.extrakeys.ExtraKeysView
@@ -22,6 +23,7 @@ class ShellHostActions(private val host: Host) : ShellHostCallbacks {
         fun postDelayed(delayMs: Long, action: Runnable)
         fun writeToSession(session: TerminalSession, text: String)
         fun openPalette()
+        fun handleSessionBarAction(action: SessionBarAction)
         fun openAppearance()
         fun openSettings()
         fun toggleKeys()
@@ -79,6 +81,8 @@ class ShellHostActions(private val host: Host) : ShellHostCallbacks {
     }
 
     override fun onOpenPalette() = host.openPalette()
+
+    override fun onSessionBarAction(action: SessionBarAction) = host.handleSessionBarAction(action)
 
     override fun onPaletteAction(action: PaletteAction, payload: String?) {
         when (action) {

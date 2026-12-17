@@ -10,7 +10,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.dp
+import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.SessionBarDensity
+import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.sessions.SessionItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -109,6 +111,49 @@ class SessionTabTest {
         setContent(tab(title, active = true), density = SessionBarDensity.COMPACT)
 
         compose.onNodeWithContentDescription(title).assertWidthIsEqualTo(200.dp)
+    }
+
+    @Test
+    fun `tab size token changes horizontal padding and capsule width`() {
+        val item = tab("bash", active = true)
+        var padding by mutableStateOf(4f)
+        fun style(size: Float) = ResolvedPartStyle(
+            fill = 0,
+            content = 0,
+            outline = 0,
+            outlineWidthDp = 0,
+            transparencyPercent = 0,
+            cornerStyle = CornerStyle.ROUNDED,
+            cornerRadiusDp = 0,
+            size = size,
+        )
+        compose.setContent {
+            Row {
+                SessionTab(
+                    item = item,
+                    unseen = false,
+                    fromIndex = 0,
+                    sessionCount = 1,
+                    onSelect = {},
+                    onRename = {},
+                    onClose = {},
+                    onMove = { _, _ -> },
+                    onTabBoundsChanged = { _, _ -> },
+                    snapshotTabBounds = { emptyList() },
+                    animationsEnabled = false,
+                    onDragStateChanged = {},
+                    activeStyle = style(padding),
+                )
+            }
+        }
+        compose.waitForIdle()
+        val narrow = compose.onNodeWithContentDescription("bash")
+            .getUnclippedBoundsInRoot().let { it.right - it.left }
+        compose.runOnIdle { padding = 16f }
+        compose.waitForIdle()
+        val wide = compose.onNodeWithContentDescription("bash")
+            .getUnclippedBoundsInRoot().let { it.right - it.left }
+        assertEquals(24f, (wide - narrow).value, 0.01f)
     }
 
     @Test

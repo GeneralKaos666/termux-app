@@ -1,5 +1,7 @@
 package com.termux.app.settings
 
+import com.termux.app.domain.settings.SettingsDestination
+import com.termux.app.domain.settings.SettingsTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,11 +24,26 @@ class LeafSettingsTest {
     }
 
     @Test
-    fun everyEntryOpensAnActivity() {
+    fun everyEntryOpensAnActivityOrDestination() {
         assertTrue(LEAF_SETTINGS.isNotEmpty())
-        // The catalog only ever points at an activity today; a future fragment target would need
-        // the hub to navigate into it, so this test is the reminder to extend the opener too.
-        assertTrue(LEAF_SETTINGS.all { it.target is com.termux.app.domain.settings.SettingsTarget.Activity })
+        assertTrue(
+            LEAF_SETTINGS.all {
+                it.target is SettingsTarget.Activity || it.target is SettingsTarget.Destination
+            },
+        )
+    }
+
+    @Test
+    fun studioEntriesTargetStudioDestinations() {
+        val byKey = LEAF_SETTINGS.associateBy { it.key }
+        assertEquals(
+            SettingsTarget.Destination(SettingsDestination.STUDIO_SESSION_BAR),
+            byKey.getValue("leaf.studio.session_bar").target,
+        )
+        assertEquals(
+            SettingsTarget.Destination(SettingsDestination.STUDIO_EXTRA_KEYS),
+            byKey.getValue("leaf.studio.extra_keys").target,
+        )
     }
 
     @Test

@@ -50,17 +50,18 @@ public class SpecialButtonState {
     public void setIsActive(boolean value) {
         isActive = value;
         for (MaterialButton button : buttons) {
-            button.setTextColor(value ? mExtraKeysView.getButtonActiveTextColor() : mExtraKeysView.getButtonTextColor());
+            button.setTextColor(mExtraKeysView.specialButtonTextColor(value));
             // The text colour alone cannot carry the active state: the stock key background is
-            // black, so paint the active background too and restore the stock one when cleared.
+            // black, so paint the active background too and restore the resting one when cleared.
             if (value) {
-                button.setBackground(mExtraKeysView.activeKeycapBackground());
+                button.setBackground(mExtraKeysView.activeSpecialButtonBackground());
                 button.setBackgroundTintList(null);
             } else {
                 Drawable defaultBackground = defaultBackgrounds.get(button);
                 if (defaultBackground != null) button.setBackground(defaultBackground);
                 button.setBackgroundTintList(defaultBackgroundTints.get(button));
             }
+            mExtraKeysView.applySpecialButtonTextSize(button, value);
         }
     }
 

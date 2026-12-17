@@ -5,6 +5,9 @@
 package com.termux.app.ui.keys
 
 import android.annotation.SuppressLint
+import android.graphics.Color as AndroidColor
+import android.graphics.drawable.Drawable
+import androidx.core.graphics.drawable.toDrawable
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.widget.EditText
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
@@ -59,11 +63,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.termux.R
 import kotlinx.coroutines.delay
+import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.keys.shouldHandBackFocus
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.ShellHostCallbacks
+import com.termux.app.ui.onlyIfOverridden
+import com.termux.app.ui.partBackground
 import com.termux.app.ui.snippets.SnippetChipsRow
 import com.termux.app.ui.theme.LocalAppCustomization
+import com.termux.app.ui.theme.LocalComponentCustomization
+import com.termux.app.ui.theme.LocalResolvedComponentStyles
 import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.app.ui.theme.ShellMotion
 import com.termux.shared.termux.extrakeys.ExtraKeysView
@@ -75,20 +84,21 @@ internal val WritingPageHeight = 56.dp
 /**
  * Target height of the extra-keys bar's pager for the given [page]: each key grid page uses its own
  * configured grid height ([gridHeight] for [ExtraKeysState.PAGE_KEYS], [grid2Height] for
- * [ExtraKeysState.PAGE_KEYS_2]), the writing page its own natural height, and the whole pager
- * collapses to nothing while the keys are hidden (only the floating chevron restore handle stays
- * visible).
+ * [ExtraKeysState.PAGE_KEYS_2]), the writing page uses [writingPageHeight] (its natural height, or
+ * the resolved writing-field size when overridden), and the whole pager collapses to nothing while
+ * the keys are hidden (only the floating chevron restore handle stays visible).
  */
 internal fun extraKeysPageHeight(
     page: Int,
     keysVisible: Boolean,
     gridHeight: Dp,
     grid2Height: Dp = gridHeight,
+    writingPageHeight: Dp = WritingPageHeight,
 ): Dp = when {
     !keysVisible -> 0.dp
     page == ExtraKeysState.PAGE_KEYS -> gridHeight
     page == ExtraKeysState.PAGE_KEYS_2 -> grid2Height
-    else -> WritingPageHeight
+    else -> writingPageHeight
 }
 
 /**
@@ -133,6 +143,12 @@ fun ExtraKeysBar(
     val gridHeight = with(density) { state.gridHeightPx.toDp() }
     val grid2Height = with(density) { state.grid2HeightPx.toDp() }
     val keyPages = LocalAppCustomization.current.layout.extraKeysPages.coerceIn(1, 2)
+    val styleOverrides = LocalComponentCustomization.current.extraKeys.style
+    val resolvedStyles = LocalResolvedComponentStyles.current.extraKeys
+    val barStyle = resolvedStyles.bar.onlyIfOverridden(styleOverrides.bar)
+    val writingFieldStyle = resolvedStyles.writingField.onlyIfOverridden(styleOverrides.writingField)
+    val snippetChipStyle = resolvedStyles.snippetChip.onlyIfOverridden(styleOverrides.snippetChip)
+    val writingPageHeight = writingFieldStyle?.size?.dp ?: WritingPageHeight
     val writingPage = if (keyPages == 1) 1 else 2
     fun pagerPage(statePage: Int): Int = when {
         statePage == ExtraKeysState.PAGE_KEYS -> ExtraKeysState.PAGE_KEYS
@@ -234,6 +250,7 @@ fun ExtraKeysBar(
         keysVisible || !collapsePager,
         gridHeight,
         grid2Height,
+        writingPageHeight,
     )
     val pagerAlpha by animateFloatAsState(
         targetValue = if (keysVisible) 1f else 0f,
@@ -247,9 +264,15 @@ fun ExtraKeysBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            // The bar is opaque: the keys and their labels must never sit on arbitrary terminal
-            // pixels. Interface transparency is carried by the sessions bar and its gaps.
-            .background(MaterialTheme.colorScheme.surface),
+            // Without an explicit override the bar stays opaque: keys and labels must never sit on
+            // arbitrary terminal pixels. An override applies its resolved fill, shape and outline.
+            .then(
+                if (barStyle != null) {
+                    Modifier.partBackground(barStyle)
+                } else {
+                    Modifier.background(MaterialTheme.colorScheme.surface)
+                },
+            ),
     ) {
         AnimatedVisibility(
             visible = showSnippets,
@@ -266,7 +289,11 @@ fun ExtraKeysBar(
                 ExitTransition.None
             },
         ) {
-            SnippetChipsRow(items = snippets, onInsert = onInsertSnippet)
+            SnippetChipsRow(
+                items = snippets,
+                onInsert = onInsertSnippet,
+                style = snippetChipStyle,
+            )
         }
         HorizontalPager(
             state = pagerState,
@@ -304,6 +331,7 @@ fun ExtraKeysBar(
                     // effect above then hands focus (and so the IME) back to the terminal.
                     onBack = { state.page = ExtraKeysState.PAGE_KEYS },
                     backLabel = backLabel,
+                    style = writingFieldStyle,
                 )
             }
         }
@@ -362,6 +390,7 @@ private fun TextInputPage(
     callbacks: ShellHostCallbacks,
     onBack: () -> Unit,
     backLabel: String,
+    style: ResolvedPartStyle? = null,
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
         KeysBarIcon(
@@ -373,27 +402,85 @@ private fun TextInputPage(
                 .padding(start = 4.dp),
         )
 
-        AndroidView(
-            factory = { context ->
-                val editText = LayoutInflater.from(context)
-                    .inflate(R.layout.view_terminal_toolbar_text_input, null) as EditText
-                editText.hint = context.getString(R.string.extra_keys_text_input_hint)
-                pendingText.value?.takeIf { it.isNotEmpty() }?.let { editText.setText(it) }
-                pendingText.value = null
-                editText.setOnEditorActionListener { v, _, _ ->
-                    callbacks.onExtraKeysTextSend(v.text.toString())
-                    v.setText("")
-                    true
-                }
-                editTextRef.value = editText
-                editText
-            },
-            onRelease = { editTextRef.value = null },
+        // Always keep one WritingField and one wrapper call site: toggling the writing-field style
+        // must not recompose into a different group and recreate the AndroidView (which would drop
+        // the draft and let the old onRelease clear editTextRef).
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxSize(),
-        )
+                .then(if (style != null) Modifier.heightIn(min = style.size.dp) else Modifier)
+                .fillMaxSize()
+                .then(
+                    if (style != null) {
+                        Modifier
+                            .partBackground(style)
+                            .padding(horizontal = 8.dp)
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            WritingField(
+                pendingText = pendingText,
+                editTextRef = editTextRef,
+                callbacks = callbacks,
+                style = style,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
+}
+
+/**
+ * The text-send field. Keeps the inflated layout id and editor-action contract intact; when
+ * [style] is set the text colour becomes the resolved content colour and the stock background is
+ * replaced with a transparent one so the styled wrapper supplies the fill.
+ */
+@Composable
+private fun WritingField(
+    pendingText: Ref<String?>,
+    editTextRef: Ref<EditText?>,
+    callbacks: ShellHostCallbacks,
+    style: ResolvedPartStyle?,
+    modifier: Modifier,
+) {
+    val defaults = remember { Ref<Pair<Drawable?, Int>>(null) }
+    AndroidView(
+        factory = { context ->
+            val editText = LayoutInflater.from(context)
+                .inflate(R.layout.view_terminal_toolbar_text_input, null) as EditText
+            defaults.value = editText.background to editText.currentTextColor
+            editText.hint = context.getString(R.string.extra_keys_text_input_hint)
+            pendingText.value?.takeIf { it.isNotEmpty() }?.let { editText.setText(it) }
+            pendingText.value = null
+            editText.setOnEditorActionListener { v, _, _ ->
+                callbacks.onExtraKeysTextSend(v.text.toString())
+                v.setText("")
+                true
+            }
+            editTextRef.value = editText
+            applyWritingFieldStyle(editText, style)
+            editText
+        },
+        update = { editText ->
+            if (style != null) {
+                applyWritingFieldStyle(editText, style)
+            } else {
+                defaults.value?.let { (background, textColor) ->
+                    editText.background = background
+                    editText.setTextColor(textColor)
+                }
+            }
+        },
+        onRelease = { editTextRef.value = null },
+        modifier = modifier,
+    )
+}
+
+private fun applyWritingFieldStyle(editText: EditText, style: ResolvedPartStyle?) {
+    if (style == null) return
+    editText.setTextColor(style.content)
+    editText.background = AndroidColor.TRANSPARENT.toDrawable()
 }
 
 /**

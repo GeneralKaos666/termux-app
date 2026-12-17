@@ -57,13 +57,10 @@ import com.termux.app.domain.sessions.SessionState
 import com.termux.app.domain.sessions.TabBounds
 import com.termux.app.domain.sessions.dropIndex
 import com.termux.app.domain.sessions.sessionState
-import com.termux.app.ui.CornerOutlineWidth
-import com.termux.app.ui.cornerOutlineColor
-import com.termux.app.ui.cornerShape
-import com.termux.app.ui.theme.LocalAppCustomization
+import com.termux.app.domain.customization.component.ResolvedPartStyle
+import com.termux.app.ui.theme.LocalResolvedComponentStyles
 import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.app.domain.customization.SessionBarDensity
-import com.termux.app.domain.customization.cornerBackgroundAlpha
 import com.termux.app.ui.theme.shellSettleSpec
 import com.termux.app.ui.theme.shellSpringSpec
 import kotlin.math.roundToInt
@@ -84,18 +81,16 @@ internal fun SessionTab(
     onDragStateChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     density: SessionBarDensity = SessionBarDensity.REGULAR,
+    activeStyle: ResolvedPartStyle = LocalResolvedComponentStyles.current.sessionBar.tabActive,
+    inactiveStyle: ResolvedPartStyle = LocalResolvedComponentStyles.current.sessionBar.tabInactive,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val view = LocalView.current
-    val layout = LocalAppCustomization.current.layout
     val localDensity = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
-    val tabShape = cornerShape(layout.cornerStyle, layout.cornerRadiusDp)
-    val backgroundAlpha = cornerBackgroundAlpha(layout.cornerTransparencyPercent)
-    val outlineColor = cornerOutlineColor(
-        layout.outlineColor,
-        MaterialTheme.colorScheme.outlineVariant,
-    )
+    val tabStyle = if (item.active) activeStyle else inactiveStyle
+    val tabShape = tabStyle.toShape()
+    val outlineColor = tabStyle.outlineColor()
 
     val state = sessionState(item.running, item.exitCode)
     val stateLabel = stringResource(
@@ -110,16 +105,12 @@ internal fun SessionTab(
     // would overshoot the blend past the target colour and flash brighter than either end state.
     val colorSpec = if (animationsEnabled) tween<Color>(durationMillis = 200, easing = ShellEaseOut) else snap<Color>()
     val containerColor by animateColorAsState(
-        targetValue = if (item.active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        targetValue = tabStyle.backgroundColor(),
         animationSpec = colorSpec,
         label = "sessionTabContainerColor",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (item.active) {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
+        targetValue = tabStyle.contentColor(),
         animationSpec = colorSpec,
         label = "sessionTabContentColor",
     )
@@ -139,7 +130,9 @@ internal fun SessionTab(
             density = localDensity,
         ).size.width.toDp()
     }
-    val maxTextWidth = sessionTabMaxWidth(density) - SessionTabChromeWidth
+    val horizontalPadding = tabStyle.size.dp
+    val chromeWidth = horizontalPadding * 2f + SessionTabFixedChromeWidth
+    val maxTextWidth = sessionTabMaxWidth(density) - chromeWidth
     val textWidth = measuredTitleWidth.coerceIn(0.dp, maxTextWidth)
 
     // The gesture handler is created once per session and outlives a composition, so read the
@@ -200,12 +193,18 @@ internal fun SessionTab(
         Row(
             modifier = Modifier
                 .clip(tabShape)
-                .background(containerColor.copy(alpha = backgroundAlpha))
-                .border(CornerOutlineWidth, outlineColor, tabShape)
+                .background(containerColor)
+                .then(
+                    if (tabStyle.outlineWidthDp > 0) {
+                        Modifier.border(tabStyle.outlineWidthDp.dp, outlineColor, tabShape)
+                    } else {
+                        Modifier
+                    },
+                )
                 // The capsule follows the title width up to the density cap and always stays
                 // wider than a 48dp touch target. A subtitle never widens it, and overflow is
                 // ellipsized.
-                .width(textWidth + SessionTabChromeWidth)
+                .width(textWidth + chromeWidth)
                 .heightIn(min = 48.dp)
                 .onGloballyPositioned { coordinates ->
                     val bounds = coordinates.boundsInRoot()
@@ -260,7 +259,7 @@ internal fun SessionTab(
                         },
                     )
                 }
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = horizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SessionStateDot(state, unseen)
@@ -316,8 +315,8 @@ internal fun SessionTab(
     }
 }
 
-/** Capsule padding (12dp x 2) + status dot (16dp) + its gap (6dp) + text gap (4dp) + menu (48dp). */
-private val SessionTabChromeWidth = 98.dp
+/** Status dot (16dp) + its gap (6dp) + text gap (4dp) + menu (48dp); padding comes from style. */
+private val SessionTabFixedChromeWidth = 74.dp
 
 /** Maximum capsule width for each density, including the fixed chrome. */
 private fun sessionTabMaxWidth(density: SessionBarDensity): Dp = when (density) {

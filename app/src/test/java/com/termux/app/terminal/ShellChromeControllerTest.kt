@@ -126,6 +126,76 @@ class ShellChromeControllerTest {
     }
 
     @Test
+    fun extraKeysStyleSurvivesReplacement() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val first = ExtraKeysView(context, null)
+        val controller = ShellChromeController(null, { 0 })
+        val keyStyle = com.termux.shared.termux.extrakeys.ExtraKeysStyle.KeyStyle(
+            0xFF112233.toInt(),
+            0xFF445566.toInt(),
+            0xFF778899.toInt(),
+            1f,
+            false,
+            8f,
+            14f,
+        )
+        val style = com.termux.shared.termux.extrakeys.ExtraKeysStyle(keyStyle, null, null, null, null)
+        controller.attach(ExtraKeysState.PAGE_KEYS, first)
+
+        controller.applyStyling(
+            buttonTextAllCaps = true,
+            keycapVisuals = true,
+            keycapStyle = ExtraKeysView.KEYCAP_STYLE_FLAT,
+            extraKeysStyle = style,
+        )
+        assertSame(style, first.extraKeysStyle)
+
+        val replacement = ExtraKeysView(context, null)
+        controller.attach(ExtraKeysState.PAGE_KEYS, replacement)
+        assertSame(style, replacement.extraKeysStyle)
+        assertSame(style, first.extraKeysStyle)
+    }
+
+    @Test
+    fun extraKeysStyleLandsBeforeReload() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        var styleAtReload: com.termux.shared.termux.extrakeys.ExtraKeysStyle? = null
+        val view = object : ExtraKeysView(context, null) {
+            override fun reload(info: com.termux.shared.termux.extrakeys.ExtraKeysInfo?, heightPx: Float) {
+                styleAtReload = extraKeysStyle
+            }
+        }
+        val controller = ShellChromeController(null, { 0 })
+        val keyStyle = com.termux.shared.termux.extrakeys.ExtraKeysStyle.KeyStyle(
+            0xFF111111.toInt(),
+            0xFF222222.toInt(),
+            0xFF333333.toInt(),
+            2f,
+            true,
+            6f,
+            15f,
+        )
+        val style = com.termux.shared.termux.extrakeys.ExtraKeysStyle(keyStyle, null, null, null, null)
+        controller.attach(ExtraKeysState.PAGE_KEYS, view)
+
+        controller.applyStylingAndReload(
+            buttonTextAllCaps = false,
+            keycapVisuals = true,
+            keycapStyle = ExtraKeysView.KEYCAP_STYLE_FLAT,
+            info = null,
+            infoPage2 = null,
+            heightPx = 64f,
+            extraKeysStyle = style,
+        )
+
+        assertSame(
+            "the extra-keys style must be set before reload()",
+            style,
+            styleAtReload,
+        )
+    }
+
+    @Test
     fun presetChangeIsReportedOnceAndSeedingSuppressesTheFirstComparison() {
         val controller = ShellChromeController(null) { 0 }
         controller.markPresetsApplied("default", "default")

@@ -1,11 +1,16 @@
 package com.termux.app.ui.sessions
 
 import com.termux.app.domain.sessions.SessionItem
-import com.termux.app.domain.customization.LayoutSettings
-import com.termux.app.domain.customization.SessionAction
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
-import com.termux.app.domain.customization.cornerBackgroundAlpha
+import com.termux.app.domain.customization.component.PartStyle
+import com.termux.app.domain.customization.component.ResolvedPartStyle
+import com.termux.app.domain.customization.component.ResolvedSessionBarStyle
+import com.termux.app.domain.customization.component.SessionBarAction
+import com.termux.app.domain.customization.component.SessionBarControl
+import com.termux.app.domain.customization.component.SessionBarCustomization
+import com.termux.app.domain.customization.component.composeSessionBarControls
+import com.termux.app.domain.customization.component.resolveControlStyle
 import com.termux.app.domain.sessions.StarterCommand
 import com.termux.app.domain.sessions.TabBounds
 
@@ -25,6 +30,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -65,13 +71,13 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.termux.R
-import com.termux.app.ui.CornerOutlineWidth
-import com.termux.app.ui.cornerOutlineColor
-import com.termux.app.ui.cornerShape
 import com.termux.app.ui.theme.LocalAppCustomization
+import com.termux.app.ui.theme.LocalComponentCustomization
+import com.termux.app.ui.theme.LocalResolvedComponentStyles
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.app.ui.theme.shellSettleSpec
@@ -88,6 +94,10 @@ object SessionsBarTags {
     const val NEW_SESSION = "sessions_new_session"
     const val COLLAPSE = "sessions_collapse"
     const val TABS = "sessions_tabs"
+    const val EMPTY_STATE = "sessions_empty_state"
+
+    /** Tag for a configurable session-bar control. */
+    fun control(id: String): String = "sessions_control_$id"
 }
 
 /**
@@ -122,20 +132,47 @@ fun SessionsBar(
     modifier: Modifier = Modifier,
     onStarterCommand: (String) -> Unit = {},
     onOpenPalette: () -> Unit = {},
+    onSessionBarAction: (SessionBarAction) -> Unit = {},
     backgroundAlpha: Float = 1f,
     starterCommands: List<StarterCommand> = emptyList(),
     bellFlash: Boolean = false,
     density: SessionBarDensity = SessionBarDensity.REGULAR,
-    visibleActions: List<SessionAction> = emptyList(),
+    customization: SessionBarCustomization = LocalComponentCustomization.current.sessionBar,
 ) {
     val view = LocalView.current
     val layout = LocalAppCustomization.current.layout
+    val resolvedStyles = LocalResolvedComponentStyles.current.sessionBar
+    val plan = remember(customization, layout) {
+        composeSessionBarControls(customization, layout)
+    }
+    val barOverride = customization.style.bar
+    val hasBarOverride = barOverride.hasBarOverrideToken()
+    val barStyle = resolvedStyles.bar
+    val barShape = barStyle.toShape()
+    val barBackground = resolveBarBackground(
+        style = barStyle,
+        hasBarOverride = hasBarOverride,
+        backgroundAlpha = backgroundAlpha,
+        bellFlash = bellFlash,
+        primary = MaterialTheme.colorScheme.primary,
+        legacyFill = MaterialTheme.colorScheme.surface,
+    )
+    val runControl: (SessionBarControl) -> Unit = { control ->
+        if (control.action != SessionBarAction.NewSession) {
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        }
+        when (val action = control.action) {
+            SessionBarAction.Collapse -> onCollapse()
+            SessionBarAction.NewSession -> onNewSession()
+            SessionBarAction.NewFloat -> onNewFloatSession()
+            SessionBarAction.OpenPalette -> onOpenPalette()
+            else -> onSessionBarAction(action)
+        }
+    }
     val listState = rememberLazyListState()
     val activeIndex = sessions.indexOfFirst { it.active }
 
     val startSessionLabel = stringResource(R.string.action_start_session)
-    val newSessionLabel = stringResource(R.string.action_new_session)
-    val collapseLabel = stringResource(R.string.action_hide_sessions_bar)
 
     // Horizontal extent of each tab in the root coordinate space, keyed by session id, recorded by
     // the tab itself once it has been laid out. Never read during composition — only from gesture
@@ -227,11 +264,25 @@ fun SessionsBar(
             // Only the bar's own background fades; tab labels, chips and indicators stay opaque.
             // A visual bell briefly tints that background instead, so the flash reads as the
             // chrome lighting up rather than as another tab.
-            .background(
-                if (bellFlash) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = BELL_FLASH_ALPHA * backgroundAlpha)
+            .then(
+                if (hasBarOverride) {
+                    Modifier
+                        .clip(barShape)
+                        .background(barBackground, barShape)
+                        .then(
+                            if (barStyle.outlineWidthDp > 0) {
+                                Modifier.border(
+                                    barStyle.outlineWidthDp.dp,
+                                    barStyle.outlineColor(),
+                                    barShape,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .heightIn(min = barStyle.size.dp)
                 } else {
-                    MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha)
+                    Modifier.background(barBackground)
                 },
             )
             // The bar is exactly one 48dp touch target tall: the controls carry the minimum size
@@ -239,26 +290,28 @@ fun SessionsBar(
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The collapse chevron leads the row, before the tabs, the "+" and any empty-bar prompt, so
-        // it never sits at the trailing edge where the scrolled tabs used to run under it. The
-        // 24dp glyph sits in a 48dp clickable box so the target meets the Android minimum.
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .testTag(SessionsBarTags.COLLAPSE)
-                .cornerControl(layout, MaterialTheme.colorScheme.surfaceVariant)
-                .clickable {
-                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    onCollapse()
-                },
-            contentAlignment = Alignment.Center,
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(SESSION_CONTROL_GAP),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = SessionIcons.ChevronUp,
-                contentDescription = collapseLabel,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
-            )
+            plan.leading.forEach { control ->
+                SessionBarControlButton(
+                    control = control,
+                    style = resolveControlStyle(
+                        baseControlStyle(control.action, resolvedStyles),
+                        control.style,
+                    ),
+                    onClick = { runControl(control) },
+                    onLongClick = if (control.action == SessionBarAction.NewSession) {
+                        {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            onOpenPalette()
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
         }
 
         if (sessions.isEmpty()) {
@@ -268,12 +321,13 @@ fun SessionsBar(
                 onStarterCommand = onStarterCommand,
                 startSessionLabel = startSessionLabel,
                 modifier = Modifier.weight(1f),
-                backgroundAlpha = backgroundAlpha,
             )
         } else {
-            val fadeColor = MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha)
+            val fadeColor = barBackground
             val fadeWidth = 16.dp
-            Spacer(Modifier.width(SESSION_CONTROL_GAP))
+            if (plan.leading.isNotEmpty()) {
+                Spacer(Modifier.width(SESSION_CONTROL_GAP))
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -346,6 +400,8 @@ fun SessionsBar(
                             snapshotTabBounds = snapshotTabBounds,
                             animationsEnabled = animationsEnabled,
                             density = density,
+                            activeStyle = resolvedStyles.tabActive,
+                            inactiveStyle = resolvedStyles.tabInactive,
                             onDragStateChanged = { dragging ->
                                 draggingSessionId = if (dragging) {
                                     item.id
@@ -380,59 +436,35 @@ fun SessionsBar(
                     rowLeftPx = rowLeftPx,
                     listState = listState,
                     animationsEnabled = animationsEnabled,
+                    style = resolvedStyles.indicator,
+                    styleOverride = customization.style.indicator,
                     modifier = Modifier.matchParentSize(),
                 )
             }
+        }
 
-            Spacer(Modifier.width(8.dp))
-
-            // A plain clickable icon rather than an IconButton: the 48dp box is explicit here so
-            // the bar height stays exactly one target. Tap starts a session immediately; long-press
-            // always opens the command palette, even when its bar action is hidden.
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .cornerControl(layout, MaterialTheme.colorScheme.surfaceVariant)
-                    .testTag(SessionsBarTags.NEW_SESSION)
-                    .combinedClickable(
-                        onClick = onNewSession,
-                        onLongClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            onOpenPalette()
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
+        if (plan.trailing.isNotEmpty()) {
+            Spacer(Modifier.width(SESSION_CONTROL_GAP))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(SESSION_CONTROL_GAP),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = SessionIcons.Plus,
-                    contentDescription = newSessionLabel,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-
-            visibleActions.forEach { action ->
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .cornerControl(layout, MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable {
-                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            when (action) {
-                                SessionAction.FLOAT -> onNewFloatSession()
-                                SessionAction.PALETTE -> onOpenPalette()
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (action == SessionAction.FLOAT) SessionIcons.Float else SessionIcons.Palette,
-                        contentDescription = stringResource(
-                            if (action == SessionAction.FLOAT) R.string.action_new_float_session
-                            else R.string.action_open_command_palette,
+                plan.trailing.forEach { control ->
+                    SessionBarControlButton(
+                        control = control,
+                        style = resolveControlStyle(
+                            baseControlStyle(control.action, resolvedStyles),
+                            control.style,
                         ),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
+                        onClick = { runControl(control) },
+                        onLongClick = if (control.action == SessionBarAction.NewSession) {
+                            {
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                onOpenPalette()
+                            }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -444,21 +476,69 @@ fun SessionsBar(
 internal fun sessionsBarAboveTerminal(placement: SessionBarPlacement): Boolean =
     placement == SessionBarPlacement.TOP
 
+/** The base resolved style a control inherits from its action role. */
+private fun baseControlStyle(
+    action: SessionBarAction,
+    styles: ResolvedSessionBarStyle,
+): ResolvedPartStyle = when (action) {
+    SessionBarAction.Collapse -> styles.collapse
+    SessionBarAction.NewSession -> styles.newSession
+    else -> styles.actionButton
+}
+
+/** Keeps the legacy tags for the seeded built-ins and exposes a stable tag for custom controls. */
+private fun controlTag(control: SessionBarControl): String = when (control.id) {
+    "builtin.collapse" -> SessionsBarTags.COLLAPSE
+    "builtin.new-session" -> SessionsBarTags.NEW_SESSION
+    else -> SessionsBarTags.control(control.id)
+}
+
+private fun defaultControlLabelRes(action: SessionBarAction): Int = when (action) {
+    SessionBarAction.Collapse -> R.string.action_hide_sessions_bar
+    SessionBarAction.NewSession -> R.string.action_new_session
+    SessionBarAction.NewFloat -> R.string.action_new_float_session
+    SessionBarAction.OpenPalette -> R.string.action_open_command_palette
+    is SessionBarAction.SendText -> R.string.session_bar_action_send_text
+    is SessionBarAction.RunCommand -> R.string.session_bar_action_run_command
+    is SessionBarAction.InsertSnippet -> R.string.session_bar_action_insert_snippet
+}
+
 /**
- * The shared look of the bar's fixed controls: the collapse chevron, the new-session "+" and any
- * visible session action. They take the user's corner style, radius, transparency and outline just
- * like the floating handles.
+ * One data-driven control. The touch box stays 48dp while the glyph takes the resolved control
+ * size, and the resolved fill, corner shape and outline follow the user's customization.
  */
 @Composable
-private fun Modifier.cornerControl(layout: LayoutSettings, containerColor: Color): Modifier {
-    val shape = cornerShape(layout.cornerStyle, layout.cornerRadiusDp)
-    val outline = cornerOutlineColor(layout.outlineColor, MaterialTheme.colorScheme.outlineVariant)
-    val background = containerColor.copy(
-        alpha = cornerBackgroundAlpha(layout.cornerTransparencyPercent),
-    )
-    return clip(shape)
-        .background(background, shape)
-        .border(CornerOutlineWidth, outline, shape)
+private fun SessionBarControlButton(
+    control: SessionBarControl,
+    style: ResolvedPartStyle,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val defaultLabel = stringResource(defaultControlLabelRes(control.action))
+    val label = control.label ?: defaultLabel
+    val icon = SessionBarIcons.forControl(control)
+    val shape = style.toShape()
+    val clickModifier = if (onLongClick != null) {
+        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    } else {
+        Modifier.clickable(onClick = onClick)
+    }
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .partStyle(style, shape, style.backgroundColor())
+            .then(clickModifier)
+            .testTag(controlTag(control))
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = style.contentColor(),
+            modifier = Modifier.size(style.size.dp),
+        )
+    }
 }
 
 /**
@@ -474,11 +554,28 @@ private fun ActiveTabIndicator(
     rowLeftPx: Int,
     listState: LazyListState,
     animationsEnabled: Boolean,
+    style: ResolvedPartStyle,
+    styleOverride: PartStyle,
     modifier: Modifier = Modifier,
 ) {
     val tabBounds = bounds.value ?: return
     val layout = LocalAppCustomization.current.layout
     val density = LocalDensity.current
+    val indicatorColor = resolveIndicatorColor(style, styleOverride)
+    val indicatorShape = if (
+        styleOverride.cornerStyle != null || styleOverride.cornerRadiusDp != null
+    ) {
+        style.toShape()
+    } else {
+        RoundedCornerShape(1.dp)
+    }
+    val indicatorOutlineWidthDp = if (
+        styleOverride.outline != null || styleOverride.outlineWidthDp != null
+    ) {
+        style.outlineWidthDp
+    } else {
+        0
+    }
     // Inset by the tab's corner radius so the pill stays under the flat part of the capsule
     // instead of poking past its rounded ends. A square tab needs no inset at all.
     val insetDp = minOf(TabIndicatorInset, layout.cornerRadiusDp.dp)
@@ -515,17 +612,23 @@ private fun ActiveTabIndicator(
                 .align(Alignment.BottomStart)
                 .offset { offsetX }
                 .width(indicatorWidth)
-                .height(2.dp)
-                .background(
-                    MaterialTheme.colorScheme.onSurfaceVariant,
-                    RoundedCornerShape(1.dp),
+                .height(style.size.dp)
+                .clip(indicatorShape)
+                .background(indicatorColor, indicatorShape)
+                .then(
+                    if (indicatorOutlineWidthDp > 0) {
+                        Modifier.border(
+                            indicatorOutlineWidthDp.dp,
+                            style.outlineColor(),
+                            indicatorShape,
+                        )
+                    } else {
+                        Modifier
+                    },
                 ),
         )
     }
 }
-
-/** How strongly the visual bell tints the chrome. */
-private const val BELL_FLASH_ALPHA = 0.45f
 
 /** Horizontal inset of the active-tab pill, so it stays under the flat part of the tab capsule. */
 private val TabIndicatorInset = 10.dp

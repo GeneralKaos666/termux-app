@@ -11,6 +11,8 @@ enum class SettingsDestination {
     ADVANCED,
     BACKUP,
     FLOAT,
+    STUDIO_SESSION_BAR,
+    STUDIO_EXTRA_KEYS,
     ABOUT,
     DONATE,
 }

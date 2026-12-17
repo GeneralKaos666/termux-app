@@ -1,6 +1,7 @@
 package com.termux.app.ui.snippets
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,11 +32,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.termux.R
-import com.termux.app.ui.ScreenScaffold
+import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.snippets.MAX_SNIPPETS
 import com.termux.app.domain.snippets.Snippet
+import com.termux.app.ui.ScreenScaffold
+import com.termux.app.ui.fillColor
 import com.termux.app.ui.materialIcon
+import com.termux.app.ui.partContentColor
+import com.termux.app.ui.partOutlineColor
+import com.termux.app.ui.partShape
 
 /**
  * Editor for the saved snippets: one row per snippet with its label, its command and a delete
@@ -182,6 +190,7 @@ fun SnippetChipsRow(
     items: List<Snippet>,
     onInsert: (String) -> Unit,
     modifier: Modifier = Modifier,
+    style: ResolvedPartStyle? = null,
 ) {
     if (items.isEmpty()) return
     LazyRow(
@@ -191,12 +200,43 @@ fun SnippetChipsRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         items(items, key = { it.id.ifEmpty { it.label } }) { snippet ->
-            AssistChip(
-                onClick = { onInsert(snippet.command) },
-                label = { Text(snippet.label) },
-            )
+            if (style == null) {
+                AssistChip(
+                    onClick = { onInsert(snippet.command) },
+                    label = { Text(snippet.label) },
+                )
+            } else {
+                StyledSnippetChip(
+                    label = snippet.label,
+                    onClick = { onInsert(snippet.command) },
+                    style = style,
+                )
+            }
         }
     }
+}
+
+/** A snippet chip with the resolved extra-key snippet-chip colours, shape and label size. */
+@Composable
+private fun StyledSnippetChip(
+    label: String,
+    onClick: () -> Unit,
+    style: ResolvedPartStyle,
+) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(label, fontSize = style.size.sp) },
+        shape = style.partShape(),
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = style.fillColor(),
+            labelColor = style.partContentColor(),
+        ),
+        border = if (style.outlineWidthDp > 0) {
+            BorderStroke(style.outlineWidthDp.dp, style.partOutlineColor())
+        } else {
+            null
+        },
+    )
 }
 
 /** Material "delete" glyph, used by a snippet row. */

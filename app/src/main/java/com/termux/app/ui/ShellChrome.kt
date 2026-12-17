@@ -14,7 +14,6 @@ import com.termux.app.ui.keys.ExtraKeysState
 import com.termux.app.ui.sessions.SessionsBar
 import com.termux.app.ui.sessions.SessionsState
 import com.termux.app.ui.snippets.SnippetChipsState
-import com.termux.app.domain.customization.paletteBarEnabled
 import com.termux.app.ui.theme.LocalAppCustomization
 
 /**
@@ -48,6 +47,7 @@ internal fun ShellSessionsBar(
     val onNewFloatSession = remember(callbacks) { callbacks::onNewFloatSession }
     val onStarterCommand = remember(callbacks) { callbacks::onStarterCommand }
     val onOpenPalette = remember(callbacks) { callbacks::onOpenPalette }
+    val onSessionBarAction = remember(callbacks) { callbacks::onSessionBarAction }
     AnimatedVisibility(
         visible = expanded,
         enter = if (animationsEnabled) fadeIn(ChromeFadeIn) else EnterTransition.None,
@@ -65,16 +65,11 @@ internal fun ShellSessionsBar(
             onCollapse = onCollapse,
             onStarterCommand = onStarterCommand,
             onOpenPalette = onOpenPalette,
+            onSessionBarAction = onSessionBarAction,
             backgroundAlpha = chromeAlpha,
             starterCommands = sessionsState.starterCommands,
             bellFlash = bellFlash,
             density = layout.sessionBarDensity,
-            visibleActions = remember(layout.visibleSessionActions, layout.paletteTrigger) {
-                layout.visibleSessionActions.filter {
-                    it != com.termux.app.domain.customization.SessionAction.PALETTE ||
-                        paletteBarEnabled(layout.paletteTrigger)
-                }
-            },
         )
     }
 }
