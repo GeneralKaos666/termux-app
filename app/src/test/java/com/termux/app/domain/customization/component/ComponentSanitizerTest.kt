@@ -51,8 +51,9 @@ class ComponentSanitizerTest {
         val page = ExtraKeysCustomization(page1 = ExtraKeysPage(rows)).sanitized().page1!!
         assertEquals(4, page.rows.size)
         assertTrue(page.rows.all { it.size == 8 })
-        assertNull(page.rows[0][0].popup)
-        assertNull(page.rows[0][1].popup!!.popup)
+        assertEquals("K1", page.rows[0][0].value)
+        assertNull(page.rows[0][0].popup!!.popup)
+        assertNull(page.rows[0][1].popup)
         assertEquals("toolongl", page.rows[0][1].label)
         assertNull(ExtraKeysCustomization(page1 = ExtraKeysPage(emptyList())).sanitized().page1)
     }

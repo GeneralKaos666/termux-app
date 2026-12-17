@@ -127,16 +127,32 @@ private fun ExtraKeysStyle.sanitized(): ExtraKeysStyle = ExtraKeysStyle(
     snippetChip = snippetChip.sanitized(ComponentPart.EXTRA_SNIPPET_CHIP),
 )
 
-private fun ExtraKeySpec.sanitized(allowPopup: Boolean = true): ExtraKeySpec = ExtraKeySpec(
-    value = value.trim().take(ComponentLimits.MAX_KEY_VALUE_LENGTH),
-    label = label?.trimmedOrNull()?.take(ComponentLimits.MAX_KEY_LABEL_LENGTH),
-    popup = if (allowPopup) popup?.sanitized(allowPopup = false)?.takeIf { it.value.isNotEmpty() } else null,
-)
+private fun ExtraKeySpec.sanitizedPopups(): ExtraKeySpec? {
+    val cleanValue = value.trim().take(ComponentLimits.MAX_KEY_VALUE_LENGTH)
+    if (cleanValue.isEmpty()) return null
+    return ExtraKeySpec(
+        value = cleanValue,
+        label = label?.trimmedOrNull()?.take(ComponentLimits.MAX_KEY_LABEL_LENGTH),
+        popup = null,
+    )
+}
+
+private fun ExtraKeySpec.sanitized(): ExtraKeySpec? {
+    val cleanValue = value.trim().take(ComponentLimits.MAX_KEY_VALUE_LENGTH)
+    if (cleanValue.isEmpty()) return null
+    return ExtraKeySpec(
+        value = cleanValue,
+        label = label?.trimmedOrNull()?.take(ComponentLimits.MAX_KEY_LABEL_LENGTH),
+        popup = popup?.sanitizedPopups(),
+    )
+}
 
 private fun ExtraKeysPage.sanitized(): ExtraKeysPage? {
     val cleanRows = rows
-        .map { row -> row.map { it.sanitized() }.take(ComponentLimits.MAX_KEYS_PER_ROW) }
-        .filter { row -> row.isNotEmpty() && row.any { it.value.isNotEmpty() } }
+        .map { row ->
+            row.mapNotNull { it.sanitized() }.take(ComponentLimits.MAX_KEYS_PER_ROW)
+        }
+        .filter { row -> row.isNotEmpty() }
         .take(ComponentLimits.MAX_KEY_ROWS)
     return if (cleanRows.isEmpty()) null else ExtraKeysPage(cleanRows)
 }
