@@ -49,6 +49,7 @@ import com.termux.app.domain.appearance.buildPreviewLines
 import com.termux.app.domain.appearance.isUsableBackgroundImage
 import com.termux.app.domain.customization.KeycapStyle
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.keycapVisualsEnabled
 import com.termux.app.domain.customization.paletteShortcutEnabled
 import com.termux.app.domain.customization.resolveMargins
@@ -96,7 +97,10 @@ import com.termux.app.ui.terminal.TerminalAction
 import com.termux.app.ui.terminal.TerminalActionsState
 import com.termux.app.ui.theme.ShellDialogTheming
 import com.termux.app.ui.theme.selectionToolbarStyleRes
+import com.termux.app.ui.theme.currentComponentCustomization
+import com.termux.app.ui.theme.currentResolvedComponentStyles
 import com.termux.app.ui.theme.shellColors
+import com.termux.app.ui.theme.toNativeExtraKeysStyle
 import com.termux.shared.activities.ReportActivity
 import com.termux.shared.activity.ActivityUtils
 import com.termux.shared.activity.media.AppCompatActivityUtils
@@ -403,7 +407,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                 buttonTextAllCaps = mProperties.shouldExtraKeysTextBeAllCaps(),
                 keycapVisuals = keycapVisualsEnabled(keycapStyle),
                 keycapStyle = keycapStyleConstant(keycapStyle),
+                extraKeysStyle = currentNativeExtraKeysStyle(),
             )
+            mAppliedComponentCustomization = currentComponentCustomization()
             view.setSpecialButtons(mShellChromeController?.specialButtonsFor(view) ?: view.getDefaultSpecialButtons(view))
             view.reload(extraKeysInfoForPage(page), scaledExtraKeysHeight(mTerminalToolbarDefaultHeight.toInt(), layout?.extraKeysScalePercent ?: 100).toFloat())
 
@@ -489,6 +495,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
     /** Last layout values pushed into the extra-keys views, so onResume does not reload every time. */
     private var mAppliedLayoutSettings: LayoutSettings? = null
+
+    /** Last component customization applied to the extra-keys views, so onResume picks up Studio saves. */
+    private var mAppliedComponentCustomization: ComponentCustomization? = null
 
     /**
      * The Compose-observable state of the bottom extra-keys bar.
@@ -626,6 +635,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
         // Pick up snippets saved in the snippet editor.
         refreshSnippetChips()
+
+        // Pick up component customization (extra-key layouts/styles) saved in Studio while stopped.
+        applyComponentCustomizationIfChanged()
 
         // Pick up layout edits made in the Appearance screen while this activity was stopped.
         setMargins()
@@ -910,6 +922,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                 mPreferences.getExtraKeysPage2Preset(),
             )
         }
+        mAppliedComponentCustomization = currentComponentCustomization()
         mWallpaperSource = AndroidWallpaperSource(this)
         mTerminalBackgroundController = TerminalBackgroundController(
             scope = lifecycleScope,
@@ -1700,7 +1713,24 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             info = extraKeys?.getExtraKeysInfo(),
             infoPage2 = extraKeys?.getExtraKeysInfoPage2(),
             heightPx = scaledExtraKeysHeight(mTerminalToolbarDefaultHeight.toInt(), scale).toFloat(),
+            extraKeysStyle = currentNativeExtraKeysStyle(),
         )
+    }
+
+    /** The native extra-keys DTO for the current resolved styles and component overrides. */
+    private fun currentNativeExtraKeysStyle(): com.termux.shared.termux.extrakeys.ExtraKeysStyle? =
+        currentResolvedComponentStyles(this).extraKeys
+            .toNativeExtraKeysStyle(currentComponentCustomization().extraKeys.style)
+
+    /** Reloads layouts, properties and style when Studio saved component customization. */
+    private fun applyComponentCustomizationIfChanged() {
+        val current = currentComponentCustomization()
+        if (current == mAppliedComponentCustomization) return
+        mAppliedComponentCustomization = current
+        reloadProperties()
+        mTermuxTerminalExtraKeys?.reloadExtraKeys()
+        reloadExtraKeysViews()
+        updateExtraKeysBar()
     }
 
     /** The `ExtraKeysView` constant for a customization [KeycapStyle]. */

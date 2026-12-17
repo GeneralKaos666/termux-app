@@ -40,6 +40,8 @@ import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.domain.customization.ColorMath
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.ThemePalette
+import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.resolveComponentStyles
 import com.termux.app.ui.ShellChromeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -103,7 +105,7 @@ private fun animatorScaleEnabled(context: Context): Boolean =
  * Activities that cannot call [TermuxShellTheme] (the Java terminal client and the non-Compose
  * report/text/dialog surfaces) use this so their colours agree with the Compose chrome.
  */
-private fun shellColorScheme(context: Context): ColorScheme {
+internal fun shellColorScheme(context: Context): ColorScheme {
     val repository = CustomizationProvider.repository
     val customization = repository?.state?.value ?: AppCustomization()
     val terminalColors = repository?.terminalColors?.value ?: ColorSchemes.TERMUX_DEFAULT.colors
@@ -206,6 +208,14 @@ private fun buildChromeScheme(
     return ThemePalette.build(settings, terminalColors, dark, customPresets).toColorScheme(dark)
 }
 
+/** Collects the component customization, falling back to defaults when no repository exists. */
+@Composable
+private fun currentComponentCustomizationState(): ComponentCustomization {
+    val repository = CustomizationProvider.componentRepository
+    val fallback: StateFlow<ComponentCustomization> = remember { MutableStateFlow(ComponentCustomization()) }
+    return (repository?.state ?: fallback).collectAsState().value
+}
+
 /** Collects the app customization, falling back to defaults when no repository exists. */
 @Composable
 private fun currentCustomization(): AppCustomization {
@@ -252,6 +262,7 @@ private fun currentColorSchemes(): List<ColorSchemePreset> {
 fun TermuxShellTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val customization = currentCustomization()
+    val componentCustomization = currentComponentCustomizationState()
     val terminalColors = currentTerminalColors()
     val terminalAvailable = currentTerminalColorsAvailable()
     val customPresets = currentColorSchemes()
@@ -271,6 +282,10 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
     }
     val shapes = remember(customization.layout.cornerStyle, customization.layout.cornerRadiusDp) {
         termuxShapes(customization.layout.cornerStyle, customization.layout.cornerRadiusDp)
+    }
+    val chromePalette = remember(colorScheme) { colorScheme.toChromePalette() }
+    val resolvedComponentStyles = remember(chromePalette, customization.layout, componentCustomization) {
+        resolveComponentStyles(chromePalette, customization.layout, componentCustomization)
     }
     androidx.compose.runtime.SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
@@ -298,6 +313,8 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
         CompositionLocalProvider(
             LocalContentColor provides colorScheme.onBackground,
             LocalAppCustomization provides customization,
+            LocalChromePalette provides chromePalette,
+            LocalResolvedComponentStyles provides resolvedComponentStyles,
             LocalChromeTransparency provides transparency,
             LocalShellAnimationsEnabled provides animationsEnabled,
         ) {

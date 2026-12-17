@@ -7,6 +7,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -18,6 +19,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 
 import java.util.List;
 import java.util.Set;
@@ -25,6 +27,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ScheduledExecutorService;
 
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.stream.Collectors;
@@ -203,6 +206,16 @@ public class ExtraKeysView extends GridLayout {
     public static final int KEYCAP_STYLE_DIVIDED = 3;
     protected int mKeycapStyle = KEYCAP_STYLE_FLAT;
 
+    /** Optional per-role key style; null roles keep the existing default/legacy appearance. */
+    @Nullable
+    protected ExtraKeysStyle mExtraKeysStyle;
+
+    /** Buttons from the last reload, with their key metadata, for updating on style changes. */
+    private final Map<MaterialButton, ExtraKeyButton> mButtonInfos = new IdentityHashMap<>();
+    private final Map<MaterialButton, Drawable> mStockBackgrounds = new IdentityHashMap<>();
+    private final Map<MaterialButton, ColorStateList> mStockBackgroundTints = new IdentityHashMap<>();
+    private final Map<MaterialButton, Float> mBaseTextSizes = new IdentityHashMap<>();
+
 
     /**
      * Defines the duration in milliseconds before a press turns into a long press. The default
@@ -377,6 +390,31 @@ public class ExtraKeysView extends GridLayout {
         return mKeycapStyle;
     }
 
+    /** Get {@link #mExtraKeysStyle}. */
+    @Nullable
+    public ExtraKeysStyle getExtraKeysStyle() {
+        return mExtraKeysStyle;
+    }
+
+    /**
+     * Sets the optional per-role key style. Passing {@code null} restores the legacy/default
+     * path. Existing buttons are updated in place where possible; a following reload always
+     * rebuilds them from the current style.
+     */
+    public void setExtraKeysStyle(@Nullable ExtraKeysStyle extraKeysStyle) {
+        mExtraKeysStyle = extraKeysStyle;
+        for (Map.Entry<MaterialButton, ExtraKeyButton> entry : mButtonInfos.entrySet()) {
+            MaterialButton button = entry.getKey();
+            if (button.getParent() != this) continue;
+            ExtraKeyButton info = entry.getValue();
+            if (isSpecialButton(info)) {
+                applySpecialButtonAppearance(button, info.getKey(), true);
+            } else {
+                applyNormalButtonRestingAppearance(button, info);
+            }
+        }
+    }
+
 
     /** Get {@link #mLongPressTimeout}. */
     public int getLongPressTimeout() {
@@ -441,6 +479,10 @@ public class ExtraKeysView extends GridLayout {
             state.buttons.removeIf(button -> button.getParent() == this || button.getParent() == null);
 
         removeAllViews();
+        mButtonInfos.clear();
+        mStockBackgrounds.clear();
+        mStockBackgroundTints.clear();
+        mBaseTextSizes.clear();
 
         ExtraKeyButton[][] buttons = extraKeysInfo.getMatrix();
 
@@ -450,28 +492,31 @@ public class ExtraKeysView extends GridLayout {
         for (int row = 0; row < buttons.length; row++) {
             for (int col = 0; col < buttons[row].length; col++) {
                 final ExtraKeyButton buttonInfo = buttons[row][col];
+                final boolean special = isSpecialButton(buttonInfo);
 
                 MaterialButton button;
-                if (isSpecialButton(buttonInfo)) {
+                if (special) {
                     button = createSpecialButton(buttonInfo.getKey(), true);
                     if (button == null) return;
                 } else {
                     button = new MaterialButton(getContext(), null, android.R.attr.buttonBarButtonStyle);
+                    mStockBackgrounds.put(button, button.getBackground());
+                    mStockBackgroundTints.put(button, button.getBackgroundTintList());
+                    mBaseTextSizes.put(button, button.getTextSize());
                 }
+                mButtonInfos.put(button, buttonInfo);
 
                 button.setText(buttonInfo.getDisplay());
-                button.setTextColor(mButtonTextColor);
                 button.setAllCaps(mButtonTextAllCaps);
                 button.setPadding(0, 0, 0, 0);
-
-                applyKeycapStyle(button);
-                if (isSpecialButton(buttonInfo)) syncSpecialButtonStyle(button, buttonInfo.getKey());
+                if (!special) applyNormalButtonRestingAppearance(button, buttonInfo);
 
                 if (mKeycapVisuals && ExtraKeysAffordance.showsPopupChevron(buttonInfo)) {
                     // A compound drawable, not a canvas overlay: the key is a MaterialButton and
                     // still needs its stock ripple background and text baseline.
+                    int affordanceColor = mExtraKeysStyle != null ? button.getCurrentTextColor() : mButtonTextColor;
                     button.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                        null, null, popupAffordanceDrawable(buttonInfo), null);
+                        null, null, popupAffordanceDrawable(buttonInfo, affordanceColor), null);
                     button.setCompoundDrawablePadding(Math.round(dpToPx(1)));
                 }
 
@@ -501,11 +546,7 @@ public class ExtraKeysView extends GridLayout {
                             // A popup left over from a cancelled or abandoned gesture must not linger
                             // over the keys.
                             dismissPopupIfAny();
-                            // Paint the pressed background with a plain ColorDrawable. The stock
-                            // background tint is transparent in the normal state, so it must be
-                            // cleared or it would tint the pressed color away entirely.
-                            view.setBackground(pressedBackground());
-                            view.setBackgroundTintList(null);
+                            applyPressedAppearance((MaterialButton) view);
                             // Start long press scheduled executors which will be stopped in next MotionEvent
                             startScheduledExecutors(view, buttonInfo, button);
                             return true;
@@ -517,11 +558,11 @@ public class ExtraKeysView extends GridLayout {
                                     stopScheduledExecutors();
                                     view.setBackground(defaultButtonBackground);
                                     view.setBackgroundTintList(defaultButtonBackgroundTint);
+                                    restoreRestingForeground((MaterialButton) view, buttonInfo);
                                     showPopup(view, buttonInfo.getPopup());
                                 }
                                 if (mPopupWindow != null && event.getY() > 0) {
-                                    view.setBackground(pressedBackground());
-                                    view.setBackgroundTintList(null);
+                                    applyPressedAppearance((MaterialButton) view);
                                     dismissPopup();
                                 }
                             }
@@ -530,6 +571,7 @@ public class ExtraKeysView extends GridLayout {
                         case MotionEvent.ACTION_CANCEL:
                             view.setBackground(defaultButtonBackground);
                             view.setBackgroundTintList(defaultButtonBackgroundTint);
+                            restoreRestingForeground((MaterialButton) view, buttonInfo);
                             stopScheduledExecutors();
                             return true;
 
@@ -540,6 +582,7 @@ public class ExtraKeysView extends GridLayout {
                             // pressed key used to stay shaded forever until its view was recreated.
                             view.setBackground(defaultButtonBackground);
                             view.setBackgroundTintList(defaultButtonBackgroundTint);
+                            restoreRestingForeground((MaterialButton) view, buttonInfo);
                             stopScheduledExecutors();
                             // If ACTION_UP up was not from a repetitive key or was with a key with a popup button
                             if (mLongPressCount == 0 || mPopupWindow != null) {
@@ -577,7 +620,6 @@ public class ExtraKeysView extends GridLayout {
             }
         }
     }
-
 
 
     public void onExtraKeyButtonClick(View view, ExtraKeyButton buttonInfo, MaterialButton button) {
@@ -703,6 +745,13 @@ public class ExtraKeysView extends GridLayout {
             button.setBackground(new ColorDrawable(mButtonBackgroundColor));
             button.setBackgroundTintList(null);
         }
+        ExtraKeysStyle.KeyStyle popupStyle = popupKeyStyle();
+        if (popupStyle != null) {
+            button.setTextColor(popupStyle.contentColor);
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, popupStyle.textSizeSp);
+            button.setBackground(keycapBackground(popupStyle));
+            button.setBackgroundTintList(null);
+        }
         mPopupWindow = new PopupWindow(this);
         mPopupWindow.setWidth(LayoutParams.WRAP_CONTENT);
         mPopupWindow.setHeight(LayoutParams.WRAP_CONTENT);
@@ -779,17 +828,159 @@ public class ExtraKeysView extends GridLayout {
         return drawable;
     }
 
-    /**
-     * Paints the resting keycap shape for the selected style. Flat keeps the stock Material
-     * background; every other style replaces it, so the ripple is traded for a real cap. The touch
-     * listener still paints its own pressed background and restores this one on release.
-     */
-    private void applyKeycapStyle(MaterialButton button) {
+    @Nullable
+    private ExtraKeysStyle.KeyStyle normalStyle() {
+        return mExtraKeysStyle != null ? mExtraKeysStyle.normalKey : null;
+    }
+
+    @Nullable
+    private ExtraKeysStyle.KeyStyle modifierStyle() {
+        return mExtraKeysStyle != null ? mExtraKeysStyle.modifierKey : null;
+    }
+
+    @Nullable
+    private ExtraKeysStyle.KeyStyle activeModifierStyle() {
+        return mExtraKeysStyle != null ? mExtraKeysStyle.modifierActiveKey : null;
+    }
+
+    @Nullable
+    private ExtraKeysStyle.KeyStyle pressedStyle() {
+        return mExtraKeysStyle != null ? mExtraKeysStyle.pressedKey : null;
+    }
+
+    @Nullable
+    private ExtraKeysStyle.KeyStyle popupKeyStyle() {
+        return mExtraKeysStyle != null ? mExtraKeysStyle.popupKey : null;
+    }
+
+    private void applyNormalButtonRestingAppearance(MaterialButton button, ExtraKeyButton buttonInfo) {
         float density = getResources().getDisplayMetrics().density;
         button.setElevation(keycapElevationPx(mKeycapStyle, density));
-        if (mKeycapStyle == KEYCAP_STYLE_FLAT) return;
-        button.setBackground(keycapBackground(false));
+        ExtraKeysStyle.KeyStyle style = normalStyle();
+        if (style != null) {
+            button.setTextColor(style.contentColor);
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, style.textSizeSp);
+            button.setBackground(keycapBackground(style));
+            button.setBackgroundTintList(null);
+            return;
+        }
+        button.setTextColor(mButtonTextColor);
+        restoreBaseTextSize(button);
+        if (mKeycapStyle == KEYCAP_STYLE_FLAT) {
+            Drawable stock = mStockBackgrounds.get(button);
+            if (stock != null) button.setBackground(stock);
+            button.setBackgroundTintList(mStockBackgroundTints.get(button));
+        } else {
+            button.setBackground(keycapBackground(false));
+            button.setBackgroundTintList(null);
+        }
+    }
+
+    /**
+     * Applies the modifier resting/active appearance and records the resting cap, so a special
+     * button cleared after being active restores the styled cap rather than the stock pill.
+     */
+    private void applySpecialButtonAppearance(MaterialButton button, String buttonKey, boolean captureDefault) {
+        SpecialButtonState state = mSpecialButtons.get(SpecialButton.valueOf(buttonKey));
+        if (state == null) return;
+        float density = getResources().getDisplayMetrics().density;
+        button.setElevation(keycapElevationPx(mKeycapStyle, density));
+
+        ExtraKeysStyle.KeyStyle resting = modifierStyle();
+        Drawable restingBackground;
+        ColorStateList restingTint;
+        if (resting != null) {
+            restingBackground = keycapBackground(resting);
+            restingTint = null;
+        } else if (mKeycapStyle == KEYCAP_STYLE_FLAT) {
+            restingBackground = mStockBackgrounds.get(button);
+            restingTint = mStockBackgroundTints.get(button);
+        } else {
+            restingBackground = keycapBackground(false);
+            restingTint = null;
+        }
+        if (captureDefault) {
+            state.defaultBackgrounds.put(button, restingBackground);
+            state.defaultBackgroundTints.put(button, restingTint);
+        }
+
+        boolean active = state.isActive;
+        button.setTextColor(specialButtonTextColor(active));
+        applySpecialButtonTextSize(button, active);
+        if (active) {
+            button.setBackground(activeSpecialButtonBackground());
+            button.setBackgroundTintList(null);
+        } else {
+            if (restingBackground != null) button.setBackground(restingBackground);
+            button.setBackgroundTintList(restingTint);
+        }
+    }
+
+    int specialButtonTextColor(boolean active) {
+        if (active) {
+            ExtraKeysStyle.KeyStyle activeStyle = activeModifierStyle();
+            if (activeStyle != null) return activeStyle.contentColor;
+            return mButtonActiveTextColor;
+        }
+        ExtraKeysStyle.KeyStyle resting = modifierStyle();
+        return resting != null ? resting.contentColor : mButtonTextColor;
+    }
+
+    void applySpecialButtonTextSize(MaterialButton button, boolean active) {
+        ExtraKeysStyle.KeyStyle style;
+        if (active) {
+            style = activeModifierStyle();
+            if (style == null) style = modifierStyle();
+        } else {
+            style = modifierStyle();
+        }
+        if (style != null) {
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, style.textSizeSp);
+        } else {
+            restoreBaseTextSize(button);
+        }
+    }
+
+    Drawable activeSpecialButtonBackground() {
+        ExtraKeysStyle.KeyStyle activeStyle = activeModifierStyle();
+        if (activeStyle != null) return keycapBackground(activeStyle);
+        return activeKeycapBackground();
+    }
+
+    private void restoreBaseTextSize(MaterialButton button) {
+        Float base = mBaseTextSizes.get(button);
+        if (base != null) button.setTextSize(TypedValue.COMPLEX_UNIT_PX, base);
+    }
+
+    private void applyPressedAppearance(MaterialButton button) {
+        ExtraKeysStyle.KeyStyle pressed = pressedStyle();
+        if (pressed != null) {
+            button.setBackground(keycapBackground(pressed));
+            button.setBackgroundTintList(null);
+            button.setTextColor(pressed.contentColor);
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, pressed.textSizeSp);
+            return;
+        }
+        button.setBackground(pressedBackground());
         button.setBackgroundTintList(null);
+    }
+
+    private void restoreRestingForeground(MaterialButton button, ExtraKeyButton buttonInfo) {
+        if (isSpecialButton(buttonInfo)) {
+            SpecialButtonState state = mSpecialButtons.get(SpecialButton.valueOf(buttonInfo.getKey()));
+            boolean active = state != null && state.isActive;
+            button.setTextColor(specialButtonTextColor(active));
+            applySpecialButtonTextSize(button, active);
+            return;
+        }
+        ExtraKeysStyle.KeyStyle style = normalStyle();
+        if (style != null) {
+            button.setTextColor(style.contentColor);
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, style.textSizeSp);
+        } else {
+            button.setTextColor(mButtonTextColor);
+            restoreBaseTextSize(button);
+        }
     }
 
     /**
@@ -824,22 +1015,66 @@ public class ExtraKeysView extends GridLayout {
         return cap;
     }
 
-    /**
-     * Keeps a special button's remembered "off" drawable and active paint in the selected keycap
-     * style. Without this, clearing CTRL after a press restores the stock black pill while its
-     * neighbours keep the styled cap.
-     */
-    private void syncSpecialButtonStyle(MaterialButton button, String buttonKey) {
-        // Flat never replaces the background, so createSpecialButton's own stock capture and active
-        // paint are already correct; re-recording here would store the lit drawable as the "off" one.
-        if (mKeycapStyle == KEYCAP_STYLE_FLAT) return;
-        SpecialButtonState state = mSpecialButtons.get(SpecialButton.valueOf(buttonKey));
-        if (state == null) return;
-        state.defaultBackgrounds.put(button, button.getBackground());
-        state.defaultBackgroundTints.put(button, button.getBackgroundTintList());
-        if (state.isActive) {
-            button.setBackground(activeKeycapBackground());
-            button.setBackgroundTintList(null);
+    /** The cap for a concrete role style: rounded or chamfered with optional outline. */
+    private Drawable keycapBackground(ExtraKeysStyle.KeyStyle style) {
+        float density = getResources().getDisplayMetrics().density;
+        int strokePx = style.outlineWidthDp > 0f
+            ? Math.max(1, Math.round(dpToPx(style.outlineWidthDp)))
+            : 0;
+        float radiusPx = dpToPx(style.cornerRadiusDp);
+        if (style.cutCorners) {
+            return new ChamferedKeycapDrawable(style.fillColor, style.outlineColor, strokePx, radiusPx);
+        }
+        GradientDrawable cap = new GradientDrawable();
+        cap.setShape(GradientDrawable.RECTANGLE);
+        cap.setColor(style.fillColor);
+        cap.setCornerRadius(radiusPx);
+        if (strokePx > 0) cap.setStroke(strokePx, style.outlineColor);
+        return cap;
+    }
+
+    /** A chamfered keycap; still a GradientDrawable so callers can read its fill colour. */
+    private static final class ChamferedKeycapDrawable extends GradientDrawable {
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float cutPx;
+        private final int strokeWidthPx;
+
+        ChamferedKeycapDrawable(int fillColor, int outlineColor, int strokeWidthPx, float cutPx) {
+            super();
+            this.cutPx = Math.max(0f, cutPx);
+            this.strokeWidthPx = strokeWidthPx;
+            setShape(GradientDrawable.RECTANGLE);
+            setColor(fillColor);
+            setCornerRadius(this.cutPx);
+            if (strokeWidthPx > 0) setStroke(strokeWidthPx, outlineColor);
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setColor(fillColor);
+            strokePaint.setStyle(Paint.Style.STROKE);
+            strokePaint.setStrokeWidth(strokeWidthPx);
+            strokePaint.setColor(outlineColor);
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            Rect bounds = getBounds();
+            float left = bounds.left;
+            float top = bounds.top;
+            float right = bounds.right;
+            float bottom = bounds.bottom;
+            float cut = Math.min(cutPx, Math.min(right - left, bottom - top) / 2f);
+            Path path = new Path();
+            path.moveTo(left + cut, top);
+            path.lineTo(right - cut, top);
+            path.lineTo(right, top + cut);
+            path.lineTo(right, bottom - cut);
+            path.lineTo(right - cut, bottom);
+            path.lineTo(left + cut, bottom);
+            path.lineTo(left, bottom - cut);
+            path.lineTo(left, top + cut);
+            path.close();
+            canvas.drawPath(path, fillPaint);
+            if (strokeWidthPx > 0) canvas.drawPath(path, strokePaint);
         }
     }
 
@@ -874,11 +1109,11 @@ public class ExtraKeysView extends GridLayout {
      * The corner affordance for a key with a popup: the popup's own display text when it is short
      * enough to read at keycap size, otherwise the chevron that only marks a popup exists.
      */
-    private Drawable popupAffordanceDrawable(ExtraKeyButton buttonInfo) {
+    private Drawable popupAffordanceDrawable(ExtraKeyButton buttonInfo, int color) {
         String badge = ExtraKeysAffordance.popupBadge(buttonInfo, 3);
         if (badge != null)
-            return new PopupBadgeDrawable(badge, mButtonTextColor, Math.round(dpToPx(9)));
-        return new PopupChevronDrawable(mButtonTextColor, Math.round(dpToPx(6)));
+            return new PopupBadgeDrawable(badge, color, Math.round(dpToPx(9)));
+        return new PopupChevronDrawable(color, Math.round(dpToPx(6)));
     }
 
     /** The popup's short display text, drawn in the key's end corner. */
@@ -992,16 +1227,11 @@ public class ExtraKeysView extends GridLayout {
         if (state == null) return null;
         state.setIsCreated(true);
         MaterialButton button = new MaterialButton(getContext(), null, android.R.attr.buttonBarButtonStyle);
-        button.setTextColor(state.isActive ? mButtonActiveTextColor : mButtonTextColor);
-        if (needUpdate) {
-            state.buttons.add(button);
-            state.defaultBackgrounds.put(button, button.getBackground());
-            state.defaultBackgroundTints.put(button, button.getBackgroundTintList());
-            if (state.isActive) {
-                button.setBackground(activeKeycapBackground());
-                button.setBackgroundTintList(null);
-            }
-        }
+        mStockBackgrounds.put(button, button.getBackground());
+        mStockBackgroundTints.put(button, button.getBackgroundTintList());
+        mBaseTextSizes.put(button, button.getTextSize());
+        if (needUpdate) state.buttons.add(button);
+        applySpecialButtonAppearance(button, buttonKey, needUpdate);
         return button;
     }
 

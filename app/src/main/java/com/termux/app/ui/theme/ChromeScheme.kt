@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromePalette
 
@@ -90,3 +91,32 @@ fun ChromePalette.toColorScheme(dark: Boolean): ColorScheme {
         )
     }
 }
+
+/** Maps the Material scheme back into the pure chrome palette. */
+fun ColorScheme.toChromePalette(): ChromePalette = ChromePalette(
+    background = background.toArgb(),
+    onBackground = onBackground.toArgb(),
+    surface = surface.toArgb(),
+    onSurface = onSurface.toArgb(),
+    surfaceVariant = surfaceVariant.toArgb(),
+    onSurfaceVariant = onSurfaceVariant.toArgb(),
+    surfaceContainerLowest = surfaceContainerLowest.toArgb(),
+    surfaceContainerLow = surfaceContainerLow.toArgb(),
+    surfaceContainer = surfaceContainer.toArgb(),
+    surfaceContainerHigh = surfaceContainerHigh.toArgb(),
+    surfaceContainerHighest = surfaceContainerHighest.toArgb(),
+    outlineVariant = outlineVariant.toArgb(),
+    primary = primary.toArgb(),
+    onPrimary = onPrimary.toArgb(),
+    primaryContainer = primaryContainer.toArgb(),
+    onPrimaryContainer = onPrimaryContainer.toArgb(),
+    secondary = secondary.toArgb(),
+    onSecondary = onSecondary.toArgb(),
+    secondaryContainer = secondaryContainer.toArgb(),
+    onSecondaryContainer = onSecondaryContainer.toArgb(),
+    tertiary = tertiary.toArgb(),
+    onTertiary = onTertiary.toArgb(),
+    error = error.toArgb(),
+    onError = onError.toArgb(),
+    outline = outline.toArgb(),
+)
