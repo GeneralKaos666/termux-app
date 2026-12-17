@@ -28,11 +28,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CornerBasedShape
 import com.termux.R
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.snippets.MAX_SNIPPETS
@@ -216,6 +219,27 @@ fun SnippetChipsRow(
     }
 }
 
+/** The concrete visual properties a resolved snippet-chip style applies to [AssistChip]. */
+internal data class SnippetChipVisual(
+    val fontSize: TextUnit,
+    val containerColor: Color,
+    val labelColor: Color,
+    val shape: CornerBasedShape,
+    val border: BorderStroke?,
+)
+
+internal fun snippetChipVisual(style: ResolvedPartStyle): SnippetChipVisual = SnippetChipVisual(
+    fontSize = style.size.sp,
+    containerColor = style.fillColor(),
+    labelColor = style.partContentColor(),
+    shape = style.partShape(),
+    border = if (style.outlineWidthDp > 0) {
+        BorderStroke(style.outlineWidthDp.dp, style.partOutlineColor())
+    } else {
+        null
+    },
+)
+
 /** A snippet chip with the resolved extra-key snippet-chip colours, shape and label size. */
 @Composable
 private fun StyledSnippetChip(
@@ -223,19 +247,16 @@ private fun StyledSnippetChip(
     onClick: () -> Unit,
     style: ResolvedPartStyle,
 ) {
+    val visual = snippetChipVisual(style)
     AssistChip(
         onClick = onClick,
-        label = { Text(label, fontSize = style.size.sp) },
-        shape = style.partShape(),
+        label = { Text(label, fontSize = visual.fontSize) },
+        shape = visual.shape,
         colors = AssistChipDefaults.assistChipColors(
-            containerColor = style.fillColor(),
-            labelColor = style.partContentColor(),
+            containerColor = visual.containerColor,
+            labelColor = visual.labelColor,
         ),
-        border = if (style.outlineWidthDp > 0) {
-            BorderStroke(style.outlineWidthDp.dp, style.partOutlineColor())
-        } else {
-            null
-        },
+        border = visual.border,
     )
 }
 

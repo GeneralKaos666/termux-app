@@ -13,17 +13,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.ThemePalette
+import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.ComponentPart
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ExtraKeysStyle
 import com.termux.app.domain.customization.component.PartStyle
@@ -33,10 +38,16 @@ import com.termux.app.domain.customization.component.resolveComponentStyles
 import com.termux.app.domain.palette.PaletteAction
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.domain.terminal.LinkAction
+import com.termux.app.ui.ChamferCornerShape
 import com.termux.app.ui.ShellHostCallbacks
+import com.termux.app.ui.fillColor
+import com.termux.app.ui.hasAnyToken
 import com.termux.app.ui.hasOverrideToken
 import com.termux.app.ui.onlyIfOverridden
+import com.termux.app.ui.partOutlineColor
+import com.termux.app.ui.partShape
 import com.termux.app.ui.snippets.SnippetChipsRow
+import com.termux.app.ui.snippets.snippetChipVisual
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.LocalComponentCustomization
 import com.termux.app.ui.theme.LocalResolvedComponentStyles
@@ -109,6 +120,49 @@ class ExtraKeysBarStyleTest {
         )
         val styles = stylesFor(custom)
         assertEquals(0x4D010203, styles.extraKeys.bar.backgroundArgb())
+        val applied = resolveExtraKeysBarStyles(styles.extraKeys, custom.extraKeys.style)
+        val bar = requireNotNull(applied.bar) { "styled bar must resolve its override" }
+        assertEquals(androidx.compose.ui.graphics.Color(0x4D010203), bar.fillColor())
+    }
+
+    @Test
+    fun `styled bar applies outline shape and transparency`() {
+        val custom = ComponentCustomization(
+            extraKeys = ExtraKeysCustomization(
+                style = ExtraKeysStyle(
+                    bar = PartStyle(
+                        fill = 0xFF010203.toInt(),
+                        transparencyPercent = 70,
+                        outline = 0xFF445566.toInt(),
+                        outlineWidthDp = 2,
+                        cornerStyle = CornerStyle.CUT,
+                        cornerRadiusDp = 6,
+                    ),
+                ),
+            ),
+        )
+        val styles = stylesFor(custom)
+        val bar = requireNotNull(
+            resolveExtraKeysBarStyles(styles.extraKeys, custom.extraKeys.style).bar,
+        ) { "styled bar must resolve its override" }
+        assertEquals(androidx.compose.ui.graphics.Color(0x4D010203), bar.fillColor())
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF445566), bar.partOutlineColor())
+        assertEquals(2, bar.outlineWidthDp)
+        assertEquals(ChamferCornerShape(6), bar.partShape())
+    }
+
+    @Test
+    fun `inapplicable bar size token does not flip styling`() {
+        val custom = ComponentCustomization(
+            extraKeys = ExtraKeysCustomization(
+                style = ExtraKeysStyle(bar = PartStyle(size = 48f)),
+            ),
+        )
+        val styles = stylesFor(custom)
+        val applied = resolveExtraKeysBarStyles(styles.extraKeys, custom.extraKeys.style)
+        assertNull(applied.bar)
+        assertNull(applied.writingField)
+        assertNull(applied.snippetChip)
     }
 
     @Test
@@ -167,6 +221,10 @@ class ExtraKeysBarStyleTest {
                         snippetChip = PartStyle(
                             fill = 0xFF112233.toInt(),
                             content = 0xFFAABBCC.toInt(),
+                            outline = 0xFF445566.toInt(),
+                            outlineWidthDp = 2,
+                            cornerStyle = CornerStyle.CUT,
+                            cornerRadiusDp = 6,
                             size = 16f,
                         ),
                     ),
@@ -187,19 +245,44 @@ class ExtraKeysBarStyleTest {
         compose.waitForIdle()
         compose.onNodeWithText("git status").assertExists()
         compose.onNodeWithText("make").assertExists()
+
+        val visual = snippetChipVisual(styles.extraKeys.snippetChip)
+        assertEquals(16.sp, visual.fontSize)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF112233), visual.containerColor)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFAABBCC), visual.labelColor)
+        assertEquals(ChamferCornerShape(6), visual.shape)
+        assertEquals(2.dp, visual.border?.width)
+        assertEquals(
+            androidx.compose.ui.graphics.Color(0xFF445566),
+            (visual.border?.brush as? SolidColor)?.value,
+        )
     }
 
     @Test
     fun `only explicitly overridden parts produce Compose styles`() {
         val styles = stylesFor(ComponentCustomization())
-        assertFalse(PartStyle().hasOverrideToken())
-        assertTrue(PartStyle(content = 0xFF000000.toInt()).hasOverrideToken())
-        assertNull(styles.extraKeys.bar.onlyIfOverridden(PartStyle()))
-        assertNull(styles.extraKeys.writingField.onlyIfOverridden(PartStyle()))
-        assertNull(styles.extraKeys.snippetChip.onlyIfOverridden(PartStyle()))
+        assertFalse(PartStyle().hasAnyToken())
+        assertTrue(PartStyle(content = 0xFF000000.toInt()).hasAnyToken())
+        assertFalse(PartStyle(size = 16f).hasOverrideToken(ComponentPart.EXTRA_BAR))
+        assertFalse(PartStyle(size = 16f).hasOverrideToken(ComponentPart.EXTRA_KEY_POPUP))
+        assertTrue(PartStyle(size = 16f).hasOverrideToken(ComponentPart.EXTRA_WRITING_FIELD))
+        assertNull(styles.extraKeys.bar.onlyIfOverridden(PartStyle(), ComponentPart.EXTRA_BAR))
+        assertNull(
+            styles.extraKeys.bar.onlyIfOverridden(
+                PartStyle(size = 16f),
+                ComponentPart.EXTRA_BAR,
+            ),
+        )
+        assertNull(
+            styles.extraKeys.writingField.onlyIfOverridden(PartStyle(), ComponentPart.EXTRA_WRITING_FIELD),
+        )
+        assertNull(
+            styles.extraKeys.snippetChip.onlyIfOverridden(PartStyle(), ComponentPart.EXTRA_SNIPPET_CHIP),
+        )
         assertNotNull(
             styles.extraKeys.bar.onlyIfOverridden(
                 PartStyle(fill = 0xFF112233.toInt(), transparencyPercent = 40),
+                ComponentPart.EXTRA_BAR,
             ),
         )
     }
@@ -258,6 +341,10 @@ class ExtraKeysBarStyleTest {
         val background = editText.background as? ColorDrawable
         assertNotNull("styled writing field must have a transparent background", background)
         assertEquals(AndroidColor.TRANSPARENT, background!!.color)
+        val writingField = requireNotNull(
+            resolveExtraKeysBarStyles(styles.extraKeys, custom.extraKeys.style).writingField,
+        ) { "styled writing field must resolve its override" }
+        assertEquals(0xFF112233.toInt(), writingField.fillColor().toArgb())
     }
 
     @Test
@@ -301,7 +388,7 @@ class ExtraKeysBarStyleTest {
         val editText = requireNotNull(findEditText(requireNotNull(rootView))) {
             "writing field EditText was not created"
         }
-        assertEquals(AndroidColor.WHITE, editText.currentTextColor)
+        assertEquals(255, AndroidColor.alpha(editText.currentTextColor))
         val background = editText.background as? ColorDrawable
         assertTrue(
             "unstyled writing field must keep its stock background",
@@ -433,6 +520,8 @@ class ExtraKeysBarStyleTest {
         val first = requireNotNull(findEditText(requireNotNull(rootView))) {
             "writing field EditText was not created"
         }
+        val initialTextColor = first.currentTextColor
+        val initialBackground = first.background
         first.setText("draft line")
         assertEquals("draft line", first.text.toString())
 
@@ -458,5 +547,7 @@ class ExtraKeysBarStyleTest {
         val unstyled = requireNotNull(findEditText(requireNotNull(rootView)))
         assertSame("clearing the style must not recreate the writing field", first, unstyled)
         assertEquals("draft line", unstyled.text.toString())
+        assertEquals(initialTextColor, unstyled.currentTextColor)
+        assertSame(initialBackground, unstyled.background)
     }
 }

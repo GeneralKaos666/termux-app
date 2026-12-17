@@ -10,6 +10,7 @@ import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.ThemePalette
 import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.ComponentPart
 import com.termux.app.domain.customization.component.ExtraKeysStyle
 import com.termux.app.domain.customization.component.PartStyle
 import com.termux.app.domain.customization.component.ResolvedComponentStyles
@@ -17,6 +18,7 @@ import com.termux.app.domain.customization.component.ResolvedExtraKeysStyle
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.customization.component.backgroundArgb
 import com.termux.app.domain.customization.component.resolveComponentStyles
+import com.termux.app.ui.hasOverrideToken
 
 /** The default chrome palette for previews and plain tests: the bundled dark palette. */
 private val DEFAULT_CHROME_PALETTE: ChromePalette by lazy {
@@ -36,16 +38,12 @@ val LocalComponentCustomization = staticCompositionLocalOf { ComponentCustomizat
 /** The resolved session-bar and extra-keys styles provided by [TermuxShellTheme]. */
 val LocalResolvedComponentStyles = staticCompositionLocalOf { DEFAULT_RESOLVED_COMPONENT_STYLES }
 
-private fun PartStyle.hasAnyToken(): Boolean =
-    fill != null || content != null || outline != null || outlineWidthDp != null ||
-        transparencyPercent != null || cornerStyle != null || cornerRadiusDp != null ||
-        size != null
-
 private fun nativeKeyStyle(
     resolved: ResolvedPartStyle,
     override: PartStyle,
+    part: ComponentPart,
 ): com.termux.shared.termux.extrakeys.ExtraKeysStyle.KeyStyle? {
-    if (!override.hasAnyToken()) return null
+    if (!override.hasOverrideToken(part)) return null
     return com.termux.shared.termux.extrakeys.ExtraKeysStyle.KeyStyle(
         resolved.backgroundArgb(),
         resolved.content or 0xFF000000.toInt(),
@@ -67,11 +65,15 @@ private fun nativeKeyStyle(
 fun ResolvedExtraKeysStyle.toNativeExtraKeysStyle(
     overrides: ExtraKeysStyle = ExtraKeysStyle(),
 ): com.termux.shared.termux.extrakeys.ExtraKeysStyle? {
-    val normal = nativeKeyStyle(keyNormal, overrides.keyNormal)
-    val modifier = nativeKeyStyle(keyModifier, overrides.keyModifier)
-    val modifierActive = nativeKeyStyle(keyModifierActive, overrides.keyModifierActive)
-    val pressed = nativeKeyStyle(keyPressed, overrides.keyPressed)
-    val popup = nativeKeyStyle(keyPopup, overrides.keyPopup)
+    val normal = nativeKeyStyle(keyNormal, overrides.keyNormal, ComponentPart.EXTRA_KEY_NORMAL)
+    val modifier = nativeKeyStyle(keyModifier, overrides.keyModifier, ComponentPart.EXTRA_KEY_MODIFIER)
+    val modifierActive = nativeKeyStyle(
+        keyModifierActive,
+        overrides.keyModifierActive,
+        ComponentPart.EXTRA_KEY_MODIFIER_ACTIVE,
+    )
+    val pressed = nativeKeyStyle(keyPressed, overrides.keyPressed, ComponentPart.EXTRA_KEY_PRESSED)
+    val popup = nativeKeyStyle(keyPopup, overrides.keyPopup, ComponentPart.EXTRA_KEY_POPUP)
     if (normal == null && modifier == null && modifierActive == null &&
         pressed == null && popup == null
     ) {

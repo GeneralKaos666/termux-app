@@ -159,6 +159,16 @@ class ComponentStylesTest {
     }
 
     @Test
+    fun `native mapper ignores an inapplicable size-only popup override`() {
+        val style = resolved()
+        assertNull(
+            style.toNativeExtraKeysStyle(
+                ExtraKeysStyle(keyPopup = PartStyle(size = 18f)),
+            ),
+        )
+    }
+
+    @Test
     fun `native mapper returns null without role overrides and keeps unoverridden roles null`() {
         val style = resolved()
         assertNull(style.toNativeExtraKeysStyle(ExtraKeysStyle()))
