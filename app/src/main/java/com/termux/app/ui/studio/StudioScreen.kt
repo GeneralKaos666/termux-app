@@ -44,6 +44,7 @@ import com.termux.app.domain.customization.keycapVisualsEnabled
 import com.termux.app.domain.customization.scaledExtraKeysHeight
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ComponentLimits
+import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ResolvedComponentStyles
 import com.termux.app.domain.customization.component.ValidationIssue
 import com.termux.app.domain.customization.component.ValidationKind
@@ -352,14 +353,7 @@ private fun ExtraKeysPreview(draft: ComponentCustomization, resolved: ResolvedCo
             layout.extraKeysScalePercent,
         )
     }
-    val previewState = remember(rowHeightPx) {
-        ExtraKeysState().apply {
-            visible = true
-            page = ExtraKeysState.PAGE_KEYS
-            gridHeightPx = rowHeightPx * 2
-            grid2HeightPx = rowHeightPx * 2
-        }
-    }
+    val previewState = rememberExtraKeysPreviewState(draft.extraKeys, rowHeightPx)
     val draftState = rememberUpdatedState(draft)
     val resolvedState = rememberUpdatedState(resolved)
     val layoutState = rememberUpdatedState(layout)
@@ -393,6 +387,86 @@ private fun ExtraKeysPreview(draft: ComponentCustomization, resolved: ResolvedCo
     }
 }
 
+/**
+ * The effective page JSON the preview uses: the draft page when set, otherwise the built-in
+ * default. Kept shared by the row-count calculation and the native grid reload so the grid height
+ * always matches the rows actually rendered.
+ */
+internal fun extraKeysPreviewPageJson(extraKeys: ExtraKeysCustomization, page: Int): String = when (page) {
+    ExtraKeysState.PAGE_KEYS_2 ->
+        extraKeys.page2?.toExtraKeysJson()
+            ?: TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_PAGE2
+    else ->
+        extraKeys.page1?.toExtraKeysJson()
+            ?: TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS
+}
+
+/**
+ * Counts the row arrays in an extra-keys matrix string. Handles both the draft codec's double-quoted
+ * JSON and the shared default string's single-quoted/relaxed object syntax.
+ */
+internal fun extraKeysJsonRowCount(json: String): Int {
+    var depth = 0
+    var rows = 0
+    var inString = false
+    var quote = '\u0000'
+    var escaped = false
+    for (ch in json) {
+        if (inString) {
+            when {
+                escaped -> escaped = false
+                ch == '\\' -> escaped = true
+                ch == quote -> inString = false
+            }
+            continue
+        }
+        when (ch) {
+            '"', '\'' -> {
+                inString = true
+                quote = ch
+            }
+            '[' -> {
+                if (depth == 1) rows += 1
+                depth += 1
+            }
+            ']' -> depth -= 1
+        }
+    }
+    return rows.coerceAtLeast(1)
+}
+
+/**
+ * Preview state whose grid heights track the effective row counts of the draft pages (or the
+ * default pages when a draft page is unset). Heights update when the draft or scale changes.
+ */
+@Composable
+internal fun rememberExtraKeysPreviewState(
+    extraKeys: ExtraKeysCustomization,
+    rowHeightPx: Int,
+): ExtraKeysState {
+    val page1Rows = remember(extraKeys.page1) {
+        extraKeysJsonRowCount(extraKeysPreviewPageJson(extraKeys, ExtraKeysState.PAGE_KEYS))
+    }
+    val page2Rows = remember(extraKeys.page2) {
+        extraKeysJsonRowCount(extraKeysPreviewPageJson(extraKeys, ExtraKeysState.PAGE_KEYS_2))
+    }
+    val previewState = remember {
+        ExtraKeysState().apply {
+            visible = true
+            page = ExtraKeysState.PAGE_KEYS
+            gridHeightPx = rowHeightPx * page1Rows
+            grid2HeightPx = rowHeightPx * page2Rows
+        }
+    }
+    LaunchedEffect(rowHeightPx, page1Rows, page2Rows) {
+        val page1Height = rowHeightPx * page1Rows
+        val page2Height = rowHeightPx * page2Rows
+        if (previewState.gridHeightPx != page1Height) previewState.gridHeightPx = page1Height
+        if (previewState.grid2HeightPx != page2Height) previewState.grid2HeightPx = page2Height
+    }
+    return previewState
+}
+
 private fun reloadPreviewExtraKeys(
     page: Int,
     view: ExtraKeysView,
@@ -402,14 +476,7 @@ private fun reloadPreviewExtraKeys(
     rowHeightPx: Float,
 ) {
     val extraKeys = draft.extraKeys
-    val pageJson = when (page) {
-        ExtraKeysState.PAGE_KEYS_2 ->
-            extraKeys.page2?.toExtraKeysJson()
-                ?: TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_PAGE2
-        else ->
-            extraKeys.page1?.toExtraKeysJson()
-                ?: TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS
-    }
+    val pageJson = extraKeysPreviewPageJson(extraKeys, page)
     val info = runCatching {
         ExtraKeysInfo(
             pageJson,
