@@ -1,0 +1,120 @@
+package com.termux.app.ui.studio
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.termux.R
+import com.termux.app.data.customization.ComponentCodec
+import com.termux.app.data.customization.CustomizationProvider
+import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.validateComponentCustomization
+import com.termux.app.ui.theme.TermuxShellTheme
+
+/**
+ * Hosts [StudioScreen]: edits both component bars in one shared draft, previews them live and
+ * persists the draft only on Save.
+ */
+class StudioActivity : ComponentActivity() {
+
+    internal lateinit var studioState: StudioState
+        private set
+
+    internal var currentTab: StudioTab by mutableStateOf(StudioTab.SESSION_BAR)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val repository = CustomizationProvider.componentRepository
+        val persisted = repository?.state?.value ?: ComponentCustomization()
+        val restoredDraft = savedInstanceState?.let { state ->
+            val sessionBar = state.getString(STATE_SESSION_BAR)
+            val extraKeys = state.getString(STATE_EXTRA_KEYS)
+            if (sessionBar != null || extraKeys != null) {
+                ComponentCustomization(
+                    sessionBar = ComponentCodec.decodeSessionBar(sessionBar),
+                    extraKeys = ComponentCodec.decodeExtraKeys(extraKeys),
+                )
+            } else {
+                null
+            }
+        }
+        studioState = StudioState(persisted).also { state ->
+            if (restoredDraft != null) state.draft = restoredDraft
+        }
+        currentTab = savedInstanceState?.getString(STATE_TAB)?.toStudioTab()
+            ?: intent.getStringExtra(EXTRA_TAB)?.toStudioTab()
+            ?: StudioTab.SESSION_BAR
+
+        setContent {
+            TermuxShellTheme {
+                StudioScreen(
+                    state = studioState,
+                    tab = currentTab,
+                    onTabChange = { currentTab = it },
+                    onSave = { saveDraft() },
+                    onDiscard = {
+                        studioState.discard()
+                        finish()
+                    },
+                    onBack = { finish() },
+                )
+            }
+        }
+    }
+
+    /** Validates and persists the draft; failures leave the screen open with an error. */
+    internal fun saveDraft() {
+        val repository = CustomizationProvider.componentRepository
+        if (repository == null) {
+            studioState.reportMessage(getString(R.string.studio_save_failed))
+            return
+        }
+        if (studioState.save(repository)) {
+            finish()
+            return
+        }
+        val message = if (validateComponentCustomization(studioState.draft).isNotEmpty()) {
+            R.string.studio_validation_failed
+        } else {
+            R.string.studio_save_failed
+        }
+        studioState.reportMessage(getString(message))
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::studioState.isInitialized) {
+            outState.putString(
+                STATE_SESSION_BAR,
+                ComponentCodec.encodeSessionBar(studioState.draft.sessionBar),
+            )
+            outState.putString(
+                STATE_EXTRA_KEYS,
+                ComponentCodec.encodeExtraKeys(studioState.draft.extraKeys),
+            )
+            outState.putString(STATE_TAB, currentTab.name)
+        }
+    }
+
+    companion object {
+        const val EXTRA_TAB = "com.termux.app.extra.STUDIO_TAB"
+        private const val STATE_SESSION_BAR = "studio_state_session_bar"
+        private const val STATE_EXTRA_KEYS = "studio_state_extra_keys"
+        private const val STATE_TAB = "studio_state_tab"
+
+        internal fun intent(context: Context, tab: StudioTab): Intent =
+            Intent(context, StudioActivity::class.java).putExtra(EXTRA_TAB, tab.name)
+
+        fun start(context: Context, tab: StudioTab) {
+            context.startActivity(intent(context, tab))
+        }
+
+        private fun String.toStudioTab(): StudioTab? =
+            StudioTab.entries.firstOrNull { it.name == this }
+    }
+}

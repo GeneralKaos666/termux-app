@@ -29,6 +29,8 @@ import com.termux.app.ui.settings.SettingsScreen
 import com.termux.app.ui.settings.SettingsState
 import com.termux.app.ui.settings.settingsCatalog
 import com.termux.app.ui.snippets.SnippetsActivity
+import com.termux.app.ui.studio.StudioActivity
+import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.activities.ReportActivity
 import com.termux.shared.activity.media.AppCompatActivityUtils
@@ -123,6 +125,10 @@ class SettingsActivity : AppCompatActivity() {
             SettingsDestination.ADVANCED -> openActivity(AdvancedActivity::class.java)
             SettingsDestination.BACKUP -> openActivity(BackupActivity::class.java)
             SettingsDestination.FLOAT -> toggleFloat()
+            SettingsDestination.STUDIO_SESSION_BAR,
+            SettingsDestination.STUDIO_EXTRA_KEYS -> {
+                studioTabFor(destination)?.let { StudioActivity.start(this, it) }
+            }
             SettingsDestination.ABOUT -> openAbout()
             SettingsDestination.DONATE -> ShareUtils.openUrl(this, TermuxConstants.TERMUX_DONATE_URL)
         }
@@ -203,6 +209,13 @@ internal fun appearanceTabFor(key: String): AppearanceTab = when {
     key.startsWith("leaf.chrome.") -> AppearanceTab.CHROME
     key.startsWith("leaf.layout.") -> AppearanceTab.LAYOUT
     else -> AppearanceTab.TERMINAL
+}
+
+/** The Studio tab a settings destination opens, or `null` when it is not a Studio destination. */
+internal fun studioTabFor(destination: SettingsDestination): StudioTab? = when (destination) {
+    SettingsDestination.STUDIO_SESSION_BAR -> StudioTab.SESSION_BAR
+    SettingsDestination.STUDIO_EXTRA_KEYS -> StudioTab.EXTRA_KEYS
+    else -> null
 }
 
 /**

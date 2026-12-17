@@ -276,6 +276,35 @@
     <string name="appearance_discard_title">Discard changes?</string>
     <string name="appearance_discard_message">You have unsaved appearance changes.</string>
 
+    <string name="studio_title">Studio</string>
+    <string name="studio_tab_session_bar">Session bar</string>
+    <string name="studio_tab_extra_keys">Extra keys</string>
+    <string name="studio_session_bar_title">Session bar</string>
+    <string name="studio_extra_keys_title">Extra keys</string>
+    <string name="studio_session_bar_summary">Customize session bar appearance and controls in Studio</string>
+    <string name="studio_extra_keys_summary">Customize extra keys appearance and layout in Studio</string>
+    <string name="studio_session_bar_description">Style, arrange, and add controls.</string>
+    <string name="studio_extra_keys_description">Edit key layouts and style the keys.</string>
+    <string name="studio_reset">Reset</string>
+    <string name="studio_reset_title">Reset to defaults?</string>
+    <string name="studio_reset_message">This replaces the values on this tab with their defaults.</string>
+    <string name="studio_reset_confirm">Reset</string>
+    <string name="studio_discard_title">Discard changes?</string>
+    <string name="studio_discard_message">You have unsaved studio changes.</string>
+    <string name="studio_save">Save</string>
+    <string name="studio_discard">Discard</string>
+    <string name="studio_save_failed">Could not save changes. Try again.</string>
+    <string name="studio_validation_failed">Fix the issues before saving.</string>
+    <string name="studio_validation_heading">Fix before saving</string>
+    <string name="studio_validation_empty_payload">Enter a command, text, or snippet.</string>
+    <string name="studio_validation_empty_key_value">Enter a key value.</string>
+    <string name="studio_validation_empty_row">Add a key or remove this row.</string>
+    <string name="studio_validation_empty_page">Add at least one row.</string>
+    <string name="studio_validation_too_many_rows">Use at most %1$d rows.</string>
+    <string name="studio_validation_too_many_keys">Use at most %1$d keys per row.</string>
+    <string name="studio_validation_too_many_enabled">Too many enabled controls.</string>
+    <string name="studio_validation_nested_popup">Popups cannot contain another popup.</string>
+
     <string name="appearance_font_error_not_found">Could not read the chosen file.</string>
     <string name="appearance_font_error_invalid">The chosen file is not a font.</string>
     <string name="appearance_font_error_too_large">The font file is too large.</string>

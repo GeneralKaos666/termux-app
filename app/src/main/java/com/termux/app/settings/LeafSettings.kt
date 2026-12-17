@@ -2,6 +2,7 @@ package com.termux.app.settings
 
 import androidx.annotation.StringRes
 import com.termux.R
+import com.termux.app.domain.settings.SettingsDestination
 import com.termux.app.domain.settings.SettingsEntry
 import com.termux.app.domain.settings.SettingsTarget
 import com.termux.app.activities.AdvancedActivity
@@ -109,6 +110,16 @@ val LEAF_SETTINGS: List<LeafSetting> = listOf(
     LeafSetting(
         "leaf.layout.actions", R.string.appearance_layout_actions,
         R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
+        "leaf.studio.session_bar", R.string.studio_session_bar_title,
+        R.string.studio_session_bar_summary,
+        SettingsTarget.Destination(SettingsDestination.STUDIO_SESSION_BAR),
+    ),
+    LeafSetting(
+        "leaf.studio.extra_keys", R.string.studio_extra_keys_title,
+        R.string.studio_extra_keys_summary,
+        SettingsTarget.Destination(SettingsDestination.STUDIO_EXTRA_KEYS),
     ),
     LeafSetting(
         "leaf.layout.extra_keys_scale", R.string.appearance_layout_scale,

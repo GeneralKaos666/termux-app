@@ -61,6 +61,7 @@ import com.termux.app.domain.appearance.colorToHex
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.ui.ScreenScaffold
+import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.app.ui.theme.ShellMotion
@@ -283,6 +284,7 @@ internal fun AppearanceScreen(
     layout: LayoutSettings = LayoutSettings(),
     onChromeChanged: (ChromeThemeSettings) -> Unit = {},
     onLayoutChanged: (LayoutSettings) -> Unit = {},
+    onOpenStudio: (StudioTab) -> Unit = {},
     backgroundPreviewDecoder: BackgroundPreviewDecoder = DefaultBackgroundPreviewDecoder,
 ) {
     val state = controller.state
@@ -386,6 +388,7 @@ internal fun AppearanceScreen(
                     layout = layout,
                     onChange = onLayoutChanged,
                     targetKey = initialTargetKey,
+                    onOpenStudio = onOpenStudio,
                 )
             }
         }

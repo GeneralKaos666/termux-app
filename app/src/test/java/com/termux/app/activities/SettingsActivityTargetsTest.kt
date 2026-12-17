@@ -1,12 +1,22 @@
 package com.termux.app.activities
 
+import com.termux.app.domain.settings.SettingsDestination
 import com.termux.app.ui.appearance.AppearanceTab
+import com.termux.app.ui.studio.StudioActivity
+import com.termux.app.ui.studio.StudioTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.ConscryptMode
 
-/** Pure decisions the settings activity makes for Appearance and Donate. */
+/** Pure decisions the settings activity makes for Appearance, Studio and Donate. */
+@RunWith(RobolectricTestRunner::class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
 class SettingsActivityTargetsTest {
 
     @Test
@@ -14,6 +24,24 @@ class SettingsActivityTargetsTest {
         assertEquals(AppearanceTab.CHROME, appearanceTabFor("leaf.chrome.mode"))
         assertEquals(AppearanceTab.LAYOUT, appearanceTabFor("leaf.layout.margins"))
         assertEquals(AppearanceTab.TERMINAL, appearanceTabFor("leaf.display.font_size"))
+    }
+
+    @Test
+    fun `studio destinations map to studio tabs`() {
+        assertEquals(StudioTab.SESSION_BAR, studioTabFor(SettingsDestination.STUDIO_SESSION_BAR))
+        assertEquals(StudioTab.EXTRA_KEYS, studioTabFor(SettingsDestination.STUDIO_EXTRA_KEYS))
+        assertNull(studioTabFor(SettingsDestination.APPEARANCE))
+    }
+
+    @Test
+    fun `studio launch intent carries the tab extra`() {
+        val context = RuntimeEnvironment.getApplication()
+        val intent = StudioActivity.intent(context, StudioTab.EXTRA_KEYS)
+        assertEquals(StudioActivity::class.java.name, intent.component?.className)
+        assertEquals(StudioTab.EXTRA_KEYS.name, intent.getStringExtra(StudioActivity.EXTRA_TAB))
+
+        val sessionIntent = StudioActivity.intent(context, StudioTab.SESSION_BAR)
+        assertEquals(StudioTab.SESSION_BAR.name, sessionIntent.getStringExtra(StudioActivity.EXTRA_TAB))
     }
 
     @Test

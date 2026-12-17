@@ -9,10 +9,12 @@ import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.TermuxShellTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -152,6 +154,19 @@ class AppearanceHubTest {
         assertEquals(100, changed?.extraKeysScalePercent)
     }
 
+    @Test
+    fun `layout tab shows session bar and extra keys entry cards`() {
+        val opened = mutableListOf<StudioTab>()
+        setScreen(
+            controller(),
+            initialTab = AppearanceTab.LAYOUT,
+            onOpenStudio = { opened += it },
+        )
+        compose.onNodeWithTag(StudioEntryTags.SESSION_BAR).performScrollTo().performClick()
+        compose.onNodeWithTag(StudioEntryTags.EXTRA_KEYS).performScrollTo().performClick()
+        assertEquals(listOf(StudioTab.SESSION_BAR, StudioTab.EXTRA_KEYS), opened)
+    }
+
     private fun setScreen(
         controller: AppearanceController,
         layout: LayoutSettings = LayoutSettings(),
@@ -160,6 +175,7 @@ class AppearanceHubTest {
         customPresets: List<ColorSchemePreset> = emptyList(),
         onChromeChanged: (ChromeThemeSettings) -> Unit = {},
         onLayoutChanged: (LayoutSettings) -> Unit = {},
+        onOpenStudio: (StudioTab) -> Unit = {},
     ) {
         compose.setContent {
             TermuxShellTheme {
@@ -180,6 +196,7 @@ class AppearanceHubTest {
                     customPresets = customPresets,
                     onChromeChanged = onChromeChanged,
                     onLayoutChanged = onLayoutChanged,
+                    onOpenStudio = onOpenStudio,
                 )
             }
         }

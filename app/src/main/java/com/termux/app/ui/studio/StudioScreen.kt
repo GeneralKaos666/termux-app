@@ -1,0 +1,497 @@
+package com.termux.app.ui.studio
+
+import android.view.ContextThemeWrapper
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.termux.R
+import com.termux.app.domain.customization.KeycapStyle
+import com.termux.app.domain.customization.keycapVisualsEnabled
+import com.termux.app.domain.customization.scaledExtraKeysHeight
+import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.ComponentLimits
+import com.termux.app.domain.customization.component.ResolvedComponentStyles
+import com.termux.app.domain.customization.component.ValidationIssue
+import com.termux.app.domain.customization.component.ValidationKind
+import com.termux.app.domain.customization.component.resolveComponentStyles
+import com.termux.app.domain.customization.component.validateComponentCustomization
+import com.termux.app.domain.keys.toExtraKeysJson
+import com.termux.app.domain.palette.PaletteAction
+import com.termux.app.domain.sessions.SessionItem
+import com.termux.app.domain.snippets.Snippet
+import com.termux.app.domain.terminal.LinkAction
+import com.termux.app.ui.ScreenScaffold
+import com.termux.app.ui.ShellHostCallbacks
+import com.termux.app.ui.keys.ExtraKeysBar
+import com.termux.app.ui.keys.ExtraKeysState
+import com.termux.app.ui.sessions.SessionsBar
+import com.termux.app.ui.theme.LocalAppCustomization
+import com.termux.app.ui.theme.LocalChromePalette
+import com.termux.app.ui.theme.LocalComponentCustomization
+import com.termux.app.ui.theme.LocalResolvedComponentStyles
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
+import com.termux.app.ui.theme.toNativeExtraKeysStyle
+import com.termux.shared.termux.extrakeys.ExtraKeysConstants
+import com.termux.shared.termux.extrakeys.ExtraKeysInfo
+import com.termux.shared.termux.extrakeys.ExtraKeysView
+import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
+
+/** Test tags for the studio shell controls. */
+internal object StudioTags {
+    const val RESET = "studio_reset"
+    const val RESET_CONFIRM = "studio_reset_confirm"
+    const val RESET_CANCEL = "studio_reset_cancel"
+    const val DISCARD = "studio_discard"
+    const val DISCARD_CONFIRM = "studio_discard_confirm"
+    const val DISCARD_CANCEL = "studio_discard_cancel"
+    const val SAVE = "studio_save"
+    const val TAB_SESSION_BAR = "studio_tab_session_bar"
+    const val TAB_EXTRA_KEYS = "studio_tab_extra_keys"
+
+    /** Tag for the validation row of [path]. */
+    fun validationIssue(path: String): String = "studio_validation_$path"
+}
+
+private val previewSessions = listOf(
+    SessionItem(id = 1, title = "shell", running = true, exitCode = 0, active = true),
+    SessionItem(
+        id = 2,
+        title = "npm run build",
+        running = true,
+        exitCode = 0,
+        active = false,
+        unseenOutput = true,
+    ),
+    SessionItem(
+        id = 3,
+        title = "A very long running task title",
+        running = true,
+        exitCode = 0,
+        active = false,
+    ),
+    SessionItem(id = 4, title = "vim", running = false, exitCode = 1, active = false),
+)
+
+private val previewSnippets = listOf(
+    Snippet(id = "preview-1", label = "git status", command = "git status"),
+    Snippet(id = "preview-2", label = "make", command = "make"),
+)
+
+/**
+ * Shared studio shell: top bar with back/reset, piece tabs, pinned live preview, scrollable editor
+ * body (with validation issues) and the Save/Discard bar.
+ */
+@Composable
+internal fun StudioScreen(
+    state: StudioState,
+    tab: StudioTab,
+    onTabChange: (StudioTab) -> Unit,
+    onSave: () -> Unit,
+    onDiscard: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val draft = state.draft
+    val issues = validateComponentCustomization(draft)
+    val chrome = LocalChromePalette.current
+    val layout = LocalAppCustomization.current.layout
+    val resolved = remember(chrome, layout, draft) {
+        resolveComponentStyles(chrome, layout, draft)
+    }
+    var confirmReset by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    BackHandler(enabled = state.isDirty) { confirmDiscard = true }
+
+    LaunchedEffect(state.message) {
+        val text = state.message ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(text)
+        state.clearMessage()
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScreenScaffold(
+            title = stringResource(R.string.studio_title),
+            onBack = { if (state.isDirty) confirmDiscard = true else onBack() },
+            actions = {
+                TextButton(
+                    onClick = { confirmReset = true },
+                    modifier = Modifier.testTag(StudioTags.RESET),
+                ) {
+                    Text(stringResource(R.string.studio_reset))
+                }
+            },
+        ) { bodyModifier ->
+            Column(modifier = bodyModifier) {
+                SecondaryTabRow(selectedTabIndex = tab.ordinal) {
+                    StudioTab.entries.forEach { entry ->
+                        Tab(
+                            selected = entry == tab,
+                            onClick = { onTabChange(entry) },
+                            text = { Text(stringResource(entry.labelRes())) },
+                            modifier = Modifier.testTag(entry.tag()),
+                        )
+                    }
+                }
+
+                CompositionLocalProvider(
+                    LocalComponentCustomization provides draft,
+                    LocalResolvedComponentStyles provides resolved,
+                ) {
+                    StudioPreview(
+                        tab = tab,
+                        draft = draft,
+                        resolved = resolved,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                HorizontalDivider()
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .imePadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    if (issues.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.studio_validation_heading),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        issues.forEach { issue ->
+                            Text(
+                                text = "${issue.path}: ${validationMessage(issue)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp)
+                                    .testTag(StudioTags.validationIssue(issue.path)),
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider()
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            if (state.isDirty) confirmDiscard = true else onDiscard()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(StudioTags.DISCARD),
+                    ) {
+                        Text(stringResource(R.string.studio_discard))
+                    }
+                    Button(
+                        onClick = onSave,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(StudioTags.SAVE),
+                    ) {
+                        Text(stringResource(R.string.studio_save))
+                    }
+                }
+            }
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text(stringResource(R.string.studio_reset_title)) },
+            text = { Text(stringResource(R.string.studio_reset_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmReset = false
+                        when (tab) {
+                            StudioTab.SESSION_BAR -> state.resetSessionBar()
+                            StudioTab.EXTRA_KEYS -> state.resetExtraKeys()
+                        }
+                    },
+                    modifier = Modifier.testTag(StudioTags.RESET_CONFIRM),
+                ) {
+                    Text(stringResource(R.string.studio_reset_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmReset = false },
+                    modifier = Modifier.testTag(StudioTags.RESET_CANCEL),
+                ) {
+                    Text(stringResource(R.string.appearance_action_cancel))
+                }
+            },
+        )
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.studio_discard_title)) },
+            text = { Text(stringResource(R.string.studio_discard_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDiscard = false
+                        state.discard()
+                        onDiscard()
+                    },
+                    modifier = Modifier.testTag(StudioTags.DISCARD_CONFIRM),
+                ) {
+                    Text(stringResource(R.string.studio_discard))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmDiscard = false },
+                    modifier = Modifier.testTag(StudioTags.DISCARD_CANCEL),
+                ) {
+                    Text(stringResource(R.string.appearance_action_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun StudioPreview(
+    tab: StudioTab,
+    draft: ComponentCustomization,
+    resolved: ResolvedComponentStyles,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.background)
+            .padding(vertical = 8.dp),
+    ) {
+        when (tab) {
+            StudioTab.SESSION_BAR -> SessionBarPreview()
+            StudioTab.EXTRA_KEYS -> ExtraKeysPreview(draft, resolved)
+        }
+    }
+}
+
+@Composable
+private fun SessionBarPreview() {
+    SessionsBar(
+        sessions = previewSessions,
+        onSelect = {},
+        onRename = {},
+        onClose = {},
+        onMove = { _, _ -> },
+        onNewSession = {},
+        onNewFloatSession = {},
+        onCollapse = {},
+        onSessionBarAction = {},
+    )
+}
+
+@Composable
+private fun ExtraKeysPreview(draft: ComponentCustomization, resolved: ResolvedComponentStyles) {
+    val baseContext = LocalContext.current
+    val themedContext = remember(baseContext) {
+        ContextThemeWrapper(baseContext, R.style.Theme_TermuxApp_DayNight_NoActionBar)
+    }
+    val layout = LocalAppCustomization.current.layout
+    val animationsEnabled = LocalShellAnimationsEnabled.current
+    val rowHeightPx = remember(baseContext, layout.extraKeysScalePercent) {
+        scaledExtraKeysHeight(
+            baseContext.resources.getDimensionPixelSize(R.dimen.terminal_toolbar_extra_keys_row_height),
+            layout.extraKeysScalePercent,
+        )
+    }
+    val previewState = remember(rowHeightPx) {
+        ExtraKeysState().apply {
+            visible = true
+            page = ExtraKeysState.PAGE_KEYS
+            gridHeightPx = rowHeightPx * 2
+            grid2HeightPx = rowHeightPx * 2
+        }
+    }
+    val draftState = rememberUpdatedState(draft)
+    val resolvedState = rememberUpdatedState(resolved)
+    val layoutState = rememberUpdatedState(layout)
+    val heightState = rememberUpdatedState(rowHeightPx.toFloat())
+    val callbacks = remember {
+        PreviewExtraKeysCallbacks { page, view ->
+            reloadPreviewExtraKeys(
+                page = page,
+                view = view,
+                draft = draftState.value,
+                resolved = resolvedState.value,
+                layout = layoutState.value,
+                rowHeightPx = heightState.value,
+            )
+        }
+    }
+    LaunchedEffect(draft.extraKeys, resolved.extraKeys, layout.keycapStyle, layout.extraKeysScalePercent) {
+        callbacks.reloadAll()
+    }
+    CompositionLocalProvider(LocalContext provides themedContext) {
+        ExtraKeysBar(
+            state = previewState,
+            keysVisible = true,
+            initialText = null,
+            animationsEnabled = animationsEnabled,
+            callbacks = callbacks,
+            onLeaveWritingPage = {},
+            snippets = previewSnippets,
+            onInsertSnippet = {},
+        )
+    }
+}
+
+private fun reloadPreviewExtraKeys(
+    page: Int,
+    view: ExtraKeysView,
+    draft: ComponentCustomization,
+    resolved: ResolvedComponentStyles,
+    layout: com.termux.app.domain.customization.LayoutSettings,
+    rowHeightPx: Float,
+) {
+    val extraKeys = draft.extraKeys
+    val pageJson = when (page) {
+        ExtraKeysState.PAGE_KEYS_2 ->
+            extraKeys.page2?.toExtraKeysJson()
+                ?: TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_PAGE2
+        else ->
+            extraKeys.page1?.toExtraKeysJson()
+                ?: TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS
+    }
+    val info = runCatching {
+        ExtraKeysInfo(
+            pageJson,
+            TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE,
+            ExtraKeysConstants.CONTROL_CHARS_ALIASES,
+        )
+    }.getOrNull() ?: return
+    val keycapStyle = layout.keycapStyle
+    view.setButtonTextAllCaps(false)
+    view.setKeycapVisuals(keycapVisualsEnabled(keycapStyle))
+    view.setKeycapStyle(keycapStyleConstant(keycapStyle))
+    view.setExtraKeysStyle(resolved.extraKeys.toNativeExtraKeysStyle(extraKeys.style))
+    view.reload(info, rowHeightPx)
+}
+
+private fun keycapStyleConstant(style: KeycapStyle): Int = when (style) {
+    KeycapStyle.FLAT -> ExtraKeysView.KEYCAP_STYLE_FLAT
+    KeycapStyle.OUTLINED -> ExtraKeysView.KEYCAP_STYLE_OUTLINED
+    KeycapStyle.ELEVATED -> ExtraKeysView.KEYCAP_STYLE_ELEVATED
+    KeycapStyle.DIVIDED -> ExtraKeysView.KEYCAP_STYLE_DIVIDED
+}
+
+/** Inert callback bridge for the extra-keys preview: reloads the native grid and never writes. */
+private class PreviewExtraKeysCallbacks(
+    private val onViewCreated: (Int, ExtraKeysView) -> Unit,
+) : ShellHostCallbacks {
+    private val views = mutableMapOf<Int, ExtraKeysView>()
+
+    fun reloadAll() {
+        views.toList().forEach { (page, view) -> onViewCreated(page, view) }
+    }
+
+    override fun onSessionSelected(id: Int) = Unit
+    override fun onSessionRename(id: Int) = Unit
+    override fun onSessionClose(id: Int) = Unit
+    override fun onSessionMoved(id: Int, toIndex: Int) = Unit
+    override fun onNewSession() = Unit
+    override fun onNewFloatSession() = Unit
+    override fun onStarterCommand(command: String) = Unit
+    override fun onOpenPalette() = Unit
+    override fun onPaletteAction(action: PaletteAction, payload: String?) = Unit
+    override fun onInsertText(text: String) = Unit
+    override fun onExtraKeysViewCreated(page: Int, view: ExtraKeysView) {
+        views[page] = view
+        onViewCreated(page, view)
+    }
+
+    override fun onExtraKeysViewReleased(page: Int) {
+        views.remove(page)
+    }
+
+    override fun onExtraKeysTextSend(text: String) = Unit
+    override fun onSnackbarUndo() = Unit
+    override fun onFirstRunInstall() = Unit
+    override fun onFirstRunSkip() = Unit
+    override fun onLinkAction(action: LinkAction, url: String) = Unit
+}
+
+private fun StudioTab.labelRes(): Int = when (this) {
+    StudioTab.SESSION_BAR -> R.string.studio_tab_session_bar
+    StudioTab.EXTRA_KEYS -> R.string.studio_tab_extra_keys
+}
+
+private fun StudioTab.tag(): String = when (this) {
+    StudioTab.SESSION_BAR -> StudioTags.TAB_SESSION_BAR
+    StudioTab.EXTRA_KEYS -> StudioTags.TAB_EXTRA_KEYS
+}
+
+@Composable
+private fun validationMessage(issue: ValidationIssue): String = when (issue.kind) {
+    ValidationKind.EMPTY_PAYLOAD -> stringResource(R.string.studio_validation_empty_payload)
+    ValidationKind.EMPTY_KEY_VALUE -> stringResource(R.string.studio_validation_empty_key_value)
+    ValidationKind.EMPTY_ROW -> stringResource(R.string.studio_validation_empty_row)
+    ValidationKind.EMPTY_PAGE -> stringResource(R.string.studio_validation_empty_page)
+    ValidationKind.TOO_MANY_ROWS -> stringResource(
+        R.string.studio_validation_too_many_rows,
+        ComponentLimits.MAX_KEY_ROWS,
+    )
+    ValidationKind.TOO_MANY_KEYS -> stringResource(
+        R.string.studio_validation_too_many_keys,
+        ComponentLimits.MAX_KEYS_PER_ROW,
+    )
+    ValidationKind.TOO_MANY_ENABLED -> stringResource(R.string.studio_validation_too_many_enabled)
+    ValidationKind.NESTED_POPUP -> stringResource(R.string.studio_validation_nested_popup)
+}
