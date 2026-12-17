@@ -1,0 +1,136 @@
+package com.termux.app.domain.customization.component
+
+import com.termux.app.domain.appearance.ColorSchemes
+import com.termux.app.domain.customization.ChromePalette
+import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.CornerStyle
+import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.ThemePalette
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ComponentStyleResolverTest {
+    private val palette = ThemePalette.build(
+        ChromeThemeSettings(),
+        ColorSchemes.TERMUX_DEFAULT.colors,
+        true,
+    )
+
+    @Test fun `null tokens inherit palette and layout values`() {
+        val layout = LayoutSettings(cornerStyle = CornerStyle.CUT, cornerRadiusDp = 7, cornerTransparencyPercent = 40)
+        val resolved = resolveComponentStyles(palette, layout, ComponentCustomization())
+        assertEquals(CornerStyle.CUT, resolved.sessionBar.bar.cornerStyle)
+        assertEquals(7, resolved.sessionBar.bar.cornerRadiusDp)
+        assertEquals(40, resolved.sessionBar.bar.transparencyPercent)
+        assertEquals(48f, resolved.sessionBar.bar.size)
+        assertEquals(palette.surface, resolved.sessionBar.bar.fill)
+    }
+
+    @Test fun `component override wins per token while other tokens inherit`() {
+        val style = SessionBarStyle(tabActive = PartStyle(fill = 0xFF112233.toInt(), cornerRadiusDp = 3))
+        val resolved = resolveComponentStyles(
+            palette,
+            LayoutSettings(cornerRadiusDp = 20),
+            ComponentCustomization(sessionBar = SessionBarCustomization(style = style)),
+        )
+        assertEquals(0xFF112233.toInt(), resolved.sessionBar.tabActive.fill)
+        assertEquals(3, resolved.sessionBar.tabActive.cornerRadiusDp)
+        assertEquals(20, resolved.sessionBar.tabInactive.cornerRadiusDp)
+    }
+
+    @Test fun `control override layers over its base part`() {
+        val base = ResolvedPartStyle(1, 2, 3, 1, 0, CornerStyle.ROUNDED, 24, 24f)
+        val out = resolveControlStyle(base, PartStyle(fill = 0xFF00FF00.toInt()))
+        assertEquals(0xFF00FF00.toInt(), out.fill)
+        assertEquals(base.content, out.content)
+    }
+
+    @Test fun `background alpha follows transparency percent`() {
+        val part = ResolvedPartStyle(0xFF102030.toInt(), 0, 0, 0, 70, CornerStyle.ROUNDED, 0, 0f)
+        assertEquals(0x4D102030, part.backgroundArgb())
+    }
+
+    @Test fun `session bar parts inherit documented renderer roles and sizes`() {
+        val custom = ComponentCustomization()
+        val resolved = resolveComponentStyles(palette, LayoutSettings(), custom)
+        val bar = resolved.sessionBar
+
+        assertEquals(palette.surface, bar.bar.fill)
+        assertEquals(palette.surfaceVariant, bar.collapse.fill)
+        assertEquals(palette.onSurfaceVariant, bar.collapse.content)
+        assertEquals(palette.surfaceVariant, bar.newSession.fill)
+        assertEquals(palette.onSurfaceVariant, bar.actionButton.content)
+        assertEquals(palette.secondaryContainer, bar.tabActive.fill)
+        assertEquals(palette.onSecondaryContainer, bar.tabActive.content)
+        assertEquals(0x00000000, bar.tabInactive.fill)
+        assertEquals(palette.onSurfaceVariant, bar.tabInactive.content)
+        assertEquals(palette.onSurfaceVariant, bar.indicator.fill)
+        assertEquals(palette.outlineVariant, bar.bar.outline)
+        assertEquals(1, bar.bar.outlineWidthDp)
+        assertEquals(24f, bar.collapse.size)
+        assertEquals(8f, bar.tabActive.size)
+        assertEquals(2f, bar.indicator.size)
+    }
+
+    @Test fun `extra keys inherit theme roles keycap radius and scale defaults`() {
+        val layout = LayoutSettings(
+            cornerStyle = CornerStyle.CUT,
+            cornerRadiusDp = 16,
+            cornerTransparencyPercent = 25,
+            outlineColor = 0xFF405060.toInt(),
+            extraKeysScalePercent = 120,
+        )
+        val resolved = resolveComponentStyles(palette, layout, ComponentCustomization()).extraKeys
+
+        assertEquals(palette.surface, resolved.bar.fill)
+        assertEquals(palette.onSurface, resolved.keyNormal.content)
+        assertEquals(0xFF405060.toInt(), resolved.keyNormal.outline)
+        assertEquals(CornerStyle.CUT, resolved.keyNormal.cornerStyle)
+        assertEquals(16, resolved.keyModifier.cornerRadiusDp)
+        assertEquals(25, resolved.keyPressed.transparencyPercent)
+        assertEquals(14f, resolved.keyNormal.size)
+        assertEquals(14f, resolved.keyModifier.size)
+        assertEquals(14f, resolved.keyModifierActive.size)
+        assertEquals(14f, resolved.keyPressed.size)
+        assertEquals(56f, resolved.writingField.size)
+        assertEquals(14f, resolved.snippetChip.size)
+        for (key in listOf(resolved.keyNormal, resolved.keyModifier, resolved.keyPressed, resolved.keyPopup)) {
+            assertTrue(key.size >= 10f && key.size <= 20f)
+        }
+    }
+
+    @Test fun `extra keys style overrides inherit per token and sanitize values`() {
+        val style = ExtraKeysStyle(
+            keyNormal = PartStyle(fill = 0xFF010203.toInt(), transparencyPercent = 99, size = 99f),
+            writingField = PartStyle(cornerRadiusDp = 200),
+        )
+        val resolved = resolveComponentStyles(
+            palette,
+            LayoutSettings(cornerRadiusDp = 12),
+            ComponentCustomization(extraKeys = ExtraKeysCustomization(style = style)),
+        ).extraKeys
+
+        assertEquals(0xFF010203.toInt(), resolved.keyNormal.fill)
+        assertEquals(70, resolved.keyNormal.transparencyPercent)
+        assertEquals(20f, resolved.keyNormal.size)
+        assertEquals(palette.onSurface, resolved.keyNormal.content)
+        assertEquals(24, resolved.writingField.cornerRadiusDp)
+        assertEquals(12, resolved.keyModifier.cornerRadiusDp)
+        assertEquals(palette.surface, resolved.writingField.fill)
+    }
+
+    @Test fun `control override keeps toggle tokens and sanitizes size`() {
+        val base = ResolvedPartStyle(
+            0xFF101010.toInt(), 0xFF202020.toInt(), 0xFF303030.toInt(), 1, 10,
+            CornerStyle.CUT, 8, 24f,
+        )
+        val out = resolveControlStyle(base, PartStyle(transparencyPercent = 80, size = 99f))
+        assertEquals(80.coerceAtMost(70), out.transparencyPercent)
+        assertEquals(32f, out.size)
+        assertEquals(base.fill, out.fill)
+        assertEquals(base.cornerStyle, out.cornerStyle)
+        assertNotEquals(base.size, out.size)
+    }
+}
