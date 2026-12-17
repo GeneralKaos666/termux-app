@@ -7,9 +7,7 @@ import com.termux.app.TermuxActivity
 import com.termux.app.activities.SettingsActivity
 import com.termux.app.data.customization.CustomizationProvider
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
-import com.termux.app.domain.keys.ExtraKeysPage2Presets
-import com.termux.app.domain.keys.KeySetPresets
-import com.termux.app.domain.keys.resolveExtraKeysLayouts
+import com.termux.app.domain.keys.resolveTerminalExtraKeysLayouts
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient
 import com.termux.app.terminal.TermuxTerminalViewClient
 import com.termux.shared.logger.Logger
@@ -79,22 +77,13 @@ class TermuxTerminalExtraKeys(
                 null
             }
 
-            // The default preset is the built-in default, so only pass a non-default preset.
-            val presetPage1 = preferences.getExtraKeysPreset()
-                ?.takeIf { it != KeySetPresets.PRESET_DEFAULT }
-                ?.let { KeySetPresets.jsonFor(it) }
-            val presetPage2 = preferences.getExtraKeysPage2Preset()
-                ?.takeIf { it != ExtraKeysPage2Presets.PRESET_DEFAULT }
-                ?.let { ExtraKeysPage2Presets.jsonFor(it) }
-
-            val extraKeysLayout = resolveExtraKeysLayouts(
+            // The default preset is the built-in default, so only non-default presets contribute.
+            val extraKeysLayout = resolveTerminalExtraKeysLayouts(
                 customization = customization,
                 propertyPage1 = propertyPage1,
                 propertyPage2 = propertyPage2,
-                presetPage1 = presetPage1,
-                presetPage2 = presetPage2,
-                defaultPage1 = TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS,
-                defaultPage2 = TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_PAGE2,
+                presetPage1Id = preferences.getExtraKeysPreset(),
+                presetPage2Id = preferences.getExtraKeysPage2Preset(),
             )
 
             var extraKeysStyle = properties.getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE, true) as String?

@@ -6,8 +6,8 @@ package com.termux.app.ui.keys
 
 import android.annotation.SuppressLint
 import android.graphics.Color as AndroidColor
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import androidx.core.graphics.drawable.toDrawable
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.widget.EditText
@@ -480,7 +480,7 @@ private fun WritingField(
 private fun applyWritingFieldStyle(editText: EditText, style: ResolvedPartStyle?) {
     if (style == null) return
     editText.setTextColor(style.content)
-    editText.background = ColorDrawable(AndroidColor.TRANSPARENT)
+    editText.background = AndroidColor.TRANSPARENT.toDrawable()
 }
 
 /**

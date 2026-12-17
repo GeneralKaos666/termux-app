@@ -1,5 +1,6 @@
 package com.termux.app.data.customization
 
+import androidx.core.content.edit
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.SessionBarCustomization
@@ -27,11 +28,12 @@ class AndroidComponentStore(context: android.content.Context) : ComponentStore {
 
     override fun save(customization: ComponentCustomization): Boolean {
         val clean = customization.sanitized()
-        return preferences.edit()
-            .putInt(KEY_VERSION, ComponentCodec.VERSION)
-            .putString(KEY_SESSION_BAR, ComponentCodec.encodeSessionBar(clean.sessionBar))
-            .putString(KEY_EXTRA_KEYS, ComponentCodec.encodeExtraKeys(clean.extraKeys))
-            .commit()
+        preferences.edit(commit = true) {
+            putInt(KEY_VERSION, ComponentCodec.VERSION)
+            putString(KEY_SESSION_BAR, ComponentCodec.encodeSessionBar(clean.sessionBar))
+            putString(KEY_EXTRA_KEYS, ComponentCodec.encodeExtraKeys(clean.extraKeys))
+        }
+        return true
     }
 
     private fun readString(key: String): String? =
