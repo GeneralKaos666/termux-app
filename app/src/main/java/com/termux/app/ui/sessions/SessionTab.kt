@@ -130,7 +130,9 @@ internal fun SessionTab(
             density = localDensity,
         ).size.width.toDp()
     }
-    val maxTextWidth = sessionTabMaxWidth(density) - SessionTabChromeWidth
+    val horizontalPadding = tabStyle.size.dp
+    val chromeWidth = horizontalPadding * 2f + SessionTabFixedChromeWidth
+    val maxTextWidth = sessionTabMaxWidth(density) - chromeWidth
     val textWidth = measuredTitleWidth.coerceIn(0.dp, maxTextWidth)
 
     // The gesture handler is created once per session and outlives a composition, so read the
@@ -202,7 +204,7 @@ internal fun SessionTab(
                 // The capsule follows the title width up to the density cap and always stays
                 // wider than a 48dp touch target. A subtitle never widens it, and overflow is
                 // ellipsized.
-                .width(textWidth + SessionTabChromeWidth)
+                .width(textWidth + chromeWidth)
                 .heightIn(min = 48.dp)
                 .onGloballyPositioned { coordinates ->
                     val bounds = coordinates.boundsInRoot()
@@ -257,7 +259,7 @@ internal fun SessionTab(
                         },
                     )
                 }
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = horizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SessionStateDot(state, unseen)
@@ -313,8 +315,8 @@ internal fun SessionTab(
     }
 }
 
-/** Capsule padding (12dp x 2) + status dot (16dp) + its gap (6dp) + text gap (4dp) + menu (48dp). */
-private val SessionTabChromeWidth = 98.dp
+/** Status dot (16dp) + its gap (6dp) + text gap (4dp) + menu (48dp); padding comes from style. */
+private val SessionTabFixedChromeWidth = 74.dp
 
 /** Maximum capsule width for each density, including the fixed chrome. */
 private fun sessionTabMaxWidth(density: SessionBarDensity): Dp = when (density) {
