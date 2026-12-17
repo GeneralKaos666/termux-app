@@ -10,18 +10,17 @@ data class SessionBarPlan(
     val trailing: List<SessionBarControl>,
 )
 
-private const val BUILTIN_COLLAPSE_ID = "builtin.collapse"
-private const val BUILTIN_NEW_SESSION_ID = "builtin.new-session"
-private const val BUILTIN_FLOAT_ID = "builtin.float"
-private const val BUILTIN_PALETTE_ID = "builtin.palette"
-
-private fun legacyControls(layout: LayoutSettings): List<SessionBarControl> = buildList {
-    add(SessionBarControl(BUILTIN_COLLAPSE_ID, SessionBarAction.Collapse, SessionBarSlot.LEADING))
-    add(SessionBarControl(BUILTIN_NEW_SESSION_ID, SessionBarAction.NewSession, SessionBarSlot.TRAILING))
+/**
+ * The legacy layout-derived controls: collapse leading, new session trailing, then each visible
+ * layout action in order. Both the runtime composer and the studio editor use this seed.
+ */
+fun legacySessionBarControls(layout: LayoutSettings): List<SessionBarControl> = buildList {
+    add(SessionBarControl("builtin.collapse", SessionBarAction.Collapse, SessionBarSlot.LEADING))
+    add(SessionBarControl("builtin.new-session", SessionBarAction.NewSession, SessionBarSlot.TRAILING))
     layout.visibleSessionActions.forEach { action ->
         val (id, barAction) = when (action) {
-            SessionAction.FLOAT -> BUILTIN_FLOAT_ID to SessionBarAction.NewFloat
-            SessionAction.PALETTE -> BUILTIN_PALETTE_ID to SessionBarAction.OpenPalette
+            SessionAction.FLOAT -> "builtin.float" to SessionBarAction.NewFloat
+            SessionAction.PALETTE -> "builtin.palette" to SessionBarAction.OpenPalette
         }
         add(SessionBarControl(id, barAction, SessionBarSlot.TRAILING))
     }
@@ -36,7 +35,7 @@ fun composeSessionBarControls(
     customization: SessionBarCustomization,
     layout: LayoutSettings,
 ): SessionBarPlan {
-    val source = customization.controls ?: legacyControls(layout)
+    val source = customization.controls ?: legacySessionBarControls(layout)
     val clean = SessionBarCustomization(
         style = customization.style,
         controls = source,

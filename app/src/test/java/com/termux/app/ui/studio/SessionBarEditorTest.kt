@@ -135,6 +135,12 @@ class SessionBarEditorTest {
                 .map { it.id },
         )
 
+        compose.onNodeWithTag(StudioEditorTags.controlDelete("builtin.float"))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        assertFalse(state.draft.sessionBar.controls.orEmpty().any { it.id == "builtin.float" })
+
         compose.onNodeWithTag(StudioEditorTags.controlSlot(id))
             .performScrollTo()
             .performClick()
@@ -142,19 +148,13 @@ class SessionBarEditorTest {
         val afterSlot = state.draft.sessionBar.controls.orEmpty()
         assertEquals(SessionBarSlot.TRAILING, afterSlot.first { it.id == id }.slot)
         assertEquals(
-            listOf("builtin.new-session", "builtin.float", "builtin.palette", id),
+            listOf("builtin.new-session", "builtin.palette", id),
             afterSlot.filter { it.slot == SessionBarSlot.TRAILING }.map { it.id },
         )
         assertEquals(
             listOf("builtin.collapse"),
             afterSlot.filter { it.slot == SessionBarSlot.LEADING }.map { it.id },
         )
-
-        compose.onNodeWithTag(StudioEditorTags.controlDelete("builtin.float"))
-            .performScrollTo()
-            .performClick()
-        compose.waitForIdle()
-        assertFalse(state.draft.sessionBar.controls.orEmpty().any { it.id == "builtin.float" })
     }
 
     @Test
@@ -178,6 +178,33 @@ class SessionBarEditorTest {
         compose.waitForIdle()
 
         assertFalse(state.draft.sessionBar.controls.orEmpty().first { it.id == "d" }.enabled)
+        compose.onNodeWithTag(StudioEditorTags.CAP_MESSAGE)
+            .performScrollTo()
+            .assertExists()
+    }
+
+    @Test
+    fun `moving an enabled control into a full slot is blocked with a cap flag`() {
+        val controls = listOf(
+            SessionBarControl("x", SessionBarAction.Collapse, SessionBarSlot.LEADING),
+            SessionBarControl("a", SessionBarAction.NewSession, SessionBarSlot.TRAILING),
+            SessionBarControl("b", SessionBarAction.NewFloat, SessionBarSlot.TRAILING),
+            SessionBarControl("c", SessionBarAction.OpenPalette, SessionBarSlot.TRAILING),
+        )
+        val state = StudioState(
+            ComponentCustomization(
+                sessionBar = SessionBarCustomization(controls = controls),
+            ),
+        )
+        show(state)
+
+        compose.onNodeWithTag(StudioEditorTags.controlSlot("x"))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+
+        assertEquals(SessionBarSlot.LEADING, state.draft.sessionBar.controls.orEmpty().first { it.id == "x" }.slot)
+        assertTrue(state.draft.sessionBar.controls.orEmpty().first { it.id == "x" }.enabled)
         compose.onNodeWithTag(StudioEditorTags.CAP_MESSAGE)
             .performScrollTo()
             .assertExists()

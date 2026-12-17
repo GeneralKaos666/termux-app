@@ -46,7 +46,6 @@ import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ComponentLimits
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ResolvedComponentStyles
-import com.termux.app.domain.customization.component.ValidationIssue
 import com.termux.app.domain.customization.component.ValidationKind
 import com.termux.app.domain.customization.component.resolveComponentStyles
 import com.termux.app.domain.customization.component.validateComponentCustomization
@@ -574,22 +573,4 @@ private fun StudioTab.labelRes(): Int = when (this) {
 private fun StudioTab.tag(): String = when (this) {
     StudioTab.SESSION_BAR -> StudioTags.TAB_SESSION_BAR
     StudioTab.EXTRA_KEYS -> StudioTags.TAB_EXTRA_KEYS
-}
-
-@Composable
-private fun validationMessage(issue: ValidationIssue): String = when (issue.kind) {
-    ValidationKind.EMPTY_PAYLOAD -> stringResource(R.string.studio_validation_empty_payload)
-    ValidationKind.EMPTY_KEY_VALUE -> stringResource(R.string.studio_validation_empty_key_value)
-    ValidationKind.EMPTY_ROW -> stringResource(R.string.studio_validation_empty_row)
-    ValidationKind.EMPTY_PAGE -> stringResource(R.string.studio_validation_empty_page)
-    ValidationKind.TOO_MANY_ROWS -> stringResource(
-        R.string.studio_validation_too_many_rows,
-        ComponentLimits.MAX_KEY_ROWS,
-    )
-    ValidationKind.TOO_MANY_KEYS -> stringResource(
-        R.string.studio_validation_too_many_keys,
-        ComponentLimits.MAX_KEYS_PER_ROW,
-    )
-    ValidationKind.TOO_MANY_ENABLED -> stringResource(R.string.studio_validation_too_many_enabled)
-    ValidationKind.NESTED_POPUP -> stringResource(R.string.studio_validation_nested_popup)
 }
