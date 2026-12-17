@@ -9,7 +9,10 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
 
-/** Presence flags for the sources that can provide an extra-keys page. */
+/**
+ * Presence flags for the sources that can provide an extra-keys page, plus the shell-property
+ * presentation values the preview must replay (all-caps labels and the key display style).
+ */
 data class ExtraKeysSourceSnapshot(
     val propertyPage1Present: Boolean,
     val propertyPage2Present: Boolean,
@@ -17,6 +20,8 @@ data class ExtraKeysSourceSnapshot(
     val presetPage2Selected: Boolean,
     val presetPage1Id: String? = null,
     val presetPage2Id: String? = null,
+    val textAllCaps: Boolean = true,
+    val extraKeysDisplayStyle: String = TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE,
 )
 
 /**
@@ -60,6 +65,13 @@ class ExtraKeysSourceReader(
     private val propertyLookup: (String) -> String? = { key ->
         TermuxAppSharedProperties.getProperties()?.getPropertyValue(key, null, true)
     },
+    private val textAllCapsLookup: () -> Boolean = {
+        TermuxAppSharedProperties.getProperties()?.shouldExtraKeysTextBeAllCaps() ?: true
+    },
+    private val extraKeysStyleLookup: () -> String? = {
+        TermuxAppSharedProperties.getProperties()
+            ?.getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE, true) as? String
+    },
 ) {
     private val preferences = TermuxAppSharedPreferences.build(context)
 
@@ -68,6 +80,9 @@ class ExtraKeysSourceReader(
             ?.takeIf { it != KeySetPresets.PRESET_DEFAULT }
         val preset2 = preferences?.extraKeysPage2Preset
             ?.takeIf { it != ExtraKeysPage2Presets.PRESET_DEFAULT }
+        val displayStyle = extraKeysStyleLookup()
+            ?.takeIf { it.isNotBlank() }
+            ?: TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE
         return ExtraKeysSourceSnapshot(
             propertyPage1Present = propertyLookup(TermuxPropertyConstants.KEY_EXTRA_KEYS) != null,
             propertyPage2Present = propertyLookup(TermuxPropertyConstants.KEY_EXTRA_KEYS_PAGE2) != null,
@@ -75,6 +90,8 @@ class ExtraKeysSourceReader(
             presetPage2Selected = preset2 != null,
             presetPage1Id = preset1,
             presetPage2Id = preset2,
+            textAllCaps = textAllCapsLookup(),
+            extraKeysDisplayStyle = displayStyle,
         )
     }
 }

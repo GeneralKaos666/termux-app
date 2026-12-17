@@ -17,11 +17,13 @@ internal fun seedExtraKeysPage(presetId: String?, page: Int): ExtraKeysPage {
     val rows: List<List<ExtraKey>> = if (page == EXTRA_KEYS_PAGE_2) {
         val presets = ExtraKeysPage2Presets.ALL
         val id = presetId ?: ExtraKeysPage2Presets.PRESET_DEFAULT
-        (presets.firstOrNull { it.id == id } ?: presets.first()).rows
+        val default = presets.firstOrNull { it.id == ExtraKeysPage2Presets.PRESET_DEFAULT }
+        (presets.firstOrNull { it.id == id } ?: default ?: presets.first()).rows
     } else {
         val presets = KeySetPresets.ALL
         val id = presetId ?: KeySetPresets.PRESET_DEFAULT
-        (presets.firstOrNull { it.id == id } ?: presets.first()).rows
+        val default = presets.firstOrNull { it.id == KeySetPresets.PRESET_DEFAULT }
+        (presets.firstOrNull { it.id == id } ?: default ?: presets.first()).rows
     }
     return ExtraKeysPage(
         rows.map { row ->

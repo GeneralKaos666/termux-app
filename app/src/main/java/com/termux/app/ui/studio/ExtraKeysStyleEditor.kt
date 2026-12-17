@@ -9,7 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -19,9 +19,7 @@ import com.termux.app.domain.customization.component.ExtraKeysStyle
 import com.termux.app.domain.customization.component.PartStyle
 import com.termux.app.domain.customization.component.ResolvedExtraKeysStyle
 import com.termux.app.domain.customization.component.ResolvedPartStyle
-import com.termux.app.domain.customization.component.resolveComponentStyles
-import com.termux.app.ui.theme.LocalAppCustomization
-import com.termux.app.ui.theme.LocalChromePalette
+import com.termux.app.ui.theme.LocalResolvedComponentStyles
 
 @Composable
 internal fun ExtraKeysStyleEditor(
@@ -30,12 +28,11 @@ internal fun ExtraKeysStyleEditor(
 ) {
     val draft = state.draft
     val customization = draft.extraKeys
-    val layout = LocalAppCustomization.current.layout
-    val chrome = LocalChromePalette.current
-    val resolved = remember(chrome, layout, draft) {
-        resolveComponentStyles(chrome, layout, draft)
-    }
-    var expandedParts by remember { mutableStateOf(setOf<ExtraKeysStylePart>()) }
+    val resolved = LocalResolvedComponentStyles.current
+    var expandedPartNames by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val expandedParts = expandedPartNames.mapNotNull { name ->
+        ExtraKeysStylePart.entries.firstOrNull { it.name == name }
+    }.toSet()
 
     fun updateStyle(transform: (ExtraKeysStyle) -> ExtraKeysStyle) {
         state.update {
@@ -65,11 +62,8 @@ internal fun ExtraKeysStyleEditor(
                 expanded = expanded,
                 requiredContrast = TEXT_CONTRAST,
                 onToggle = {
-                    expandedParts = if (expanded) {
-                        expandedParts - part
-                    } else {
-                        expandedParts + part
-                    }
+                    val next = if (expanded) expandedParts - part else expandedParts + part
+                    expandedPartNames = next.map { it.name }
                 },
                 onPickColor = onPickColor,
                 onStyleChange = { next ->

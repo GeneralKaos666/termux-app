@@ -306,6 +306,11 @@
     </plurals>
     <string name="studio_validation_too_many_enabled">Too many enabled controls.</string>
     <string name="studio_validation_nested_popup">Popups cannot contain another popup.</string>
+    <string name="studio_validation_location_control">Session bar control: %1$s</string>
+    <string name="studio_validation_location_extra_keys_page">Extra keys, page %1$d</string>
+    <string name="studio_validation_location_extra_keys_row">Extra keys, page %1$d, row %2$d</string>
+    <string name="studio_validation_location_extra_keys_key">Extra keys, page %1$d, row %2$d, key %3$d</string>
+    <string name="studio_validation_location_unknown">Component</string>
     <string name="studio_style_heading">Style</string>
     <string name="studio_style_part_bar">Bar</string>
     <string name="studio_style_part_tab_active">Active tab</string>
@@ -422,7 +427,7 @@
     <string name="studio_extra_keys_row_limit">Row limit reached (%1$d).</string>
     <string name="studio_extra_keys_key_limit">Key limit reached (%1$d).</string>
     <string name="studio_extra_keys_row_up">Move row %1$d up</string>
-    <string name="studio_extra_keys_row_down">Move row down: %1$d</string>
+    <string name="studio_extra_keys_row_down">Move row %1$d down</string>
     <string name="studio_extra_keys_row_delete">Delete row %1$d</string>
     <string name="studio_extra_keys_key_edit">Edit key %1$s</string>
     <string name="studio_extra_keys_key_empty">Empty key</string>

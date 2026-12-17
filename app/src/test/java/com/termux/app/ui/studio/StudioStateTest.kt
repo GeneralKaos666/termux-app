@@ -17,6 +17,8 @@ import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
 import com.termux.app.domain.customization.component.defaultSessionBarControls
 import com.termux.app.domain.customization.component.legacySessionBarControls
+import com.termux.app.domain.keys.ExtraKeysPage2Presets
+import com.termux.app.domain.keys.KeySetPresets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -167,6 +169,117 @@ class StudioStateTest {
         assertNull(store.saved)
         assertEquals("custom", state.draft.sessionBar.controls?.single()?.id)
         assertTrue(state.isDirty)
+    }
+
+    @Test
+    fun `save outcome exposes validation issues once and repository rejection separately`() {
+        val repo = ComponentCustomizationRepository(FakeComponentStore())
+        val state = StudioState(ComponentCustomization())
+        state.update {
+            it.copy(
+                sessionBar = it.sessionBar.copy(
+                    controls = listOf(
+                        SessionBarControl(
+                            "custom",
+                            SessionBarAction.RunCommand(" "),
+                            SessionBarSlot.TRAILING,
+                        ),
+                    ),
+                ),
+            )
+        }
+        val invalid = state.saveWithOutcome(repo)
+        assertTrue(invalid is StudioSaveOutcome.Invalid)
+        assertEquals(
+            listOf("sessionBar.control.custom"),
+            (invalid as StudioSaveOutcome.Invalid).issues.map { it.path },
+        )
+
+        val rejectingState = StudioState(ComponentCustomization())
+        assertEquals(
+            StudioSaveOutcome.Rejected,
+            rejectingState.saveWithOutcome(ComponentCustomizationRepository(FakeComponentStore(saveOk = false))),
+        )
+        assertEquals(StudioSaveOutcome.Saved, StudioState(ComponentCustomization()).saveWithOutcome(repo))
+    }
+
+    @Test
+    fun `save trims and bounds control and key labels while seeding pages`() {
+        val store = FakeComponentStore()
+        val repo = ComponentCustomizationRepository(store)
+        val snapshot = ExtraKeysSourceSnapshot(
+            propertyPage1Present = false,
+            propertyPage2Present = false,
+            presetPage1Selected = true,
+            presetPage2Selected = true,
+            presetPage1Id = KeySetPresets.PRESET_VIM,
+            presetPage2Id = ExtraKeysPage2Presets.PRESET_FUNCTION,
+        )
+        val state = StudioState(ComponentCustomization())
+        state.update {
+            it.copy(
+                sessionBar = it.sessionBar.copy(
+                    controls = listOf(
+                        SessionBarControl(
+                            "long",
+                            SessionBarAction.SendText("hi", false),
+                            SessionBarSlot.TRAILING,
+                            label = "  " + "C".repeat(40) + "  ",
+                        ),
+                        SessionBarControl(
+                            "blank",
+                            SessionBarAction.NewFloat,
+                            SessionBarSlot.LEADING,
+                            label = "   ",
+                        ),
+                    ),
+                ),
+                extraKeys = it.extraKeys.copy(
+                    page1 = ExtraKeysPage(
+                        listOf(
+                            listOf(
+                                ExtraKeySpec(
+                                    value = "  KEY  ",
+                                    label = " " + "K".repeat(12) + " ",
+                                    popup = ExtraKeySpec(
+                                        value = " P ",
+                                        label = "        ",
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+        }
+        assertTrue(state.save(repo, sourceSnapshot = snapshot))
+
+        val saved = requireNotNull(store.saved)
+        val controls = saved.sessionBar.controls.orEmpty()
+        assertEquals("C".repeat(32), controls.first { it.id == "long" }.label)
+        assertNull(controls.first { it.id == "blank" }.label)
+        val key = saved.extraKeys.page1!!.rows.single().single()
+        assertEquals("KEY", key.value)
+        assertEquals("K".repeat(8), key.label)
+        assertEquals(ExtraKeySpec("P", null), key.popup)
+        assertEquals(
+            seedExtraKeysPage(ExtraKeysPage2Presets.PRESET_FUNCTION, 2),
+            saved.extraKeys.page2,
+        )
+    }
+
+    @Test
+    fun `unknown preset ids fall back to the explicit default preset`() {
+        assertEquals(
+            seedExtraKeysPage(KeySetPresets.PRESET_DEFAULT, 1),
+            seedExtraKeysPage("missing-preset", 1),
+        )
+        assertEquals(
+            seedExtraKeysPage(ExtraKeysPage2Presets.PRESET_DEFAULT, 2),
+            seedExtraKeysPage("missing-page2-preset", 2),
+        )
+        assertEquals(KeySetPresets.PRESET_DEFAULT, KeySetPresets.ALL.first().id)
+        assertEquals(ExtraKeysPage2Presets.PRESET_DEFAULT, ExtraKeysPage2Presets.ALL.first().id)
     }
 }
 

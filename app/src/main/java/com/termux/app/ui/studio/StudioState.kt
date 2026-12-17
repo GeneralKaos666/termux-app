@@ -11,6 +11,7 @@ import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.SessionBarCustomization
+import com.termux.app.domain.customization.component.ValidationIssue
 import com.termux.app.domain.customization.component.defaultSessionBarControls
 import com.termux.app.domain.customization.component.legacySessionBarControls
 import com.termux.app.domain.customization.component.sanitized
@@ -18,6 +19,13 @@ import com.termux.app.domain.customization.component.validateComponentCustomizat
 
 /** The two panes of the component studio. */
 enum class StudioTab { SESSION_BAR, EXTRA_KEYS }
+
+/** Result of one validation-and-save attempt, so callers do not re-run validation. */
+internal sealed interface StudioSaveOutcome {
+    data object Saved : StudioSaveOutcome
+    data class Invalid(val issues: List<ValidationIssue>) : StudioSaveOutcome
+    data object Rejected : StudioSaveOutcome
+}
 
 /**
  * Compose-observable staged component edits.
@@ -117,17 +125,33 @@ internal class StudioState(saved: ComponentCustomization) {
             presetPage1Selected = false,
             presetPage2Selected = false,
         ),
-    ): Boolean {
+    ): Boolean = saveWithOutcome(repository, layout, sourceSnapshot) == StudioSaveOutcome.Saved
+
+    /**
+     * Validates and persists the draft once, returning the validation issues when they block the
+     * save or [StudioSaveOutcome.Rejected] when the repository rejects the write.
+     */
+    fun saveWithOutcome(
+        repository: ComponentCustomizationRepository,
+        layout: LayoutSettings = LayoutSettings(),
+        sourceSnapshot: ExtraKeysSourceSnapshot = ExtraKeysSourceSnapshot(
+            propertyPage1Present = false,
+            propertyPage2Present = false,
+            presetPage1Selected = false,
+            presetPage2Selected = false,
+        ),
+    ): StudioSaveOutcome {
         val resolvedDraft = draft.copy(
             sessionBar = draft.sessionBar.withMaterializedControls(layout),
             extraKeys = draft.extraKeys.withMaterializedPages(sourceSnapshot),
         )
-        if (validateComponentCustomization(resolvedDraft).isNotEmpty()) return false
+        val issues = validateComponentCustomization(resolvedDraft)
+        if (issues.isNotEmpty()) return StudioSaveOutcome.Invalid(issues)
         val clean = resolvedDraft.sanitized()
-        if (!repository.replace(clean)) return false
+        if (!repository.replace(clean)) return StudioSaveOutcome.Rejected
         saved = clean
         draft = clean
-        return true
+        return StudioSaveOutcome.Saved
     }
 
     private fun SessionBarCustomization.withMaterializedControls(

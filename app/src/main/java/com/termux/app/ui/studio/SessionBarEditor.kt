@@ -36,11 +36,10 @@ import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
 import com.termux.app.domain.customization.component.ValidationIssue
 import com.termux.app.domain.customization.component.legacySessionBarControls
-import com.termux.app.domain.customization.component.resolveComponentStyles
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.materialIcon
 import com.termux.app.ui.theme.LocalAppCustomization
-import com.termux.app.ui.theme.LocalChromePalette
+import com.termux.app.ui.theme.LocalResolvedComponentStyles
 
 private val AddIcon: ImageVector = materialIcon("Add", "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z")
 
@@ -54,10 +53,7 @@ internal fun SessionBarEditor(
     val draft = state.draft
     val customization = draft.sessionBar
     val layout = LocalAppCustomization.current.layout
-    val chrome = LocalChromePalette.current
-    val resolved = remember(chrome, layout, draft) {
-        resolveComponentStyles(chrome, layout, draft)
-    }
+    val resolved = LocalResolvedComponentStyles.current
     val seedControls = remember(layout) { legacySessionBarControls(layout) }
     val controls = customization.controls ?: seedControls
 

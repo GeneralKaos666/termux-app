@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,6 +22,7 @@ import com.termux.app.domain.customization.component.SessionBarIcon
 import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
 import com.termux.app.domain.snippets.Snippet
+import com.termux.R
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.ConscryptMode
 
 @RunWith(RobolectricTestRunner::class)
@@ -39,6 +42,8 @@ class SessionBarEditorTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    private val context get() = RuntimeEnvironment.getApplication()
 
     private fun show(state: StudioState, snippets: List<Snippet> = emptyList()) {
         compose.setContent {
@@ -272,7 +277,14 @@ class SessionBarEditorTest {
             state.draft.sessionBar.controls.orEmpty().first { it.id == "custom-1" }.action,
         )
         compose.onNodeWithTag(StudioEditorTags.controlError("custom-1")).assertExists()
-        compose.onNodeWithTag(StudioTags.validationIssue("sessionBar.control.custom-1")).assertExists()
+        compose.onNodeWithTag(StudioTags.validationIssue("sessionBar.control.custom-1"))
+            .assertExists()
+            .assertTextContains(
+                context.getString(
+                    R.string.studio_validation_location_control,
+                    context.getString(R.string.session_bar_action_run_command),
+                ) + ": " + context.getString(R.string.studio_validation_empty_payload),
+            )
         compose.onNodeWithTag(StudioTags.SAVE).assertIsNotEnabled()
 
         compose.onNodeWithTag(StudioEditorTags.PAYLOAD_FIELD)
@@ -411,7 +423,40 @@ class SessionBarEditorTest {
             .assertDoesNotExist()
         val fixedContent = state.draft.sessionBar.style.bar.content
         assertNotNull(fixedContent)
-        assertTrue(ColorMath.contrastRatio(fixedContent!!, black) >= 3.0)
+        assertTrue(ColorMath.contrastRatio(fixedContent!!, black) >= 4.5)
         compose.onNodeWithTag(StudioTags.SAVE).assertIsEnabled()
+    }
+
+    @Test
+    fun `tab text contrast warning uses text threshold and accessible fix`() {
+        val black = 0xFF000000.toInt()
+        val state = StudioState(
+            ComponentCustomization(
+                sessionBar = SessionBarCustomization(
+                    style = SessionBarStyle(
+                        tabActive = PartStyle(fill = black, content = black),
+                    ),
+                ),
+            ),
+        )
+        show(state)
+
+        compose.onNodeWithTag(StudioEditorTags.part(SessionBarStylePart.TAB_ACTIVE))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(StudioEditorTags.contrastWarning(SessionBarStylePart.TAB_ACTIVE))
+            .performScrollTo()
+            .assertExists()
+        compose.onNodeWithTag(StudioEditorTags.contrastFix(SessionBarStylePart.TAB_ACTIVE))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(StudioEditorTags.contrastWarning(SessionBarStylePart.TAB_ACTIVE))
+            .assertDoesNotExist()
+        val fixedContent = state.draft.sessionBar.style.tabActive.content
+        assertNotNull(fixedContent)
+        assertTrue(ColorMath.contrastRatio(fixedContent!!, black) >= 4.5)
     }
 }

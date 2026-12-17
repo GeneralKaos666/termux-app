@@ -72,7 +72,7 @@ internal fun ControlRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val label = control.label ?: stringResource(defaultLabelRes(control.action))
+    val label = control.displayLabel()
     val controlErrors = errors.filter { it.path == "sessionBar.control.${control.id}" }
     Column(
         modifier = Modifier
@@ -285,7 +285,13 @@ internal fun SessionBarSlot.labelRes(): Int = when (this) {
     SessionBarSlot.TRAILING -> R.string.studio_slot_trailing
 }
 
-private fun defaultLabelRes(action: SessionBarAction): Int = when (action) {
+@Composable
+internal fun SessionBarControl.displayLabel(): String {
+    val customLabel = label?.takeIf { it.isNotBlank() }
+    return customLabel ?: stringResource(defaultLabelRes(action))
+}
+
+internal fun defaultLabelRes(action: SessionBarAction): Int = when (action) {
     SessionBarAction.Collapse -> R.string.action_hide_sessions_bar
     SessionBarAction.NewSession -> R.string.action_new_session
     SessionBarAction.NewFloat -> R.string.action_new_float_session

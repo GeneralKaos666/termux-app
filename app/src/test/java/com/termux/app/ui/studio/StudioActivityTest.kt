@@ -1,12 +1,17 @@
 package com.termux.app.ui.studio
 
+import android.app.Activity
 import android.os.Bundle
 import android.os.Looper
 import android.view.ViewGroup
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.termux.R
 import com.termux.app.data.customization.ComponentCustomizationRepository
 import com.termux.app.data.customization.ComponentStore
 import com.termux.app.data.customization.CustomizationProvider
@@ -91,6 +96,7 @@ class StudioActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertTrue("a successful save closes the studio", activity.isFinishing)
+        assertEquals(Activity.RESULT_OK, shadowOf(activity).resultCode)
         assertNotNull(store.saved)
         assertEquals(0xFF112233.toInt(), store.saved?.sessionBar?.style?.bar?.fill)
         assertNotNull("style-only save must materialize session bar controls", store.saved?.sessionBar?.controls)
@@ -127,6 +133,10 @@ class StudioActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertFalse("an invalid draft must keep the studio open", activity.isFinishing)
+        assertFalse(
+            "an invalid draft must not report a successful result",
+            shadowOf(activity).resultCode == Activity.RESULT_OK,
+        )
         assertNull("an invalid draft must not be persisted", store.saved)
         assertNotNull("a failed save must report an error", activity.studioState.message)
         assertEquals("custom", activity.studioState.draft.sessionBar.controls?.single()?.id)
@@ -169,6 +179,67 @@ class StudioActivityTest {
             restored.studioState.draft.extraKeys.page1,
         )
         assertTrue(restored.studioState.isDirty)
+    }
+
+    @Test
+    fun `rotation preserves invalid draft values without sanitizing them`() {
+        val context = RuntimeEnvironment.getApplication()
+        val intent = StudioActivity.intent(context, StudioTab.EXTRA_KEYS)
+        val controller = Robolectric.buildActivity(StudioActivity::class.java, intent).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val activity = controller.get()
+        val invalidDraft = ComponentCustomization(
+            sessionBar = SessionBarCustomization(
+                controls = listOf(
+                    SessionBarControl(
+                        id = "blank",
+                        action = SessionBarAction.SendText("   ", false),
+                        slot = SessionBarSlot.TRAILING,
+                        label = "  ",
+                    ),
+                    SessionBarControl(
+                        id = "long",
+                        action = SessionBarAction.RunCommand("x".repeat(100)),
+                        slot = SessionBarSlot.LEADING,
+                        label = "L".repeat(40),
+                    ),
+                ),
+            ),
+            extraKeys = ExtraKeysCustomization(
+                page1 = ExtraKeysPage(
+                    listOf(
+                        emptyList(),
+                        listOf(
+                            ExtraKeySpec(
+                                value = "",
+                                label = "toolonglabel",
+                                popup = ExtraKeySpec(
+                                    value = "",
+                                    popup = ExtraKeySpec("nested"),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+                page2 = ExtraKeysPage(emptyList()),
+            ),
+        )
+        activity.studioState.draft = invalidDraft
+        assertEquals(StudioTab.EXTRA_KEYS, activity.currentTab)
+
+        val state = Bundle()
+        controller.saveInstanceState(state)
+        val restoredController = Robolectric.buildActivity(StudioActivity::class.java, intent)
+            .setup(state)
+        shadowOf(Looper.getMainLooper()).idle()
+        val restored = restoredController.get()
+
+        assertEquals(invalidDraft, restored.studioState.draft)
+        assertTrue(restored.studioState.isDirty)
+        assertFalse("invalid draft must keep Save disabled", restored.studioState.save(
+            ComponentCustomizationRepository(store),
+        ))
+        assertNull(store.saved)
     }
 
     @Test
@@ -240,8 +311,51 @@ class StudioActivityTest {
             }
         }
         compose.waitForIdle()
+        val context = RuntimeEnvironment.getApplication()
         compose.onNodeWithTag(StudioTags.validationIssue("sessionBar.control.custom"))
             .assertExists()
+            .assertTextContains(
+                context.getString(
+                    R.string.studio_validation_location_control,
+                    context.getString(R.string.session_bar_action_send_text),
+                ),
+                substring = true,
+            )
+        compose.onNodeWithText("sessionBar.control.custom", substring = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `snackbar renders above save row and tabs switch tabs`() {
+        val state = StudioState(ComponentCustomization())
+        state.reportMessage("Could not save changes. Try again.")
+        var selected: StudioTab? = null
+        compose.setContent {
+            TermuxShellTheme {
+                StudioScreen(
+                    state = state,
+                    tab = StudioTab.SESSION_BAR,
+                    onTabChange = { selected = it },
+                    onSave = {},
+                    onDiscard = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag(StudioTags.TAB_EXTRA_KEYS).performClick()
+        compose.waitForIdle()
+        assertEquals(StudioTab.EXTRA_KEYS, selected)
+
+        compose.onNodeWithText("Could not save changes. Try again.").assertExists()
+        val snackbar = compose.onNodeWithText("Could not save changes. Try again.")
+            .getUnclippedBoundsInRoot()
+        val save = compose.onNodeWithTag(StudioTags.SAVE).getUnclippedBoundsInRoot()
+        val discard = compose.onNodeWithTag(StudioTags.DISCARD).getUnclippedBoundsInRoot()
+        assertTrue(
+            "snackbar bottom $snackbar must stay above save/discard $save / $discard",
+            snackbar.bottom <= save.top && snackbar.bottom <= discard.top,
+        )
     }
 
     @Test

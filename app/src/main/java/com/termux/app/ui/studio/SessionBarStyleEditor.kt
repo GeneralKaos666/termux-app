@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -331,7 +332,10 @@ private fun EditorSlider(
     val maxValue = range.last.toFloat()
     val shownValue = value.coerceIn(range.first, range.last)
     val sliderState = rememberSliderState(shownValue.toFloat(), trackRange = minValue..maxValue)
-    sliderState.value = shownValue.toFloat()
+    LaunchedEffect(shownValue) {
+        val target = shownValue.toFloat()
+        if (sliderState.value != target) sliderState.value = target
+    }
     Row(modifier = Modifier.fillMaxWidth()) {
         Text(title, modifier = Modifier.weight(1f))
         Text(

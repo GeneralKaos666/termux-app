@@ -115,6 +115,30 @@ class ComponentValidationTest {
     }
 
     @Test
+    fun `total enabled cap detects seventh enabled control across slots`() {
+        val controls = listOf(
+            SessionBarControl("l1", SessionBarAction.Collapse, SessionBarSlot.LEADING),
+            SessionBarControl("l2", SessionBarAction.NewSession, SessionBarSlot.LEADING),
+            SessionBarControl("l3", SessionBarAction.NewFloat, SessionBarSlot.LEADING),
+            SessionBarControl("t1", SessionBarAction.NewSession, SessionBarSlot.TRAILING),
+            SessionBarControl("t2", SessionBarAction.NewFloat, SessionBarSlot.TRAILING),
+            SessionBarControl("t3", SessionBarAction.OpenPalette, SessionBarSlot.TRAILING),
+            SessionBarControl("extra", SessionBarAction.SendText("hi", false), SessionBarSlot.TRAILING),
+        )
+        val issues = validateSessionBar(SessionBarCustomization(controls = controls))
+        assertEquals(
+            listOf(
+                ValidationIssue(
+                    "sessionBar.control.extra",
+                    ValidationKind.TOO_MANY_ENABLED,
+                ),
+            ),
+            issues,
+        )
+        assertEquals(ComponentLimits.MAX_ENABLED_CONTROLS_TOTAL, 6)
+    }
+
+    @Test
     fun `valid default customization has no issues`() {
         assertEquals(emptyList<ValidationIssue>(), validateComponentCustomization(ComponentCustomization()))
         val explicitDefaults = ComponentCustomization(

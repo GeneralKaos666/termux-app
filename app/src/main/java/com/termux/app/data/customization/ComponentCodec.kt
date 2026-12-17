@@ -23,11 +23,28 @@ object ComponentCodec {
 
     private const val LOG_TAG = "ComponentCodec"
 
-    fun encodeSessionBar(value: SessionBarCustomization): String {
-        val clean = value.sanitized()
+    fun encodeSessionBar(value: SessionBarCustomization): String =
+        encodeSessionBarValue(value.sanitized())
+
+    fun decodeSessionBar(json: String?): SessionBarCustomization =
+        decodeSessionBarValue(json).sanitized()
+
+    /**
+     * Encodes an unsanitized Studio draft for saved-instance state. Unlike [encodeSessionBar],
+     * invalid values are kept so they survive rotation and process death until Save validates
+     * them instead of silently disappearing.
+     */
+    fun encodeSessionBarDraft(value: SessionBarCustomization): String =
+        encodeSessionBarValue(value)
+
+    /** Decodes saved-instance draft state without sanitizing invalid values. */
+    fun decodeSessionBarDraft(json: String?): SessionBarCustomization =
+        decodeSessionBarValue(json)
+
+    private fun encodeSessionBarValue(value: SessionBarCustomization): String {
         val root = JSONObject()
-        root.put("style", encodeSessionBarStyle(clean.style))
-        val controls = clean.controls
+        root.put("style", encodeSessionBarStyle(value.style))
+        val controls = value.controls
         if (controls == null) {
             root.put("controls", JSONObject.NULL)
         } else {
@@ -36,9 +53,9 @@ object ComponentCodec {
         return root.toString()
     }
 
-    fun decodeSessionBar(json: String?): SessionBarCustomization {
+    private fun decodeSessionBarValue(json: String?): SessionBarCustomization {
         if (json.isNullOrBlank()) return SessionBarCustomization()
-        val decoded = runCatching {
+        return runCatching {
             val root = JSONObject(json)
             SessionBarCustomization(
                 style = decodeSessionBarStyle(root.optJSONObject("style")),
@@ -54,32 +71,46 @@ object ComponentCodec {
             Logger.logDebug(LOG_TAG, "Ignoring unreadable session bar preferences; using defaults")
             SessionBarCustomization()
         }
-        return decoded.sanitized()
     }
 
-    fun encodeExtraKeys(value: ExtraKeysCustomization): String {
-        val clean = value.sanitized()
+    fun encodeExtraKeys(value: ExtraKeysCustomization): String =
+        encodeExtraKeysValue(value.sanitized())
+
+    fun decodeExtraKeys(json: String?): ExtraKeysCustomization =
+        decodeExtraKeysValue(json).sanitized()
+
+    /**
+     * Encodes an unsanitized Studio draft for saved-instance state. Invalid pages, empty rows,
+     * overlong labels and nested popups stay intact until Save validates them.
+     */
+    fun encodeExtraKeysDraft(value: ExtraKeysCustomization): String =
+        encodeExtraKeysValue(value)
+
+    /** Decodes saved-instance draft state without sanitizing invalid values. */
+    fun decodeExtraKeysDraft(json: String?): ExtraKeysCustomization =
+        decodeExtraKeysValue(json)
+
+    private fun encodeExtraKeysValue(value: ExtraKeysCustomization): String {
         val root = JSONObject()
-        root.put("style", encodeExtraKeysStyle(clean.style))
-        root.put("page1", encodePage(clean.page1))
-        root.put("page2", encodePage(clean.page2))
+        root.put("style", encodeExtraKeysStyle(value.style))
+        root.put("page1", encodePage(value.page1))
+        root.put("page2", encodePage(value.page2))
         return root.toString()
     }
 
-    fun decodeExtraKeys(json: String?): ExtraKeysCustomization {
+    private fun decodeExtraKeysValue(json: String?): ExtraKeysCustomization {
         if (json.isNullOrBlank()) return ExtraKeysCustomization()
-        val decoded = runCatching {
+        return runCatching {
             val root = JSONObject(json)
             ExtraKeysCustomization(
                 style = decodeExtraKeysStyle(root.optJSONObject("style")),
-                page1 = decodePage(root.optJSONObject("page1")),
-                page2 = decodePage(root.optJSONObject("page2")),
+                page1 = decodePage(root.optJSONObject("page1"), nestedPopups = true),
+                page2 = decodePage(root.optJSONObject("page2"), nestedPopups = true),
             )
         }.getOrElse {
             Logger.logDebug(LOG_TAG, "Ignoring unreadable extra keys preferences; using defaults")
             ExtraKeysCustomization()
         }
-        return decoded.sanitized()
     }
 
     private fun encodePartStyle(style: PartStyle): JSONObject = JSONObject().apply {
@@ -241,7 +272,7 @@ object ComponentCodec {
         key.popup?.let { put("popup", encodeKeySpec(it)) }
     }
 
-    private fun decodePage(obj: JSONObject?): ExtraKeysPage? {
+    private fun decodePage(obj: JSONObject?, nestedPopups: Boolean = false): ExtraKeysPage? {
         if (obj == null) return null
         val rowsArray = obj.optJSONArray("rows") ?: return null
         val rows = buildList {
@@ -249,7 +280,11 @@ object ComponentCodec {
                 val rowArray = rowsArray.optJSONArray(rowIndex) ?: continue
                 val keys = buildList {
                     for (keyIndex in 0 until rowArray.length()) {
-                        decodeKeySpec(rowArray.optJSONObject(keyIndex), allowPopup = true)?.let { add(it) }
+                        decodeKeySpec(
+                            rowArray.optJSONObject(keyIndex),
+                            allowPopup = true,
+                            nestedPopups = nestedPopups,
+                        )?.let { add(it) }
                     }
                 }
                 add(keys)
@@ -258,14 +293,22 @@ object ComponentCodec {
         return ExtraKeysPage(rows)
     }
 
-    private fun decodeKeySpec(obj: JSONObject?, allowPopup: Boolean): ExtraKeySpec? {
+    private fun decodeKeySpec(
+        obj: JSONObject?,
+        allowPopup: Boolean,
+        nestedPopups: Boolean = false,
+    ): ExtraKeySpec? {
         if (obj == null) return null
         val value = obj.optStringOrNull("value") ?: return null
         return ExtraKeySpec(
             value = value,
             label = obj.optStringOrNull("label"),
             popup = if (allowPopup) {
-                decodeKeySpec(obj.optJSONObject("popup"), allowPopup = false)
+                decodeKeySpec(
+                    obj.optJSONObject("popup"),
+                    allowPopup = nestedPopups,
+                    nestedPopups = nestedPopups,
+                )
             } else {
                 null
             },

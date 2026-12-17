@@ -31,7 +31,12 @@ class ExtraKeysSourceReaderTest {
 
     @Test
     fun `empty preferences and properties report no explicit source`() {
-        val snapshot = ExtraKeysSourceReader(context, propertyLookup = { null }).snapshot()
+        val snapshot = ExtraKeysSourceReader(
+            context,
+            propertyLookup = { null },
+            textAllCapsLookup = { true },
+            extraKeysStyleLookup = { null },
+        ).snapshot()
 
         assertFalse(snapshot.propertyPage1Present)
         assertFalse(snapshot.propertyPage2Present)
@@ -39,6 +44,8 @@ class ExtraKeysSourceReaderTest {
         assertFalse(snapshot.presetPage2Selected)
         assertNull(snapshot.presetPage1Id)
         assertNull(snapshot.presetPage2Id)
+        assertTrue(snapshot.textAllCaps)
+        assertEquals(TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE, snapshot.extraKeysDisplayStyle)
     }
 
     @Test
@@ -85,5 +92,31 @@ class ExtraKeysSourceReaderTest {
 
         assertTrue(onlyPage1.propertyPage1Present)
         assertFalse(onlyPage1.propertyPage2Present)
+    }
+
+    @Test
+    fun `shell all caps and extra keys display style properties are captured`() {
+        val snapshot = ExtraKeysSourceReader(
+            context,
+            propertyLookup = { null },
+            textAllCapsLookup = { false },
+            extraKeysStyleLookup = { "arrows-only" },
+        ).snapshot()
+
+        assertFalse(snapshot.textAllCaps)
+        assertEquals("arrows-only", snapshot.extraKeysDisplayStyle)
+
+        val blankStyle = ExtraKeysSourceReader(
+            context,
+            propertyLookup = { null },
+            textAllCapsLookup = { true },
+            extraKeysStyleLookup = { "  " },
+        ).snapshot()
+
+        assertTrue(blankStyle.textAllCaps)
+        assertEquals(
+            TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE,
+            blankStyle.extraKeysDisplayStyle,
+        )
     }
 }

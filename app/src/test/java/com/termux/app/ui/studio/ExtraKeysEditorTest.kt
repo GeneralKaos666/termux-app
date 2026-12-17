@@ -2,10 +2,12 @@ package com.termux.app.ui.studio
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -343,7 +345,15 @@ class ExtraKeysEditorTest {
             listOf(ExtraKeySpec("ESC", "Esc", ExtraKeySpec("!", "Bang"))),
             state.draft.extraKeys.page1!!.rows.map { it.single() },
         )
-        assertNotNull(extraKeysPreviewPageJson(state.draft.extraKeys, ExtraKeysState.PAGE_KEYS))
+        val previewJson = extraKeysPreviewPageJson(state.draft.extraKeys, ExtraKeysState.PAGE_KEYS)
+        assertEquals(1, extraKeysJsonRowCount(previewJson))
+        assertTrue(previewJson.contains("ESC"))
+        assertEquals(
+            2,
+            extraKeysJsonRowCount(
+                extraKeysPreviewPageJson(state.draft.extraKeys, ExtraKeysState.PAGE_KEYS_2),
+            ),
+        )
     }
 
     @Test
@@ -389,7 +399,171 @@ class ExtraKeysEditorTest {
         compose.onNodeWithTag(ExtraKeysEditorTags.error("extraKeys.page1"))
             .assertExists()
             .assertTextContains(context.getString(R.string.studio_validation_empty_row))
-        compose.onNodeWithTag(StudioTags.validationIssue("extraKeys.page1")).assertExists()
+        compose.onNodeWithTag(StudioTags.validationIssue("extraKeys.page1"))
+            .assertExists()
+            .assertTextContains(
+                context.getString(R.string.studio_validation_location_extra_keys_page, 1) +
+                    ": " +
+                    context.getString(R.string.studio_validation_empty_row),
+            )
+        compose.onNodeWithText("extraKeys.page1", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `empty page blocks save with localized page error`() {
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(page1 = ExtraKeysPage(emptyList())),
+            ),
+        )
+        show(state)
+        compose.onNodeWithTag(StudioTags.SAVE).assertIsNotEnabled()
+        compose.onNodeWithTag(StudioTags.validationIssue("extraKeys.page1"))
+            .assertExists()
+            .assertTextContains(
+                context.getString(R.string.studio_validation_location_extra_keys_page, 1) +
+                    ": " +
+                    context.getString(R.string.studio_validation_empty_page),
+            )
+        assertEquals(
+            0,
+            extraKeysJsonRowCount(
+                extraKeysPreviewPageJson(state.draft.extraKeys, ExtraKeysState.PAGE_KEYS),
+            ),
+        )
+    }
+
+    @Test
+    fun `key dialog caps value and label lengths`() {
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A")))),
+                ),
+            ),
+        )
+        show(state)
+        clickTag(ExtraKeysEditorTags.key(0, 0))
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextClearance()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextInput("v".repeat(70))
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_LABEL).performTextInput("l".repeat(12))
+        clickTag(ExtraKeysEditorTags.KEY_POPUP_TOGGLE)
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_VALUE).performTextInput("p".repeat(70))
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_LABEL)
+            .performTextInput("q".repeat(12))
+        clickDialogTag(ExtraKeysEditorTags.KEY_SAVE)
+
+        val key = state.draft.extraKeys.page1!!.rows[0][0]
+        assertEquals("v".repeat(64), key.value)
+        assertEquals("l".repeat(8), key.label)
+        assertEquals("p".repeat(64), key.popup?.value)
+        assertEquals("q".repeat(8), key.popup?.label)
+    }
+
+    @Test
+    fun `key dialog trims values and blank labels become null`() {
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A")))),
+                ),
+            ),
+        )
+        show(state)
+        clickTag(ExtraKeysEditorTags.key(0, 0))
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextClearance()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextInput("  ESC  ")
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_LABEL).performTextClearance()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_LABEL).performTextInput("   ")
+        clickTag(ExtraKeysEditorTags.KEY_POPUP_TOGGLE)
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_VALUE)
+            .performTextInput("  !  ")
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_LABEL)
+            .performTextInput("   ")
+        clickDialogTag(ExtraKeysEditorTags.KEY_SAVE)
+
+        assertEquals(
+            ExtraKeySpec("ESC", null, ExtraKeySpec("!", null)),
+            state.draft.extraKeys.page1!!.rows[0][0],
+        )
+    }
+
+    @Test
+    fun `key dialog requires a popup value when popup is enabled`() {
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A")))),
+                ),
+            ),
+        )
+        show(state)
+        clickTag(ExtraKeysEditorTags.key(0, 0))
+        clickTag(ExtraKeysEditorTags.KEY_POPUP_TOGGLE)
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_SAVE).assertIsNotEnabled()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_ERROR).assertExists()
+
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_VALUE).performTextInput("   ")
+        compose.waitForIdle()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_SAVE).assertIsNotEnabled()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_ERROR).assertExists()
+
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_VALUE).performTextInput("!")
+        compose.waitForIdle()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_SAVE).assertIsEnabled()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_ERROR).assertDoesNotExist()
+    }
+
+    @Test
+    fun `row reorder content descriptions use normalized copy`() {
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(
+                        listOf(
+                            listOf(ExtraKeySpec("A")),
+                            listOf(ExtraKeySpec("B")),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        show(state)
+        compose.onNodeWithTag(ExtraKeysEditorTags.rowUp(1))
+            .assertContentDescriptionContains(
+                context.getString(R.string.studio_extra_keys_row_up, 2),
+            )
+        compose.onNodeWithTag(ExtraKeysEditorTags.rowDown(0))
+            .assertContentDescriptionContains(
+                context.getString(R.string.studio_extra_keys_row_down, 1),
+            )
+    }
+
+    @Test
+    fun `expanded extra keys style part survives state restoration`() {
+        val state = StudioState(ComponentCustomization())
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            TermuxShellTheme {
+                StudioScreen(
+                    state = state,
+                    tab = StudioTab.EXTRA_KEYS,
+                    onTabChange = {},
+                    onSave = {},
+                    onDiscard = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        clickTag(ExtraKeysEditorTags.stylePart(ExtraKeysStylePart.KEY_NORMAL))
+        compose.onNodeWithTag(ExtraKeysEditorTags.stylePartReset(ExtraKeysStylePart.KEY_NORMAL))
+            .assertExists()
+
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        compose.onNodeWithTag(ExtraKeysEditorTags.stylePartReset(ExtraKeysStylePart.KEY_NORMAL))
+            .assertExists()
     }
 
     @Test

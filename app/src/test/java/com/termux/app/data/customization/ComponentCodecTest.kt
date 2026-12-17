@@ -132,6 +132,71 @@ class ComponentCodecTest {
     }
 
     @Test
+    fun `draft codec preserves invalid studio values until save`() {
+        val sessionBar = SessionBarCustomization(
+            style = SessionBarStyle(bar = PartStyle(size = 999f, outlineWidthDp = 99)),
+            controls = listOf(
+                SessionBarControl(
+                    id = "blank",
+                    action = SessionBarAction.SendText("   ", false),
+                    slot = SessionBarSlot.TRAILING,
+                    label = "  ",
+                    style = PartStyle(size = 999f),
+                ),
+                SessionBarControl(
+                    id = "long",
+                    action = SessionBarAction.RunCommand("x".repeat(100)),
+                    slot = SessionBarSlot.LEADING,
+                    label = "L".repeat(50),
+                ),
+            ),
+        )
+        assertEquals(
+            sessionBar,
+            ComponentCodec.decodeSessionBarDraft(
+                ComponentCodec.encodeSessionBarDraft(sessionBar),
+            ),
+        )
+        val sanitizedBar = ComponentCodec.decodeSessionBar(ComponentCodec.encodeSessionBar(sessionBar))
+        assertEquals(4, sanitizedBar.style.bar.outlineWidthDp)
+        assertEquals(72f, sanitizedBar.style.bar.size)
+        assertEquals(listOf("long"), sanitizedBar.controls?.map { it.id })
+
+        val extraKeys = ExtraKeysCustomization(
+            style = ExtraKeysStyle(keyNormal = PartStyle(size = 999f)),
+            page1 = ExtraKeysPage(
+                listOf(
+                    emptyList(),
+                    listOf(
+                        ExtraKeySpec(
+                            value = "",
+                            label = "toolonglabel",
+                            popup = ExtraKeySpec(
+                                value = "",
+                                label = "poptoolong",
+                                popup = ExtraKeySpec("nested"),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            page2 = ExtraKeysPage(emptyList()),
+        )
+        assertEquals(
+            extraKeys,
+            ComponentCodec.decodeExtraKeysDraft(
+                ComponentCodec.encodeExtraKeysDraft(extraKeys),
+            ),
+        )
+        val sanitizedExtra = ComponentCodec.decodeExtraKeys(
+            ComponentCodec.encodeExtraKeys(extraKeys),
+        )
+        assertEquals(20f, sanitizedExtra.style.keyNormal.size)
+        assertEquals(null, sanitizedExtra.page1)
+        assertEquals(null, sanitizedExtra.page2)
+    }
+
+    @Test
     fun `corrupt json decodes to defaults without throwing`() {
         assertEquals(SessionBarCustomization(), ComponentCodec.decodeSessionBar("{bad"))
         assertEquals(ExtraKeysCustomization(), ComponentCodec.decodeExtraKeys("null"))

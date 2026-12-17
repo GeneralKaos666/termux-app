@@ -17,7 +17,6 @@ import com.termux.app.data.snippets.SnippetStore
 import com.termux.app.data.ui.AndroidUiPreferences
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
-import com.termux.app.domain.customization.component.validateComponentCustomization
 import com.termux.app.ui.theme.TermuxShellTheme
 
 /**
@@ -45,8 +44,8 @@ class StudioActivity : ComponentActivity() {
             val extraKeys = state.getString(STATE_EXTRA_KEYS)
             if (sessionBar != null || extraKeys != null) {
                 ComponentCustomization(
-                    sessionBar = ComponentCodec.decodeSessionBar(sessionBar),
-                    extraKeys = ComponentCodec.decodeExtraKeys(extraKeys),
+                    sessionBar = ComponentCodec.decodeSessionBarDraft(sessionBar),
+                    extraKeys = ComponentCodec.decodeExtraKeysDraft(extraKeys),
                 )
             } else {
                 null
@@ -93,16 +92,18 @@ class StudioActivity : ComponentActivity() {
             return
         }
         val layout = CustomizationProvider.repository?.state?.value?.layout ?: LayoutSettings()
-        if (studioState.save(repository, layout, sourceSnapshot)) {
-            finish()
-            return
+        when (studioState.saveWithOutcome(repository, layout, sourceSnapshot)) {
+            StudioSaveOutcome.Saved -> {
+                setResult(RESULT_OK)
+                finish()
+            }
+            is StudioSaveOutcome.Invalid -> {
+                studioState.reportMessage(getString(R.string.studio_validation_failed))
+            }
+            StudioSaveOutcome.Rejected -> {
+                studioState.reportMessage(getString(R.string.studio_save_failed))
+            }
         }
-        val message = if (validateComponentCustomization(studioState.draft).isNotEmpty()) {
-            R.string.studio_validation_failed
-        } else {
-            R.string.studio_save_failed
-        }
-        studioState.reportMessage(getString(message))
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -110,11 +111,11 @@ class StudioActivity : ComponentActivity() {
         if (::studioState.isInitialized) {
             outState.putString(
                 STATE_SESSION_BAR,
-                ComponentCodec.encodeSessionBar(studioState.draft.sessionBar),
+                ComponentCodec.encodeSessionBarDraft(studioState.draft.sessionBar),
             )
             outState.putString(
                 STATE_EXTRA_KEYS,
-                ComponentCodec.encodeExtraKeys(studioState.draft.extraKeys),
+                ComponentCodec.encodeExtraKeysDraft(studioState.draft.extraKeys),
             )
             outState.putString(STATE_TAB, currentTab.name)
             outState.putString(

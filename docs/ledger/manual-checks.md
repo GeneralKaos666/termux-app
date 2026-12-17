@@ -1860,5 +1860,5 @@ persist only on Save. Check in both light and dark themes.
       current tab's draft values.
 - [ ] **Rotation and process death.** Edit a session-bar control and an extra-key row, pick Page 2,
       rotate the device and restore after process death: the draft values, selected tab, selected
-      extra-key page and preview state survive; expanded style sections are UI-only and may
-      collapse; unsaved edits stay dirty until Save or Discard.
+      extra-key page, preview state and expanded style sections survive; invalid draft values
+      also survive unchanged; unsaved edits stay dirty until Save or Discard.
