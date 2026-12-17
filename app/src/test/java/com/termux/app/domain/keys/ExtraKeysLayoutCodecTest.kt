@@ -5,6 +5,8 @@ import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,6 +28,42 @@ class ExtraKeysLayoutCodecTest {
         assertEquals("MINUS", row[2].display)
         assertEquals("|", row[2].popup!!.key)
         assertEquals("PIPE", row[2].popup!!.display)
+    }
+
+    @Test
+    fun `quotes backslashes and control characters round trip through ExtraKeysInfo`() {
+        val key = "A\"B\\C\nD\tE\u0001F"
+        val label = "L\"B\\C\nD\tE\u0001F"
+        val popupKey = "P\"Q\\R\nS"
+        val popupLabel = "PL\"Q\\R\nS"
+        val page = ExtraKeysPage(listOf(listOf(
+            ExtraKeySpec(key, label = label, popup = ExtraKeySpec(popupKey, label = popupLabel)),
+        )))
+        val json = page.toExtraKeysJson()
+        val info = ExtraKeysInfo(json, "none", ExtraKeysConstants.CONTROL_CHARS_ALIASES)
+        val entry = info.matrix[0][0]
+        assertEquals(key, entry.key)
+        assertEquals(label, entry.display)
+        assertEquals(popupKey, entry.popup!!.key)
+        assertEquals(popupLabel, entry.popup!!.display)
+    }
+
+    @Test
+    fun `serializer ignores a nested popup beyond one level`() {
+        val page = ExtraKeysPage(listOf(listOf(
+            ExtraKeySpec(
+                "A",
+                popup = ExtraKeySpec("B", label = "P", popup = ExtraKeySpec("NESTED", label = "N")),
+            ),
+        )))
+        val json = page.toExtraKeysJson()
+        assertEquals("""[[{"key":"A","popup":{"key":"B","display":"P"}}]]""", json)
+        assertFalse(json.contains("NESTED"))
+        val info = ExtraKeysInfo(json, "none", ExtraKeysConstants.CONTROL_CHARS_ALIASES)
+        val popup = info.matrix[0][0].popup!!
+        assertEquals("B", popup.key)
+        assertEquals("P", popup.display)
+        assertNull(popup.popup)
     }
 
     @Test

@@ -4,9 +4,13 @@ import com.termux.app.domain.customization.component.ExtraKeySpec
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.ConscryptMode
 
+@RunWith(RobolectricTestRunner::class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
 class ExtraKeysLayoutResolverTest {
 
     private val default1 = "[[\"DEFAULT1\"]]"
@@ -37,7 +41,7 @@ class ExtraKeysLayoutResolverTest {
             presetPage1 = "[[\"PRESET\"]]",
         ).page1
         assertEquals(ExtraKeysLayoutSource.APP_LAYOUT, resolved.source)
-        assertTrue(resolved.json.contains("APPKEY"))
+        assertEquals("[[\"APPKEY\"]]", resolved.json)
     }
 
     @Test
@@ -81,7 +85,7 @@ class ExtraKeysLayoutResolverTest {
             presetPage2 = "[[\"PRESET2\"]]",
         )
         assertEquals(ExtraKeysLayoutSource.APP_LAYOUT, resolved.page1.source)
-        assertTrue(resolved.page1.json.contains("APP1"))
+        assertEquals("[[\"APP1\"]]", resolved.page1.json)
         assertEquals(ExtraKeysLayoutSource.PROPERTY, resolved.page2.source)
         assertEquals("[[\"PROPERTY2\"]]", resolved.page2.json)
     }
@@ -96,5 +100,35 @@ class ExtraKeysLayoutResolverTest {
             ResolvedExtraKeysPage(default2, ExtraKeysLayoutSource.DEFAULT),
             resolve().page2,
         )
+    }
+
+    @Test
+    fun `invalid property json falls through to preset on that page only`() {
+        val resolved = resolve(
+            propertyPage1 = "{bad",
+            propertyPage2 = "[[\"PROPERTY2\"]]",
+            presetPage1 = "[[\"PRESET1\"]]",
+        )
+        assertEquals(ExtraKeysLayoutSource.PRESET, resolved.page1.source)
+        assertEquals("[[\"PRESET1\"]]", resolved.page1.json)
+        assertEquals(ExtraKeysLayoutSource.PROPERTY, resolved.page2.source)
+        assertEquals("[[\"PROPERTY2\"]]", resolved.page2.json)
+    }
+
+    @Test
+    fun `invalid property json falls through to default when no preset`() {
+        val resolved = resolve(propertyPage1 = "[1,2]")
+        assertEquals(ExtraKeysLayoutSource.DEFAULT, resolved.page1.source)
+        assertEquals(default1, resolved.page1.json)
+    }
+
+    @Test
+    fun `property with unsupported key object falls through`() {
+        val resolved = resolve(
+            propertyPage1 = "[[{key: 'A', macro: 'B'}]]",
+            presetPage1 = "[[\"PRESET1\"]]",
+        )
+        assertEquals(ExtraKeysLayoutSource.PRESET, resolved.page1.source)
+        assertEquals("[[\"PRESET1\"]]", resolved.page1.json)
     }
 }

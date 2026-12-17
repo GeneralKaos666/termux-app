@@ -2,6 +2,9 @@ package com.termux.app.domain.keys
 
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 
 /** Where a resolved extra-keys page came from. */
 enum class ExtraKeysLayoutSource { APP_LAYOUT, PROPERTY, PRESET, DEFAULT }
@@ -45,11 +48,57 @@ private fun resolveExtraKeysPage(
     propertyJson: String?,
     presetJson: String?,
     defaultJson: String,
-): ResolvedExtraKeysPage = when {
-    appJson != null -> ResolvedExtraKeysPage(appJson, ExtraKeysLayoutSource.APP_LAYOUT)
-    propertyJson != null -> ResolvedExtraKeysPage(propertyJson, ExtraKeysLayoutSource.PROPERTY)
-    presetJson != null -> ResolvedExtraKeysPage(presetJson, ExtraKeysLayoutSource.PRESET)
-    else -> ResolvedExtraKeysPage(defaultJson, ExtraKeysLayoutSource.DEFAULT)
+): ResolvedExtraKeysPage {
+    if (appJson != null && isValidExtraKeysPageJson(appJson)) {
+        return ResolvedExtraKeysPage(appJson, ExtraKeysLayoutSource.APP_LAYOUT)
+    }
+    if (propertyJson != null && isValidExtraKeysPageJson(propertyJson)) {
+        return ResolvedExtraKeysPage(propertyJson, ExtraKeysLayoutSource.PROPERTY)
+    }
+    if (presetJson != null && isValidExtraKeysPageJson(presetJson)) {
+        return ResolvedExtraKeysPage(presetJson, ExtraKeysLayoutSource.PRESET)
+    }
+    return ResolvedExtraKeysPage(defaultJson, ExtraKeysLayoutSource.DEFAULT)
+}
+
+/** Whether [json] is a matrix of rows that the shared `ExtraKeysInfo` parser accepts. */
+private fun isValidExtraKeysPageJson(json: String): Boolean = try {
+    val matrix = JSONArray(json)
+    (0 until matrix.length()).all { rowIndex ->
+        val row = matrix.optJSONArray(rowIndex) ?: return@all false
+        (0 until row.length()).all { keyIndex ->
+            when (val entry = row.opt(keyIndex)) {
+                is String -> true
+                is JSONObject -> isValidKeyObject(entry)
+                else -> false
+            }
+        }
+    }
+} catch (e: JSONException) {
+    false
+}
+
+private fun isValidKeyObject(obj: JSONObject): Boolean {
+    val hasKey = obj.has("key") && !obj.isNull("key")
+    val hasMacro = obj.has("macro") && !obj.isNull("macro")
+    if (hasKey == hasMacro) return false
+    if (hasKey && obj.opt("key") !is String) return false
+    if (hasMacro && obj.opt("macro") !is String) return false
+    if (!obj.has("popup") || obj.isNull("popup")) return true
+    return when (val popup = obj.opt("popup")) {
+        null -> false
+        is String -> true
+        is JSONObject -> {
+            // Popups are one level deep; a nested popup field on the popup object is ignored.
+            val pKey = popup.has("key") && !popup.isNull("key")
+            val pMacro = popup.has("macro") && !popup.isNull("macro")
+            if (pKey == pMacro) return false
+            if (pKey && popup.opt("key") !is String) return false
+            if (pMacro && popup.opt("macro") !is String) return false
+            true
+        }
+        else -> false
+    }
 }
 
 /**

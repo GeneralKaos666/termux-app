@@ -35,6 +35,7 @@ private fun ExtraKeySpec.toExtraKeysJsonValue(): String {
 }
 
 private fun ExtraKeySpec.toPopupJsonValue(): String {
+    // Popups are single level: any nested popup on this spec is intentionally not serialized.
     if (label == null) return value.toJsonString()
     return buildString {
         append("{\"key\":").append(value.toJsonString())
