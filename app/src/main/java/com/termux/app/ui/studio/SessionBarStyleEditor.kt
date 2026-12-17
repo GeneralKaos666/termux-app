@@ -66,7 +66,42 @@ internal fun StylePartSection(
     onStyleChange: (PartStyle) -> Unit,
     onUseAccessible: (Int) -> Unit,
 ) {
-    val title = stringResource(part.labelRes)
+    PartStyleSection(
+        part = part.part,
+        title = stringResource(part.labelRes),
+        tagPrefix = part.name.lowercase(),
+        partTag = StudioEditorTags.part(part),
+        resetTag = StudioEditorTags.partReset(part),
+        contrastPrefix = part.name.lowercase(),
+        override = override,
+        resolved = resolved,
+        expanded = expanded,
+        requiredContrast = if (requiresTextContrast(part.part)) TEXT_CONTRAST else ICON_CONTRAST,
+        onToggle = onToggle,
+        onPickColor = onPickColor,
+        onStyleChange = onStyleChange,
+        onUseAccessible = onUseAccessible,
+    )
+}
+
+/** Shared style accordion used by the session-bar and extra-keys editors. */
+@Composable
+internal fun PartStyleSection(
+    part: ComponentPart,
+    title: String,
+    tagPrefix: String,
+    partTag: String,
+    resetTag: String,
+    contrastPrefix: String,
+    override: PartStyle,
+    resolved: ResolvedPartStyle,
+    expanded: Boolean,
+    requiredContrast: Double,
+    onToggle: () -> Unit,
+    onPickColor: (Int, (Int) -> Unit) -> Unit,
+    onStyleChange: (PartStyle) -> Unit,
+    onUseAccessible: (Int) -> Unit,
+) {
     val tokenCount = override.tokenCount()
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -75,7 +110,7 @@ internal fun StylePartSection(
                 .heightIn(min = 48.dp)
                 .clickable(onClick = onToggle)
                 .semantics(mergeDescendants = true) { role = Role.Button }
-                .testTag(StudioEditorTags.part(part))
+                .testTag(partTag)
                 .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -109,18 +144,18 @@ internal fun StylePartSection(
         if (expanded) {
             Column(modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) {
                 PartStyleControls(
-                    part = part.part,
+                    part = part,
                     override = override,
                     resolved = resolved,
-                    tagPrefix = part.name.lowercase(),
+                    tagPrefix = tagPrefix,
                     onPickColor = onPickColor,
                     onStyleChange = onStyleChange,
                 )
                 ContrastWarning(
-                    prefix = part.name.lowercase(),
+                    prefix = contrastPrefix,
                     override = override,
                     resolved = resolved,
-                    required = if (requiresTextContrast(part.part)) TEXT_CONTRAST else ICON_CONTRAST,
+                    required = requiredContrast,
                     onUseAccessible = onUseAccessible,
                 )
                 OutlinedButton(
@@ -128,7 +163,7 @@ internal fun StylePartSection(
                     enabled = override.hasAnyToken(),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
-                        .testTag(StudioEditorTags.partReset(part)),
+                        .testTag(resetTag),
                 ) {
                     Text(stringResource(R.string.studio_style_reset_part))
                 }

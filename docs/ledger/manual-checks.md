@@ -1808,3 +1808,50 @@ as its text path. The JVM tests cannot reach either (`android.system.Os` is a st
       and no `*.tmp` entry remains beside it (`ls -a`).
 - [ ] **A failed copy keeps the old destination.** Make the destination directory unwritable, copy
       over it, and confirm the previous contents are still there.
+
+## 59. Component studio editors (2026-12-16) — pending
+
+The Session bar and Extra keys tabs edit the shared component draft, preview both bars live and
+persist only on Save. Check in both light and dark themes.
+
+- [ ] **Both themes.** Open Studio in light chrome and dark chrome: the Session bar and Extra keys
+      tabs, pinned preview, editor rows, dialogs, colour picker and validation messages are legible
+      and meet contrast in both themes.
+- [ ] **Session bar controls and actions.** Add a custom control, reorder it, move it between
+      leading and trailing, edit its label/icon/action, toggle enabled, and delete a built-in
+      control; the preview updates and Save persists the order after reopening. Check the 3-per-side
+      and 6-total cap messages block enabling or moving another control.
+- [ ] **Session bar action payloads.** Send text, run command and insert snippet controls show
+      their payload fields; clearing a payload shows the inline error and disables Save.
+- [ ] **Extra keys row and key editing.** In Extra keys choose Page 1 and Page 2 separately; add a
+      row, add a key, edit value/label, move a key left/right, move a row up/down and delete a key
+      or row. The preview follows the selected page and its row count, Page 1 and Page 2 never swap
+      contents, and Save persists each page independently.
+- [ ] **Key popup styling.** Edit a key to enable its popup, set popup value and label, save and
+      reopen: the popup shows in the key cell and preview; no nested popup option appears.
+- [ ] **Limits and empty layout.** Fill a page to 4 rows and a row to 8 keys: Add row and Add key
+      disable with their limit notes. Delete the last key of a row and the last row: inline errors
+      appear, Save stays disabled, and adding a key or row clears them.
+- [ ] **Property precedence banner.** With `extra-keys` or `extra-keys-page2` in
+      `~/.termux/termux.properties` and no app page, the banner says termux.properties is active,
+      explains custom properties are not imported, and Save is not needed to leave them untouched.
+      With an app page saved, the banner says the app layout takes precedence. Tap Use
+      property/preset instead, confirm, cancel once (page stays), then confirm: the draft page is
+      cleared but only Save applies it; Discard keeps the saved app page.
+- [ ] **Preset seeding.** Select a non-default preset for Page 1 and Page 2; opening Studio shows
+      the preset rows in the editor and preview without marking the draft dirty. The first edit
+      writes an explicit app page; saving overrides the preset and the property banner updates.
+- [ ] **Page 2 inactive.** With one extra-keys page configured in Appearance, open Extra keys: the
+      Page 2 inactive note explains why, Page 2 cannot be edited, and Page 1 still edits normally.
+- [ ] **Style parts.** Override and reset each of the eight extra-key parts (bar, normal, modifier,
+      active modifier, pressed, popup, writing field, snippet chip). Check size ranges: key text
+      10–20, writing field 48–72, snippet chip 10–18, with no size slider on bar or popup.
+      Transparency stops at 70%, outline at 4 dp and corner radius at 24 dp.
+- [ ] **Save and Discard.** Edit both tabs; Save with a valid draft persists both and closes the
+      studio; Save with validation errors stays open with a snackbar; Discard with a dirty draft
+      asks for confirmation and discards both tabs. Reset asks for confirmation and resets only the
+      current tab's draft values.
+- [ ] **Rotation and process death.** Edit a session-bar control and an extra-key row, pick Page 2
+      and an expanded style part, rotate the device and restore after process death: the draft
+      values, selected tab, selected extra-key page and preview state survive; unsaved edits stay
+      dirty until Save or Discard.

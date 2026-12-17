@@ -28,9 +28,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,12 +43,14 @@ import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.customization.KeycapStyle
 import com.termux.app.domain.customization.keycapVisualsEnabled
+import com.termux.app.domain.customization.extraKeysPageCount
 import com.termux.app.domain.customization.scaledExtraKeysHeight
+import com.termux.app.data.keys.EXTRA_KEYS_PAGE_1
+import com.termux.app.data.keys.EXTRA_KEYS_PAGE_2
+import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.domain.customization.component.ComponentCustomization
-import com.termux.app.domain.customization.component.ComponentLimits
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ResolvedComponentStyles
-import com.termux.app.domain.customization.component.ValidationKind
 import com.termux.app.domain.customization.component.resolveComponentStyles
 import com.termux.app.domain.customization.component.validateComponentCustomization
 import com.termux.app.domain.keys.toExtraKeysJson
@@ -125,6 +129,12 @@ internal fun StudioScreen(
     onDiscard: () -> Unit,
     onBack: () -> Unit,
     snippets: List<Snippet> = emptyList(),
+    sourceSnapshot: ExtraKeysSourceSnapshot = ExtraKeysSourceSnapshot(
+        propertyPage1Present = false,
+        propertyPage2Present = false,
+        presetPage1Selected = false,
+        presetPage2Selected = false,
+    ),
 ) {
     val draft = state.draft
     val issues = validateComponentCustomization(draft)
@@ -136,6 +146,8 @@ internal fun StudioScreen(
     var confirmReset by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var colorPicker by remember { mutableStateOf<ColorPickerRequest?>(null) }
+    var extraKeysEditorPage by rememberSaveable { mutableIntStateOf(EXTRA_KEYS_PAGE_1) }
+    val extraKeysPages = extraKeysPageCount(layout)
     val snackbarHostState = remember { SnackbarHostState() }
 
     BackHandler(enabled = state.isDirty) { confirmDiscard = true }
@@ -179,6 +191,9 @@ internal fun StudioScreen(
                         tab = tab,
                         draft = draft,
                         resolved = resolved,
+                        sourceSnapshot = sourceSnapshot,
+                        extraKeysEditorPage = extraKeysEditorPage,
+                        extraKeysPageCount = extraKeysPages,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -219,6 +234,18 @@ internal fun StudioScreen(
                                 colorPicker = ColorPickerRequest(initialColor, onConfirm)
                             },
                             snippets = snippets,
+                        )
+                    } else {
+                        ExtraKeysEditor(
+                            state = state,
+                            errors = issues,
+                            pageCount = extraKeysPages,
+                            onPickColor = { initialColor, onConfirm ->
+                                colorPicker = ColorPickerRequest(initialColor, onConfirm)
+                            },
+                            sourceSnapshot = sourceSnapshot,
+                            selectedPage = extraKeysEditorPage,
+                            onPageSelected = { extraKeysEditorPage = it },
                         )
                     }
                 }
@@ -340,6 +367,9 @@ private fun StudioPreview(
     tab: StudioTab,
     draft: ComponentCustomization,
     resolved: ResolvedComponentStyles,
+    sourceSnapshot: ExtraKeysSourceSnapshot,
+    extraKeysEditorPage: Int,
+    extraKeysPageCount: Int,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -349,7 +379,13 @@ private fun StudioPreview(
     ) {
         when (tab) {
             StudioTab.SESSION_BAR -> SessionBarPreview()
-            StudioTab.EXTRA_KEYS -> ExtraKeysPreview(draft, resolved)
+            StudioTab.EXTRA_KEYS -> ExtraKeysPreview(
+                draft = draft,
+                resolved = resolved,
+                sourceSnapshot = sourceSnapshot,
+                selectedPage = extraKeysEditorPage,
+                pageCount = extraKeysPageCount,
+            )
         }
     }
 }
@@ -370,7 +406,13 @@ private fun SessionBarPreview() {
 }
 
 @Composable
-private fun ExtraKeysPreview(draft: ComponentCustomization, resolved: ResolvedComponentStyles) {
+private fun ExtraKeysPreview(
+    draft: ComponentCustomization,
+    resolved: ResolvedComponentStyles,
+    sourceSnapshot: ExtraKeysSourceSnapshot,
+    selectedPage: Int,
+    pageCount: Int,
+) {
     val baseContext = LocalContext.current
     val themedContext = remember(baseContext) {
         ContextThemeWrapper(baseContext, R.style.Theme_TermuxApp_DayNight_NoActionBar)
@@ -383,8 +425,15 @@ private fun ExtraKeysPreview(draft: ComponentCustomization, resolved: ResolvedCo
             layout.extraKeysScalePercent,
         )
     }
-    val previewState = rememberExtraKeysPreviewState(draft.extraKeys, rowHeightPx)
-    val draftState = rememberUpdatedState(draft)
+    val previewExtraKeys = remember(draft.extraKeys, sourceSnapshot) {
+        draft.extraKeys.withSeededPages(sourceSnapshot)
+    }
+    val previewState = rememberExtraKeysPreviewState(previewExtraKeys, rowHeightPx)
+    val previewPage = extraKeysPreviewPageIndex(selectedPage, pageCount)
+    LaunchedEffect(previewPage) {
+        if (previewState.page != previewPage) previewState.page = previewPage
+    }
+    val extraKeysState = rememberUpdatedState(previewExtraKeys)
     val resolvedState = rememberUpdatedState(resolved)
     val layoutState = rememberUpdatedState(layout)
     val heightState = rememberUpdatedState(rowHeightPx.toFloat())
@@ -393,14 +442,14 @@ private fun ExtraKeysPreview(draft: ComponentCustomization, resolved: ResolvedCo
             reloadPreviewExtraKeys(
                 page = page,
                 view = view,
-                draft = draftState.value,
+                extraKeys = extraKeysState.value,
                 resolved = resolvedState.value,
                 layout = layoutState.value,
                 rowHeightPx = heightState.value,
             )
         }
     }
-    LaunchedEffect(draft.extraKeys, resolved.extraKeys, layout.keycapStyle, layout.extraKeysScalePercent) {
+    LaunchedEffect(previewExtraKeys, resolved.extraKeys, layout.keycapStyle, layout.extraKeysScalePercent) {
         callbacks.reloadAll()
     }
     CompositionLocalProvider(LocalContext provides themedContext) {
@@ -416,6 +465,14 @@ private fun ExtraKeysPreview(draft: ComponentCustomization, resolved: ResolvedCo
         )
     }
 }
+
+/** Maps the editor's 1/2 page selection to the preview pager's [ExtraKeysState] page index. */
+internal fun extraKeysPreviewPageIndex(editorPage: Int, pageCount: Int): Int =
+    if (pageCount >= 2 && editorPage == EXTRA_KEYS_PAGE_2) {
+        ExtraKeysState.PAGE_KEYS_2
+    } else {
+        ExtraKeysState.PAGE_KEYS
+    }
 
 /**
  * The effective page JSON the preview uses: the draft page when set, otherwise the built-in
@@ -500,12 +557,11 @@ internal fun rememberExtraKeysPreviewState(
 private fun reloadPreviewExtraKeys(
     page: Int,
     view: ExtraKeysView,
-    draft: ComponentCustomization,
+    extraKeys: ExtraKeysCustomization,
     resolved: ResolvedComponentStyles,
     layout: com.termux.app.domain.customization.LayoutSettings,
     rowHeightPx: Float,
 ) {
-    val extraKeys = draft.extraKeys
     val pageJson = extraKeysPreviewPageJson(extraKeys, page)
     val info = runCatching {
         ExtraKeysInfo(
