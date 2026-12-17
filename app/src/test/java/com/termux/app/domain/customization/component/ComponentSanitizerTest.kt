@@ -78,6 +78,24 @@ class ComponentSanitizerTest {
         assertEquals("Label", page.rows[0][1].label)
         assertNull(page.rows[0][1].popup)
     }
+    @Test fun `extra keys sanitizer preserves macro flags and trims macro values`() {
+        val page = ExtraKeysCustomization(page1 = ExtraKeysPage(listOf(listOf(
+            ExtraKeySpec(
+                "  CTRL c  ",
+                label = " Cc ",
+                isMacro = true,
+                popup = ExtraKeySpec(" CTRL d ", label = " Dd ", isMacro = true),
+            ),
+        )))).sanitized().page1!!
+        val key = page.rows[0][0]
+        assertEquals("CTRL c", key.value)
+        assertEquals("Cc", key.label)
+        assertTrue(key.isMacro)
+        val popup = requireNotNull(key.popup)
+        assertEquals("CTRL d", popup.value)
+        assertEquals("Dd", popup.label)
+        assertTrue(popup.isMacro)
+    }
     @Test fun `blank control labels become null`() {
         val out = SessionBarCustomization(controls = listOf(
             SessionBarControl("id", SessionBarAction.Collapse, SessionBarSlot.LEADING, label = "   "),

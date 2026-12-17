@@ -7,6 +7,7 @@ import com.termux.shared.termux.extrakeys.ExtraKeysInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -64,6 +65,41 @@ class ExtraKeysLayoutCodecTest {
         assertEquals("B", popup.key)
         assertEquals("P", popup.display)
         assertNull(popup.popup)
+    }
+
+    @Test
+    fun `macros serialize as macro objects and round trip main and popup macros`() {
+        val page = ExtraKeysPage(
+            listOf(
+                listOf(
+                    ExtraKeySpec("CTRL c", label = "Copy", isMacro = true),
+                    ExtraKeySpec("HOME RIGHT", isMacro = true),
+                    ExtraKeySpec(
+                        "A",
+                        popup = ExtraKeySpec("ALT g", label = "G", isMacro = true),
+                    ),
+                    ExtraKeySpec("B", popup = ExtraKeySpec("HOME RIGHT", isMacro = true)),
+                ),
+            ),
+        )
+        val json = page.toExtraKeysJson()
+        assertEquals(
+            """[[{"macro":"CTRL c","display":"Copy"},{"macro":"HOME RIGHT"},{"key":"A","popup":{"macro":"ALT g","display":"G"}},{"key":"B","popup":{"macro":"HOME RIGHT"}}]]""",
+            json,
+        )
+        val info = ExtraKeysInfo(json, "none", ExtraKeysConstants.CONTROL_CHARS_ALIASES)
+        val row = info.matrix[0]
+        assertEquals("CTRL c", row[0].key)
+        assertEquals("Copy", row[0].display)
+        assertTrue(row[0].isMacro)
+        assertEquals("HOME RIGHT", row[1].key)
+        assertTrue(row[1].isMacro)
+        assertEquals("A", row[2].key)
+        assertEquals("ALT g", row[2].popup!!.key)
+        assertEquals("G", row[2].popup!!.display)
+        assertTrue(row[2].popup!!.isMacro)
+        assertEquals("HOME RIGHT", row[3].popup!!.key)
+        assertTrue(row[3].popup!!.isMacro)
     }
 
     @Test

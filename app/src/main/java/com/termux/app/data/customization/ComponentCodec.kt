@@ -268,6 +268,7 @@ object ComponentCodec {
 
     private fun encodeKeySpec(key: ExtraKeySpec): JSONObject = JSONObject().apply {
         put("value", key.value)
+        if (key.isMacro) put("macro", true)
         key.label?.let { put("label", it) }
         key.popup?.let { put("popup", encodeKeySpec(it)) }
     }
@@ -312,6 +313,7 @@ object ComponentCodec {
             } else {
                 null
             },
+            isMacro = obj.opt("macro") as? Boolean ?: false,
         )
     }
 

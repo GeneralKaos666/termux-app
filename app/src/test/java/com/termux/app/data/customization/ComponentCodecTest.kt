@@ -132,6 +132,40 @@ class ComponentCodecTest {
     }
 
     @Test
+    fun `extra keys codec roundtrips macro flags on keys and popups`() {
+        val customization = ExtraKeysCustomization(
+            page1 = ExtraKeysPage(
+                listOf(
+                    listOf(
+                        ExtraKeySpec(
+                            value = "CTRL c",
+                            label = "Copy",
+                            popup = ExtraKeySpec(
+                                value = "CTRL d",
+                                label = "Exit",
+                                isMacro = true,
+                            ),
+                            isMacro = true,
+                        ),
+                        ExtraKeySpec(value = "HOME RIGHT", isMacro = true),
+                        ExtraKeySpec(value = "A"),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            customization,
+            ComponentCodec.decodeExtraKeys(ComponentCodec.encodeExtraKeys(customization)),
+        )
+        assertEquals(
+            customization,
+            ComponentCodec.decodeExtraKeysDraft(
+                ComponentCodec.encodeExtraKeysDraft(customization),
+            ),
+        )
+    }
+
+    @Test
     fun `draft codec preserves invalid studio values until save`() {
         val sessionBar = SessionBarCustomization(
             style = SessionBarStyle(bar = PartStyle(size = 999f, outlineWidthDp = 99)),

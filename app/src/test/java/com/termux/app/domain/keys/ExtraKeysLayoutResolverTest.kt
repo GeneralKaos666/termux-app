@@ -63,6 +63,25 @@ class ExtraKeysLayoutResolverTest {
     }
 
     @Test
+    fun `property with macros labels and popups passes through unchanged`() {
+        val raw = """[[{macro: 'HOME RIGHT', display: 'End', popup: {macro: 'CTRL c', display: 'Copy'}}, {key: 'A', popup: {key: 'B', display: 'Bee'}}]]"""
+        val resolved = resolve(propertyPage1 = raw).page1
+        assertEquals(ExtraKeysLayoutSource.PROPERTY, resolved.source)
+        assertEquals(raw, resolved.json)
+    }
+
+    @Test
+    fun `oversized property still resolves raw at runtime`() {
+        val raw = List(5) { "['A']" }.joinToString(",", "[", "]")
+        val resolved = resolve(
+            propertyPage1 = raw,
+            presetPage1 = "[[\"PRESET\"]]",
+        ).page1
+        assertEquals(ExtraKeysLayoutSource.PROPERTY, resolved.source)
+        assertEquals(raw, resolved.json)
+    }
+
+    @Test
     fun `preset wins over default when property absent`() {
         val resolved = resolve(presetPage1 = "[[\"PRESET\"]]").page1
         assertEquals(ExtraKeysLayoutSource.PRESET, resolved.source)

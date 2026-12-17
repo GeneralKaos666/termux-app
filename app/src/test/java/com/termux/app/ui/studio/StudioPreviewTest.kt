@@ -115,6 +115,59 @@ class StudioPreviewTest {
     }
 
     @Test
+    fun `preview reload renders macro page with display label`() {
+        val baseContext = RuntimeEnvironment.getApplication()
+        val context = ContextThemeWrapper(
+            baseContext,
+            R.style.Theme_TermuxApp_DayNight_NoActionBar,
+        )
+        val palette = ThemePalette.build(
+            ChromeThemeSettings(),
+            ColorSchemes.TERMUX_DEFAULT.colors,
+            true,
+        )
+        val layout = LayoutSettings()
+        val resolved = resolveComponentStyles(palette, layout, ComponentCustomization())
+        val extraKeys = ExtraKeysCustomization(
+            page1 = ExtraKeysPage(
+                listOf(
+                    listOf(
+                        ExtraKeySpec(
+                            "HOME RIGHT",
+                            label = "Home",
+                            popup = ExtraKeySpec("CTRL d", label = "Exit", isMacro = true),
+                            isMacro = true,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val pageJson = extraKeysPreviewPageJson(extraKeys, ExtraKeysState.PAGE_KEYS)
+        assertTrue(pageJson.contains("\"macro\":\"HOME RIGHT\""))
+        val view = ExtraKeysView(context, null)
+        FrameLayout(context).addView(view)
+
+        reloadPreviewExtraKeys(
+            page = ExtraKeysState.PAGE_KEYS,
+            view = view,
+            extraKeys = extraKeys,
+            resolved = resolved,
+            layout = layout,
+            rowHeightPx = 48f,
+            sourceSnapshot = ExtraKeysSourceSnapshot(
+                propertyPage1Present = false,
+                propertyPage2Present = false,
+                presetPage1Selected = false,
+                presetPage2Selected = false,
+                textAllCaps = false,
+                extraKeysDisplayStyle = "none",
+            ),
+        )
+        val button = view.getChildAt(0) as MaterialButton
+        assertEquals("Home", button.text.toString())
+    }
+
+    @Test
     fun `preview replays shell all caps and display style properties`() {
         val baseContext = RuntimeEnvironment.getApplication()
         val context = ContextThemeWrapper(

@@ -23,6 +23,7 @@ internal fun ExtraKeysSourceBanner(
     propertyPresent: Boolean,
     appPagePresent: Boolean,
     presetSelected: Boolean,
+    propertyError: Boolean = false,
     onUseSource: () -> Unit,
 ) {
     Column(
@@ -40,6 +41,8 @@ internal fun ExtraKeysSourceBanner(
             modifier = Modifier.testTag(ExtraKeysEditorTags.SOURCE_TEXT),
         )
         val note = when {
+            !appPagePresent && propertyPresent && propertyError ->
+                R.string.studio_extra_keys_property_invalid_note
             !appPagePresent && propertyPresent -> R.string.studio_extra_keys_property_note
             appPagePresent && propertyPresent && presetSelected ->
                 R.string.studio_extra_keys_precedence_note

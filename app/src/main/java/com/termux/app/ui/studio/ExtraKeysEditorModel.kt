@@ -37,17 +37,20 @@ internal fun seedExtraKeysPage(presetId: String?, page: Int): ExtraKeysPage {
     )
 }
 
-/** The page shown in the editor: the saved app page when explicit, otherwise the seeded preset. */
+/**
+ * The page shown in the editor: the saved app page when explicit, otherwise a valid imported
+ * property page, otherwise the seeded preset/default.
+ */
 internal fun ExtraKeysCustomization.seededPage(
     page: Int,
     snapshot: ExtraKeysSourceSnapshot,
 ): ExtraKeysPage = if (page == EXTRA_KEYS_PAGE_2) {
-    page2 ?: seedExtraKeysPage(snapshot.presetPage2Id, EXTRA_KEYS_PAGE_2)
+    page2 ?: snapshot.propertyPage2 ?: seedExtraKeysPage(snapshot.presetPage2Id, EXTRA_KEYS_PAGE_2)
 } else {
-    page1 ?: seedExtraKeysPage(snapshot.presetPage1Id, 1)
+    page1 ?: snapshot.propertyPage1 ?: seedExtraKeysPage(snapshot.presetPage1Id, 1)
 }
 
-/** Both pages with unset pages filled from presets, used only for the live preview. */
+/** Both pages with unset pages filled from the effective seed, used for the live preview. */
 internal fun ExtraKeysCustomization.withSeededPages(
     snapshot: ExtraKeysSourceSnapshot,
 ): ExtraKeysCustomization = copy(

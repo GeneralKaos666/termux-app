@@ -1826,24 +1826,33 @@ persist only on Save. Check in both light and dark themes.
 - [ ] **Extra keys row and key editing.** In Extra keys choose Page 1 and Page 2 separately; add a
       row, add a key, edit value/label, move a key left/right, move a row up/down and delete a key
       or row. The preview follows the selected page and its row count, Page 1 and Page 2 never swap
-      contents, and Save persists each page independently.
-- [ ] **Key popup styling.** Edit a key to enable its popup, set popup value and label, save and
-      reopen: the popup shows in the key cell and preview; no nested popup option appears.
+      contents, and Save persists each page independently. Switch a key between Key and Macro,
+      edit a space-separated macro sequence and display label, save and reopen: the key stays in
+      Macro mode and the preview renders the macro button with its display label.
+- [ ] **Key popup styling.** Edit a key to enable its popup, set popup value and label, choose Key
+      or Macro for the popup independently, save and reopen: the popup shows in the key cell and
+      preview with its key/macro mode intact; no nested popup option appears. Clearing a macro
+      sequence shows the macro-specific inline error and disables Save; 64/8 character caps hold.
 - [ ] **Limits and empty layout.** Fill a page to 4 rows and a row to 8 keys: Add row and Add key
       disable with their limit notes. Delete the last key of a row and the last row: inline errors
       appear, Save stays disabled, and adding a key or row clears them.
-- [ ] **Property precedence banner.** With `extra-keys` or `extra-keys-page2` in
-      `~/.termux/termux.properties` and no app page, the banner says termux.properties is active,
-      explains custom properties are not imported, and Save is not needed to leave them untouched.
-      With an app page saved, the banner says the app layout takes precedence over the property
-      and any selected non-default preset. Tap Use property/preset instead, confirm, cancel once
-      (page stays), then confirm: the draft page is cleared but only Save applies it; Discard keeps
-      the saved app page.
-- [ ] **Preset seeding.** Select a non-default preset for Page 1 and Page 2; opening Studio shows
-      the preset rows in the editor and preview without marking the draft dirty. The first edit
-      writes an explicit app page; saving overrides the preset and the property banner updates.
-      Saving with either page unset stores both pages seeded from the selected preset/default,
-      except a page explicitly cleared with Use property/preset instead, which stays unset.
+- [ ] **Property import and precedence banner.** With a valid `extra-keys` or `extra-keys-page2`
+      in `~/.termux/termux.properties` and no app page, the banner says termux.properties is active
+      and its layout is loaded into the editor and preview without marking the draft dirty. Keys,
+      labels, popups and macros import intact; editing any row or key creates an app override
+      draft, and Save persists it. With an invalid or oversized property (for example more than 4
+      rows or 8 keys per row), the banner warns it cannot be imported and the editor/preview fall
+      back to the selected preset or default. With an app page saved, the banner says the app
+      layout takes precedence over the property and any selected non-default preset. Tap Use
+      property/preset instead, confirm, cancel once (page stays), then confirm: the draft page is
+      cleared and the editor shows the imported property layout (or preset/default), but only Save
+      applies it; Discard keeps the saved app page.
+- [ ] **Preset seeding.** Select a non-default preset for Page 1 and Page 2; opening Studio with
+      no app page and no valid property layout shows the preset rows in the editor and preview
+      without marking the draft dirty. The first edit writes an explicit app page; saving overrides
+      the preset and the property banner updates. Saving with either page unset stores both pages
+      seeded from the effective source (valid property page, else selected preset/default), except
+      a page explicitly cleared with Use property/preset instead, which stays unset.
 - [ ] **Page 2 when one page configured.** With one extra-keys page configured in Appearance, open
       Extra keys and switch to Page 2: a note explains that Page 2 is not shown in the bar and how
       to enable it in Appearance, but Page 2 remains editable (rows and keys edit normally) and the
@@ -1857,7 +1866,10 @@ persist only on Save. Check in both light and dark themes.
       affected part/control/key. A write failure (for example a repository save rejection) keeps the
       studio open with an error snackbar and preserves the draft. Discard with a dirty draft asks
       for confirmation and discards both tabs. Reset asks for confirmation and resets only the
-      current tab's draft values.
+      current tab's draft values. Resetting Extra keys with a valid property layout shows that
+      property layout in the editor and preview; Save leaves both pages unset so runtime keeps
+      resolving the property (or preset/default), while an explicit app layout saved earlier is
+      cleared.
 - [ ] **Rotation and process death.** Edit a session-bar control and an extra-key row, pick Page 2,
       rotate the device and restore after process death: the draft values, selected tab, selected
       extra-key page, preview state and expanded style sections survive; invalid draft values

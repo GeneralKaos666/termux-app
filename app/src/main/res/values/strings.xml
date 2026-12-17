@@ -293,7 +293,7 @@
     <string name="studio_validation_failed">Fix the issues before saving.</string>
     <string name="studio_validation_heading">Fix before saving</string>
     <string name="studio_validation_empty_payload">Enter a command, text, or snippet.</string>
-    <string name="studio_validation_empty_key_value">Enter a key value.</string>
+    <string name="studio_validation_empty_key_value">Enter a key or macro value.</string>
     <string name="studio_validation_empty_row">Add a key or remove this row.</string>
     <string name="studio_validation_empty_page">Add at least one row.</string>
     <plurals name="studio_validation_too_many_rows">
@@ -413,7 +413,8 @@
     <string name="studio_extra_keys_source_property">termux.properties</string>
     <string name="studio_extra_keys_source_preset">Preset</string>
     <string name="studio_extra_keys_source_default">Default</string>
-    <string name="studio_extra_keys_property_note">termux.properties defines an extra-keys layout for this page. Custom properties are not imported; saving edits here overrides the property.</string>
+    <string name="studio_extra_keys_property_note">termux.properties defines an extra-keys layout for this page. Its layout is loaded into the editor; saving edits creates an app layout that overrides the property.</string>
+    <string name="studio_extra_keys_property_invalid_note">termux.properties defines an extra-keys layout for this page, but it cannot be imported into the editor because it is invalid or exceeds editor limits. Preview and editing fall back to the preset or default; the terminal keeps its own property resolution until you save an app layout.</string>
     <string name="studio_extra_keys_property_precedence_note">The app layout takes precedence over the extra-keys property in termux.properties.</string>
     <string name="studio_extra_keys_preset_precedence_note">The app layout takes precedence over the selected preset.</string>
     <string name="studio_extra_keys_precedence_note">The app layout takes precedence over termux.properties and the selected preset.</string>
@@ -433,10 +434,18 @@
     <string name="studio_extra_keys_key_empty">Empty key</string>
     <string name="studio_extra_keys_key_popup_summary">Popup: %1$s</string>
     <string name="studio_extra_keys_key_editor_title">Edit key</string>
+    <string name="studio_extra_keys_mode_key">Key</string>
+    <string name="studio_extra_keys_mode_macro">Macro</string>
+    <string name="studio_extra_keys_mode_key_description">Edit as key</string>
+    <string name="studio_extra_keys_mode_macro_description">Edit as macro</string>
+    <string name="studio_extra_keys_popup_mode_key_description">Edit popup as key</string>
+    <string name="studio_extra_keys_popup_mode_macro_description">Edit popup as macro</string>
     <string name="studio_extra_keys_key_value">Value</string>
+    <string name="studio_extra_keys_macro_value">Macro sequence</string>
     <string name="studio_extra_keys_key_label">Label (optional)</string>
     <string name="studio_extra_keys_key_popup_toggle">Add popup</string>
     <string name="studio_extra_keys_key_popup_value">Popup value</string>
+    <string name="studio_extra_keys_popup_macro_value">Popup macro sequence</string>
     <string name="studio_extra_keys_key_popup_label">Popup label (optional)</string>
     <string name="studio_extra_keys_key_save">Save key</string>
     <string name="studio_extra_keys_key_cancel">Cancel</string>
@@ -444,7 +453,9 @@
     <string name="studio_extra_keys_key_move_right">Move right</string>
     <string name="studio_extra_keys_key_delete">Delete key</string>
     <string name="studio_extra_keys_key_value_error">Enter a key value.</string>
+    <string name="studio_extra_keys_macro_value_error">Enter a macro sequence.</string>
     <string name="studio_extra_keys_key_popup_value_error">Enter a popup value.</string>
+    <string name="studio_extra_keys_popup_macro_value_error">Enter a popup macro sequence.</string>
     <string name="studio_extra_keys_style_part_bar">Bar</string>
     <string name="studio_extra_keys_style_part_key_normal">Normal key</string>
     <string name="studio_extra_keys_style_part_key_modifier">Modifier key</string>

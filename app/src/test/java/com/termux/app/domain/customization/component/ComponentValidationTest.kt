@@ -98,6 +98,29 @@ class ComponentValidationTest {
     }
 
     @Test
+    fun `blank macro key value is rejected with its key path`() {
+        val issues = validateExtraKeys(
+            ExtraKeysCustomization(
+                page1 = ExtraKeysPage(
+                    rows = listOf(
+                        listOf(
+                            ExtraKeySpec("   ", isMacro = true),
+                            ExtraKeySpec("A", popup = ExtraKeySpec(" ", isMacro = true)),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(
+                ValidationIssue("extraKeys.page1.row.0.key.0", ValidationKind.EMPTY_KEY_VALUE),
+                ValidationIssue("extraKeys.page1.row.0.key.1", ValidationKind.EMPTY_KEY_VALUE),
+            ),
+            issues,
+        )
+    }
+
+    @Test
     fun `session enabled cap detects overflow on a slot`() {
         val controls = List(ComponentLimits.MAX_ENABLED_CONTROLS_PER_SLOT + 1) { index ->
             SessionBarControl("c$index", SessionBarAction.NewFloat, SessionBarSlot.TRAILING)

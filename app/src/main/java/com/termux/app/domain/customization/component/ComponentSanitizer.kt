@@ -140,6 +140,7 @@ private fun ExtraKeySpec.sanitized(allowPopup: Boolean): ExtraKeySpec? {
         value = cleanValue,
         label = label?.trimmedOrNull()?.take(ComponentLimits.MAX_KEY_LABEL_LENGTH),
         popup = if (allowPopup) popup?.sanitizedPopup() else null,
+        isMacro = isMacro,
     )
 }
 

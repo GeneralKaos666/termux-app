@@ -1,6 +1,8 @@
 package com.termux.app.data.keys
 
 import android.content.Context
+import com.termux.app.domain.customization.component.ExtraKeySpec
+import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
 import org.junit.Assert.assertEquals
@@ -92,6 +94,110 @@ class ExtraKeysSourceReaderTest {
 
         assertTrue(onlyPage1.propertyPage1Present)
         assertFalse(onlyPage1.propertyPage2Present)
+    }
+
+    @Test
+    fun `valid property layouts with macros labels and popups are parsed into the snapshot`() {
+        val rawPage1 = """[[{macro: 'HOME RIGHT', display: 'End', popup: {macro: 'CTRL c', display: 'Copy'}}, {key: 'A', popup: '!'}]]"""
+        val rawPage2 = """[[{key: '/', display: 'Slash'}]]"""
+        val snapshot = ExtraKeysSourceReader(
+            context,
+            propertyLookup = { key ->
+                when (key) {
+                    TermuxPropertyConstants.KEY_EXTRA_KEYS -> rawPage1
+                    TermuxPropertyConstants.KEY_EXTRA_KEYS_PAGE2 -> rawPage2
+                    else -> null
+                }
+            },
+        ).snapshot()
+
+        assertTrue(snapshot.propertyPage1Present)
+        assertTrue(snapshot.propertyPage2Present)
+        assertFalse(snapshot.propertyPage1Error)
+        assertFalse(snapshot.propertyPage2Error)
+        assertEquals(
+            ExtraKeysPage(
+                listOf(
+                    listOf(
+                        ExtraKeySpec(
+                            "HOME RIGHT",
+                            label = "End",
+                            popup = ExtraKeySpec("CTRL c", label = "Copy", isMacro = true),
+                            isMacro = true,
+                        ),
+                        ExtraKeySpec("A", popup = ExtraKeySpec("!")),
+                    ),
+                ),
+            ),
+            snapshot.propertyPage1,
+        )
+        assertEquals(
+            ExtraKeysPage(
+                listOf(listOf(ExtraKeySpec("/", label = "Slash"))),
+            ),
+            snapshot.propertyPage2,
+        )
+    }
+
+    @Test
+    fun `invalid property layout reports errors and does not affect the other page`() {
+        val rawPage2 = """[[{macro: 'HOME RIGHT', display: 'End'}]]"""
+        val snapshot = ExtraKeysSourceReader(
+            context,
+            propertyLookup = { key ->
+                when (key) {
+                    TermuxPropertyConstants.KEY_EXTRA_KEYS -> "{bad"
+                    TermuxPropertyConstants.KEY_EXTRA_KEYS_PAGE2 -> rawPage2
+                    else -> null
+                }
+            },
+        ).snapshot()
+
+        assertTrue(snapshot.propertyPage1Present)
+        assertTrue(snapshot.propertyPage1Error)
+        assertNull(snapshot.propertyPage1)
+        assertTrue(snapshot.propertyPage2Present)
+        assertFalse(snapshot.propertyPage2Error)
+        assertEquals(
+            ExtraKeysPage(
+                listOf(listOf(ExtraKeySpec("HOME RIGHT", label = "End", isMacro = true))),
+            ),
+            snapshot.propertyPage2,
+        )
+    }
+
+    @Test
+    fun `oversized property layout reports an error flag`() {
+        val tooManyRows = List(5) { "['A']" }.joinToString(",", "[", "]")
+        val tooManyKeys = List(9) { "'A'" }.joinToString(",", "[[", "]]")
+        val snapshot = ExtraKeysSourceReader(
+            context,
+            propertyLookup = { key ->
+                when (key) {
+                    TermuxPropertyConstants.KEY_EXTRA_KEYS -> tooManyRows
+                    TermuxPropertyConstants.KEY_EXTRA_KEYS_PAGE2 -> tooManyKeys
+                    else -> null
+                }
+            },
+        ).snapshot()
+
+        assertTrue(snapshot.propertyPage1Present)
+        assertTrue(snapshot.propertyPage1Error)
+        assertNull(snapshot.propertyPage1)
+        assertTrue(snapshot.propertyPage2Present)
+        assertTrue(snapshot.propertyPage2Error)
+        assertNull(snapshot.propertyPage2)
+    }
+
+    @Test
+    fun `absent properties leave pages and errors unset`() {
+        val snapshot = ExtraKeysSourceReader(context, propertyLookup = { null }).snapshot()
+        assertFalse(snapshot.propertyPage1Present)
+        assertFalse(snapshot.propertyPage2Present)
+        assertNull(snapshot.propertyPage1)
+        assertNull(snapshot.propertyPage2)
+        assertFalse(snapshot.propertyPage1Error)
+        assertFalse(snapshot.propertyPage2Error)
     }
 
     @Test

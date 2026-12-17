@@ -114,7 +114,8 @@ internal class StudioState(saved: ComponentCustomization) {
      * is unchanged, so the caller can keep the screen open.
      *
      * Saving always materializes the legacy session-bar controls and both extra-key pages from
-     * the selected preset/default, except pages explicitly cleared in this studio session.
+     * the effective seed (valid imported property page, else selected preset/default), except
+     * pages explicitly cleared in this studio session.
      */
     fun save(
         repository: ComponentCustomizationRepository,
@@ -168,12 +169,12 @@ internal class StudioState(saved: ComponentCustomization) {
         page1 = page1 ?: if (EXTRA_KEYS_PAGE_1 in clearedExtraKeysPages) {
             null
         } else {
-            seedExtraKeysPage(snapshot.presetPage1Id, EXTRA_KEYS_PAGE_1)
+            seededPage(EXTRA_KEYS_PAGE_1, snapshot)
         },
         page2 = page2 ?: if (EXTRA_KEYS_PAGE_2 in clearedExtraKeysPages) {
             null
         } else {
-            seedExtraKeysPage(snapshot.presetPage2Id, EXTRA_KEYS_PAGE_2)
+            seededPage(EXTRA_KEYS_PAGE_2, snapshot)
         },
     )
 }

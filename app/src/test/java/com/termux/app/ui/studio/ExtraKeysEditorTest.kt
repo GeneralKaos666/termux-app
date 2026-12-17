@@ -99,6 +99,11 @@ class ExtraKeysEditorTest {
         compose.waitForIdle()
     }
 
+    private fun clickDirectTag(tag: String) {
+        compose.onNodeWithTag(tag).performClick()
+        compose.waitForIdle()
+    }
+
     @Test
     fun `source helper resolves all four sources per page`() {
         val empty = ExtraKeysCustomization()
@@ -168,6 +173,7 @@ class ExtraKeysEditorTest {
             propertyPage2Present = false,
             presetPage1Selected = false,
             presetPage2Selected = false,
+            propertyPage1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("PROP")))),
         )
         val propertyState = StudioState(ComponentCustomization())
         show(propertyState, propertySnapshot)
@@ -182,6 +188,133 @@ class ExtraKeysEditorTest {
             .assertExists()
             .assertTextContains(context.getString(R.string.studio_extra_keys_property_note))
         compose.onNodeWithTag(ExtraKeysEditorTags.USE_SOURCE).assertDoesNotExist()
+    }
+
+    @Test
+    fun `invalid property layout shows warning and falls back to preset in editor`() {
+        val snapshot = ExtraKeysSourceSnapshot(
+            propertyPage1Present = true,
+            propertyPage2Present = false,
+            presetPage1Selected = true,
+            presetPage2Selected = false,
+            presetPage1Id = KeySetPresets.PRESET_VIM,
+            propertyPage1Error = true,
+        )
+        val state = StudioState(ComponentCustomization())
+        show(state, snapshot)
+        compose.onNodeWithTag(ExtraKeysEditorTags.SOURCE_NOTE)
+            .assertExists()
+            .assertTextContains(
+                context.getString(R.string.studio_extra_keys_property_invalid_note),
+            )
+        compose.onNodeWithTag(ExtraKeysEditorTags.key(0, 6))
+            .assertTextContains("END")
+        assertFalse(state.isDirty)
+        assertNull(state.draft.extraKeys.page1)
+    }
+
+    @Test
+    fun `valid property layout is shown in editor and editing it creates an app override`() {
+        val store = RecordingStore()
+        val repo = ComponentCustomizationRepository(store)
+        val propertyPage = ExtraKeysPage(
+            listOf(
+                listOf(
+                    ExtraKeySpec("HOME RIGHT", label = "End", isMacro = true),
+                    ExtraKeySpec("PKEY"),
+                ),
+            ),
+        )
+        val snapshot = ExtraKeysSourceSnapshot(
+            propertyPage1Present = true,
+            propertyPage2Present = false,
+            presetPage1Selected = false,
+            presetPage2Selected = false,
+            propertyPage1 = propertyPage,
+        )
+        val state = StudioState(ComponentCustomization())
+        show(state, snapshot)
+
+        assertFalse(state.isDirty)
+        assertNull(state.draft.extraKeys.page1)
+        compose.onNodeWithTag(ExtraKeysEditorTags.key(0, 0)).assertTextContains("End")
+        compose.onNodeWithTag(ExtraKeysEditorTags.key(0, 1)).assertTextContains("PKEY")
+
+        clickTag(ExtraKeysEditorTags.key(0, 1))
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextClearance()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextInput("EDITED")
+        clickDialogTag(ExtraKeysEditorTags.KEY_SAVE)
+
+        val page = state.draft.extraKeys.page1
+        assertNotNull(page)
+        assertEquals(
+            ExtraKeySpec("HOME RIGHT", label = "End", isMacro = true),
+            page!!.rows[0][0],
+        )
+        assertEquals("EDITED", page.rows[0][1].value)
+        assertTrue(state.isDirty)
+        assertTrue(state.save(repo, sourceSnapshot = snapshot))
+        assertEquals(page, store.saved?.extraKeys?.page1)
+    }
+
+    @Test
+    fun `reset extra keys shows imported property layout and save keeps runtime property`() {
+        val store = RecordingStore()
+        val repo = ComponentCustomizationRepository(store)
+        val propertyPage = ExtraKeysPage(listOf(listOf(ExtraKeySpec("PROP"))))
+        val snapshot = ExtraKeysSourceSnapshot(
+            propertyPage1Present = true,
+            propertyPage2Present = false,
+            presetPage1Selected = false,
+            presetPage2Selected = false,
+            propertyPage1 = propertyPage,
+        )
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("APP")))),
+                ),
+            ),
+        )
+        show(state, snapshot)
+        compose.onNodeWithTag(ExtraKeysEditorTags.key(0, 0)).assertTextContains("APP")
+
+        clickDirectTag(StudioTags.RESET)
+        clickDialogTag(StudioTags.RESET_CONFIRM)
+
+        assertNull(state.draft.extraKeys.page1)
+        compose.onNodeWithTag(ExtraKeysEditorTags.key(0, 0)).assertTextContains("PROP")
+        assertTrue(state.save(repo, sourceSnapshot = snapshot))
+        assertNull(store.saved?.extraKeys?.page1)
+    }
+
+    @Test
+    fun `use property instead shows valid property layout after clear`() {
+        val store = RecordingStore()
+        val repo = ComponentCustomizationRepository(store)
+        val propertyPage = ExtraKeysPage(listOf(listOf(ExtraKeySpec("PROP"))))
+        val snapshot = ExtraKeysSourceSnapshot(
+            propertyPage1Present = true,
+            propertyPage2Present = false,
+            presetPage1Selected = false,
+            presetPage2Selected = false,
+            propertyPage1 = propertyPage,
+        )
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A")))),
+                ),
+            ),
+        )
+        show(state, snapshot)
+        clickTag(ExtraKeysEditorTags.USE_SOURCE)
+        clickDialogTag(ExtraKeysEditorTags.USE_SOURCE_CONFIRM)
+
+        assertNull(state.draft.extraKeys.page1)
+        compose.onNodeWithTag(ExtraKeysEditorTags.key(0, 0)).assertTextContains("PROP")
+        assertTrue(state.save(repo, sourceSnapshot = snapshot))
+        assertNull(store.saved?.extraKeys?.page1)
     }
 
     @Test
@@ -512,6 +645,105 @@ class ExtraKeysEditorTest {
         compose.waitForIdle()
         compose.onNodeWithTag(ExtraKeysEditorTags.KEY_SAVE).assertIsEnabled()
         compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_ERROR).assertDoesNotExist()
+    }
+
+    @Test
+    fun `macro dialog edits key and popup macros and preserves macro flag`() {
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A")))),
+                ),
+            ),
+        )
+        show(state)
+        clickTag(ExtraKeysEditorTags.key(0, 0))
+        clickDialogTag(ExtraKeysEditorTags.KEY_MODE_MACRO)
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextClearance()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextInput("HOME RIGHT")
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_LABEL).performTextInput("End")
+        clickTag(ExtraKeysEditorTags.KEY_POPUP_TOGGLE)
+        clickDialogTag(ExtraKeysEditorTags.KEY_POPUP_MODE_MACRO)
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_VALUE)
+            .performTextInput("CTRL d")
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_LABEL)
+            .performTextInput("Exit")
+        clickDialogTag(ExtraKeysEditorTags.KEY_SAVE)
+
+        assertEquals(
+            ExtraKeySpec(
+                "HOME RIGHT",
+                label = "End",
+                popup = ExtraKeySpec("CTRL d", label = "Exit", isMacro = true),
+                isMacro = true,
+            ),
+            state.draft.extraKeys.page1!!.rows[0][0],
+        )
+    }
+
+    @Test
+    fun `macro dialog requires non-empty key and popup sequences`() {
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A")))),
+                ),
+            ),
+        )
+        show(state)
+        clickTag(ExtraKeysEditorTags.key(0, 0))
+        clickDialogTag(ExtraKeysEditorTags.KEY_MODE_MACRO)
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextClearance()
+        compose.waitForIdle()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_SAVE).assertIsNotEnabled()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE_ERROR)
+            .assertExists()
+            .assertTextContains(context.getString(R.string.studio_extra_keys_macro_value_error))
+
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextInput("HOME RIGHT")
+        compose.waitForIdle()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_SAVE).assertIsEnabled()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE_ERROR).assertDoesNotExist()
+
+        clickTag(ExtraKeysEditorTags.KEY_POPUP_TOGGLE)
+        clickDialogTag(ExtraKeysEditorTags.KEY_POPUP_MODE_MACRO)
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_VALUE).performTextInput("   ")
+        compose.waitForIdle()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_SAVE).assertIsNotEnabled()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_ERROR)
+            .assertExists()
+            .assertTextContains(
+                context.getString(R.string.studio_extra_keys_popup_macro_value_error),
+            )
+    }
+
+    @Test
+    fun `imported macro opens in macro mode with label and popup intact`() {
+        val macro = ExtraKeySpec(
+            "HOME RIGHT",
+            label = "End",
+            popup = ExtraKeySpec("CTRL d", label = "Exit", isMacro = true),
+            isMacro = true,
+        )
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(listOf(listOf(macro))),
+                ),
+            ),
+        )
+        show(state)
+        clickTag(ExtraKeysEditorTags.key(0, 0))
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_MODE_MACRO).assertIsSelected()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).assertTextContains("HOME RIGHT")
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_LABEL).assertTextContains("End")
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_MODE_MACRO).assertIsSelected()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_VALUE)
+            .assertTextContains("CTRL d")
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_POPUP_LABEL).assertTextContains("Exit")
+        clickDialogTag(ExtraKeysEditorTags.KEY_SAVE)
+
+        assertEquals(macro, state.draft.extraKeys.page1!!.rows[0][0])
     }
 
     @Test

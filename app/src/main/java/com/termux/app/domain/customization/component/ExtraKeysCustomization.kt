@@ -1,10 +1,11 @@
 package com.termux.app.domain.customization.component
 
-/** One extra key: a key name or literal text, optional label and single popup. */
+/** One extra key or macro: a key name/literal text or macro sequence, optional label and popup. */
 data class ExtraKeySpec(
     val value: String,
     val label: String? = null,
     val popup: ExtraKeySpec? = null,
+    val isMacro: Boolean = false,
 )
 
 /** One extra-keys page as rows of keys. */

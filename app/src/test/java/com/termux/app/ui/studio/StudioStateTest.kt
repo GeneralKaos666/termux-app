@@ -133,6 +133,101 @@ class StudioStateTest {
     }
 
     @Test
+    fun `seeded pages prefer app then valid property then preset`() {
+        val propertyPage = ExtraKeysPage(
+            listOf(listOf(ExtraKeySpec("PROP", label = "P", isMacro = true))),
+        )
+        val snapshot = ExtraKeysSourceSnapshot(
+            propertyPage1Present = true,
+            propertyPage2Present = false,
+            presetPage1Selected = true,
+            presetPage2Selected = false,
+            presetPage1Id = KeySetPresets.PRESET_VIM,
+            propertyPage1 = propertyPage,
+        )
+        assertEquals(propertyPage, ExtraKeysCustomization().seededPage(1, snapshot))
+        assertEquals(
+            seedExtraKeysPage(KeySetPresets.PRESET_VIM, 1),
+            ExtraKeysCustomization().seededPage(1, snapshot.copy(propertyPage1 = null)),
+        )
+        assertEquals(
+            seedExtraKeysPage(KeySetPresets.PRESET_VIM, 1),
+            ExtraKeysCustomization().seededPage(
+                1,
+                snapshot.copy(propertyPage1 = null, propertyPage1Error = true),
+            ),
+        )
+        val appPage = ExtraKeysPage(listOf(listOf(ExtraKeySpec("APP"))))
+        assertEquals(
+            appPage,
+            ExtraKeysCustomization(page1 = appPage).seededPage(1, snapshot),
+        )
+    }
+
+    @Test
+    fun `save materializes untouched pages from a valid imported property page`() {
+        val store = FakeComponentStore()
+        val repo = ComponentCustomizationRepository(store)
+        val propertyPage1 = ExtraKeysPage(
+            listOf(listOf(ExtraKeySpec("PROP1", label = "P", isMacro = true))),
+        )
+        val propertyPage2 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("PROP2"))))
+        val snapshot = ExtraKeysSourceSnapshot(
+            propertyPage1Present = true,
+            propertyPage2Present = true,
+            presetPage1Selected = false,
+            presetPage2Selected = false,
+            propertyPage1 = propertyPage1,
+            propertyPage2 = propertyPage2,
+        )
+        val state = StudioState(ComponentCustomization())
+        state.clearExtraKeysPage(1)
+        assertTrue(state.save(repo, sourceSnapshot = snapshot))
+        assertNull(store.saved?.extraKeys?.page1)
+        assertEquals(propertyPage2, store.saved?.extraKeys?.page2)
+
+        val untouchedStore = FakeComponentStore()
+        val untouchedState = StudioState(ComponentCustomization())
+        assertTrue(
+            untouchedState.save(
+                ComponentCustomizationRepository(untouchedStore),
+                sourceSnapshot = snapshot,
+            ),
+        )
+        assertEquals(propertyPage1, untouchedStore.saved?.extraKeys?.page1)
+        assertEquals(propertyPage2, untouchedStore.saved?.extraKeys?.page2)
+    }
+
+    @Test
+    fun `reset with valid property shows property page in editor and saves cleared pages`() {
+        val store = FakeComponentStore()
+        val repo = ComponentCustomizationRepository(store)
+        val propertyPage = ExtraKeysPage(listOf(listOf(ExtraKeySpec("PROP"))))
+        val snapshot = ExtraKeysSourceSnapshot(
+            propertyPage1Present = true,
+            propertyPage2Present = false,
+            presetPage1Selected = false,
+            presetPage2Selected = false,
+            propertyPage1 = propertyPage,
+        )
+        val state = StudioState(
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("APP")))),
+                    page2 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("APP2")))),
+                ),
+            ),
+        )
+        state.resetExtraKeys()
+        assertNull(state.draft.extraKeys.page1)
+        assertNull(state.draft.extraKeys.page2)
+        assertEquals(propertyPage, state.draft.extraKeys.seededPage(1, snapshot))
+        assertTrue(state.save(repo, sourceSnapshot = snapshot))
+        assertNull(store.saved?.extraKeys?.page1)
+        assertNull(store.saved?.extraKeys?.page2)
+    }
+
+    @Test
     fun `failed save keeps draft`() {
         val repo = ComponentCustomizationRepository(FakeComponentStore(saveOk = false))
         val state = StudioState(ComponentCustomization())

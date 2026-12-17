@@ -64,6 +64,11 @@ internal fun ExtraKeysEditor(
     } else {
         sourceSnapshot.propertyPage1Present
     }
+    val propertyError = if (page == EXTRA_KEYS_PAGE_2) {
+        sourceSnapshot.propertyPage2Error
+    } else {
+        sourceSnapshot.propertyPage1Error
+    }
     val appPagePresent = if (page == EXTRA_KEYS_PAGE_2) {
         customization.page2 != null
     } else {
@@ -202,6 +207,7 @@ internal fun ExtraKeysEditor(
             propertyPresent = propertyPresent,
             appPagePresent = appPagePresent,
             presetSelected = presetSelected,
+            propertyError = propertyError,
             onUseSource = { confirmUseSource = true },
         )
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -59,9 +61,11 @@ internal fun ExtraKeyEditorDialog(
 ) {
     var value by remember { mutableStateOf(initial.value) }
     var label by remember { mutableStateOf(initial.label.orEmpty()) }
+    var isMacro by remember { mutableStateOf(initial.isMacro) }
     var popupEnabled by remember { mutableStateOf(initial.popup != null) }
     var popupValue by remember { mutableStateOf(initial.popup?.value.orEmpty()) }
     var popupLabel by remember { mutableStateOf(initial.popup?.label.orEmpty()) }
+    var popupIsMacro by remember { mutableStateOf(initial.popup?.isMacro == true) }
 
     val valueInvalid = value.trim().isEmpty()
     val popupInvalid = popupEnabled && popupValue.trim().isEmpty()
@@ -78,12 +82,31 @@ internal fun ExtraKeyEditorDialog(
                     .verticalScroll(rememberScrollState())
                     .imePadding(),
             ) {
+                KeyModeSelector(
+                    isMacro = isMacro,
+                    onSelect = { isMacro = it },
+                    keyTag = ExtraKeysEditorTags.KEY_MODE_KEY,
+                    macroTag = ExtraKeysEditorTags.KEY_MODE_MACRO,
+                    keyDescription = R.string.studio_extra_keys_mode_key_description,
+                    macroDescription = R.string.studio_extra_keys_mode_macro_description,
+                )
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = value,
                     onValueChange = { next ->
                         value = next.take(ComponentLimits.MAX_KEY_VALUE_LENGTH)
                     },
-                    label = { Text(stringResource(R.string.studio_extra_keys_key_value)) },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (isMacro) {
+                                    R.string.studio_extra_keys_macro_value
+                                } else {
+                                    R.string.studio_extra_keys_key_value
+                                },
+                            ),
+                        )
+                    },
                     singleLine = true,
                     isError = valueInvalid,
                     modifier = Modifier
@@ -92,7 +115,13 @@ internal fun ExtraKeyEditorDialog(
                 )
                 if (valueInvalid) {
                     Text(
-                        text = stringResource(R.string.studio_extra_keys_key_value_error),
+                        text = stringResource(
+                            if (isMacro) {
+                                R.string.studio_extra_keys_macro_value_error
+                            } else {
+                                R.string.studio_extra_keys_key_value_error
+                            },
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier
@@ -133,12 +162,31 @@ internal fun ExtraKeyEditorDialog(
                     Switch(checked = popupEnabled, onCheckedChange = null)
                 }
                 if (popupEnabled) {
+                    KeyModeSelector(
+                        isMacro = popupIsMacro,
+                        onSelect = { popupIsMacro = it },
+                        keyTag = ExtraKeysEditorTags.KEY_POPUP_MODE_KEY,
+                        macroTag = ExtraKeysEditorTags.KEY_POPUP_MODE_MACRO,
+                        keyDescription = R.string.studio_extra_keys_popup_mode_key_description,
+                        macroDescription = R.string.studio_extra_keys_popup_mode_macro_description,
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = popupValue,
                         onValueChange = { next ->
                             popupValue = next.take(ComponentLimits.MAX_KEY_VALUE_LENGTH)
                         },
-                        label = { Text(stringResource(R.string.studio_extra_keys_key_popup_value)) },
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (popupIsMacro) {
+                                        R.string.studio_extra_keys_popup_macro_value
+                                    } else {
+                                        R.string.studio_extra_keys_key_popup_value
+                                    },
+                                ),
+                            )
+                        },
                         singleLine = true,
                         isError = popupInvalid,
                         modifier = Modifier
@@ -147,7 +195,13 @@ internal fun ExtraKeyEditorDialog(
                     )
                     if (popupInvalid) {
                         Text(
-                            text = stringResource(R.string.studio_extra_keys_key_popup_value_error),
+                            text = stringResource(
+                                if (popupIsMacro) {
+                                    R.string.studio_extra_keys_popup_macro_value_error
+                                } else {
+                                    R.string.studio_extra_keys_key_popup_value_error
+                                },
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier
@@ -211,6 +265,7 @@ internal fun ExtraKeyEditorDialog(
                         ExtraKeySpec(
                             value = popupValue.trim(),
                             label = popupLabel.trim().takeIf { it.isNotEmpty() },
+                            isMacro = popupIsMacro,
                         )
                     } else {
                         null
@@ -220,6 +275,7 @@ internal fun ExtraKeyEditorDialog(
                             value = value.trim(),
                             label = label.trim().takeIf { it.isNotEmpty() },
                             popup = popup,
+                            isMacro = isMacro,
                         ),
                     )
                 },
@@ -238,4 +294,37 @@ internal fun ExtraKeyEditorDialog(
             }
         },
     )
+}
+
+@Composable
+private fun KeyModeSelector(
+    isMacro: Boolean,
+    onSelect: (Boolean) -> Unit,
+    keyTag: String,
+    macroTag: String,
+    keyDescription: Int,
+    macroDescription: Int,
+) {
+    val keyContentDescription = stringResource(keyDescription)
+    val macroContentDescription = stringResource(macroDescription)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = !isMacro,
+            onClick = { onSelect(false) },
+            label = { Text(stringResource(R.string.studio_extra_keys_mode_key)) },
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = keyContentDescription }
+                .testTag(keyTag),
+        )
+        FilterChip(
+            selected = isMacro,
+            onClick = { onSelect(true) },
+            label = { Text(stringResource(R.string.studio_extra_keys_mode_macro)) },
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = macroContentDescription }
+                .testTag(macroTag),
+        )
+    }
 }
