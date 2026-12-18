@@ -3,6 +3,7 @@ package com.termux.app.settings
 import com.termux.app.domain.settings.SettingsDestination
 import com.termux.app.domain.settings.SettingsTarget
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,6 +45,11 @@ class LeafSettingsTest {
             SettingsTarget.Destination(SettingsDestination.STUDIO_EXTRA_KEYS),
             byKey.getValue("leaf.studio.extra_keys").target,
         )
+    }
+
+    @Test
+    fun keyLayoutsLeafEntryIsRemoved() {
+        assertFalse(LEAF_SETTINGS.any { it.key == "leaf.keyboard.key_layouts" })
     }
 
     @Test

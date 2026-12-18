@@ -5,8 +5,8 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.termux.app.domain.settings.ExtraKeysPreset
 import com.termux.app.domain.settings.KeyboardPreferences
 import org.junit.Assert.assertEquals
@@ -46,7 +46,7 @@ class KeyboardScreenTest {
         val preferences = ScreenKeyboardPreferences()
         val state = KeyboardState(preferences)
         compose.setContent {
-            KeyboardScreen(state = state, onBack = {}, onOpenKeyLayouts = {})
+            KeyboardScreen(state = state, onBack = {})
         }
 
         compose.onNodeWithTag(KeyboardTags.SOFT_KEYBOARD).assertIsOff()
@@ -62,7 +62,7 @@ class KeyboardScreenTest {
         val preferences = ScreenKeyboardPreferences()
         val state = KeyboardState(preferences)
         compose.setContent {
-            KeyboardScreen(state = state, onBack = {}, onOpenKeyLayouts = {})
+            KeyboardScreen(state = state, onBack = {})
         }
 
         compose.onNodeWithTag(KeyboardTags.presetChip(1, "vim")).performClick()
@@ -73,15 +73,11 @@ class KeyboardScreenTest {
     }
 
     @Test
-    fun `the key layouts row invokes its callback`() {
-        var opened = false
+    fun `key layouts preview row is gone`() {
         compose.setContent {
-            KeyboardScreen(state = KeyboardState(ScreenKeyboardPreferences()), onBack = {}, onOpenKeyLayouts = { opened = true })
+            KeyboardScreen(state = KeyboardState(ScreenKeyboardPreferences()), onBack = {})
         }
 
-        compose.onNodeWithTag(KeyboardTags.KEY_LAYOUTS).performScrollTo().performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-
-        assertTrue(opened)
+        compose.onNodeWithText("Key layouts").assertDoesNotExist()
     }
 }

@@ -23,7 +23,6 @@ object KeyboardTags {
     const val SOFT_KEYBOARD_ONLY_IF_NO_HARDWARE = "keyboard_soft_keyboard_only_if_no_hardware"
     const val PRESET_PAGE1 = "keyboard_preset_page1"
     const val PRESET_PAGE2 = "keyboard_preset_page2"
-    const val KEY_LAYOUTS = "keyboard_key_layouts"
 
     fun presetChip(page: Int, value: String) = "keyboard_preset_$page${'_'}$value"
 }
@@ -32,7 +31,6 @@ object KeyboardTags {
 internal fun KeyboardScreen(
     state: KeyboardState,
     onBack: () -> Unit,
-    onOpenKeyLayouts: () -> Unit,
 ) {
     ScreenScaffold(
         title = stringResource(R.string.termux_keyboard_preferences_title),
@@ -84,13 +82,6 @@ internal fun KeyboardScreen(
                     label = { extraKeysPresetLabelRes(it, page = 2) },
                     onSelect = state::choosePageTwoPreset,
                     tag = KeyboardTags.PRESET_PAGE2,
-                )
-                SettingsDivider()
-                SettingsLinkRow(
-                    title = stringResource(R.string.termux_keyboard_key_layouts_title),
-                    onClick = onOpenKeyLayouts,
-                    summary = stringResource(R.string.termux_keyboard_key_layouts_summary),
-                    testTag = KeyboardTags.KEY_LAYOUTS,
                 )
             }
 

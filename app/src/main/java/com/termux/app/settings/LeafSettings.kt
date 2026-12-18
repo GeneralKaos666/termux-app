@@ -176,10 +176,6 @@ val LEAF_SETTINGS: List<LeafSetting> = listOf(
         "leaf.keyboard.extra_keys", R.string.termux_keyboard_extra_keys_header,
         R.string.termux_keyboard_preferences_title, keyboard(),
     ),
-    LeafSetting(
-        "leaf.keyboard.key_layouts", R.string.termux_keyboard_key_layouts_title,
-        R.string.termux_keyboard_preferences_title, keyboard(),
-    ),
 
     // Advanced.
     LeafSetting(
