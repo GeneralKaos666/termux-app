@@ -58,13 +58,8 @@ class SnippetsState(private val store: SnippetStore) {
 
     private fun newDraftId(): String = DRAFT_ID_PREFIX + nextDraftId++
 
-    fun update(id: String, label: String, command: String) {
-        if (items.none { it.id == id }) return
-        items = items.map { snippet ->
-            if (snippet.id == id) snippet.copy(label = label, command = command) else snippet
-        }
-        dirty = true
-    }
+    fun update(id: String, label: String, command: String) =
+        updateField(id) { it.copy(label = label, command = command) }
 
     /** Edits one field only, so a stale sibling value cannot revert the other field. */
     fun updateLabel(id: String, label: String) = updateField(id) { it.copy(label = label) }

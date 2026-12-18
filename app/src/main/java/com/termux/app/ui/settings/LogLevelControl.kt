@@ -14,17 +14,60 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.settings.LogLevels
+import com.termux.shared.logger.Logger
+
+/** Builds the "level (default)" label function from the current context. */
+@Composable
+internal fun rememberLogLevelLabel(): (Int) -> String {
+    val context = LocalContext.current
+    return remember(context) { { value -> Logger.getLogLevelLabel(context, value, true) } }
+}
+
+/** The log-level row and picker, shared by Advanced and the companion app screens. */
+@Composable
+internal fun LogLevelSetting(
+    value: Int,
+    label: (Int) -> String,
+    onChoose: (Int) -> Unit,
+    enabled: Boolean = true,
+    rowTestTag: String = AdvancedTags.LOG_LEVEL,
+    optionTestTag: (Int) -> String = AdvancedTags::logLevelOption,
+) {
+    var showDialog by remember { mutableStateOf(false) }
+    LogLevelRow(
+        value = value,
+        label = label,
+        onClick = { showDialog = true },
+        enabled = enabled,
+        rowTestTag = rowTestTag,
+        optionTestTag = optionTestTag,
+    )
+    if (showDialog && enabled) {
+        LogLevelDialog(
+            selected = value,
+            label = label,
+            onConfirm = {
+                onChoose(it)
+                showDialog = false
+            },
+            onDismiss = { showDialog = false },
+            optionTestTag = optionTestTag,
+        )
+    }
+}
 
 /** The log-level row shared by Advanced and the companion app screens. */
 @Composable

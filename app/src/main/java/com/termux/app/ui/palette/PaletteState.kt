@@ -30,7 +30,11 @@ class PaletteState {
     /** Replaces the source rows and re-applies the current query. */
     fun updateEntries(newEntries: List<PaletteEntry>) {
         entries = newEntries
-        filtered = filterPalette(newEntries, query)
+        refilter()
+    }
+
+    private fun refilter() {
+        filtered = filterPalette(entries, query)
         if (selectedIndex !in filtered.indices) selectedIndex = 0
     }
 
@@ -49,8 +53,7 @@ class PaletteState {
 
     fun updateQuery(newQuery: String) {
         query = newQuery
-        filtered = filterPalette(entries, newQuery)
-        if (selectedIndex !in filtered.indices) selectedIndex = 0
+        refilter()
     }
 
     fun moveSelection(delta: Int) {

@@ -241,18 +241,22 @@ private fun TerminalShellHost(
     TermuxShellTheme {
         ShellBackground(terminalBackgroundState) {
             val sessionsAbove = sessionsBarAboveTerminal(LocalAppCustomization.current.layout.sessionBarPlacement)
+            val sessionsBar: @Composable (Modifier) -> Unit = { barModifier ->
+                ShellSessionsBar(
+                    expanded = sessionsBarExpanded,
+                    animationsEnabled = animationsEnabled,
+                    firstRunOverlayVisible = firstRunOverlayVisible,
+                    sessionsState = sessionsState,
+                    callbacks = callbacks,
+                    chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
+                    bellFlash = shellChromeState.bellFlash,
+                    onCollapse = { sessionsBarExpanded = false },
+                    modifier = barModifier,
+                )
+            }
             Column(modifier = Modifier.fillMaxSize()) {
                 if (sessionsAbove) {
-                    ShellSessionsBar(
-                        expanded = sessionsBarExpanded,
-                        animationsEnabled = animationsEnabled,
-                        firstRunOverlayVisible = firstRunOverlayVisible,
-                        sessionsState = sessionsState,
-                        callbacks = callbacks,
-                        chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
-                        bellFlash = shellChromeState.bellFlash,
-                        onCollapse = { sessionsBarExpanded = false },
-                    )
+                    sessionsBar(Modifier)
                 }
 
                 TerminalPane(
@@ -264,17 +268,7 @@ private fun TerminalShellHost(
                 )
 
                 if (!sessionsAbove) {
-                    ShellSessionsBar(
-                        expanded = sessionsBarExpanded,
-                        animationsEnabled = animationsEnabled,
-                        firstRunOverlayVisible = firstRunOverlayVisible,
-                        sessionsState = sessionsState,
-                        callbacks = callbacks,
-                        chromeAlpha = chromeBackgroundAlpha(shellChromeState.barTransparencyPercent),
-                        bellFlash = shellChromeState.bellFlash,
-                        onCollapse = { sessionsBarExpanded = false },
-                        modifier = Modifier.onSizeChanged { sessionsBarHeightPx = it.height },
-                    )
+                    sessionsBar(Modifier.onSizeChanged { sessionsBarHeightPx = it.height })
                 }
 
                 ShellExtraKeys(
@@ -289,13 +283,10 @@ private fun TerminalShellHost(
                 )
             }
 
-            val restoreAtTop = sessionsBarAboveTerminal(
-                LocalAppCustomization.current.layout.sessionBarPlacement,
-            )
             ShellHandleLayer(
                 sessionsVisible = { !firstRunOverlayVisible() && !sessionsBarExpanded },
                 keysVisible = { extraKeysState.visible },
-                sessionsAtTop = restoreAtTop,
+                sessionsAtTop = sessionsAbove,
                 extraKeysExpanded = extraKeysExpanded,
                 bottomObstructionPx = bottomObstructionPx(
                     extraKeysVisible = extraKeysState.visible,

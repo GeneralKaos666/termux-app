@@ -1,7 +1,6 @@
 package com.termux.app.ui.floating
 
 import android.content.Context
-import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle

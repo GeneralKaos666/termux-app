@@ -130,29 +130,17 @@ internal fun ToggleRow(title: Int, summary: Int, checked: Boolean, tag: String, 
 
 @Composable
 internal fun MarginRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange)
-            .testTag(AppearanceTags.DISPLAY_MARGIN),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.termux_terminal_view_terminal_margin_adjustment_title))
-            Text(
-                text = stringResource(
-                    if (enabled) {
-                        R.string.termux_terminal_view_terminal_margin_adjustment_on
-                    } else {
-                        R.string.termux_terminal_view_terminal_margin_adjustment_off
-                    },
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = enabled, onCheckedChange = null)
-    }
+    ToggleRow(
+        title = R.string.termux_terminal_view_terminal_margin_adjustment_title,
+        summary = if (enabled) {
+            R.string.termux_terminal_view_terminal_margin_adjustment_on
+        } else {
+            R.string.termux_terminal_view_terminal_margin_adjustment_off
+        },
+        checked = enabled,
+        tag = AppearanceTags.DISPLAY_MARGIN,
+        onChange = onChange,
+    )
 }
 
 @Composable

@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -32,15 +29,8 @@ import com.termux.R
 import com.termux.app.domain.customization.component.ComponentLimits
 import com.termux.app.domain.customization.component.ExtraKeySpec
 import com.termux.app.domain.customization.component.ValidationIssue
+import com.termux.app.ui.ShellIcons
 import com.termux.app.ui.keys.QuickActionIcons
-import com.termux.app.ui.materialIcon
-
-internal val ExtraKeysAddIcon: ImageVector = materialIcon("Add", "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z")
-
-private val DeleteIcon: ImageVector = materialIcon(
-    "Delete",
-    "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
-)
 
 /** One editable extra-keys row with its reorder controls and key cells. */
 @Composable
@@ -103,7 +93,7 @@ internal fun ExtraKeysRow(
                 modifier = Modifier.testTag(ExtraKeysEditorTags.rowDelete(rowIndex)),
             ) {
                 Icon(
-                    imageVector = DeleteIcon,
+                    imageVector = ShellIcons.Delete,
                     contentDescription = stringResource(
                         R.string.studio_extra_keys_row_delete,
                         rowIndex + 1,
@@ -185,11 +175,7 @@ internal fun ExtraKeysRow(
                                     .testTag(ExtraKeysEditorTags.error(keyPath)),
                             ) {
                                 keyErrors.forEach { issue ->
-                                    Text(
-                                        text = validationMessage(issue),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
+                                    ValidationIssueText(issue)
                                 }
                             }
                         }
@@ -197,17 +183,14 @@ internal fun ExtraKeysRow(
                 }
             }
         }
-        OutlinedButton(
+        StudioAddActionButton(
+            text = R.string.studio_extra_keys_add_key,
             onClick = onAddKey,
             enabled = row.size < ComponentLimits.MAX_KEYS_PER_ROW,
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .padding(top = 4.dp)
                 .testTag(ExtraKeysEditorTags.addKey(rowIndex)),
-        ) {
-            Icon(ExtraKeysAddIcon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.studio_extra_keys_add_key))
-        }
+        )
     }
 }

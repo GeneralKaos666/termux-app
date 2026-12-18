@@ -47,6 +47,17 @@ internal fun ResolvedPartStyle.partContentColor(): Color = Color(content)
 /** The resolved opaque outline colour. */
 internal fun ResolvedPartStyle.partOutlineColor(): Color = Color(outline)
 
+/** Adds the resolved outline when the part has a non-zero outline width. */
+internal fun Modifier.partOutline(
+    style: ResolvedPartStyle,
+    shape: CornerBasedShape,
+    widthDp: Int = style.outlineWidthDp,
+): Modifier = if (widthDp > 0) {
+    border(widthDp.dp, style.partOutlineColor(), shape)
+} else {
+    this
+}
+
 /**
  * Draws the resolved fill and outline with the resolved corner shape. Does not clip children, so
  * it is safe on containers that host native views or a pager.

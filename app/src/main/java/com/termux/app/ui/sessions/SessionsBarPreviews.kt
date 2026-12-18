@@ -1,28 +1,43 @@
 package com.termux.app.ui.sessions
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.termux.app.domain.customization.component.SessionBarAction
 import com.termux.app.domain.sessions.SessionItem
 import com.termux.app.ui.theme.TermuxShellTheme
+
+@Composable
+internal fun SessionsBarPreviewContent(
+    sessions: List<SessionItem>,
+    modifier: Modifier = Modifier,
+    onSessionBarAction: (SessionBarAction) -> Unit = {},
+) {
+    SessionsBar(
+        sessions = sessions,
+        onSelect = {},
+        onRename = {},
+        onClose = {},
+        onMove = { _, _ -> },
+        onNewSession = {},
+        onNewFloatSession = {},
+        onCollapse = {},
+        modifier = modifier,
+        onSessionBarAction = onSessionBarAction,
+    )
+}
 
 @Preview(name = "Sessions bar with sessions", showBackground = true, widthDp = 360)
 @Composable
 private fun SessionsBarPreview() {
     TermuxShellTheme {
-        SessionsBar(
+        SessionsBarPreviewContent(
             sessions = listOf(
                 SessionItem(1, "shell", true, 0, true),
                 SessionItem(4, "htop", true, 0, false),
                 SessionItem(7, "npm run build", false, 0, false),
                 SessionItem(9, "vim", false, 1, false),
             ),
-            onSelect = {},
-            onRename = {},
-            onClose = {},
-            onMove = { _, _ -> },
-            onNewSession = {},
-            onNewFloatSession = {},
-            onCollapse = {},
         )
     }
 }
@@ -31,16 +46,7 @@ private fun SessionsBarPreview() {
 @Composable
 private fun SessionsBarEmptyPreview() {
     TermuxShellTheme {
-        SessionsBar(
-            sessions = emptyList(),
-            onSelect = {},
-            onRename = {},
-            onClose = {},
-            onMove = { _, _ -> },
-            onNewSession = {},
-            onNewFloatSession = {},
-            onCollapse = {},
-        )
+        SessionsBarPreviewContent(sessions = emptyList())
     }
 }
 

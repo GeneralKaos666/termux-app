@@ -13,7 +13,6 @@ import com.termux.app.domain.backup.BackupEntry
 import com.termux.app.domain.backup.BackupJson
 import com.termux.app.domain.backup.BackupProgress
 import com.termux.app.domain.backup.BackupRunState
-import com.termux.app.domain.backup.BackupStatus
 import com.termux.app.domain.backup.formatBytes
 import com.termux.shared.shell.command.ExecutionCommand
 import com.termux.terminal.TerminalSession
@@ -72,13 +71,11 @@ class BackupViewModel(
         if (progress.state is BackupRunState.Running) {
             // Status and list are disk reads, so they work during a run too; only the controls
             // stay disabled until the run finishes.
-            loadStatusNow()
-            loadListNow()
+            reloadAll()
             mutableState.update { it.copy(busy = true) }
             return@async
         }
-        loadStatusNow()
-        loadListNow()
+        reloadAll()
         mutableState.update { it.copy(busy = false, canCancelRun = false) }
     }
 
@@ -159,20 +156,10 @@ class BackupViewModel(
         async {
             try {
                 val provision = provisioner.provision(force = true)
-                mutableState.update {
-                    it.copy(
-                        provision = provision,
-                        message = (provision as? ProvisionResult.Failed)?.message,
-                        messageIsError = true,
-                    )
-                }
-                if (provision !is ProvisionResult.Failed) {
-                    loadStatusNow()
-                    loadListNow()
-                }
+                publishProvision(provision)
+                if (provision !is ProvisionResult.Failed) reloadAll()
             } finally {
-                mutableState.update { it.copy(busy = false) }
-                commandInFlight.set(false)
+                clearCommandFlight()
             }
         }
     }
@@ -181,10 +168,7 @@ class BackupViewModel(
     fun onTransfer(transfer: TransferState) {
         mutableState.update { it.copy(transfer = transfer) }
         if (transfer.result is TransferResult.Success) {
-            async {
-                loadStatusNow()
-                loadListNow()
-            }
+            async { reloadAll() }
         }
     }
 
@@ -229,10 +213,7 @@ class BackupViewModel(
         // A run attached from another activity has no command coroutine to reload the screen, so
         // publish its final disk state here. Skipped while our own command is still unwinding.
         if (terminal && idle && state.value.result == null) {
-            async {
-                loadStatusNow()
-                loadListNow()
-            }
+            async { reloadAll() }
         }
     }
 
@@ -272,12 +253,10 @@ class BackupViewModel(
                     // without a result.
                     mutableState.update { it.copy(message = strings.commandFailed(), messageIsError = true) }
                 }
-                loadStatusNow()
-                loadListNow()
+                reloadAll()
             } finally {
                 inFlightCommands.decrementAndGet()
-                mutableState.update { it.copy(busy = false) }
-                commandInFlight.set(false)
+                clearCommandFlight()
             }
         }
     }
@@ -407,8 +386,8 @@ class BackupViewModel(
      * explanation, which read as "unknown" and could not be retried.
      */
     private fun loadStatusNow() {
-        val status = runCatching { snapshot.status() }.getOrElse { error ->
-            mutableState.update { it.copy(message = strings.readFailed(), messageIsError = true) }
+        val status = runCatching { snapshot.status() }.getOrElse {
+            reportReadFailure()
             return
         }
         mutableState.update { it.copy(status = status) }
@@ -416,11 +395,25 @@ class BackupViewModel(
 
     /** Reads the backup list from disk, reporting a failure the same way. */
     private fun loadListNow() {
-        val entries = runCatching { snapshot.list().entries }.getOrElse { error ->
-            mutableState.update { it.copy(message = strings.readFailed(), messageIsError = true) }
+        val entries = runCatching { snapshot.list().entries }.getOrElse {
+            reportReadFailure()
             return
         }
         mutableState.update { it.copy(entries = entries) }
+    }
+
+    private fun reportReadFailure() {
+        mutableState.update { it.copy(message = strings.readFailed(), messageIsError = true) }
+    }
+
+    private fun reloadAll() {
+        loadStatusNow()
+        loadListNow()
+    }
+
+    private fun clearCommandFlight() {
+        mutableState.update { it.copy(busy = false) }
+        commandInFlight.set(false)
     }
 
     /** Re-reads the status and the list after a failed read, repairing a failed install first. */
@@ -428,21 +421,24 @@ class BackupViewModel(
         mutableState.update { it.copy(busy = true, loading = true, message = null) }
         if (state.value.provision is ProvisionResult.Failed) {
             val provision = provisioner.provision(force = true)
-            mutableState.update {
-                it.copy(
-                    provision = provision,
-                    message = (provision as? ProvisionResult.Failed)?.message,
-                    messageIsError = true,
-                )
-            }
+            publishProvision(provision)
             if (provision is ProvisionResult.Failed) {
                 mutableState.update { it.copy(busy = false, loading = false) }
                 return@async
             }
         }
-        loadStatusNow()
-        loadListNow()
+        reloadAll()
         mutableState.update { it.copy(busy = false, loading = false) }
+    }
+
+    private fun publishProvision(provision: ProvisionResult) {
+        mutableState.update {
+            it.copy(
+                provision = provision,
+                message = (provision as? ProvisionResult.Failed)?.message,
+                messageIsError = true,
+            )
+        }
     }
 
     private fun jsonOf(transcript: String?): String =

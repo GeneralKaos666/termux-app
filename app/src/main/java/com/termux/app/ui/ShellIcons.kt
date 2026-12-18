@@ -16,4 +16,53 @@ internal object ShellIcons {
         "Check",
         "M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
     )
+
+    /** The Material "add" glyph, used by creation actions. */
+    val Add: ImageVector = materialIcon(
+        "Add",
+        "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+    )
+
+    /** The Material "delete" glyph, used by destructive row actions. */
+    val Delete: ImageVector = materialIcon(
+        "Delete",
+        "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+    )
+
+    /** The Material "edit" glyph, used by editor row actions. */
+    val Edit: ImageVector = materialIcon(
+        "Edit",
+        "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41" +
+            "l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+    )
+
+    /** The Material "swap_horiz" glyph, used to move a control to its opposite slot. */
+    val SwapHoriz: ImageVector = materialIcon(
+        "SwapHoriz",
+        "M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z",
+    )
+
+    /** The Material "close" glyph, used by dismiss actions. */
+    val Close: ImageVector = materialIcon(
+        "Close",
+        "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+    )
+
+    /** The Material "expand_less" glyph. */
+    val ChevronUp: ImageVector = materialIcon(
+        "ChevronUp",
+        "M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z",
+    )
+
+    /** The Material "expand_more" glyph. */
+    val ChevronDown: ImageVector = materialIcon(
+        "ChevronDown",
+        "M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z",
+    )
+
+    /** The Material "chevron_right" glyph. */
+    val ChevronRight: ImageVector = materialIcon(
+        "ChevronRight",
+        "M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z",
+    )
 }

@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -26,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.termux.app.domain.customization.component.PartStyle
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.sessions.TabBounds
-import com.termux.app.ui.partOutlineColor
+import com.termux.app.ui.partOutline
 import com.termux.app.ui.partShape
 import com.termux.app.ui.theme.shellSettleSpec
 import kotlin.math.roundToInt
@@ -111,17 +110,7 @@ internal fun ActiveTabIndicator(
                 .height(style.size.dp)
                 .clip(indicatorShape)
                 .background(indicatorColor, indicatorShape)
-                .then(
-                    if (indicatorOutlineWidthDp > 0) {
-                        Modifier.border(
-                            indicatorOutlineWidthDp.dp,
-                            style.partOutlineColor(),
-                            indicatorShape,
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
+                .partOutline(style, indicatorShape, indicatorOutlineWidthDp)
                 .testTag(SessionsBarTags.INDICATOR),
         )
     }

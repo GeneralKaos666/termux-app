@@ -1,7 +1,6 @@
 package com.termux.app.ui.palette
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,19 +38,17 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.termux.R
 import com.termux.app.domain.palette.PaletteEntry
+import com.termux.app.ui.liveRegionPolite
 import com.termux.app.ui.theme.AnimatedShellDialog
+import com.termux.app.ui.theme.DialogFocusEffect
+import com.termux.app.ui.theme.FullscreenShellDialogProperties
 
 /**
  * The command palette: a query field and a ranked list of actions, sessions and snippets.
@@ -74,22 +71,13 @@ fun CommandPalette(
     AnimatedShellDialog(
         visible = state.visible,
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
+        properties = FullscreenShellDialogProperties,
     ) {
-        // Read inside the dialog: the activity window loses focus when this window opens, so an
-        // outer LocalWindowInfo would never satisfy the gate below.
-        val windowInfo = LocalWindowInfo.current
-        // A focus request made before the dialog window is focused is dropped, so gate it like the
-        // find bar does and ask for the IME explicitly.
-        LaunchedEffect(state.visible, windowInfo.isWindowFocused) {
-            if (state.visible && windowInfo.isWindowFocused) {
-                focusRequester.requestFocus()
-                keyboard?.show()
-            }
-        }
+        DialogFocusEffect(
+            visible = state.visible,
+            focusRequester = focusRequester,
+            keyboard = keyboard,
+        )
         Box(modifier = modifier.fillMaxSize()) {
             // Transparent tap catcher; the dialog window provides the dim, so the app does not
             // stack a second scrim on top of it.
@@ -153,7 +141,7 @@ fun CommandPalette(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .padding(16.dp)
-                                .semantics { liveRegion = LiveRegionMode.Polite },
+                                .liveRegionPolite(),
                         )
                     } else {
                         val listState = rememberLazyListState()

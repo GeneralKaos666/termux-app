@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,6 +27,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.termux.app.ui.keys.QuickActionIcons
+
+/** The scrolling padded body shared by the Compose settings screens. */
+@Composable
+internal fun SettingsScrollColumn(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        content = content,
+    )
+}
 
 /** A section heading shared by the Compose settings screens. */
 @Composable
@@ -79,16 +95,7 @@ internal fun SettingsLinkRow(
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
-            if (summary.isNotEmpty()) {
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        SettingsRowText(title = title, summary = summary, modifier = Modifier.weight(1f))
         Icon(
             imageVector = QuickActionIcons.ChevronRight,
             contentDescription = null,
@@ -97,6 +104,20 @@ internal fun SettingsLinkRow(
                 .size(24.dp)
                 .testTag("${testTag}_chevron"),
         )
+    }
+}
+
+@Composable
+internal fun SettingsRowText(title: String, summary: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(text = title, style = MaterialTheme.typography.bodyLarge)
+        if (summary.isNotEmpty()) {
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

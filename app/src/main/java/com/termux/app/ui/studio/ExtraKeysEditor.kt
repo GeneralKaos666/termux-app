@@ -11,15 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,7 +21,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -39,9 +32,9 @@ import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.data.keys.extraKeysSourceFor
 import com.termux.app.domain.customization.component.ComponentLimits
 import com.termux.app.domain.customization.component.ExtraKeySpec
-import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.app.domain.customization.component.ValidationIssue
+import com.termux.app.ui.theme.ShellConfirmDialog
 
 @Composable
 internal fun ExtraKeysEditor(
@@ -272,7 +265,8 @@ internal fun ExtraKeysEditor(
                     .testTag(ExtraKeysEditorTags.KEY_LIMIT),
             )
         }
-        OutlinedButton(
+        StudioAddActionButton(
+            text = R.string.studio_extra_keys_add_row,
             onClick = {
                 updatePage { current ->
                     current.copy(rows = current.rows + listOf(emptyList<ExtraKeySpec>()))
@@ -284,11 +278,7 @@ internal fun ExtraKeysEditor(
                 .heightIn(min = 48.dp)
                 .padding(top = 8.dp)
                 .testTag(ExtraKeysEditorTags.ADD_ROW),
-        ) {
-            Icon(ExtraKeysAddIcon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.studio_extra_keys_add_row))
-        }
+        )
         if (effectivePage.rows.size >= ComponentLimits.MAX_KEY_ROWS) {
             Text(
                 text = stringResource(
@@ -309,33 +299,18 @@ internal fun ExtraKeysEditor(
     }
 
     if (confirmUseSource) {
-        AlertDialog(
-            onDismissRequest = { confirmUseSource = false },
-            title = {
-                Text(
-                    stringResource(R.string.studio_extra_keys_clear_title, page),
-                )
+        ShellConfirmDialog(
+            title = stringResource(R.string.studio_extra_keys_clear_title, page),
+            message = stringResource(R.string.studio_extra_keys_clear_message),
+            confirmLabel = stringResource(R.string.studio_extra_keys_clear_confirm),
+            dismissLabel = stringResource(R.string.studio_extra_keys_key_cancel),
+            onConfirm = {
+                confirmUseSource = false
+                state.clearExtraKeysPage(page)
             },
-            text = { Text(stringResource(R.string.studio_extra_keys_clear_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmUseSource = false
-                        state.clearExtraKeysPage(page)
-                    },
-                    modifier = Modifier.testTag(ExtraKeysEditorTags.USE_SOURCE_CONFIRM),
-                ) {
-                    Text(stringResource(R.string.studio_extra_keys_clear_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { confirmUseSource = false },
-                    modifier = Modifier.testTag(ExtraKeysEditorTags.USE_SOURCE_CANCEL),
-                ) {
-                    Text(stringResource(R.string.studio_extra_keys_key_cancel))
-                }
-            },
+            onDismiss = { confirmUseSource = false },
+            confirmModifier = Modifier.testTag(ExtraKeysEditorTags.USE_SOURCE_CONFIRM),
+            dismissModifier = Modifier.testTag(ExtraKeysEditorTags.USE_SOURCE_CANCEL),
         )
     }
 

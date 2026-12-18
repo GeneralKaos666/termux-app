@@ -1,22 +1,14 @@
 package com.termux.app.ui.appearance
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,36 +60,36 @@ internal fun LayoutSection(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ChipRow {
-            FilterChip(
-                selected = layout.sessionBarPlacement == SessionBarPlacement.TOP,
-                onClick = { onChange(layout.copy(sessionBarPlacement = SessionBarPlacement.TOP)) },
-                label = { Text(stringResource(R.string.appearance_layout_top)) },
-            )
-            FilterChip(
-                selected = layout.sessionBarPlacement == SessionBarPlacement.BOTTOM,
-                onClick = { onChange(layout.copy(sessionBarPlacement = SessionBarPlacement.BOTTOM)) },
-                label = { Text(stringResource(R.string.appearance_layout_bottom)) },
-            )
-        }
+        EnumChipRow(
+            entries = SessionBarPlacement.entries,
+            selected = layout.sessionBarPlacement,
+            onSelect = { onChange(layout.copy(sessionBarPlacement = it)) },
+            labelRes = { placement ->
+                if (placement == SessionBarPlacement.TOP) {
+                    R.string.appearance_layout_top
+                } else {
+                    R.string.appearance_layout_bottom
+                }
+            },
+        )
 
         Text(
             text = stringResource(R.string.appearance_layout_density),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ChipRow {
-            FilterChip(
-                selected = layout.sessionBarDensity == SessionBarDensity.COMPACT,
-                onClick = { onChange(layout.copy(sessionBarDensity = SessionBarDensity.COMPACT)) },
-                label = { Text(stringResource(R.string.appearance_layout_compact)) },
-            )
-            FilterChip(
-                selected = layout.sessionBarDensity == SessionBarDensity.REGULAR,
-                onClick = { onChange(layout.copy(sessionBarDensity = SessionBarDensity.REGULAR)) },
-                label = { Text(stringResource(R.string.appearance_layout_regular)) },
-            )
-        }
+        EnumChipRow(
+            entries = SessionBarDensity.entries,
+            selected = layout.sessionBarDensity,
+            onSelect = { onChange(layout.copy(sessionBarDensity = it)) },
+            labelRes = { density ->
+                if (density == SessionBarDensity.COMPACT) {
+                    R.string.appearance_layout_compact
+                } else {
+                    R.string.appearance_layout_regular
+                }
+            },
+        )
 
         TargetAnchor(targetKey, "leaf.layout.actions")
         StudioEntryCard(
@@ -131,15 +123,12 @@ internal fun LayoutSection(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ChipRow {
-            KeycapStyle.entries.forEach { style ->
-                FilterChip(
-                    selected = layout.keycapStyle == style,
-                    onClick = { onChange(layout.copy(keycapStyle = style)) },
-                    label = { Text(stringResource(style.labelRes())) },
-                )
-            }
-        }
+        EnumChipRow(
+            entries = KeycapStyle.entries,
+            selected = layout.keycapStyle,
+            onSelect = { onChange(layout.copy(keycapStyle = it)) },
+            labelRes = KeycapStyle::labelRes,
+        )
 
         Text(
             text = stringResource(R.string.appearance_layout_pages),
@@ -147,32 +136,30 @@ internal fun LayoutSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         ChipRow {
-            FilterChip(
+            ChoiceChip(
+                label = R.string.appearance_layout_one_page,
                 selected = layout.extraKeysPages == 1,
-                onClick = { onChange(layout.copy(extraKeysPages = 1)) },
-                label = { Text(stringResource(R.string.appearance_layout_one_page)) },
-            )
-            FilterChip(
+            ) { onChange(layout.copy(extraKeysPages = 1)) }
+            ChoiceChip(
+                label = R.string.appearance_layout_two_pages,
                 selected = layout.extraKeysPages == 2,
-                onClick = { onChange(layout.copy(extraKeysPages = 2)) },
-                label = { Text(stringResource(R.string.appearance_layout_two_pages)) },
-            )
+            ) { onChange(layout.copy(extraKeysPages = 2)) }
         }
 
         TargetAnchor(targetKey, "leaf.layout.margins")
         SectionTitle(stringResource(R.string.appearance_layout_margins))
-        ChipRow {
-            FilterChip(
-                selected = layout.marginMode == MarginMode.FOLLOW_PROPERTIES,
-                onClick = { onChange(layout.copy(marginMode = MarginMode.FOLLOW_PROPERTIES)) },
-                label = { Text(stringResource(R.string.appearance_layout_follow_properties)) },
-            )
-            FilterChip(
-                selected = layout.marginMode == MarginMode.OVERRIDE,
-                onClick = { onChange(layout.copy(marginMode = MarginMode.OVERRIDE)) },
-                label = { Text(stringResource(R.string.appearance_layout_override)) },
-            )
-        }
+        EnumChipRow(
+            entries = MarginMode.entries,
+            selected = layout.marginMode,
+            onSelect = { onChange(layout.copy(marginMode = it)) },
+            labelRes = { mode ->
+                if (mode == MarginMode.FOLLOW_PROPERTIES) {
+                    R.string.appearance_layout_follow_properties
+                } else {
+                    R.string.appearance_layout_override
+                }
+            },
+        )
         if (layout.marginMode == MarginMode.OVERRIDE) {
             LabeledSlider(
                 tag = "layout_margin_horizontal",
@@ -197,23 +184,18 @@ internal fun LayoutSection(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ChipRow {
-            FilterChip(
-                selected = layout.paletteTrigger == PaletteTrigger.SESSION_BAR,
-                onClick = { onChange(layout.copy(paletteTrigger = PaletteTrigger.SESSION_BAR)) },
-                label = { Text(stringResource(R.string.appearance_layout_palette_bar)) },
-            )
-            FilterChip(
-                selected = layout.paletteTrigger == PaletteTrigger.HARDWARE_SHORTCUT,
-                onClick = { onChange(layout.copy(paletteTrigger = PaletteTrigger.HARDWARE_SHORTCUT)) },
-                label = { Text(stringResource(R.string.appearance_layout_palette_shortcut)) },
-            )
-            FilterChip(
-                selected = layout.paletteTrigger == PaletteTrigger.BOTH,
-                onClick = { onChange(layout.copy(paletteTrigger = PaletteTrigger.BOTH)) },
-                label = { Text(stringResource(R.string.appearance_layout_palette_both)) },
-            )
-        }
+        EnumChipRow(
+            entries = PaletteTrigger.entries,
+            selected = layout.paletteTrigger,
+            onSelect = { onChange(layout.copy(paletteTrigger = it)) },
+            labelRes = { trigger ->
+                when (trigger) {
+                    PaletteTrigger.SESSION_BAR -> R.string.appearance_layout_palette_bar
+                    PaletteTrigger.HARDWARE_SHORTCUT -> R.string.appearance_layout_palette_shortcut
+                    PaletteTrigger.BOTH -> R.string.appearance_layout_palette_both
+                }
+            },
+        )
 
         TargetAnchor(targetKey, "leaf.layout.bubble_size")
         Text(
@@ -221,15 +203,12 @@ internal fun LayoutSection(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ChipRow {
-            BubbleSize.entries.forEach { size ->
-                FilterChip(
-                    selected = layout.bubbleSize == size,
-                    onClick = { onChange(layout.copy(bubbleSize = size)) },
-                    label = { Text(stringResource(size.labelRes())) },
-                )
-            }
-        }
+        EnumChipRow(
+            entries = BubbleSize.entries,
+            selected = layout.bubbleSize,
+            onSelect = { onChange(layout.copy(bubbleSize = it)) },
+            labelRes = BubbleSize::labelRes,
+        )
 
         TargetAnchor(targetKey, "leaf.layout.handles")
         SectionTitle(stringResource(R.string.appearance_layout_corners))
@@ -238,15 +217,12 @@ internal fun LayoutSection(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ChipRow {
-            CornerStyle.entries.forEach { style ->
-                FilterChip(
-                    selected = layout.cornerStyle == style,
-                    onClick = { onChange(layout.copy(cornerStyle = style)) },
-                    label = { Text(stringResource(style.labelRes())) },
-                )
-            }
-        }
+        EnumChipRow(
+            entries = CornerStyle.entries,
+            selected = layout.cornerStyle,
+            onSelect = { onChange(layout.copy(cornerStyle = it)) },
+            labelRes = CornerStyle::labelRes,
+        )
         LabeledSlider(
             tag = "layout_corner_radius",
             title = R.string.appearance_layout_corner_radius,
@@ -262,15 +238,14 @@ internal fun LayoutSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         ChipRow {
-            FilterChip(
+            ChoiceChip(
+                label = R.string.appearance_layout_outline_auto,
                 selected = layout.outlineColor == null,
-                onClick = { onChange(layout.copy(outlineColor = null)) },
-                label = { Text(stringResource(R.string.appearance_layout_outline_auto)) },
-            )
-            FilterChip(
+            ) { onChange(layout.copy(outlineColor = null)) }
+            ChoiceChip(
+                label = R.string.appearance_layout_outline_custom,
                 selected = layout.outlineColor != null,
                 onClick = { outlinePicker = true },
-                label = { Text(stringResource(R.string.appearance_layout_outline_custom)) },
             )
         }
         if (layout.outlineColor != null) {
@@ -293,11 +268,7 @@ internal fun LayoutSection(
             range = 0..LayoutLimits.MAX_CORNER_TRANSPARENCY_PERCENT,
         ) { onChange(layout.copy(cornerTransparencyPercent = it)) }
 
-        Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = { confirmReset = true }) {
-            Text(stringResource(R.string.appearance_layout_reset))
-        }
-        Spacer(Modifier.height(16.dp))
+        AppearanceResetButton(R.string.appearance_layout_reset) { confirmReset = true }
     }
     if (outlinePicker) {
         ColorPickerDialog(
@@ -312,34 +283,16 @@ internal fun LayoutSection(
     }
 
     if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            title = { Text(stringResource(R.string.appearance_reset_title)) },
-            text = { Text(stringResource(R.string.appearance_reset_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmReset = false
-                    onChange(LayoutSettings())
-                }) { Text(stringResource(R.string.appearance_reset_confirm)) }
+        AppearanceConfirmDialog(
+            title = R.string.appearance_reset_title,
+            message = R.string.appearance_reset_message,
+            confirmLabel = R.string.appearance_reset_confirm,
+            onConfirm = {
+                confirmReset = false
+                onChange(LayoutSettings())
             },
-            dismissButton = {
-                TextButton(onClick = { confirmReset = false }) {
-                    Text(stringResource(R.string.appearance_action_cancel))
-                }
-            },
+            onDismiss = { confirmReset = false },
         )
-    }
-}
-
-@Composable
-private fun ChipRow(content: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        content()
     }
 }
 

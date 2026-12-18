@@ -2,6 +2,7 @@ package com.termux.app.ui
 
 import android.view.View
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -48,10 +49,9 @@ internal fun ShellSessionsBar(
     val onStarterCommand = remember(callbacks) { callbacks::onStarterCommand }
     val onOpenPalette = remember(callbacks) { callbacks::onOpenPalette }
     val onSessionBarAction = remember(callbacks) { callbacks::onSessionBarAction }
-    AnimatedVisibility(
+    ChromeVisibility(
         visible = expanded,
-        enter = if (animationsEnabled) fadeIn(ChromeFadeIn) else EnterTransition.None,
-        exit = if (animationsEnabled) fadeOut(ChromeFadeOut) else ExitTransition.None,
+        animationsEnabled = animationsEnabled,
         modifier = modifier,
     ) {
         SessionsBar(
@@ -86,10 +86,9 @@ internal fun ShellExtraKeys(
     terminalView: View,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedVisibility(
+    ChromeVisibility(
         visible = extraKeysState.visible,
-        enter = if (animationsEnabled) fadeIn(ChromeFadeIn) else EnterTransition.None,
-        exit = if (animationsEnabled) fadeOut(ChromeFadeOut) else ExitTransition.None,
+        animationsEnabled = animationsEnabled,
         modifier = modifier,
     ) {
         ExtraKeysBar(
@@ -105,6 +104,23 @@ internal fun ShellExtraKeys(
             // now follow the terminal again.
             onLeaveWritingPage = { terminalView.requestFocus() },
         )
+    }
+}
+
+@Composable
+private fun ChromeVisibility(
+    visible: Boolean,
+    animationsEnabled: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable AnimatedVisibilityScope.() -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (animationsEnabled) fadeIn(ChromeFadeIn) else EnterTransition.None,
+        exit = if (animationsEnabled) fadeOut(ChromeFadeOut) else ExitTransition.None,
+        modifier = modifier,
+    ) {
+        content()
     }
 }
 

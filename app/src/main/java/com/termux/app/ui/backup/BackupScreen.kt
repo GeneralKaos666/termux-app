@@ -27,23 +27,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.data.backup.ProvisionResult
 import com.termux.app.ui.ScreenScaffold
+import com.termux.app.ui.liveRegionPolite
 import com.termux.app.domain.backup.BackupCommand
 import com.termux.app.domain.backup.BackupEntry
 import com.termux.app.domain.backup.BackupKind
 import com.termux.app.domain.backup.BackupRunState
-import com.termux.app.domain.backup.formatBytes
 import com.termux.app.ui.sessions.SessionIcons
 
 /** Actions the screen offers; the activity wires them to the view model and the transfer pickers. */
@@ -81,10 +77,10 @@ fun BackupScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val enabled = !state.busy && !state.loading && state.transfer?.running != true &&
-        state.provision !is ProvisionResult.Failed
+    val idle = !state.busy && !state.loading && state.transfer?.running != true
+    val enabled = idle && state.provision !is ProvisionResult.Failed
     // Reinstall is the recovery path for a failed install, so it must stay enabled then.
-    val reinstallEnabled = !state.busy && !state.loading && state.transfer?.running != true
+    val reinstallEnabled = idle
     val context = androidx.compose.ui.platform.LocalContext.current
 
     ScreenScaffold(
@@ -107,7 +103,7 @@ fun BackupScreen(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     // Announce a new message as it appears; the screen is otherwise silent.
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier.liveRegionPolite(),
                 )
             }
         }
@@ -177,33 +173,25 @@ fun BackupScreen(
                 }
                 // Prune and import are secondary; an overflow menu keeps the header on one line
                 // at large font sizes and in long translations.
-                Box {
-                    IconButton(onClick = { overflowExpanded = true }) {
-                        Icon(
-                            imageVector = SessionIcons.MoreVert,
-                            contentDescription = stringResource(R.string.backup_more_actions),
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = overflowExpanded,
-                        onDismissRequest = { overflowExpanded = false },
+                OverflowMenu(
+                    expanded = overflowExpanded,
+                    onExpand = { overflowExpanded = true },
+                    onDismiss = { overflowExpanded = false },
+                    contentDescription = stringResource(R.string.backup_more_actions),
+                ) {
+                    OverflowMenuItem(
+                        labelRes = R.string.backup_prune_action,
+                        enabled = enabled && state.entries.isNotEmpty(),
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.backup_prune_action)) },
-                            enabled = enabled && state.entries.isNotEmpty(),
-                            onClick = {
-                                overflowExpanded = false
-                                actions.onPrune(state.status?.keep ?: 5)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.backup_import_action)) },
-                            enabled = enabled,
-                            onClick = {
-                                overflowExpanded = false
-                                actions.onImport()
-                            },
-                        )
+                        overflowExpanded = false
+                        actions.onPrune(state.status?.keep ?: 5)
+                    }
+                    OverflowMenuItem(
+                        labelRes = R.string.backup_import_action,
+                        enabled = enabled,
+                    ) {
+                        overflowExpanded = false
+                        actions.onImport()
                     }
                 }
             }
@@ -291,6 +279,41 @@ private fun ResultCard(result: RunResult, undoAvailable: Boolean, onUndo: () -> 
 }
 
 @Composable
+private fun OverflowMenu(
+    expanded: Boolean,
+    onExpand: () -> Unit,
+    onDismiss: () -> Unit,
+    contentDescription: String,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    Box {
+        IconButton(onClick = onExpand, enabled = enabled) {
+            Icon(
+                imageVector = SessionIcons.MoreVert,
+                contentDescription = contentDescription,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun OverflowMenuItem(
+    labelRes: Int,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text(stringResource(labelRes)) },
+        enabled = enabled,
+        onClick = onClick,
+    )
+}
+
+@Composable
 internal fun SwitchRow(text: String, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
@@ -333,8 +356,7 @@ private fun EntryCard(entry: BackupEntry, enabled: Boolean, actions: BackupActio
                 )
             }
             Text(
-                text = "${entry.createdAt} · ${formatBytes(entry.sizeBytes)} · " +
-                    pluralStringResource(R.plurals.backup_packages_value, entry.packages, entry.packages),
+                text = entrySummary(entry),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -350,49 +372,28 @@ private fun EntryCard(entry: BackupEntry, enabled: Boolean, actions: BackupActio
                 }
                 // Verify, export and delete do not fit beside Restore on a narrow screen; they
                 // move into an overflow menu so the row cannot squeeze or clip.
-                Box {
-                    IconButton(onClick = { overflowExpanded = true }, enabled = enabled) {
-                        Icon(
-                            imageVector = SessionIcons.MoreVert,
-                            contentDescription = stringResource(R.string.backup_entry_actions, entry.name),
-                        )
+                OverflowMenu(
+                    expanded = overflowExpanded,
+                    onExpand = { overflowExpanded = true },
+                    onDismiss = { overflowExpanded = false },
+                    contentDescription = stringResource(R.string.backup_entry_actions, entry.name),
+                    enabled = enabled,
+                ) {
+                    OverflowMenuItem(R.string.backup_verify_action, enabled) {
+                        overflowExpanded = false
+                        actions.onVerify(entry)
                     }
-                    DropdownMenu(
-                        expanded = overflowExpanded,
-                        onDismissRequest = { overflowExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.backup_verify_action)) },
-                            enabled = enabled,
-                            onClick = {
-                                overflowExpanded = false
-                                actions.onVerify(entry)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.backup_export_action)) },
-                            enabled = enabled,
-                            onClick = {
-                                overflowExpanded = false
-                                actions.onExport(entry)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.backup_share_action)) },
-                            enabled = enabled,
-                            onClick = {
-                                overflowExpanded = false
-                                actions.onShare(entry)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.backup_delete_action)) },
-                            enabled = enabled,
-                            onClick = {
-                                overflowExpanded = false
-                                actions.onDelete(entry)
-                            },
-                        )
+                    OverflowMenuItem(R.string.backup_export_action, enabled) {
+                        overflowExpanded = false
+                        actions.onExport(entry)
+                    }
+                    OverflowMenuItem(R.string.backup_share_action, enabled) {
+                        overflowExpanded = false
+                        actions.onShare(entry)
+                    }
+                    OverflowMenuItem(R.string.backup_delete_action, enabled) {
+                        overflowExpanded = false
+                        actions.onDelete(entry)
                     }
                 }
             }

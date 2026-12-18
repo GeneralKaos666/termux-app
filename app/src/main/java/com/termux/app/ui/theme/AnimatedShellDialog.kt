@@ -8,6 +8,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
+/** Dialog properties for full-screen shell overlays that draw their own insets. */
+internal val FullscreenShellDialogProperties = DialogProperties(
+    usePlatformDefaultWidth = false,
+    decorFitsSystemWindows = false,
+)
+
 /**
  * A dialog that stays composed until its exit transition finishes.
  *

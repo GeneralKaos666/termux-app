@@ -18,26 +18,26 @@ class KeyboardState(private val preferences: KeyboardPreferences) {
     var softKeyboardOnlyIfNoHardware: Boolean by mutableStateOf(preferences.isSoftKeyboardEnabledOnlyIfNoHardware())
         private set
 
-    var pageOnePreset: String by mutableStateOf(
-        preferences.getExtraKeysPreset()?.takeIf { it in ExtraKeysPreset.PAGE1_VALUES }
-            ?: ExtraKeysPreset.DEFAULT,
-    )
+    var pageOnePreset: String by mutableStateOf(readPageOnePreset())
         private set
 
-    var pageTwoPreset: String by mutableStateOf(
-        preferences.getExtraKeysPage2Preset()?.takeIf { it in ExtraKeysPreset.PAGE2_VALUES }
-            ?: ExtraKeysPreset.PAGE2_DEFAULT,
-    )
+    var pageTwoPreset: String by mutableStateOf(readPageTwoPreset())
         private set
+
+    private fun readPageOnePreset(): String =
+        preferences.getExtraKeysPreset()?.takeIf { it in ExtraKeysPreset.PAGE1_VALUES }
+            ?: ExtraKeysPreset.DEFAULT
+
+    private fun readPageTwoPreset(): String =
+        preferences.getExtraKeysPage2Preset()?.takeIf { it in ExtraKeysPreset.PAGE2_VALUES }
+            ?: ExtraKeysPreset.PAGE2_DEFAULT
 
     /** Re-reads the stored values, for example after the key-layout gallery changed a preset. */
     fun refresh() {
         softKeyboardEnabled = preferences.isSoftKeyboardEnabled()
         softKeyboardOnlyIfNoHardware = preferences.isSoftKeyboardEnabledOnlyIfNoHardware()
-        pageOnePreset = preferences.getExtraKeysPreset()?.takeIf { it in ExtraKeysPreset.PAGE1_VALUES }
-            ?: ExtraKeysPreset.DEFAULT
-        pageTwoPreset = preferences.getExtraKeysPage2Preset()?.takeIf { it in ExtraKeysPreset.PAGE2_VALUES }
-            ?: ExtraKeysPreset.PAGE2_DEFAULT
+        pageOnePreset = readPageOnePreset()
+        pageTwoPreset = readPageTwoPreset()
     }
 
     fun updateSoftKeyboardEnabled(enabled: Boolean) {

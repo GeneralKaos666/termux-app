@@ -16,6 +16,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 
 /**
  * The shell's spring for things that pop: the float overlay's enter and the session tab's lift and
@@ -116,4 +118,15 @@ fun floatEnterScaleAndAlpha(): Pair<Float, Float> {
     val progress = floatEnterProgress()
     val scale = FloatEnterMinScale + (1f - FloatEnterMinScale) * progress
     return scale to progress.coerceIn(0f, 1f)
+}
+
+/** Applies the float overlay's enter scale and alpha to a graphics layer. */
+@Composable
+fun Modifier.floatEnterLayer(): Modifier {
+    val (scale, alpha) = floatEnterScaleAndAlpha()
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+        this.alpha = alpha
+    }
 }

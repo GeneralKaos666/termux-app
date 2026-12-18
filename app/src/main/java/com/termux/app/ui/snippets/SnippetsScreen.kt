@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -20,7 +19,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.TextUnit
@@ -41,11 +38,12 @@ import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.snippets.MAX_SNIPPETS
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.ScreenScaffold
+import com.termux.app.ui.ShellIcons
 import com.termux.app.ui.fillColor
-import com.termux.app.ui.materialIcon
 import com.termux.app.ui.partContentColor
 import com.termux.app.ui.partOutlineColor
 import com.termux.app.ui.partShape
+import com.termux.app.ui.theme.ShellConfirmDialog
 
 /**
  * Editor for the saved snippets: one row per snippet with its label, its command and a delete
@@ -126,23 +124,16 @@ fun SnippetsScreen(
     }
 
     if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(stringResource(R.string.snippets_discard_title)) },
-            text = { Text(stringResource(R.string.snippets_discard_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDiscard = false
-                    onDiscard()
-                }) {
-                    Text(stringResource(R.string.appearance_action_discard))
-                }
+        ShellConfirmDialog(
+            title = stringResource(R.string.snippets_discard_title),
+            message = stringResource(R.string.snippets_discard_message),
+            confirmLabel = stringResource(R.string.appearance_action_discard),
+            dismissLabel = stringResource(R.string.appearance_action_cancel),
+            onConfirm = {
+                confirmDiscard = false
+                onDiscard()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) {
-                    Text(stringResource(R.string.appearance_action_cancel))
-                }
-            },
+            onDismiss = { confirmDiscard = false },
         )
     }
 }
@@ -180,7 +171,7 @@ private fun SnippetRow(
         }
         IconButton(onClick = onDelete) {
             Icon(
-                imageVector = SnippetsIcons.Delete,
+                imageVector = ShellIcons.Delete,
                 contentDescription = stringResource(R.string.snippets_delete),
             )
         }
@@ -257,13 +248,5 @@ private fun StyledSnippetChip(
             labelColor = visual.labelColor,
         ),
         border = visual.border,
-    )
-}
-
-/** Material "delete" glyph, used by a snippet row. */
-private object SnippetsIcons {
-    val Delete: ImageVector = materialIcon(
-        "Delete",
-        "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
     )
 }

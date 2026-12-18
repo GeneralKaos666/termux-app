@@ -10,6 +10,7 @@ import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
+import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.app.domain.customization.component.SessionBarCustomization
 import com.termux.app.domain.customization.component.ValidationIssue
 import com.termux.app.domain.customization.component.defaultSessionBarControls
@@ -120,12 +121,7 @@ internal class StudioState(saved: ComponentCustomization) {
     fun save(
         repository: ComponentCustomizationRepository,
         layout: LayoutSettings = LayoutSettings(),
-        sourceSnapshot: ExtraKeysSourceSnapshot = ExtraKeysSourceSnapshot(
-            propertyPage1Present = false,
-            propertyPage2Present = false,
-            presetPage1Selected = false,
-            presetPage2Selected = false,
-        ),
+        sourceSnapshot: ExtraKeysSourceSnapshot = DefaultExtraKeysSourceSnapshot,
     ): Boolean = saveWithOutcome(repository, layout, sourceSnapshot) == StudioSaveOutcome.Saved
 
     /**
@@ -135,12 +131,7 @@ internal class StudioState(saved: ComponentCustomization) {
     fun saveWithOutcome(
         repository: ComponentCustomizationRepository,
         layout: LayoutSettings = LayoutSettings(),
-        sourceSnapshot: ExtraKeysSourceSnapshot = ExtraKeysSourceSnapshot(
-            propertyPage1Present = false,
-            propertyPage2Present = false,
-            presetPage1Selected = false,
-            presetPage2Selected = false,
-        ),
+        sourceSnapshot: ExtraKeysSourceSnapshot = DefaultExtraKeysSourceSnapshot,
     ): StudioSaveOutcome {
         val resolvedDraft = draft.copy(
             sessionBar = draft.sessionBar.withMaterializedControls(layout),
@@ -166,15 +157,17 @@ internal class StudioState(saved: ComponentCustomization) {
     private fun ExtraKeysCustomization.withMaterializedPages(
         snapshot: ExtraKeysSourceSnapshot,
     ): ExtraKeysCustomization = copy(
-        page1 = page1 ?: if (EXTRA_KEYS_PAGE_1 in clearedExtraKeysPages) {
-            null
-        } else {
-            seededPage(EXTRA_KEYS_PAGE_1, snapshot)
-        },
-        page2 = page2 ?: if (EXTRA_KEYS_PAGE_2 in clearedExtraKeysPages) {
-            null
-        } else {
-            seededPage(EXTRA_KEYS_PAGE_2, snapshot)
-        },
+        page1 = materializePage(EXTRA_KEYS_PAGE_1, page1, snapshot),
+        page2 = materializePage(EXTRA_KEYS_PAGE_2, page2, snapshot),
     )
+
+    private fun ExtraKeysCustomization.materializePage(
+        page: Int,
+        current: ExtraKeysPage?,
+        snapshot: ExtraKeysSourceSnapshot,
+    ): ExtraKeysPage? = current ?: if (page in clearedExtraKeysPages) {
+        null
+    } else {
+        seededPage(page, snapshot)
+    }
 }

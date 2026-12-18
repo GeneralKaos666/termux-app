@@ -1,12 +1,8 @@
 package com.termux.app.ui.settings
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.settings.ExtraKeysPreset
 import com.termux.app.ui.ScreenScaffold
+import com.termux.app.ui.keys.extraKeysPresetLabelRes
 
 /** Test tags for the keyboard settings screen. */
 object KeyboardTags {
@@ -42,11 +39,7 @@ internal fun KeyboardScreen(
         onBack = onBack,
         backTestTag = KeyboardTags.BACK,
     ) { bodyModifier ->
-        Column(
-            modifier = bodyModifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
+        SettingsScrollColumn(bodyModifier) {
             SettingsSectionHeader(R.string.termux_keyboard_soft_keyboard_header)
 
             SettingsGroup {
@@ -78,7 +71,7 @@ internal fun KeyboardScreen(
                     page = 1,
                     values = ExtraKeysPreset.PAGE1_VALUES,
                     selected = state.pageOnePreset,
-                    label = { it.entryLabel(page = 1) },
+                    label = { extraKeysPresetLabelRes(it, page = 1) },
                     onSelect = state::choosePageOnePreset,
                     tag = KeyboardTags.PRESET_PAGE1,
                 )
@@ -88,7 +81,7 @@ internal fun KeyboardScreen(
                     page = 2,
                     values = ExtraKeysPreset.PAGE2_VALUES,
                     selected = state.pageTwoPreset,
-                    label = { it.entryLabel(page = 2) },
+                    label = { extraKeysPresetLabelRes(it, page = 2) },
                     onSelect = state::choosePageTwoPreset,
                     tag = KeyboardTags.PRESET_PAGE2,
                 )
@@ -142,20 +135,5 @@ private fun PresetPicker(
                     .testTag(KeyboardTags.presetChip(page, value)),
             )
         }
-    }
-}
-
-/** The label resource for a preset value on [page]. */
-internal fun String.entryLabel(page: Int): Int = if (page == 1) {
-    when (this) {
-        ExtraKeysPreset.COMPACT -> R.string.termux_terminal_view_extra_keys_preset_entry_compact
-        ExtraKeysPreset.VIM -> R.string.termux_terminal_view_extra_keys_preset_entry_vim
-        ExtraKeysPreset.EMACS -> R.string.termux_terminal_view_extra_keys_preset_entry_emacs
-        else -> R.string.termux_terminal_view_extra_keys_preset_entry_default
-    }
-} else {
-    when (this) {
-        ExtraKeysPreset.PAGE2_FUNCTION -> R.string.termux_terminal_view_extra_keys_page2_preset_entry_function
-        else -> R.string.termux_terminal_view_extra_keys_page2_preset_entry_default
     }
 }

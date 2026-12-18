@@ -1,22 +1,12 @@
 package com.termux.app.ui.settings
 
-import android.content.Context
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.ui.ScreenScaffold
-import com.termux.shared.logger.Logger
 
 /** Test tags for the advanced settings screen. */
 object AdvancedTags {
@@ -36,26 +26,21 @@ internal fun AdvancedScreen(
     onBack: () -> Unit,
     onOpenBackup: () -> Unit,
 ) {
-    var showLogLevelDialog by remember { mutableStateOf(false) }
-    val context = LocalContext.current
+    val logLevelLabel = rememberLogLevelLabel()
 
     ScreenScaffold(
         title = stringResource(R.string.termux_advanced_preferences_title),
         onBack = onBack,
         backTestTag = AdvancedTags.BACK,
     ) { bodyModifier ->
-        Column(
-            modifier = bodyModifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
+        SettingsScrollColumn(bodyModifier) {
             SettingsSectionHeader(R.string.termux_logging_header)
 
             SettingsGroup {
-                LogLevelRow(
+                LogLevelSetting(
                     value = state.logLevel,
-                    label = { logLevelLabel(context, it) },
-                    onClick = { showLogLevelDialog = true },
+                    label = logLevelLabel,
+                    onChoose = state::chooseLogLevel,
                 )
                 SettingsDivider()
                 SettingsSwitchRow(
@@ -106,20 +91,4 @@ internal fun AdvancedScreen(
             }
         }
     }
-
-    if (showLogLevelDialog) {
-        LogLevelDialog(
-            selected = state.logLevel,
-            label = { logLevelLabel(context, it) },
-            onConfirm = {
-                state.chooseLogLevel(it)
-                showLogLevelDialog = false
-            },
-            onDismiss = { showLogLevelDialog = false },
-        )
-    }
 }
-
-/** The label for a stored log level, matching the retired XML screen's "(default)" suffix. */
-private fun logLevelLabel(context: Context, value: Int): String =
-    Logger.getLogLevelLabel(context, value, true)

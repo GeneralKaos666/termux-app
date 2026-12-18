@@ -2,7 +2,6 @@ package com.termux.app.ui.theme
 
 import android.content.Context
 import com.termux.app.data.customization.CustomizationRepository
-import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.shared.theme.TermuxThemeColors
 import com.termux.shared.theme.TermuxThemeProvider
@@ -20,9 +19,9 @@ fun ShellColors.toTermuxThemeColors(layout: LayoutSettings = LayoutSettings()): 
         onSurface,
         onSurfaceVariant,
         primary,
-        layout.cornerStyle == CornerStyle.CUT,
+        layout.isCutCorner,
         layout.cornerRadiusDp,
-        layout.outlineColor ?: 0,
+        layout.cornerOutlineArgb,
     )
 
 /**

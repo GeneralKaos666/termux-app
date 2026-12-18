@@ -10,10 +10,7 @@ import com.termux.app.ui.materialIcon
 object SessionIcons {
 
     /** The Material "add" glyph used by the new-session button. */
-    val Plus: ImageVector = materialIcon(
-        "Plus",
-        "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
-    )
+    val Plus: ImageVector = com.termux.app.ui.ShellIcons.Add
 
     /** The Material "more_vert" glyph used for the active tab's overflow menu. */
     val MoreVert: ImageVector = materialIcon(
@@ -22,10 +19,7 @@ object SessionIcons {
     )
 
     /** The Material "expand_less" glyph used by the bar's collapse button. */
-    val ChevronUp: ImageVector = materialIcon(
-        "ChevronUp",
-        "M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z",
-    )
+    val ChevronUp: ImageVector = com.termux.app.ui.ShellIcons.ChevronUp
 
     /** The terminal-window glyph used by the floating-session action. */
     val Float: ImageVector = com.termux.app.ui.ShellIcons.TerminalWindow
@@ -37,8 +31,5 @@ object SessionIcons {
     )
 
     /** The Material "expand_more" glyph used by the floating handle that restores the bar. */
-    val ChevronDown: ImageVector = materialIcon(
-        "ChevronDown",
-        "M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z",
-    )
+    val ChevronDown: ImageVector = com.termux.app.ui.ShellIcons.ChevronDown
 }

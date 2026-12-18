@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -27,7 +26,7 @@ import com.termux.app.domain.customization.bubbleDiameterDp
 import com.termux.app.ui.ShellIcons
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.TermuxShellTheme
-import com.termux.app.ui.theme.floatEnterScaleAndAlpha
+import com.termux.app.ui.theme.floatEnterLayer
 import kotlin.math.roundToInt
 
 /**
@@ -44,18 +43,13 @@ fun FloatingBubble(
     onTap: () -> Unit,
     onDrag: (IntOffset) -> Unit,
 ) {
-    val (enterScale, enterAlpha) = floatEnterScaleAndAlpha()
     val openLabel = stringResource(R.string.float_open_terminal)
     TermuxShellTheme {
         val diameter = bubbleDiameterDp(LocalAppCustomization.current.layout.bubbleSize).dp
         Box(
             modifier = Modifier
                 .size(diameter)
-                .graphicsLayer {
-                    scaleX = enterScale
-                    scaleY = enterScale
-                    alpha = enterAlpha
-                }
+                .floatEnterLayer()
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primaryContainer)
                 // One merged node: the parent owns the click and the child's icon must not add a

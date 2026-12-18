@@ -1,22 +1,10 @@
 package com.termux.app.ui.settings
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.settings.PluginKind
 import com.termux.app.ui.ScreenScaffold
-import com.termux.shared.logger.Logger
 
 /** Test tags for the companion app settings screen. */
 object PluginSettingsTags {
@@ -29,46 +17,25 @@ object PluginSettingsTags {
 /** One companion app's settings, currently its logging level. */
 @Composable
 internal fun PluginSettingsScreen(state: PluginSettingsState, onBack: () -> Unit) {
-    var showLogLevelDialog by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val label = { value: Int -> Logger.getLogLevelLabel(context, value, true) }
-
     ScreenScaffold(
         title = stringResource(titleRes(state.kind)),
         onBack = onBack,
         backTestTag = PluginSettingsTags.BACK,
     ) { bodyModifier ->
-        Column(
-            modifier = bodyModifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
+        SettingsScrollColumn(bodyModifier) {
             SettingsSectionHeader(R.string.termux_logging_header)
 
             SettingsGroup {
-                LogLevelRow(
+                LogLevelSetting(
                     value = state.logLevel,
-                    label = label,
-                    onClick = { showLogLevelDialog = true },
+                    label = rememberLogLevelLabel(),
+                    onChoose = state::chooseLogLevel,
                     enabled = state.enabled,
                     rowTestTag = PluginSettingsTags.LOG_LEVEL,
                     optionTestTag = PluginSettingsTags::option,
                 )
             }
         }
-    }
-
-    if (showLogLevelDialog && state.enabled) {
-        LogLevelDialog(
-            selected = state.logLevel,
-            label = label,
-            onConfirm = {
-                state.chooseLogLevel(it)
-                showLogLevelDialog = false
-            },
-            onDismiss = { showLogLevelDialog = false },
-            optionTestTag = PluginSettingsTags::option,
-        )
     }
 }
 

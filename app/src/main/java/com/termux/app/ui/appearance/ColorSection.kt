@@ -81,29 +81,12 @@ internal fun AnsiSwatches(
                 index,
                 colorToHex(swatchColor),
             )
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RectangleShape)
-                    .background(Color(swatchColor))
-                    .then(
-                        if (swatchSelected) {
-                            Modifier.border(
-                                width = 2.dp,
-                                color = MaterialTheme.colorScheme.primary,
-                                shape = RectangleShape,
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clickable { onSelect(index) }
-                    .testTag("ansi_swatch_$index")
-                    .semantics {
-                        contentDescription = description
-                        selected = swatchSelected
-                        role = Role.Button
-                    },
+            PaletteSwatch(
+                color = swatchColor,
+                description = description,
+                tag = "ansi_swatch_$index",
+                isSelected = swatchSelected,
+                onClick = { onSelect(index) },
             )
         }
     }
@@ -166,19 +149,46 @@ internal fun ExtendedPalette(
         ) {
             repeat(INDEXED_COLOR_COUNT) { index ->
                 val swatchColor = colors.ansi[index]
-                val description = "${colorLabel(index)} · ${colorToHex(swatchColor)}"
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RectangleShape)
-                        .background(Color(swatchColor))
-                        .clickable { onSelect(index) }
-                        .semantics {
-                            contentDescription = description
-                            role = Role.Button
-                        },
+                PaletteSwatch(
+                    color = swatchColor,
+                    description = "${colorLabel(index)} · ${colorToHex(swatchColor)}",
+                    onClick = { onSelect(index) },
                 )
             }
         }
     }
+}
+
+@Composable
+private fun PaletteSwatch(
+    color: Int,
+    description: String,
+    onClick: () -> Unit,
+    tag: String? = null,
+    isSelected: Boolean? = null,
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RectangleShape)
+            .background(Color(color))
+            .then(
+                if (isSelected == true) {
+                    Modifier.border(
+                        width = 2.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RectangleShape,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(onClick = onClick)
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
+            .semantics {
+                contentDescription = description
+                role = Role.Button
+                isSelected?.let { selected = it }
+            },
+    )
 }

@@ -77,10 +77,8 @@ internal fun ExtraKeysSourceBanner(
 
 @Composable
 internal fun InlineValidationText(issue: ValidationIssue) {
-    Text(
-        text = validationMessage(issue),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
+    ValidationIssueText(
+        issue = issue,
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 2.dp)

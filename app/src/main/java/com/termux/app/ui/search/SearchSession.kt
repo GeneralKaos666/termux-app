@@ -50,21 +50,15 @@ class SearchSession(
         }
     }
 
-    fun setIgnoreCase(value: Boolean) {
-        searchJob?.cancel()
-        state = state.copy(ignoreCase = value)
-        reSearch()
-    }
+    fun setIgnoreCase(value: Boolean) = updateFlag { it.copy(ignoreCase = value) }
 
-    fun setUseRegex(value: Boolean) {
-        searchJob?.cancel()
-        state = state.copy(useRegex = value)
-        reSearch()
-    }
+    fun setUseRegex(value: Boolean) = updateFlag { it.copy(useRegex = value) }
 
-    fun setWholeWord(value: Boolean) {
+    fun setWholeWord(value: Boolean) = updateFlag { it.copy(wholeWord = value) }
+
+    private fun updateFlag(transform: (SearchUiState) -> SearchUiState) {
         searchJob?.cancel()
-        state = state.copy(wholeWord = value)
+        state = transform(state)
         reSearch()
     }
 
@@ -78,22 +72,24 @@ class SearchSession(
         pushHighlights()
     }
 
+    private fun publishEmpty(query: String, error: String?) {
+        searchGeneration++
+        state = withQuery(state, query, emptyList(), error)
+        controller.clearHighlights()
+    }
+
     private fun reSearch() {
         val query = state.query
         val useRegex = state.useRegex
         val ignoreCase = state.ignoreCase
         val wholeWord = state.wholeWord
         if (query.isEmpty()) {
-            searchGeneration++
-            state = withQuery(state, query, emptyList(), null)
-            controller.clearHighlights()
+            publishEmpty(query, error = null)
             return
         }
         val error = if (useRegex) controller.validateRegex(query) else null
         if (error != null) {
-            searchGeneration++
-            state = withQuery(state, query, emptyList(), error)
-            controller.clearHighlights()
+            publishEmpty(query, error)
             return
         }
 

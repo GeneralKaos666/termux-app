@@ -13,21 +13,12 @@ import com.termux.app.ui.materialIcon
  */
 object QuickActionIcons {
 
-    val ChevronDown: ImageVector = materialIcon(
-        "ChevronDown",
-        "M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z",
-    )
+    val ChevronDown: ImageVector = com.termux.app.ui.ShellIcons.ChevronDown
 
-    val ChevronUp: ImageVector = materialIcon(
-        "ChevronUp",
-        "M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6 1.41 1.41z",
-    )
+    val ChevronUp: ImageVector = com.termux.app.ui.ShellIcons.ChevronUp
 
     /** The Material "chevron_right" glyph used by a collapsed disclosure row. */
-    val ChevronRight: ImageVector = materialIcon(
-        "ChevronRight",
-        "M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z",
-    )
+    val ChevronRight: ImageVector = com.termux.app.ui.ShellIcons.ChevronRight
 
     /** The Material "arrow_back" glyph used to leave the writing page for the first key grid. */
     val ArrowBack: ImageVector = materialIcon(

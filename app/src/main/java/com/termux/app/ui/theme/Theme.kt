@@ -12,7 +12,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -24,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -59,7 +57,7 @@ fun chromeSurfaceAlpha(transparencyPercent: Int): Float =
 
 
 /** The chrome transparency, 0–70, provided to Compose app surfaces. */
-val LocalChromeTransparency = staticCompositionLocalOf { 30 }
+val LocalChromeTransparency = staticCompositionLocalOf { ShellChromeState.DEFAULT_TRANSPARENCY_PERCENT }
 
 /** True when shell motion should animate; resolved once by [TermuxShellTheme]. */
 val LocalShellAnimationsEnabled = staticCompositionLocalOf { true }
@@ -208,55 +206,44 @@ private fun buildChromeScheme(
     return ThemePalette.build(settings, terminalColors, dark, customPresets).toColorScheme(dark)
 }
 
+@Composable
+private fun <T> collectRepositoryFlow(flow: StateFlow<T>?, fallback: T): T {
+    val fallbackFlow: StateFlow<T> = remember(fallback) { MutableStateFlow(fallback) }
+    return (flow ?: fallbackFlow).collectAsState().value
+}
+
 /** Collects the component customization, falling back to defaults when no repository exists. */
 @Composable
-private fun currentComponentCustomizationState(): ComponentCustomization {
-    val repository = CustomizationProvider.componentRepository
-    val fallback: StateFlow<ComponentCustomization> = remember { MutableStateFlow(ComponentCustomization()) }
-    return (repository?.state ?: fallback).collectAsState().value
-}
+private fun currentComponentCustomizationState(): ComponentCustomization =
+    collectRepositoryFlow(CustomizationProvider.componentRepository?.state, ComponentCustomization())
 
 /** Collects the app customization, falling back to defaults when no repository exists. */
 @Composable
-private fun currentCustomization(): AppCustomization {
-    val repository = CustomizationProvider.repository
-    val fallback: StateFlow<AppCustomization> = remember { MutableStateFlow(AppCustomization()) }
-    return (repository?.state ?: fallback).collectAsState().value
-}
+private fun currentCustomization(): AppCustomization =
+    collectRepositoryFlow(CustomizationProvider.repository?.state, AppCustomization())
 
 /** Whether the applied terminal palette could be read; false falls back to dynamic or bundled. */
 @Composable
-private fun currentTerminalColorsAvailable(): Boolean {
-    val repository = CustomizationProvider.repository
-    val fallback: StateFlow<Boolean> = remember { MutableStateFlow(true) }
-    return (repository?.terminalColorsAvailable ?: fallback).collectAsState().value
-}
+private fun currentTerminalColorsAvailable(): Boolean =
+    collectRepositoryFlow(CustomizationProvider.repository?.terminalColorsAvailable, true)
 
 /** Collects interface transparency; defaults match the historical 30 percent. */
 @Composable
-private fun currentTransparency(): Int {
-    val repository = CustomizationProvider.repository
-    val fallback: StateFlow<Int> = remember { MutableStateFlow(30) }
-    return (repository?.transparency ?: fallback).collectAsState().value
-}
+private fun currentTransparency(): Int =
+    collectRepositoryFlow(
+        CustomizationProvider.repository?.transparency,
+        ShellChromeState.DEFAULT_TRANSPARENCY_PERCENT,
+    )
 
 /** Collects the applied terminal colors with the bundled default as the fallback. */
 @Composable
-private fun currentTerminalColors(): TerminalColorSet {
-    val repository = CustomizationProvider.repository
-    val fallback: StateFlow<TerminalColorSet> = remember {
-        MutableStateFlow(ColorSchemes.TERMUX_DEFAULT.colors)
-    }
-    return (repository?.terminalColors ?: fallback).collectAsState().value
-}
+private fun currentTerminalColors(): TerminalColorSet =
+    collectRepositoryFlow(CustomizationProvider.repository?.terminalColors, ColorSchemes.TERMUX_DEFAULT.colors)
 
 /** Collects the user's own colour schemes, empty until loaded or when none exist. */
 @Composable
-private fun currentColorSchemes(): List<ColorSchemePreset> {
-    val repository = CustomizationProvider.repository
-    val fallback: StateFlow<List<ColorSchemePreset>> = remember { MutableStateFlow(emptyList()) }
-    return (repository?.colorSchemes ?: fallback).collectAsState().value
-}
+private fun currentColorSchemes(): List<ColorSchemePreset> =
+    collectRepositoryFlow(CustomizationProvider.repository?.colorSchemes, emptyList())
 
 @Composable
 fun TermuxShellTheme(content: @Composable () -> Unit) {

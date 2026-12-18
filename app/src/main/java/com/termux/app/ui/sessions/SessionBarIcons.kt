@@ -53,10 +53,10 @@ internal object SessionBarIcons {
     )
 
     fun from(icon: SessionBarIcon?): ImageVector = when (icon) {
-        SessionBarIcon.COLLAPSE -> SessionIcons.ChevronUp
-        SessionBarIcon.PLUS -> SessionIcons.Plus
-        SessionBarIcon.TERMINAL -> SessionIcons.Float
-        SessionBarIcon.PROMPT -> SessionIcons.Palette
+        SessionBarIcon.COLLAPSE -> actionIcon(SessionBarAction.Collapse)
+        SessionBarIcon.PLUS -> actionIcon(SessionBarAction.NewSession)
+        SessionBarIcon.TERMINAL -> actionIcon(SessionBarAction.NewFloat)
+        SessionBarIcon.PROMPT -> actionIcon(SessionBarAction.OpenPalette)
         SessionBarIcon.PLAY -> Play
         SessionBarIcon.STOP -> Stop
         SessionBarIcon.FOLDER -> Folder
@@ -67,16 +67,16 @@ internal object SessionBarIcons {
     }
 
     /** The explicit icon when set, otherwise an action-appropriate default glyph. */
-    fun forControl(control: SessionBarControl): ImageVector {
-        control.icon?.let { return from(it) }
-        return when (control.action) {
-            SessionBarAction.Collapse -> SessionIcons.ChevronUp
-            SessionBarAction.NewSession -> SessionIcons.Plus
-            SessionBarAction.NewFloat -> SessionIcons.Float
-            SessionBarAction.OpenPalette -> SessionIcons.Palette
-            is SessionBarAction.SendText -> Keyboard
-            is SessionBarAction.RunCommand -> Play
-            is SessionBarAction.InsertSnippet -> Snippet
-        }
+    fun forControl(control: SessionBarControl): ImageVector =
+        control.icon?.let(::from) ?: actionIcon(control.action)
+
+    private fun actionIcon(action: SessionBarAction): ImageVector = when (action) {
+        SessionBarAction.Collapse -> SessionIcons.ChevronUp
+        SessionBarAction.NewSession -> SessionIcons.Plus
+        SessionBarAction.NewFloat -> SessionIcons.Float
+        SessionBarAction.OpenPalette -> SessionIcons.Palette
+        is SessionBarAction.SendText -> Keyboard
+        is SessionBarAction.RunCommand -> Play
+        is SessionBarAction.InsertSnippet -> Snippet
     }
 }

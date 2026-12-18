@@ -24,9 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.ui.splash.TypewriterText
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
+import com.termux.app.ui.liveRegionPolite
 import com.termux.app.ui.theme.TermuxShellTheme
 
 /**
@@ -111,7 +109,7 @@ fun FirstRunOverlay(
                         text = stringResource(R.string.first_run_install_failed),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        modifier = Modifier.liveRegionPolite(),
                     )
                 }
 
@@ -122,7 +120,7 @@ fun FirstRunOverlay(
                     Text(
                         text = stringResource(R.string.first_run_installing),
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        modifier = Modifier.liveRegionPolite(),
                     )
                 } else {
                     Button(onClick = onInstall) {

@@ -36,15 +36,6 @@ import com.termux.app.domain.keys.KeyPreviewRow
 import com.termux.app.domain.keys.KeySetPresets
 import com.termux.app.domain.keys.previewRows
 
-/** Title shown on a preset card: its settings entry, so the two lists read the same. */
-@Composable
-private fun presetTitle(preset: KeySetPresets.Preset): String = when (preset.id) {
-    KeySetPresets.PRESET_COMPACT -> stringResource(R.string.termux_terminal_view_extra_keys_preset_entry_compact)
-    KeySetPresets.PRESET_VIM -> stringResource(R.string.termux_terminal_view_extra_keys_preset_entry_vim)
-    KeySetPresets.PRESET_EMACS -> stringResource(R.string.termux_terminal_view_extra_keys_preset_entry_emacs)
-    else -> stringResource(R.string.termux_terminal_view_extra_keys_preset_entry_default)
-}
-
 /**
  * The preset picker: a horizontal list of cards, each a miniature of the layout it applies, so the
  * shape of a preset is visible before it replaces the user's key bar. The selected card carries a
@@ -65,7 +56,7 @@ fun KeyLayoutGallery(
         items(KeySetPresets.ALL, key = { it.id }) { preset ->
             val selected = preset.id == selectedId
             KeyLayoutCard(
-                title = presetTitle(preset),
+                title = stringResource(extraKeysPresetLabelRes(preset.id)),
                 rows = previewRows(preset),
                 selected = selected,
                 onUse = { onUse(preset.id) },
@@ -113,7 +104,7 @@ private fun KeyLayoutCard(
             }
             if (selected) {
                 Text(
-                    text = stringResource(R.string.key_gallery_in_use),
+                    text = inUse,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )

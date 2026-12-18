@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -32,32 +31,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.customization.component.ComponentLimits
-import com.termux.app.domain.customization.component.ResolvedPartStyle
-import com.termux.app.domain.customization.component.ResolvedSessionBarStyle
 import com.termux.app.domain.customization.component.SessionBarAction
 import com.termux.app.domain.customization.component.SessionBarControl
 import com.termux.app.domain.customization.component.SessionBarIcon
 import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.ValidationIssue
+import com.termux.app.ui.ShellIcons
 import com.termux.app.ui.keys.QuickActionIcons
-import com.termux.app.ui.materialIcon
 import com.termux.app.ui.sessions.SessionBarIcons
-
-private val EditIcon: ImageVector = materialIcon(
-    "Edit",
-    "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41" +
-        "l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
-)
-
-private val DeleteIcon: ImageVector = materialIcon(
-    "Delete",
-    "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
-)
-
-private val SwapHorizIcon: ImageVector = materialIcon(
-    "SwapHoriz",
-    "M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z",
-)
+import com.termux.app.ui.sessions.defaultLabelRes
 
 @Composable
 internal fun ControlRow(
@@ -139,11 +121,7 @@ internal fun ControlRow(
         if (controlErrors.isNotEmpty()) {
             Column(modifier = Modifier.testTag(StudioEditorTags.controlError(control.id))) {
                 controlErrors.forEach { issue ->
-                    Text(
-                        text = validationMessage(issue),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                    ValidationIssueText(issue)
                 }
             }
         }
@@ -176,7 +154,7 @@ internal fun ControlRow(
                 modifier = Modifier.testTag(StudioEditorTags.controlSlot(control.id)),
             ) {
                 Icon(
-                    imageVector = SwapHorizIcon,
+                    imageVector = ShellIcons.SwapHoriz,
                     contentDescription = stringResource(
                         if (control.slot == SessionBarSlot.LEADING) {
                             R.string.studio_control_action_move_to_trailing
@@ -192,7 +170,7 @@ internal fun ControlRow(
                 modifier = Modifier.testTag(StudioEditorTags.controlEdit(control.id)),
             ) {
                 Icon(
-                    imageVector = EditIcon,
+                    imageVector = ShellIcons.Edit,
                     contentDescription = stringResource(R.string.studio_control_action_edit, label),
                 )
             }
@@ -201,21 +179,12 @@ internal fun ControlRow(
                 modifier = Modifier.testTag(StudioEditorTags.controlDelete(control.id)),
             ) {
                 Icon(
-                    imageVector = DeleteIcon,
+                    imageVector = ShellIcons.Delete,
                     contentDescription = stringResource(R.string.studio_control_action_delete, label),
                 )
             }
         }
     }
-}
-
-internal fun baseControlStyle(
-    action: SessionBarAction,
-    styles: ResolvedSessionBarStyle,
-): ResolvedPartStyle = when (action) {
-    SessionBarAction.Collapse -> styles.collapse
-    SessionBarAction.NewSession -> styles.newSession
-    else -> styles.actionButton
 }
 
 internal fun nextCustomId(controls: List<SessionBarControl>): String {
@@ -272,12 +241,13 @@ internal fun moveControlToOtherSlot(
     id: String,
 ): List<SessionBarControl> {
     val control = controls.firstOrNull { it.id == id } ?: return controls
-    val targetSlot = if (control.slot == SessionBarSlot.LEADING) {
-        SessionBarSlot.TRAILING
-    } else {
-        SessionBarSlot.LEADING
-    }
-    return controls.filterNot { it.id == id } + control.copy(slot = targetSlot)
+    return controls.filterNot { it.id == id } + control.copy(slot = control.slot.opposite())
+}
+
+internal fun SessionBarSlot.opposite(): SessionBarSlot = if (this == SessionBarSlot.LEADING) {
+    SessionBarSlot.TRAILING
+} else {
+    SessionBarSlot.LEADING
 }
 
 internal fun SessionBarSlot.labelRes(): Int = when (this) {
@@ -289,16 +259,6 @@ internal fun SessionBarSlot.labelRes(): Int = when (this) {
 internal fun SessionBarControl.displayLabel(): String {
     val customLabel = label?.takeIf { it.isNotBlank() }
     return customLabel ?: stringResource(defaultLabelRes(action))
-}
-
-internal fun defaultLabelRes(action: SessionBarAction): Int = when (action) {
-    SessionBarAction.Collapse -> R.string.action_hide_sessions_bar
-    SessionBarAction.NewSession -> R.string.action_new_session
-    SessionBarAction.NewFloat -> R.string.action_new_float_session
-    SessionBarAction.OpenPalette -> R.string.action_open_command_palette
-    is SessionBarAction.SendText -> R.string.session_bar_action_send_text
-    is SessionBarAction.RunCommand -> R.string.session_bar_action_run_command
-    is SessionBarAction.InsertSnippet -> R.string.session_bar_action_insert_snippet
 }
 
 @Composable

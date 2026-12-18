@@ -3,7 +3,6 @@ package com.termux.app.ui.studio
 import android.view.ContextThemeWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -34,7 +33,7 @@ import com.termux.app.domain.terminal.LinkAction
 import com.termux.app.ui.ShellHostCallbacks
 import com.termux.app.ui.keys.ExtraKeysBar
 import com.termux.app.ui.keys.ExtraKeysState
-import com.termux.app.ui.sessions.SessionsBar
+import com.termux.app.ui.sessions.SessionsBarPreviewContent
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.toNativeExtraKeysStyle
@@ -84,7 +83,10 @@ internal fun StudioPreview(
             .padding(vertical = 8.dp),
     ) {
         when (tab) {
-            StudioTab.SESSION_BAR -> SessionBarPreview()
+            StudioTab.SESSION_BAR -> SessionsBarPreviewContent(
+                sessions = previewSessions,
+                onSessionBarAction = {},
+            )
             StudioTab.EXTRA_KEYS -> ExtraKeysPreview(
                 draft = draft,
                 resolved = resolved,
@@ -94,21 +96,6 @@ internal fun StudioPreview(
             )
         }
     }
-}
-
-@Composable
-private fun SessionBarPreview() {
-    SessionsBar(
-        sessions = previewSessions,
-        onSelect = {},
-        onRename = {},
-        onClose = {},
-        onMove = { _, _ -> },
-        onNewSession = {},
-        onNewFloatSession = {},
-        onCollapse = {},
-        onSessionBarAction = {},
-    )
 }
 
 @Composable

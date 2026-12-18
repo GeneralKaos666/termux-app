@@ -13,9 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,48 +41,33 @@ import com.termux.app.domain.appearance.WallpaperFit
 
 @Composable
 internal fun BackgroundModeRow(mode: String, onSelect: (String) -> Unit) {
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        BackgroundModeChip(
-            label = R.string.termux_terminal_view_terminal_background_entry_solid,
-            tag = AppearanceTags.BACKGROUND_MODE_SOLID,
-            value = BACKGROUND_MODE_SOLID,
-            selected = mode,
-            onSelect = onSelect,
-        )
-        BackgroundModeChip(
-            label = R.string.termux_terminal_view_terminal_background_entry_wallpaper,
-            tag = AppearanceTags.BACKGROUND_MODE_WALLPAPER,
-            value = BACKGROUND_MODE_WALLPAPER,
-            selected = mode,
-            onSelect = onSelect,
-        )
-        BackgroundModeChip(
-            label = R.string.termux_terminal_view_terminal_background_entry_image,
-            tag = AppearanceTags.BACKGROUND_MODE_IMAGE,
-            value = BACKGROUND_MODE_IMAGE,
-            selected = mode,
-            onSelect = onSelect,
-        )
-    }
-}
-
-@Composable
-internal fun BackgroundModeChip(
-    label: Int,
-    tag: String,
-    value: String,
-    selected: String,
-    onSelect: (String) -> Unit,
-) {
-    FilterChip(
-        selected = selected == value,
-        onClick = { onSelect(value) },
-        label = { Text(stringResource(label)) },
-        modifier = Modifier.testTag(tag),
+    val modes = listOf(
+        Triple(
+            R.string.termux_terminal_view_terminal_background_entry_solid,
+            AppearanceTags.BACKGROUND_MODE_SOLID,
+            BACKGROUND_MODE_SOLID,
+        ),
+        Triple(
+            R.string.termux_terminal_view_terminal_background_entry_wallpaper,
+            AppearanceTags.BACKGROUND_MODE_WALLPAPER,
+            BACKGROUND_MODE_WALLPAPER,
+        ),
+        Triple(
+            R.string.termux_terminal_view_terminal_background_entry_image,
+            AppearanceTags.BACKGROUND_MODE_IMAGE,
+            BACKGROUND_MODE_IMAGE,
+        ),
     )
+    ChipRow {
+        modes.forEach { (label, tag, value) ->
+            ChoiceChip(
+                label = label,
+                selected = mode == value,
+                onClick = { onSelect(value) },
+                modifier = Modifier.testTag(tag),
+            )
+        }
+    }
 }
 
 @Composable

@@ -1,9 +1,7 @@
 package com.termux.app.ui.theme
 
 import android.content.Context
-import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.LayoutSettings
-import com.termux.shared.theme.TermuxCornerDrawable
 import com.termux.view.SelectionToolbarStyle
 
 /**
@@ -17,12 +15,6 @@ fun buildSelectionToolbarStyle(
     colors: ShellColors = shellColors(context),
 ): SelectionToolbarStyle {
     val density = context.resources.displayMetrics.density
-    val background = TermuxCornerDrawable.create(
-        colors.surfaceVariant,
-        layout.cornerStyle == CornerStyle.CUT,
-        layout.cornerRadiusDp,
-        layout.outlineColor ?: 0,
-        density,
-    )
+    val background = layout.cornerDrawable(colors.surfaceVariant, density)
     return SelectionToolbarStyle(background = background, textColor = colors.onSurface)
 }

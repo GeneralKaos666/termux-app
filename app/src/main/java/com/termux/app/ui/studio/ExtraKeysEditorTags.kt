@@ -71,7 +71,7 @@ internal object ExtraKeysEditorTags {
     fun stylePart(part: ExtraKeysStylePart): String =
         "studio_editor_extra_part_${part.name.lowercase()}"
 
-    fun stylePartReset(part: ExtraKeysStylePart): String = "${stylePart(part)}_reset"
+    fun stylePartReset(part: ExtraKeysStylePart): String = StudioEditorTags.resetTag(stylePart(part))
 
     fun styleColor(part: ExtraKeysStylePart, token: String): String =
         StudioEditorTags.color(part.name.lowercase(), token)

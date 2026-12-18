@@ -110,10 +110,7 @@ class FloatController @JvmOverloads constructor(
         // Check the permission before reusing a live session too: the user (or the system) can
         // revoke "Display over other apps" while the session is collapsed, and addView would
         // throw BadTokenException in the service process.
-        if (!canDrawOverlays()) {
-            launchOverlayPermission()
-            return
-        }
+        if (!ensureOverlayPermission()) return
         if (floatSession != null) {
             show()
             return
@@ -166,24 +163,22 @@ class FloatController @JvmOverloads constructor(
 
     // --- expanded window ---------------------------------------------------------------------
 
+    private fun ensureOverlayPermission(): Boolean {
+        if (canDrawOverlays()) return true
+        launchOverlayPermission()
+        return false
+    }
+
     private fun showWindow() {
         if (shown) return
-        if (!canDrawOverlays()) {
-            launchOverlayPermission()
-            return
-        }
+        if (!ensureOverlayPermission()) return
 
         val state = prefs.read()
-        val metrics = context.resources.displayMetrics
         // Clamp the stored (or default) geometry so the window always lands fully on screen: the
         // default 300x420dp at x=200dp would otherwise open with its right edge off a phone screen.
-        val width = FloatWindowGeometry.clampWidth(dp(state.width), dp(MIN_WIDTH_DP), metrics.widthPixels)
-        val height = FloatWindowGeometry.clampHeight(dp(state.height), dp(MIN_HEIGHT_DP), metrics.heightPixels)
-        val x = FloatWindowGeometry.clampX(dp(state.x), width, metrics.widthPixels)
-        val y = FloatWindowGeometry.clampY(dp(state.y), height, metrics.heightPixels)
         val params = WindowManager.LayoutParams(
-            width,
-            height,
+            dp(state.width),
+            dp(state.height),
             FloatWindowGeometry.windowType(Build.VERSION.SDK_INT),
             // Focusable for the IME, but touches outside the window must reach the activity and
             // other apps instead of being swallowed by the overlay.
@@ -191,8 +186,9 @@ class FloatController @JvmOverloads constructor(
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            this.x = x
-            this.y = y
+            this.x = dp(state.x)
+            this.y = dp(state.y)
+            clampWindowGeometry(this)
         }
         windowParams = params
 
@@ -230,10 +226,7 @@ class FloatController @JvmOverloads constructor(
         if (windowOverlay == null && bubbleOverlay == null) return
         val metrics = context.resources.displayMetrics
         windowParams?.let { params ->
-            params.width = FloatWindowGeometry.clampWidth(params.width, dp(MIN_WIDTH_DP), metrics.widthPixels)
-            params.height = FloatWindowGeometry.clampHeight(params.height, dp(MIN_HEIGHT_DP), metrics.heightPixels)
-            params.x = FloatWindowGeometry.clampX(params.x, params.width, metrics.widthPixels)
-            params.y = FloatWindowGeometry.clampY(params.y, params.height, metrics.heightPixels)
+            clampWindowGeometry(params)
             windowOverlay?.view?.let { windowManager?.updateViewLayout(it, params) }
         }
         bubbleParams?.let { params ->
@@ -243,16 +236,29 @@ class FloatController @JvmOverloads constructor(
         }
     }
 
+    private fun clampWindowGeometry(
+        params: WindowManager.LayoutParams,
+        widthDelta: Int = 0,
+        heightDelta: Int = 0,
+    ) {
+        val metrics = context.resources.displayMetrics
+        params.width = FloatWindowGeometry.clampWidth(
+            params.width + widthDelta,
+            dp(MIN_WIDTH_DP),
+            metrics.widthPixels,
+        )
+        params.height = FloatWindowGeometry.clampHeight(
+            params.height + heightDelta,
+            dp(MIN_HEIGHT_DP),
+            metrics.heightPixels,
+        )
+        params.x = FloatWindowGeometry.clampX(params.x, params.width, metrics.widthPixels)
+        params.y = FloatWindowGeometry.clampY(params.y, params.height, metrics.heightPixels)
+    }
+
     private fun removeWindow() {
         windowOverlay?.let { overlay ->
-            // A revoked app-op can drop the window first; removeView on a detached view throws.
-            if (overlay.view.isAttachedToWindow) {
-                runCatching { windowManager?.removeView(overlay.view) }
-                    .onFailure { com.termux.shared.logger.Logger.logStackTraceWithMessage(
-                        "FloatController", "Failed to remove the float window overlay", it,
-                    ) }
-            }
-            overlay.destroy()
+            detachOverlay(overlay, "Failed to remove the float window overlay")
         }
         windowOverlay = null
         windowParams = null
@@ -261,14 +267,7 @@ class FloatController @JvmOverloads constructor(
 
     private fun onWindowDrag(delta: IntOffset) {
         val params = windowParams ?: return
-        val metrics = context.resources.displayMetrics
-        val clamped = clampDragPosition(
-            params.x, params.y, params.width, params.height,
-            delta, metrics.widthPixels, metrics.heightPixels,
-        )
-        params.x = clamped.x
-        params.y = clamped.y
-        windowOverlay?.view?.let { windowManager?.updateViewLayout(it, params) }
+        updateDragPosition(params, windowOverlay, delta)
     }
 
     private fun onWindowDragEnd() {
@@ -277,11 +276,7 @@ class FloatController @JvmOverloads constructor(
 
     private fun onWindowResize(delta: IntSize) {
         val params = windowParams ?: return
-        val metrics = context.resources.displayMetrics
-        params.width = FloatWindowGeometry.clampWidth(params.width + delta.width, dp(MIN_WIDTH_DP), metrics.widthPixels)
-        params.height = FloatWindowGeometry.clampHeight(params.height + delta.height, dp(MIN_HEIGHT_DP), metrics.heightPixels)
-        params.x = FloatWindowGeometry.clampX(params.x, params.width, metrics.widthPixels)
-        params.y = FloatWindowGeometry.clampY(params.y, params.height, metrics.heightPixels)
+        clampWindowGeometry(params, widthDelta = delta.width, heightDelta = delta.height)
         windowOverlay?.view?.let { windowManager?.updateViewLayout(it, params) }
     }
 
@@ -395,21 +390,30 @@ class FloatController @JvmOverloads constructor(
 
     private fun removeBubble() {
         bubbleOverlay?.let { overlay ->
-            // A revoked app-op can drop the window first; removeView on a detached view throws.
-            if (overlay.view.isAttachedToWindow) {
-                runCatching { windowManager?.removeView(overlay.view) }
-                    .onFailure { com.termux.shared.logger.Logger.logStackTraceWithMessage(
-                        "FloatController", "Failed to remove the float bubble overlay", it,
-                    ) }
-            }
-            overlay.destroy()
+            detachOverlay(overlay, "Failed to remove the float bubble overlay")
         }
         bubbleOverlay = null
         bubbleParams = null
     }
 
-    private fun onBubbleDrag(delta: IntOffset) {
-        val params = bubbleParams ?: return
+    private fun detachOverlay(overlay: FloatOverlayView, failureMessage: String) {
+        // A revoked app-op can drop the window first; removeView on a detached view throws.
+        if (overlay.view.isAttachedToWindow) {
+            runCatching { windowManager?.removeView(overlay.view) }
+                .onFailure {
+                    com.termux.shared.logger.Logger.logStackTraceWithMessage(
+                        "FloatController", failureMessage, it,
+                    )
+                }
+        }
+        overlay.destroy()
+    }
+
+    private fun updateDragPosition(
+        params: WindowManager.LayoutParams,
+        overlay: FloatOverlayView?,
+        delta: IntOffset,
+    ) {
         val metrics = context.resources.displayMetrics
         val clamped = clampDragPosition(
             params.x, params.y, params.width, params.height,
@@ -417,7 +421,12 @@ class FloatController @JvmOverloads constructor(
         )
         params.x = clamped.x
         params.y = clamped.y
-        bubbleOverlay?.view?.let { windowManager?.updateViewLayout(it, params) }
+        overlay?.view?.let { windowManager?.updateViewLayout(it, params) }
+    }
+
+    private fun onBubbleDrag(delta: IntOffset) {
+        val params = bubbleParams ?: return
+        updateDragPosition(params, bubbleOverlay, delta)
     }
 
     // --- permission --------------------------------------------------------------------------

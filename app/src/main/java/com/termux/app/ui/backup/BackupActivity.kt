@@ -13,9 +13,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +31,7 @@ import com.termux.app.data.backup.BackupScriptProvisioner
 import com.termux.app.data.backup.BackupTransferCoordinator
 import com.termux.app.domain.backup.BackupEntry
 import com.termux.app.domain.backup.BackupRunState
+import com.termux.app.ui.theme.ShellConfirmDialog
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.termux.TermuxConstants
 import kotlinx.coroutines.CoroutineScope
@@ -120,21 +118,16 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
                     onBack = { requestBack() },
                 )
                 if (confirmLeave) {
-                    AlertDialog(
-                        onDismissRequest = { confirmLeave = false },
-                        title = { Text(stringResource(R.string.backup_leave_title)) },
-                        text = { Text(stringResource(R.string.backup_leave_message)) },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                confirmLeave = false
-                                finish()
-                            }) { Text(stringResource(R.string.backup_leave_confirm)) }
+                    ShellConfirmDialog(
+                        title = stringResource(R.string.backup_leave_title),
+                        message = stringResource(R.string.backup_leave_message),
+                        confirmLabel = stringResource(R.string.backup_leave_confirm),
+                        dismissLabel = stringResource(R.string.backup_leave_stay),
+                        onConfirm = {
+                            confirmLeave = false
+                            finish()
                         },
-                        dismissButton = {
-                            TextButton(onClick = { confirmLeave = false }) {
-                                Text(stringResource(R.string.backup_leave_stay))
-                            }
-                        },
+                        onDismiss = { confirmLeave = false },
                     )
                 }
             }
@@ -154,7 +147,8 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
                 if (sweptImports || coordinator.state.value.running) return@collect
                 workScope.launch {
                     if (coordinator.sweepStaleImports(File(root))) sweptImports = true
-                }            }
+                }
+            }
         }
 
         val intent = Intent(this, TermuxService::class.java)

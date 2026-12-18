@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +27,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,7 +45,6 @@ import com.termux.R
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.appearance.AppearanceWriteResult
 import com.termux.app.data.decodeSampledBitmap
-import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.CursorStyle
 import com.termux.app.domain.appearance.DisplayPreferences
@@ -363,11 +360,7 @@ internal fun AppearanceScreen(
                 targetKey = initialTargetKey,
             )
 
-            AppearanceTab.CHROME -> Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(
-                    rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) },
-                ),
-            ) {
+            AppearanceTab.CHROME -> AppearanceScrollableTab {
                 ChromeSection(
                     chrome = chrome,
                     display = state.display,
@@ -379,11 +372,7 @@ internal fun AppearanceScreen(
                 )
             }
 
-            AppearanceTab.LAYOUT -> Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(
-                    rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) },
-                ),
-            ) {
+            AppearanceTab.LAYOUT -> AppearanceScrollableTab {
                 LayoutSection(
                     layout = layout,
                     onChange = onLayoutChanged,
@@ -418,24 +407,16 @@ internal fun AppearanceScreen(
     }
 
     if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(stringResource(R.string.appearance_discard_title)) },
-            text = { Text(stringResource(R.string.appearance_discard_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDiscard = false
-                    controller.discard()
-                    onDiscard()
-                }) {
-                    Text(stringResource(R.string.appearance_action_discard))
-                }
+        AppearanceConfirmDialog(
+            title = R.string.appearance_discard_title,
+            message = R.string.appearance_discard_message,
+            confirmLabel = R.string.appearance_action_discard,
+            onConfirm = {
+                confirmDiscard = false
+                controller.discard()
+                onDiscard()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) {
-                    Text(stringResource(R.string.appearance_action_cancel))
-                }
-            },
+            onDismiss = { confirmDiscard = false },
         )
     }
 }

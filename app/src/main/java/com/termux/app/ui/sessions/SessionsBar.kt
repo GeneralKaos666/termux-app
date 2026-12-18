@@ -7,16 +7,15 @@ import com.termux.app.domain.customization.component.SessionBarAction
 import com.termux.app.domain.customization.component.SessionBarBuiltInIds
 import com.termux.app.domain.customization.component.SessionBarControl
 import com.termux.app.domain.customization.component.SessionBarCustomization
+import com.termux.app.domain.customization.component.ResolvedSessionBarStyle
 import com.termux.app.domain.customization.component.composeSessionBarControls
 import com.termux.app.domain.customization.component.resolveControlStyle
 import com.termux.app.domain.sessions.StarterCommand
 import com.termux.app.domain.sessions.TabBounds
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +54,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
-import com.termux.app.ui.partOutlineColor
+import com.termux.app.ui.partOutline
 import com.termux.app.ui.partShape
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.LocalComponentCustomization
@@ -252,17 +251,7 @@ fun SessionsBar(
                     Modifier
                         .clip(barShape)
                         .background(barBackground, barShape)
-                        .then(
-                            if (barStyle.outlineWidthDp > 0) {
-                                Modifier.border(
-                                    barStyle.outlineWidthDp.dp,
-                                    barStyle.partOutlineColor(),
-                                    barShape,
-                                )
-                            } else {
-                                Modifier
-                            },
-                        )
+                        .partOutline(barStyle, barShape)
                         .heightIn(min = barStyle.size.dp)
                 } else {
                     Modifier.background(barBackground)
@@ -278,21 +267,11 @@ fun SessionsBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             plan.leading.forEach { control ->
-                SessionBarControlButton(
+                SessionBarControlSlot(
                     control = control,
-                    style = resolveControlStyle(
-                        baseControlStyle(control.action, resolvedStyles),
-                        control.style,
-                    ),
+                    resolvedStyles = resolvedStyles,
                     onClick = { runControl(control) },
-                    onLongClick = if (control.action == SessionBarAction.NewSession) {
-                        {
-                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            onOpenPalette()
-                        }
-                    } else {
-                        null
-                    },
+                    onOpenPalette = onOpenPalette,
                 )
             }
         }
@@ -434,21 +413,11 @@ fun SessionsBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 plan.trailing.forEach { control ->
-                    SessionBarControlButton(
+                    SessionBarControlSlot(
                         control = control,
-                        style = resolveControlStyle(
-                            baseControlStyle(control.action, resolvedStyles),
-                            control.style,
-                        ),
+                        resolvedStyles = resolvedStyles,
                         onClick = { runControl(control) },
-                        onLongClick = if (control.action == SessionBarAction.NewSession) {
-                            {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                onOpenPalette()
-                            }
-                        } else {
-                            null
-                        },
+                        onOpenPalette = onOpenPalette,
                     )
                 }
             }
@@ -459,3 +428,29 @@ fun SessionsBar(
 /** Whether the sessions bar is laid out above the terminal. */
 internal fun sessionsBarAboveTerminal(placement: SessionBarPlacement): Boolean =
     placement == SessionBarPlacement.TOP
+
+@Composable
+private fun SessionBarControlSlot(
+    control: SessionBarControl,
+    resolvedStyles: ResolvedSessionBarStyle,
+    onClick: () -> Unit,
+    onOpenPalette: () -> Unit,
+) {
+    val view = LocalView.current
+    SessionBarControlButton(
+        control = control,
+        style = resolveControlStyle(
+            baseControlStyle(control.action, resolvedStyles),
+            control.style,
+        ),
+        onClick = onClick,
+        onLongClick = if (control.action == SessionBarAction.NewSession) {
+            {
+                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                onOpenPalette()
+            }
+        } else {
+            null
+        },
+    )
+}

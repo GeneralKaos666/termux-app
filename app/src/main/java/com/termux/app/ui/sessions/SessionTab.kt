@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
@@ -60,7 +59,7 @@ import com.termux.app.domain.sessions.sessionState
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.ui.fillColor
 import com.termux.app.ui.partContentColor
-import com.termux.app.ui.partOutlineColor
+import com.termux.app.ui.partOutline
 import com.termux.app.ui.partShape
 import com.termux.app.ui.theme.LocalResolvedComponentStyles
 import com.termux.app.ui.theme.ShellEaseOut
@@ -94,7 +93,6 @@ internal fun SessionTab(
     val textMeasurer = rememberTextMeasurer()
     val tabStyle = if (item.active) activeStyle else inactiveStyle
     val tabShape = tabStyle.partShape()
-    val outlineColor = tabStyle.partOutlineColor()
 
     val state = sessionState(item.running, item.exitCode)
     val stateLabel = stringResource(
@@ -198,13 +196,7 @@ internal fun SessionTab(
             modifier = Modifier
                 .clip(tabShape)
                 .background(containerColor)
-                .then(
-                    if (tabStyle.outlineWidthDp > 0) {
-                        Modifier.border(tabStyle.outlineWidthDp.dp, outlineColor, tabShape)
-                    } else {
-                        Modifier
-                    },
-                )
+                .partOutline(tabStyle, tabShape)
                 // The capsule follows the title width up to the density cap and always stays
                 // wider than a 48dp touch target. A subtitle never widens it, and overflow is
                 // ellipsized.
@@ -224,6 +216,15 @@ internal fun SessionTab(
                     )
                 }
                 .pointerInput(item.id) {
+                    fun finishDrag(): Float {
+                        val draggedBy = dragOffsetX
+                        isDragging = false
+                        dragOffsetX = 0f
+                        releaseOffsetX = draggedBy
+                        releaseTick++
+                        onDragStateChanged(false)
+                        return draggedBy
+                    }
                     detectDragGesturesAfterLongPress(
                         onDragStart = {
                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -237,13 +238,7 @@ internal fun SessionTab(
                             dragOffsetX += dragAmount.x
                         },
                         onDragEnd = {
-                            val draggedBy = dragOffsetX
-                            isDragging = false
-                            dragOffsetX = 0f
-                            releaseOffsetX = draggedBy
-                            releaseTick++
-                            onDragStateChanged(false)
-
+                            val draggedBy = finishDrag()
                             val from = currentFromIndex
                             val own = boundsAtDragStart.firstOrNull { it.index == from }
                             val target = if (own == null) {
@@ -253,14 +248,7 @@ internal fun SessionTab(
                             }
                             if (target != from) currentOnMove(item.id, target)
                         },
-                        onDragCancel = {
-                            val draggedBy = dragOffsetX
-                            isDragging = false
-                            dragOffsetX = 0f
-                            releaseOffsetX = draggedBy
-                            releaseTick++
-                            onDragStateChanged(false)
-                        },
+                        onDragCancel = { finishDrag() },
                     )
                 }
                 .padding(horizontal = horizontalPadding),

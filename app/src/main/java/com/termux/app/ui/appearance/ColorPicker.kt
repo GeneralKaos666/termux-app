@@ -34,11 +34,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.ui.liveRegionPolite
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -183,7 +181,7 @@ fun ColorPickerDialog(
                         {
                             Text(
                                 text = stringResource(R.string.appearance_color_picker_hex_error),
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                modifier = Modifier.liveRegionPolite(),
                             )
                         }
                     } else {

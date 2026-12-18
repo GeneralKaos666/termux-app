@@ -1,12 +1,9 @@
 package com.termux.app.ui.settings
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -21,7 +18,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
-import com.termux.app.domain.settings.SettingsEntry
 import com.termux.app.domain.settings.SettingsTarget
 import com.termux.app.ui.ScreenScaffold
 
@@ -56,11 +52,7 @@ internal fun SettingsScreen(
         onBack = onBack,
         backTestTag = SettingsTags.BACK,
     ) { bodyModifier ->
-        Column(
-            modifier = bodyModifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
+        SettingsScrollColumn(bodyModifier) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -141,16 +133,7 @@ private fun SettingsRow(
                 .testTag(SettingsTags.row(key)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
-                if (summary.isNotEmpty()) {
-                    Text(
-                        text = summary,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            SettingsRowText(title = title, summary = summary, modifier = Modifier.weight(1f))
         }
     }
 }

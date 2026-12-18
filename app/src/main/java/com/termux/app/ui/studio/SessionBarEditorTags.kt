@@ -30,7 +30,9 @@ internal object StudioEditorTags {
 
     fun part(part: SessionBarStylePart): String = "studio_editor_part_${part.name.lowercase()}"
 
-    fun partReset(part: SessionBarStylePart): String = "${part(part)}_reset"
+    fun partReset(part: SessionBarStylePart): String = resetTag(part(part))
+
+    fun resetTag(base: String): String = "${base}_reset"
 
     fun partColor(part: SessionBarStylePart, token: String): String =
         color(part.name.lowercase(), token)

@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.termux.app.domain.palette.PaletteEntry
 import com.termux.app.ui.firstrun.FirstRunOverlay
 import com.termux.app.ui.firstrun.FirstRunState
@@ -24,6 +23,7 @@ import com.termux.app.ui.splash.IntroSplash
 import com.termux.app.ui.terminal.LinkActionSheet
 import com.termux.app.ui.terminal.LinkActionState
 import com.termux.app.ui.theme.AnimatedShellDialog
+import com.termux.app.ui.theme.FullscreenShellDialogProperties
 
 /**
  * First-run overlay, intro splash, search dialog, palette and link action sheet.
@@ -47,10 +47,7 @@ internal fun ShellOverlays(
     AnimatedShellDialog(
         visible = firstRunVisible,
         onDismissRequest = {},
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
+        properties = FullscreenShellDialogProperties,
     ) {
         FirstRunOverlay(
             installing = firstRunState.installing,
@@ -79,10 +76,7 @@ internal fun ShellOverlays(
     AnimatedShellDialog(
         visible = searchVisible,
         onDismissRequest = closeSearch,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
+        properties = FullscreenShellDialogProperties,
     ) {
         val session = searchSession ?: return@AnimatedShellDialog
         Box(

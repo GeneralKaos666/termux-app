@@ -34,7 +34,7 @@ internal fun baseControlStyle(
     else -> styles.actionButton
 }
 
-private fun defaultControlLabelRes(action: SessionBarAction): Int = when (action) {
+internal fun defaultLabelRes(action: SessionBarAction): Int = when (action) {
     SessionBarAction.Collapse -> R.string.action_hide_sessions_bar
     SessionBarAction.NewSession -> R.string.action_new_session
     SessionBarAction.NewFloat -> R.string.action_new_float_session
@@ -55,7 +55,7 @@ internal fun SessionBarControlButton(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ) {
-    val defaultLabel = stringResource(defaultControlLabelRes(control.action))
+    val defaultLabel = stringResource(defaultLabelRes(control.action))
     val label = control.label ?: defaultLabel
     val icon = SessionBarIcons.forControl(control)
     val shape = style.partShape()

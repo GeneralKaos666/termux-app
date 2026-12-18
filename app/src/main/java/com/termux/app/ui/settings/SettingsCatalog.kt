@@ -113,35 +113,47 @@ fun settingsCatalog(plugins: Set<PluginKind>): List<SettingsSection> = listOf(
 private fun pluginRows(plugins: Set<PluginKind>): List<SettingsCatalogRow> = buildList {
     if (PluginKind.API in plugins) {
         add(
-            SettingsCatalogRow(
+            pluginRow(
+                PluginKind.API,
                 "termux_api",
                 R.string.termux_api_preferences_title,
                 R.string.termux_api_preferences_summary,
-                SettingsTarget.Plugin(PluginKind.API),
             ),
         )
     }
     if (PluginKind.TASKER in plugins) {
         add(
-            SettingsCatalogRow(
+            pluginRow(
+                PluginKind.TASKER,
                 "termux_tasker",
                 R.string.termux_tasker_preferences_title,
                 R.string.termux_tasker_preferences_summary,
-                SettingsTarget.Plugin(PluginKind.TASKER),
             ),
         )
     }
     if (PluginKind.WIDGET in plugins) {
         add(
-            SettingsCatalogRow(
+            pluginRow(
+                PluginKind.WIDGET,
                 "termux_widget",
                 R.string.termux_widget_preferences_title,
                 R.string.termux_widget_preferences_summary,
-                SettingsTarget.Plugin(PluginKind.WIDGET),
             ),
         )
     }
 }
+
+private fun pluginRow(
+    plugin: PluginKind,
+    key: String,
+    titleRes: Int,
+    summaryRes: Int,
+): SettingsCatalogRow = SettingsCatalogRow(
+    key,
+    titleRes,
+    summaryRes,
+    SettingsTarget.Plugin(plugin),
+)
 
 private fun row(
     key: String,

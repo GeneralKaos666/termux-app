@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +48,7 @@ import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.LocalChromePalette
 import com.termux.app.ui.theme.LocalComponentCustomization
 import com.termux.app.ui.theme.LocalResolvedComponentStyles
+import com.termux.app.ui.theme.ShellConfirmDialog
 
 /** Test tags for the studio shell controls. */
 internal object StudioTags {
@@ -82,12 +82,7 @@ internal fun StudioScreen(
     onDiscard: () -> Unit,
     onBack: () -> Unit,
     snippets: List<Snippet> = emptyList(),
-    sourceSnapshot: ExtraKeysSourceSnapshot = ExtraKeysSourceSnapshot(
-        propertyPage1Present = false,
-        propertyPage2Present = false,
-        presetPage1Selected = false,
-        presetPage2Selected = false,
-    ),
+    sourceSnapshot: ExtraKeysSourceSnapshot = DefaultExtraKeysSourceSnapshot,
 ) {
     val draft = state.draft
     val issues = validateComponentCustomization(draft)
@@ -102,6 +97,9 @@ internal fun StudioScreen(
     var extraKeysEditorPage by rememberSaveable { mutableIntStateOf(EXTRA_KEYS_PAGE_1) }
     val extraKeysPages = extraKeysPageCount(layout)
     val snackbarHostState = remember { SnackbarHostState() }
+    val onPickColor: (Int, (Int) -> Unit) -> Unit = { initialColor, onConfirm ->
+        colorPicker = ColorPickerRequest(initialColor, onConfirm)
+    }
 
     BackHandler(enabled = state.isDirty) { confirmDiscard = true }
 
@@ -184,9 +182,7 @@ internal fun StudioScreen(
                             SessionBarEditor(
                                 state = state,
                                 errors = issues,
-                                onPickColor = { initialColor, onConfirm ->
-                                    colorPicker = ColorPickerRequest(initialColor, onConfirm)
-                                },
+                                onPickColor = onPickColor,
                                 snippets = snippets,
                             )
                         } else {
@@ -194,9 +190,7 @@ internal fun StudioScreen(
                                 state = state,
                                 errors = issues,
                                 pageCount = extraKeysPages,
-                                onPickColor = { initialColor, onConfirm ->
-                                    colorPicker = ColorPickerRequest(initialColor, onConfirm)
-                                },
+                                onPickColor = onPickColor,
                                 sourceSnapshot = sourceSnapshot,
                                 selectedPage = extraKeysEditorPage,
                                 onPageSelected = { extraKeysEditorPage = it },
@@ -246,60 +240,38 @@ internal fun StudioScreen(
     }
 
     if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            title = { Text(stringResource(R.string.studio_reset_title)) },
-            text = { Text(stringResource(R.string.studio_reset_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmReset = false
-                        when (tab) {
-                            StudioTab.SESSION_BAR -> state.resetSessionBar()
-                            StudioTab.EXTRA_KEYS -> state.resetExtraKeys()
-                        }
-                    },
-                    modifier = Modifier.testTag(StudioTags.RESET_CONFIRM),
-                ) {
-                    Text(stringResource(R.string.studio_reset_confirm))
+        ShellConfirmDialog(
+            title = stringResource(R.string.studio_reset_title),
+            message = stringResource(R.string.studio_reset_message),
+            confirmLabel = stringResource(R.string.studio_reset_confirm),
+            dismissLabel = stringResource(R.string.appearance_action_cancel),
+            onConfirm = {
+                confirmReset = false
+                when (tab) {
+                    StudioTab.SESSION_BAR -> state.resetSessionBar()
+                    StudioTab.EXTRA_KEYS -> state.resetExtraKeys()
                 }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { confirmReset = false },
-                    modifier = Modifier.testTag(StudioTags.RESET_CANCEL),
-                ) {
-                    Text(stringResource(R.string.appearance_action_cancel))
-                }
-            },
+            onDismiss = { confirmReset = false },
+            confirmModifier = Modifier.testTag(StudioTags.RESET_CONFIRM),
+            dismissModifier = Modifier.testTag(StudioTags.RESET_CANCEL),
         )
     }
 
     if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(stringResource(R.string.studio_discard_title)) },
-            text = { Text(stringResource(R.string.studio_discard_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDiscard = false
-                        state.discard()
-                        onDiscard()
-                    },
-                    modifier = Modifier.testTag(StudioTags.DISCARD_CONFIRM),
-                ) {
-                    Text(stringResource(R.string.studio_discard))
-                }
+        ShellConfirmDialog(
+            title = stringResource(R.string.studio_discard_title),
+            message = stringResource(R.string.studio_discard_message),
+            confirmLabel = stringResource(R.string.studio_discard),
+            dismissLabel = stringResource(R.string.appearance_action_cancel),
+            onConfirm = {
+                confirmDiscard = false
+                state.discard()
+                onDiscard()
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { confirmDiscard = false },
-                    modifier = Modifier.testTag(StudioTags.DISCARD_CANCEL),
-                ) {
-                    Text(stringResource(R.string.appearance_action_cancel))
-                }
-            },
+            onDismiss = { confirmDiscard = false },
+            confirmModifier = Modifier.testTag(StudioTags.DISCARD_CONFIRM),
+            dismissModifier = Modifier.testTag(StudioTags.DISCARD_CANCEL),
         )
     }
 

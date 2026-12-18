@@ -1,19 +1,9 @@
 package com.termux.app.ui.appearance
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,17 +58,21 @@ internal fun ChromeSection(
         TargetAnchor(targetKey, "leaf.chrome.source")
         SectionTitle(stringResource(R.string.appearance_chrome_source))
         ChipRow {
-            SourceChip(R.string.appearance_chrome_source_follow, chrome.source == ChromeThemeSource.FOLLOW_TERMINAL) {
-                onChange(chrome.copy(source = ChromeThemeSource.FOLLOW_TERMINAL))
-            }
-            SourceChip(R.string.appearance_chrome_source_bundled, chrome.source == ChromeThemeSource.BUNDLED) {
-                onChange(chrome.copy(source = ChromeThemeSource.BUNDLED))
-            }
-            FilterChip(
+            ChoiceChip(
+                label = R.string.appearance_chrome_source_follow,
+                selected = chrome.source == ChromeThemeSource.FOLLOW_TERMINAL,
+            ) { onChange(chrome.copy(source = ChromeThemeSource.FOLLOW_TERMINAL)) }
+            ChoiceChip(
+                label = R.string.appearance_chrome_source_bundled,
+                selected = chrome.source == ChromeThemeSource.BUNDLED,
+            ) { onChange(chrome.copy(source = ChromeThemeSource.BUNDLED)) }
+            ChoiceChip(
+                label = R.string.appearance_chrome_source_dynamic,
                 selected = chrome.source == ChromeThemeSource.SYSTEM_DYNAMIC,
-                onClick = { if (dynamicAvailable) onChange(chrome.copy(source = ChromeThemeSource.SYSTEM_DYNAMIC)) },
                 enabled = dynamicAvailable,
-                label = { Text(stringResource(R.string.appearance_chrome_source_dynamic)) },
+                onClick = {
+                    if (dynamicAvailable) onChange(chrome.copy(source = ChromeThemeSource.SYSTEM_DYNAMIC))
+                },
             )
         }
         if (!dynamicAvailable) {
@@ -92,11 +86,18 @@ internal fun ChromeSection(
 
         TargetAnchor(targetKey, "leaf.chrome.mode")
         SectionTitle(stringResource(R.string.appearance_chrome_mode))
-        ChipRow {
-            ModeChip(R.string.appearance_chrome_mode_light, AppearanceMode.LIGHT, chrome.mode) { onChange(chrome.copy(mode = it)) }
-            ModeChip(R.string.appearance_chrome_mode_dark, AppearanceMode.DARK, chrome.mode) { onChange(chrome.copy(mode = it)) }
-            ModeChip(R.string.appearance_chrome_mode_system, AppearanceMode.SYSTEM, chrome.mode) { onChange(chrome.copy(mode = it)) }
-        }
+        EnumChipRow(
+            entries = AppearanceMode.entries,
+            selected = chrome.mode,
+            onSelect = { onChange(chrome.copy(mode = it)) },
+            labelRes = { mode ->
+                when (mode) {
+                    AppearanceMode.LIGHT -> R.string.appearance_chrome_mode_light
+                    AppearanceMode.DARK -> R.string.appearance_chrome_mode_dark
+                    AppearanceMode.SYSTEM -> R.string.appearance_chrome_mode_system
+                }
+            },
+        )
 
         // Anchors stay outside the source check: a search result must scroll to this section even
         // when the gallery row itself is hidden by the current source.
@@ -141,30 +142,20 @@ internal fun ChromeSection(
             range = 0..ShellChromeState.MAX_TRANSPARENCY_PERCENT,
         ) { onDisplayChanged(display.copy(interfaceTransparency = it)) }
 
-        Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = { confirmReset = true }) {
-            Text(stringResource(R.string.appearance_chrome_reset))
-        }
-        Spacer(Modifier.height(16.dp))
+        AppearanceResetButton(R.string.appearance_chrome_reset) { confirmReset = true }
     }
 
     if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            title = { Text(stringResource(R.string.appearance_reset_title)) },
-            text = { Text(stringResource(R.string.appearance_reset_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmReset = false
-                    onChange(ChromeThemeSettings())
-                    onDisplayChanged(display.copy(interfaceTransparency = ShellChromeState.DEFAULT_TRANSPARENCY_PERCENT))
-                }) { Text(stringResource(R.string.appearance_reset_confirm)) }
+        AppearanceConfirmDialog(
+            title = R.string.appearance_reset_title,
+            message = R.string.appearance_reset_message,
+            confirmLabel = R.string.appearance_reset_confirm,
+            onConfirm = {
+                confirmReset = false
+                onChange(ChromeThemeSettings())
+                onDisplayChanged(display.copy(interfaceTransparency = ShellChromeState.DEFAULT_TRANSPARENCY_PERCENT))
             },
-            dismissButton = {
-                TextButton(onClick = { confirmReset = false }) {
-                    Text(stringResource(R.string.appearance_action_cancel))
-                }
-            },
+            onDismiss = { confirmReset = false },
         )
     }
 
@@ -183,34 +174,3 @@ internal fun ChromeSection(
 
 private fun accentColor(chrome: ChromeThemeSettings, fallback: TerminalColorSet): Int =
     chrome.accent ?: fallback.ansi[4]
-
-@Composable
-private fun ChipRow(content: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        content()
-    }
-}
-
-@Composable
-private fun SourceChip(label: Int, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(selected = selected, onClick = onClick, label = { Text(stringResource(label)) })
-}
-
-@Composable
-private fun ModeChip(
-    label: Int,
-    mode: AppearanceMode,
-    current: AppearanceMode,
-    onSelect: (AppearanceMode) -> Unit,
-) {
-    FilterChip(
-        selected = current == mode,
-        onClick = { onSelect(mode) },
-        label = { Text(stringResource(label)) },
-    )
-}
