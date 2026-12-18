@@ -18,6 +18,7 @@ import com.termux.shared.termux.extrakeys.ExtraKeysStyle
 import com.termux.shared.termux.extrakeys.ExtraKeysView
 import com.termux.shared.termux.extrakeys.SpecialButton
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -305,6 +306,39 @@ class ExtraKeysViewNativeRenderingTest {
             assertEquals(restingTextColor, key.currentTextColor)
             assertSame(restingTypeface, key.typeface)
         }
+    }
+
+    @Test
+    fun `active modifier style identical to resting still gets a strong highlight`() {
+        val same = keyStyle(
+            fill = 0xFF202020.toInt(),
+            content = 0xFFE0E0E0.toInt(),
+            outline = 0xFF404040.toInt(),
+            outlineWidthDp = 1f,
+            cutCorners = true,
+            cornerRadiusDp = 10f,
+            textSizeSp = 14f,
+        )
+        val view = viewFor(
+            nativeStyle(modifier = same, modifierActive = same),
+            layout = """[["CTRL"]]""",
+        )
+        val ctrl = button(view, 0)
+        val restingFill = fillOf(ctrl)
+        val restingText = ctrl.currentTextColor
+
+        touch(ctrl, MotionEvent.ACTION_DOWN)
+        touch(ctrl, MotionEvent.ACTION_UP)
+
+        assertEquals(true, view.readSpecialButton(SpecialButton.CTRL, false))
+        assertNotEquals(restingFill, fillOf(ctrl))
+        assertNotEquals(restingText, ctrl.currentTextColor)
+        assertEquals(view.buttonActiveBackgroundColor, fillOf(ctrl))
+        assertEquals(view.buttonActiveTextColor, ctrl.currentTextColor)
+        val activeBackground = ctrl.background as GradientDrawable
+        assertEquals("ChamferedKeycapDrawable", activeBackground.javaClass.simpleName)
+        assertTrue("active key needs an outline ring", gradientStrokeWidth(activeBackground) > 0)
+        assertSame(Typeface.DEFAULT_BOLD, ctrl.typeface)
     }
 
     @Test

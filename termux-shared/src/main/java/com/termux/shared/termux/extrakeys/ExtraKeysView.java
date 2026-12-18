@@ -971,7 +971,7 @@ public class ExtraKeysView extends GridLayout {
 
     int specialButtonTextColor(boolean active) {
         if (active) {
-            ExtraKeysStyle.KeyStyle activeStyle = activeModifierStyle();
+            ExtraKeysStyle.KeyStyle activeStyle = effectiveActiveModifierStyle();
             if (activeStyle != null) return activeStyle.contentColor;
             return mButtonActiveTextColor;
         }
@@ -982,8 +982,7 @@ public class ExtraKeysView extends GridLayout {
     void applySpecialButtonTextSize(MaterialButton button, boolean active) {
         ExtraKeysStyle.KeyStyle style;
         if (active) {
-            style = activeModifierStyle();
-            if (style == null) style = modifierStyle();
+            style = effectiveActiveModifierStyle();
         } else {
             style = modifierStyle();
         }
@@ -994,8 +993,59 @@ public class ExtraKeysView extends GridLayout {
         }
     }
 
+    /** Ring stroke width for a styled active modifier, in dp. */
+    private static final float ACTIVE_RING_WIDTH_DP = 2f;
+
+    /**
+     * Resolves the active modifier cap while guaranteeing it reads differently from the resting
+     * cap. A custom active role that only repeats the resting colours inherits the theme's
+     * high-contrast active fill/text and a visible ring; a genuinely distinct custom style keeps
+     * its own colours and shape. Returns null when no modifier role style is set at all.
+     */
+    @Nullable
+    private ExtraKeysStyle.KeyStyle effectiveActiveModifierStyle() {
+        ExtraKeysStyle.KeyStyle active = activeModifierStyle();
+        ExtraKeysStyle.KeyStyle resting = modifierStyle();
+        if (active == null && resting == null) return null;
+        if (active == null) {
+            return new ExtraKeysStyle.KeyStyle(
+                mButtonActiveBackgroundColor,
+                mButtonActiveTextColor,
+                mButtonActiveTextColor,
+                ACTIVE_RING_WIDTH_DP,
+                resting.cutCorners,
+                resting.cornerRadiusDp,
+                resting.textSizeSp);
+        }
+        int fill = active.fillColor;
+        int content = active.contentColor;
+        int outline = active.outlineColor;
+        float outlineWidth = active.outlineWidthDp;
+        if (resting != null) {
+            if (active.fillColor == resting.fillColor) fill = mButtonActiveBackgroundColor;
+            if (active.contentColor == resting.contentColor) content = mButtonActiveTextColor;
+            if (outlineWidth <= 0f
+                || (active.outlineColor == resting.outlineColor
+                    && outlineWidth <= resting.outlineWidthDp)) {
+                outline = content;
+                outlineWidth = ACTIVE_RING_WIDTH_DP;
+            }
+        } else if (outlineWidth <= 0f) {
+            outline = content;
+            outlineWidth = ACTIVE_RING_WIDTH_DP;
+        }
+        return new ExtraKeysStyle.KeyStyle(
+            fill,
+            content,
+            outline,
+            outlineWidth,
+            active.cutCorners,
+            active.cornerRadiusDp,
+            active.textSizeSp);
+    }
+
     Drawable activeSpecialButtonBackground() {
-        ExtraKeysStyle.KeyStyle activeStyle = activeModifierStyle();
+        ExtraKeysStyle.KeyStyle activeStyle = effectiveActiveModifierStyle();
         if (activeStyle != null) return keycapBackground(activeStyle);
         return activeKeycapBackground();
     }
@@ -1061,7 +1111,7 @@ public class ExtraKeysView extends GridLayout {
 
     /** The contrast ring stroke width for an active modifier keycap, in pixels. */
     static int activeRingWidthPx(float density) {
-        return Math.max(1, Math.round(2f * density));
+        return Math.max(1, Math.round(ACTIVE_RING_WIDTH_DP * density));
     }
 
     /** A solid active keycap fill with the contrasting active-label ring. */
