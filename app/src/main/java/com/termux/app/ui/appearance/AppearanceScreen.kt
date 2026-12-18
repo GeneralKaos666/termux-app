@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -172,11 +173,15 @@ class AppearanceController(
         state.discard()
     }
 
-    /** Publishes a committed snapshot and clears staged candidate files. */
-    fun publishApplied(applied: AppearanceSnapshot, keepDraft: Boolean) {
-        state.pendingFontSource?.delete()
-        state.pendingBackgroundImage?.delete()
-        state.publishApplied(applied, keepDraft)
+    /** Publishes a committed snapshot and deletes only the candidate files Apply consumed. */
+    fun publishApplied(
+        applied: AppearanceSnapshot,
+        keepDraft: Boolean,
+        consumed: AppearanceConsumed,
+    ) {
+        state.publishApplied(applied, keepDraft, consumed)
+        consumed.fontSource?.delete()
+        consumed.backgroundImage?.delete()
     }
 }
 
@@ -223,6 +228,9 @@ object AppearanceTags {
     const val ACTION_APPLY = "appearance_action_apply"
     const val ACTION_DISCARD = "appearance_action_discard"
     const val UNSAVED_CHANGES = "appearance_unsaved_changes"
+    const val BACK = "appearance_back"
+    const val CONFIRM_DISCARD = "appearance_confirm_discard"
+    const val CANCEL_DISCARD = "appearance_cancel_discard"
     const val DISPLAY_LINK_ACTION_SHEET = "display_link_action_sheet"
     const val DISPLAY_INTERFACE_TRANSPARENCY = "display_interface_transparency"
 }
@@ -232,10 +240,10 @@ internal const val BACKGROUND_MODE_WALLPAPER = TerminalBackgroundMode.WALLPAPER
 internal const val BACKGROUND_MODE_IMAGE = TerminalBackgroundMode.IMAGE
 
 /**
- * The full-screen appearance editor: terminal, interface, and layout tabs.
+ * The full-screen appearance editor: Terminal, App theme, Layout and Bar & keys tabs.
  *
- * Colour, cursor and font edits stay staged until Apply. Interface, layout and spacing edits write
- * immediately through their callbacks, matching the background controls they sit beside.
+ * Every tab edits one shared staged draft; nothing writes until the shared Apply bar commits,
+ * and Discard restores every tab from the applied snapshot.
  */
 @Composable
 internal fun AppearanceScreen(
@@ -270,13 +278,19 @@ internal fun AppearanceScreen(
     var imageModeRequested by rememberSaveable { mutableStateOf(false) }
     val tab = AppearanceTab.entries[tabIndex.coerceIn(AppearanceTab.entries.indices)]
 
-    BackHandler(enabled = controller.hasUnsavedChanges && !state.busy) { confirmDiscard = true }
+    val onBackRequest: () -> Unit = {
+        when {
+            state.busy -> Unit
+            controller.hasUnsavedChanges -> confirmDiscard = true
+            else -> onBack()
+        }
+    }
+    BackHandler(enabled = controller.hasUnsavedChanges || state.busy) { onBackRequest() }
 
     ScreenScaffold(
         title = stringResource(R.string.title_activity_appearance),
-        onBack = {
-            if (controller.hasUnsavedChanges && !state.busy) confirmDiscard = true else onBack()
-        },
+        onBack = onBackRequest,
+        backTestTag = AppearanceTags.BACK,
     ) { bodyModifier ->
     Column(modifier = bodyModifier) {
         SecondaryTabRow(selectedTabIndex = tab.ordinal) {
@@ -407,6 +421,8 @@ internal fun AppearanceScreen(
                 onBack()
             },
             onDismiss = { confirmDiscard = false },
+            confirmModifier = Modifier.testTag(AppearanceTags.CONFIRM_DISCARD),
+            dismissModifier = Modifier.testTag(AppearanceTags.CANCEL_DISCARD),
         )
     }
 }

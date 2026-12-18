@@ -21,6 +21,15 @@ import com.termux.app.ui.ShellChromeState
 import com.termux.app.ui.studio.StudioState
 import java.io.File
 
+/** Pending assets and cleared-page intent consumed by one Apply request. */
+data class AppearanceConsumed(
+    val fontSource: File? = null,
+    val removeInstalledFont: Boolean = false,
+    val backgroundImage: File? = null,
+    val removeBackgroundImage: Boolean = false,
+    val clearedExtraKeysPages: Set<Int> = emptySet(),
+)
+
 /** The last applied appearance values shared across all Appearance tabs. */
 data class AppearanceSnapshot(
     val terminal: TerminalAppearance,
@@ -195,23 +204,51 @@ class AppearanceState(
         removeBackgroundImagePending = false
     }
 
+    /** True when the draft or pending flags changed since [captured] and [consumed] were snapshotted. */
+    fun hasDraftChangedSince(captured: AppearanceSnapshot, consumed: AppearanceConsumed): Boolean =
+        snapshot() != captured ||
+            pendingFontSource != consumed.fontSource ||
+            removeInstalledFont != consumed.removeInstalledFont ||
+            pendingBackgroundImage != consumed.backgroundImage ||
+            removeBackgroundImagePending != consumed.removeBackgroundImage ||
+            studio.explicitlyClearedExtraKeysPages != consumed.clearedExtraKeysPages
+
     /**
-     * Publishes a committed snapshot. When [keepDraft] is true the draft is kept so edits made
-     * while Apply was in flight stay dirty; pending asset flags are always cleared because Apply
-     * consumed them.
+     * Publishes a committed snapshot. Only pending values equal to [consumed] are cleared, so a
+     * candidate or flag staged while Apply was in flight survives; when [keepDraft] is true any
+     * retained draft path still pointing at a consumed candidate is rewritten to the installed
+     * path returned in [applied].
      */
-    fun publishApplied(applied: AppearanceSnapshot, keepDraft: Boolean) {
+    fun publishApplied(
+        applied: AppearanceSnapshot,
+        keepDraft: Boolean,
+        consumed: AppearanceConsumed = AppearanceConsumed(),
+    ) {
         this.applied = applied
-        studio.markApplied(applied.components, keepDraft)
-        pendingFontSource = null
-        removeInstalledFont = false
-        pendingBackgroundImage = null
-        removeBackgroundImagePending = false
+        if (pendingFontSource == consumed.fontSource) pendingFontSource = null
+        if (removeInstalledFont == consumed.removeInstalledFont) removeInstalledFont = false
+        if (pendingBackgroundImage == consumed.backgroundImage) pendingBackgroundImage = null
+        if (removeBackgroundImagePending == consumed.removeBackgroundImage) {
+            removeBackgroundImagePending = false
+        }
+        studio.markApplied(applied.components, keepDraft, consumed.clearedExtraKeysPages)
         if (!keepDraft) {
             draft = applied.terminal
             display = applied.display
             chrome = applied.chrome
             layout = applied.layout
+        } else {
+            val consumedFont = consumed.fontSource
+            if (consumedFont != null && draft.fontPath == consumedFont.absolutePath) {
+                draft = draft.copy(fontPath = applied.terminal.fontPath)
+            }
+            val consumedImage = consumed.backgroundImage
+            if (consumedImage != null && display.imagePath == consumedImage.absolutePath) {
+                display = display.copy(
+                    imagePath = applied.display.imagePath,
+                    imagePresent = applied.display.imagePresent,
+                )
+            }
         }
     }
 

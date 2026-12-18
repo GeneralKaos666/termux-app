@@ -145,6 +145,26 @@ class BarKeysTabTest {
     }
 
     @Test
+    fun `empty extra keys page shows validation issues and blocks materialized apply`() {
+        val state = appearanceState(
+            ComponentCustomization(
+                extraKeys = com.termux.app.domain.customization.component.ExtraKeysCustomization(
+                    page1 = com.termux.app.domain.customization.component.ExtraKeysPage(
+                        listOf(emptyList()),
+                    ),
+                ),
+            ),
+        )
+        setTab(state, tab = StudioTab.EXTRA_KEYS)
+
+        compose.onNodeWithText("Fix before saving").performScrollTo().assertExists()
+        compose.onNodeWithTag(StudioTags.validationIssue("extraKeys.page1")).assertExists()
+        assertTrue(
+            validateComponentCustomization(state.studio.materialize(state.layout)).isNotEmpty(),
+        )
+    }
+
+    @Test
     fun `validation issues show in the tab and block materialized apply`() {
         val invalid = ComponentCustomization(
             sessionBar = com.termux.app.domain.customization.component.SessionBarCustomization(

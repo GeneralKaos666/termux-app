@@ -43,10 +43,10 @@ internal class AppearanceCommitter(
 
     fun commit(request: Request): AppearanceSnapshot? {
         return try {
-            var committedImagePath = request.previousImagePath
-            if (request.removeBackgroundImage) {
-                backgroundImageStore.remove(committedImagePath)
-                committedImagePath = null
+            var committedImagePath = if (request.removeBackgroundImage) {
+                null
+            } else {
+                request.previousImagePath
             }
             request.pendingBackgroundImage?.let { candidate ->
                 val installed = candidate.inputStream().use { input ->
@@ -55,9 +55,6 @@ internal class AppearanceCommitter(
                 committedImagePath = installed
             }
 
-            if (request.removeInstalledFont && request.fontSource == null) {
-                store.removeFont()
-            }
             val writeResult = store.write(request.snapshot.terminal, request.fontSource)
             if (writeResult.fontError != null) return null
 
@@ -83,6 +80,12 @@ internal class AppearanceCommitter(
             writer.writeLayout(layout)
             writer.writeInterfaceTransparency(display.interfaceTransparency)
             if (!writer.writeComponents(components)) return null
+            if (request.removeBackgroundImage) {
+                backgroundImageStore.remove(request.previousImagePath)
+            }
+            if (request.removeInstalledFont && request.fontSource == null) {
+                if (!store.removeFont()) return null
+            }
 
             AppearanceSnapshot(
                 terminal = store.read(),

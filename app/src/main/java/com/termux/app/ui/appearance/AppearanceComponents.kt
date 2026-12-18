@@ -96,6 +96,8 @@ internal fun AppearanceConfirmDialog(
     confirmLabel: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    confirmModifier: Modifier = Modifier,
+    dismissModifier: Modifier = Modifier,
 ) {
     ShellConfirmDialog(
         title = stringResource(title),
@@ -104,6 +106,8 @@ internal fun AppearanceConfirmDialog(
         dismissLabel = stringResource(R.string.appearance_action_cancel),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
+        confirmModifier = confirmModifier,
+        dismissModifier = dismissModifier,
     )
 }
 

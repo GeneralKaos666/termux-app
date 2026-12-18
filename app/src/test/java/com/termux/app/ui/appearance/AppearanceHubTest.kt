@@ -390,12 +390,59 @@ class AppearanceHubTest {
         compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsNotEnabled()
     }
 
+    @Test
+    fun `back with dirty draft confirms discard and cancel keeps the draft`() {
+        var backs = 0
+        val controller = controller()
+        controller.state.setForeground(0xFF123456.toInt())
+        setScreen(controller, onBack = { backs++ })
+
+        compose.onNodeWithTag(AppearanceTags.BACK).performClick()
+        compose.onNodeWithText("Discard changes?").assertExists()
+        compose.onNodeWithTag(AppearanceTags.CANCEL_DISCARD).performClick()
+        assertTrue(controller.hasUnsavedChanges)
+        assertEquals(0, backs)
+
+        compose.onNodeWithTag(AppearanceTags.BACK).performClick()
+        compose.onNodeWithTag(AppearanceTags.CONFIRM_DISCARD).performClick()
+        assertFalse(controller.hasUnsavedChanges)
+        assertEquals(1, backs)
+    }
+
+    @Test
+    fun `back is ignored while apply is busy`() {
+        var backs = 0
+        val controller = controller()
+        controller.state.setForeground(0xFF123456.toInt())
+        controller.state.markBusy(true)
+        setScreen(controller, onBack = { backs++ })
+
+        compose.onNodeWithTag(AppearanceTags.BACK).performClick()
+
+        assertEquals(0, backs)
+        compose.onNodeWithText("Discard changes?").assertDoesNotExist()
+        assertTrue(controller.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `initial studio sub-tab is selected`() {
+        setScreen(
+            controller(),
+            initialTab = AppearanceTab.BAR_KEYS,
+            initialStudioTab = com.termux.app.ui.studio.StudioTab.EXTRA_KEYS,
+        )
+
+        compose.onNodeWithTag("studio_tab_extra_keys").assertIsSelected()
+    }
+
     private fun setScreen(
         controller: AppearanceController,
         initialTab: AppearanceTab = AppearanceTab.TERMINAL,
         initialTargetKey: String? = null,
+        initialStudioTab: com.termux.app.ui.studio.StudioTab = com.termux.app.ui.studio.StudioTab.SESSION_BAR,
         customPresets: List<ColorSchemePreset> = emptyList(),
         onApply: () -> Unit = {},
+        onBack: () -> Unit = {},
     ) {
         compose.setContent {
             TermuxShellTheme {
@@ -410,7 +457,9 @@ class AppearanceHubTest {
                     onApply = onApply,
                     initialTab = initialTab,
                     initialTargetKey = initialTargetKey,
+                    initialStudioTab = initialStudioTab,
                     customPresets = customPresets,
+                    onBack = onBack,
                 )
             }
         }

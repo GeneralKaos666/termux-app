@@ -336,6 +336,73 @@ class AppearanceStateTest {
     }
 
     @Test
+    fun `publishApplied preserves newer pending assets and rewrites consumed draft paths`() {
+        val committed = snapshot().copy(
+            terminal = snapshot().terminal.copy(fontPath = "/installed/font.ttf", fontSize = 20),
+            display = snapshot().display.copy(imagePath = "/installed/bg.jpg", imagePresent = true),
+        )
+        val consumedFont = File("/tmp/cand.ttf")
+        val consumedBg = File("/tmp/cand.jpg")
+        val state = state()
+        state.stagePendingFont(consumedFont)
+        state.setFontPath(consumedFont.path)
+        state.stagePendingBackgroundImage(consumedBg)
+        state.display = state.display.copy(
+            mode = "image",
+            imagePath = consumedBg.path,
+            imagePresent = true,
+        )
+        state.setFontSize(30)
+
+        state.publishApplied(
+            committed,
+            keepDraft = true,
+            consumed = AppearanceConsumed(fontSource = consumedFont, backgroundImage = consumedBg),
+        )
+
+        assertNull(state.pendingFontSource)
+        assertNull(state.pendingBackgroundImage)
+        assertEquals("/installed/font.ttf", state.draft.fontPath)
+        assertEquals("/installed/bg.jpg", state.display.imagePath)
+        assertEquals(30, state.draft.fontSize)
+        assertTrue(state.isDirty)
+    }
+
+    @Test
+    fun `publishApplied preserves a new candidate staged during apply`() {
+        val old = File("/tmp/old.ttf")
+        val newer = File("/tmp/newer.ttf")
+        val state = state()
+        state.stagePendingFont(old)
+        state.stagePendingFont(newer)
+        state.publishApplied(
+            snapshot(),
+            keepDraft = true,
+            consumed = AppearanceConsumed(fontSource = old),
+        )
+        assertEquals(newer, state.pendingFontSource)
+        assertTrue(state.isDirty)
+    }
+
+    @Test
+    fun `cleared page edit during apply stays dirty and applies on the next pass`() {
+        val state = state()
+        val captured = state.snapshot()
+        val consumed = AppearanceConsumed(clearedExtraKeysPages = emptySet())
+        state.studio.clearExtraKeysPage(1)
+
+        assertTrue(state.hasDraftChangedSince(captured, consumed))
+        state.publishApplied(captured, keepDraft = true, consumed = consumed)
+        assertTrue(state.isDirty)
+        assertEquals(setOf(1), state.studio.explicitlyClearedExtraKeysPages)
+
+        val committed = captured.copy(components = state.studio.materialize(state.layout))
+        val nextConsumed = AppearanceConsumed(clearedExtraKeysPages = setOf(1))
+        state.publishApplied(committed, keepDraft = false, consumed = nextConsumed)
+        assertFalse(state.isDirty)
+    }
+
+    @Test
     fun `publishApplied updates component saved baseline with keepDraft`() {
         val state = state()
         state.studio.update {

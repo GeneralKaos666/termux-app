@@ -1,12 +1,23 @@
 package com.termux.app.ui.appearance
 
+import android.content.Intent
+import android.os.Bundle
 import android.os.Looper
 import android.view.ViewGroup
 import androidx.compose.ui.platform.ComposeView
 import com.termux.R
-import com.termux.app.domain.customization.component.SessionBarAction
-import com.termux.app.domain.customization.component.SessionBarControl
-import com.termux.app.domain.customization.component.SessionBarSlot
+import com.termux.app.TermuxApplication
+import com.termux.app.data.customization.CustomizationProvider
+import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.ExtraKeySpec
+import com.termux.app.domain.customization.component.ExtraKeysCustomization
+import com.termux.app.domain.customization.component.ExtraKeysPage
+import com.termux.app.domain.customization.component.PartStyle
+import com.termux.app.domain.customization.component.SessionBarCustomization
+import com.termux.app.ui.studio.StudioTab
+import com.termux.shared.termux.TermuxConstants
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -15,14 +26,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.shadows.ShadowToast
+import java.io.File
 
 /**
  * Robolectric tests for the appearance activity host. Staged-vs-applied behaviour is covered by
- * [AppearanceStateTest], [AppearanceControllerTest] and [AppearanceCommitterTest]; the invalid
- * Apply path returns before any store write, so it is safe to run here.
+ * [AppearanceStateTest], [AppearanceControllerTest] and [AppearanceCommitterTest].
  */
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -46,24 +58,31 @@ class AppearanceActivityTest {
     }
 
     @Test
-    fun `invalid component draft blocks apply before any write`() {
+    fun `invalid empty extra keys row blocks apply before any write`() {
         val controller = Robolectric.buildActivity(AppearanceActivity::class.java).setup()
         shadowOf(Looper.getMainLooper()).idle()
         val activity = controller.get()
+        val colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE
+        val fontFile = TermuxConstants.TERMUX_FONT_FILE
+        val colorsBefore = colorsFile.takeIf { it.isFile }?.readBytes()
+        val fontBefore = fontFile.takeIf { it.isFile }?.readBytes()
+        val appPreferences = TermuxAppSharedPreferences.build(activity)!!
+        val backgroundBefore = appPreferences.terminalBackground
+        val dimBefore = appPreferences.terminalBackgroundDim
+        val transparencyBefore = appPreferences.interfaceTransparency
+        val repository = (activity.application as TermuxApplication).customizationRepository
+        val chromeBefore = repository.state.value.chrome
+        val layoutBefore = repository.state.value.layout
+        val componentRepository = CustomizationProvider.componentRepository
+        val componentsBefore = componentRepository?.state?.value
+
         activity.controller.state.studio.update {
             it.copy(
-                sessionBar = it.sessionBar.copy(
-                    controls = listOf(
-                        SessionBarControl(
-                            id = "custom",
-                            action = SessionBarAction.RunCommand("  "),
-                            slot = SessionBarSlot.TRAILING,
-                        ),
-                    ),
+                extraKeys = ExtraKeysCustomization(
+                    page1 = ExtraKeysPage(listOf(emptyList())),
                 ),
             )
         }
-
         activity.applyAppearance()
         shadowOf(Looper.getMainLooper()).idle()
 
@@ -73,5 +92,85 @@ class AppearanceActivityTest {
             activity.getString(R.string.studio_validation_failed),
             ShadowToast.getTextOfLatestToast(),
         )
+        assertArrayEquals(colorsBefore, colorsFile.takeIf { it.isFile }?.readBytes())
+        assertArrayEquals(fontBefore, fontFile.takeIf { it.isFile }?.readBytes())
+        assertEquals(backgroundBefore, appPreferences.terminalBackground)
+        assertEquals(dimBefore, appPreferences.terminalBackgroundDim)
+        assertEquals(transparencyBefore, appPreferences.interfaceTransparency)
+        assertEquals(chromeBefore, repository.state.value.chrome)
+        assertEquals(layoutBefore, repository.state.value.layout)
+        assertEquals(componentsBefore, componentRepository?.state?.value)
+    }
+
+    @Test
+    fun `deep link extra opens bar and keys with matching sub-tab`() {
+        val context = RuntimeEnvironment.getApplication()
+        val intent = Intent(context, AppearanceActivity::class.java).apply {
+            putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, AppearanceTab.BAR_KEYS.name)
+            putExtra(AppearanceActivity.EXTRA_INITIAL_STUDIO_TAB, StudioTab.EXTRA_KEYS.name)
+        }
+        val controller = Robolectric.buildActivity(AppearanceActivity::class.java, intent).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val activity = controller.get()
+
+        assertEquals(AppearanceTab.BAR_KEYS, activity.parsedInitialTab)
+        assertEquals(StudioTab.EXTRA_KEYS, activity.parsedInitialStudioTab)
+        assertFalse(activity.isFinishing)
+    }
+
+    @Test
+    fun `screen destroy deletes staged candidates and keeps active files`() {
+        val controller = Robolectric.buildActivity(AppearanceActivity::class.java).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val activity = controller.get()
+        val cache = activity.cacheDir
+        val fontCandidate = File(cache, "staged-font.ttf").apply { writeBytes(byteArrayOf(1, 2)) }
+        val backgroundCandidate = File(cache, "staged-bg.img").apply { writeBytes(byteArrayOf(3, 4)) }
+        val activeFile = File(activity.filesDir, "active-untouched").apply { writeBytes(byteArrayOf(5)) }
+        activity.controller.chooseFont(fontCandidate)
+        activity.controller.stageBackgroundImage(backgroundCandidate)
+
+        controller.pause().stop().destroy()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(fontCandidate.exists())
+        assertFalse(backgroundCandidate.exists())
+        assertTrue(activeFile.exists())
+    }
+
+    @Test
+    fun `studio draft and cleared pages restore from saved instance state`() {
+        val controller = Robolectric.buildActivity(AppearanceActivity::class.java).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val activity = controller.get()
+        val state = activity.controller.state
+        state.studio.clearExtraKeysPage(1)
+        state.studio.update {
+            it.copy(
+                sessionBar = SessionBarCustomization(
+                    controls = emptyList(),
+                    style = it.sessionBar.style.copy(bar = PartStyle(fill = 0xFF112233.toInt())),
+                ),
+                extraKeys = it.extraKeys.copy(
+                    page1 = null,
+                    page2 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("SAVED")))) ,
+                ),
+            )
+        }
+        val saved = Bundle()
+        controller.saveInstanceState(saved)
+
+        val restoredController = Robolectric.buildActivity(
+            AppearanceActivity::class.java,
+            activity.intent,
+        ).setup(saved).get()
+        shadowOf(Looper.getMainLooper()).idle()
+        val restored = restoredController.controller.state.studio
+
+        assertTrue(1 in restored.explicitlyClearedExtraKeysPages)
+        assertEquals(0xFF112233.toInt(), restored.draft.sessionBar.style.bar?.fill)
+        assertTrue(restored.draft.sessionBar.controls != null)
+        assertEquals("SAVED", restored.draft.extraKeys.page2!!.rows.single().single().value)
+        assertTrue(restoredController.controller.hasUnsavedChanges)
     }
 }

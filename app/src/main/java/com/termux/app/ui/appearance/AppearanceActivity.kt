@@ -20,6 +20,7 @@ import com.termux.app.data.appearance.BackgroundGalleryStore
 import com.termux.app.data.appearance.BackgroundImageStore
 import com.termux.app.data.appearance.ColorSchemeDirectory
 import com.termux.app.data.appearance.TermuxDisplayPreferences
+import com.termux.app.data.customization.ComponentCodec
 import com.termux.app.data.ui.AndroidUiPreferences
 import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.DisplayPreferences
@@ -42,7 +43,9 @@ import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -81,6 +84,10 @@ class AppearanceActivity : ComponentActivity() {
     private var applyInFlight = false
     private lateinit var sourceSnapshot: ExtraKeysSourceSnapshot
     private var snippets: List<Snippet> = emptyList()
+    internal var parsedInitialTab: AppearanceTab = AppearanceTab.TERMINAL
+        private set
+    internal var parsedInitialStudioTab: StudioTab = StudioTab.SESSION_BAR
+        private set
 
     /**
      * Copies the picked document into a cache candidate; the active background file and stored
@@ -89,18 +96,37 @@ class AppearanceActivity : ComponentActivity() {
     private val pickBackgroundImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
 
+        val target = newBackgroundCandidateFile()
+        if (target == null) {
+            Toast.makeText(this, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
+            return@registerForActivityResult
+        }
         lifecycleScope.launch {
-            val candidate = withContext(Dispatchers.IO) { copyBackgroundUriToCache(uri) }
+            val candidate = try {
+                withContext(Dispatchers.IO) { fillBackgroundCandidateUri(uri, target) }
+            } catch (e: CancellationException) {
+                target.delete()
+                throw e
+            }
             if (isFinishing || isDestroyed) {
-                candidate?.delete()
+                candidate?.delete() ?: target.delete()
                 return@launch
             }
             if (candidate == null) {
                 Toast.makeText(this@AppearanceActivity, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
             } else {
-                withContext(Dispatchers.IO) { backgroundGalleryStore.add(candidate) }
-                galleryEntries = withContext(Dispatchers.IO) { backgroundGalleryStore.list() }
-                controller.stageBackgroundImage(candidate)
+                try {
+                    withContext(Dispatchers.IO) { backgroundGalleryStore.add(candidate) }
+                    galleryEntries = withContext(Dispatchers.IO) { backgroundGalleryStore.list() }
+                    if (isFinishing || isDestroyed) {
+                        candidate.delete()
+                        return@launch
+                    }
+                    controller.stageBackgroundImage(candidate)
+                } catch (e: CancellationException) {
+                    candidate.delete()
+                    throw e
+                }
             }
         }
     }
@@ -110,13 +136,32 @@ class AppearanceActivity : ComponentActivity() {
 
         // Copying and validating up to 8 MiB is disk work; keep it off the main thread and disable
         // the picker until it finishes.
+        val target = newFontCandidateFile()
+        if (target == null) {
+            Toast.makeText(this, R.string.appearance_font_error_not_found, Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
+        }
         controller.state.markBusy(true)
         lifecycleScope.launch {
-            val candidate: File?
-            val error: FontError?
+            var candidate: File? = null
+            var error: FontError?
             try {
-                candidate = withContext(Dispatchers.IO) { copyFontToCache(uri) }
-                error = withContext(Dispatchers.IO) { candidate?.let(FontValidator::validate) }
+                try {
+                    candidate = withContext(Dispatchers.IO) { fillFontCandidate(uri, target) }
+                } catch (e: CancellationException) {
+                    target.delete()
+                    throw e
+                }
+                if (isFinishing || isDestroyed) {
+                    candidate?.delete() ?: target.delete()
+                    return@launch
+                }
+                error = try {
+                    withContext(Dispatchers.IO) { candidate?.let(FontValidator::validate) }
+                } catch (e: CancellationException) {
+                    candidate?.delete() ?: target.delete()
+                    throw e
+                }
             } finally {
                 controller.state.markBusy(false)
             }
@@ -127,6 +172,10 @@ class AppearanceActivity : ComponentActivity() {
                     Toast.makeText(this@AppearanceActivity, fontErrorMessage(error), Toast.LENGTH_SHORT).show()
                 }
                 else -> {
+                    if (isFinishing || isDestroyed) {
+                        candidate.delete()
+                        return@launch
+                    }
                     pendingFontCandidate.replace(candidate)
                     controller.chooseFont(candidate)
                 }
@@ -143,6 +192,14 @@ class AppearanceActivity : ComponentActivity() {
         val expectedRemoveFont = state.removeInstalledFont
         val expectedBackground = state.pendingBackgroundImage
         val expectedRemoveBackground = state.removeBackgroundImagePending
+        val expectedClearedPages = state.studio.explicitlyClearedExtraKeysPages
+        val consumed = AppearanceConsumed(
+            fontSource = expectedFont,
+            removeInstalledFont = expectedRemoveFont,
+            backgroundImage = expectedBackground,
+            removeBackgroundImage = expectedRemoveBackground,
+            clearedExtraKeysPages = expectedClearedPages,
+        )
         val resolvedComponents = state.studio.materialize(expectedSnapshot.layout, sourceSnapshot)
         if (validateComponentCustomization(resolvedComponents).isNotEmpty()) {
             Toast.makeText(this, R.string.studio_validation_failed, Toast.LENGTH_LONG).show()
@@ -176,31 +233,30 @@ class AppearanceActivity : ComponentActivity() {
         state.markBusy(true)
         applyInFlight = true
         lifecycleScope.launch {
-            try {
-                val committed = withContext(Dispatchers.IO) { committer.commit(request) }
-                if (committed == null) {
+            withContext(NonCancellable) {
+                try {
+                    val committed = withContext(Dispatchers.IO) { committer.commit(request) }
+                    if (committed == null) {
+                        Toast.makeText(this@AppearanceActivity, R.string.appearance_apply_error, Toast.LENGTH_LONG).show()
+                        return@withContext
+                    }
+                    val keepDraft = state.hasDraftChangedSince(expectedSnapshot, consumed)
+                    controller.publishApplied(committed, keepDraft, consumed)
+                    if (expectedFont != null && pendingFontCandidate.file == expectedFont) {
+                        pendingFontCandidate.clear()
+                    }
+                    // Bump the revision so the terminal reloads when it next resumes; the reload
+                    // cannot be a broadcast because the terminal is stopped while this screen is on top.
+                    AppearanceStyling.bumpRevision(this@AppearanceActivity)
+                    repository.refreshTerminalColors()
+                    if (!keepDraft && !isFinishing && !isDestroyed) finish()
+                } catch (e: Exception) {
                     Toast.makeText(this@AppearanceActivity, R.string.appearance_apply_error, Toast.LENGTH_LONG).show()
-                    return@launch
+                } finally {
+                    applyInFlight = false
+                    state.markBusy(false)
+                    if (isDestroyed) cleanupPendingCandidates()
                 }
-                val keepDraft = state.snapshot() != expectedSnapshot ||
-                    state.pendingFontSource != expectedFont ||
-                    state.removeInstalledFont != expectedRemoveFont ||
-                    state.pendingBackgroundImage != expectedBackground ||
-                    state.removeBackgroundImagePending != expectedRemoveBackground
-                controller.publishApplied(committed, keepDraft)
-                pendingFontCandidate.clear()
-                // Bump the revision so the terminal reloads when it next resumes; the reload cannot
-                // be a broadcast because the terminal is stopped while this screen is on top.
-                AppearanceStyling.bumpRevision(this@AppearanceActivity)
-                repository.refreshTerminalColors()
-                if (!keepDraft && !isFinishing && !isDestroyed) finish()
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Toast.makeText(this@AppearanceActivity, R.string.appearance_apply_error, Toast.LENGTH_LONG).show()
-            } finally {
-                applyInFlight = false
-                state.markBusy(false)
             }
         }
     }
@@ -261,6 +317,8 @@ class AppearanceActivity : ComponentActivity() {
         val initialStudioTab = intent.getStringExtra(EXTRA_INITIAL_STUDIO_TAB)
             ?.let { runCatching { StudioTab.valueOf(it) }.getOrNull() }
             ?: StudioTab.SESSION_BAR
+        parsedInitialTab = initialTab
+        parsedInitialStudioTab = initialStudioTab
         sourceSnapshot = ExtraKeysSourceReader(this).snapshot()
         snippets = SnippetStore(AndroidUiPreferences(this)).load()
         preferences = AndroidAppearancePreferences(this)
@@ -297,6 +355,7 @@ class AppearanceActivity : ComponentActivity() {
             finish()
             return
         }
+        restoreStudioDraft(savedInstanceState)
         verifyBackgroundImage(display)
 
         setContent {
@@ -346,12 +405,20 @@ class AppearanceActivity : ComponentActivity() {
 
     /** Copies a recent picture into a cache candidate; the active store is touched only on Apply. */
     private fun selectGalleryImage(file: File) {
+        val target = newBackgroundCandidateFile()
+        if (target == null) {
+            Toast.makeText(this, R.string.appearance_background_image_error, Toast.LENGTH_LONG).show()
+            return
+        }
         lifecycleScope.launch {
-            val candidate = withContext(Dispatchers.IO) {
-                copyBackgroundFileToCache(file)
+            val candidate = try {
+                withContext(Dispatchers.IO) { fillBackgroundCandidateFile(file, target) }
+            } catch (e: CancellationException) {
+                target.delete()
+                throw e
             }
             if (isFinishing || isDestroyed) {
-                candidate?.delete()
+                candidate?.delete() ?: target.delete()
                 return@launch
             }
             if (candidate == null) {
@@ -369,12 +436,13 @@ class AppearanceActivity : ComponentActivity() {
         }
     }
 
-    private fun copyBackgroundUriToCache(uri: Uri): File? {
-        val target = try {
-            File.createTempFile(BACKGROUND_CANDIDATE_PREFIX, BACKGROUND_CANDIDATE_SUFFIX, cacheDir)
-        } catch (t: Throwable) {
-            return null
-        }
+    private fun newBackgroundCandidateFile(): File? = try {
+        File.createTempFile(BACKGROUND_CANDIDATE_PREFIX, BACKGROUND_CANDIDATE_SUFFIX, cacheDir)
+    } catch (t: Throwable) {
+        null
+    }
+
+    private fun fillBackgroundCandidateUri(uri: Uri, target: File): File? {
         return try {
             val length = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
             if (length == 0L || length > BackgroundImageStore.MAX_BYTES) {
@@ -395,11 +463,9 @@ class AppearanceActivity : ComponentActivity() {
         }
     }
 
-    private fun copyBackgroundFileToCache(source: File): File? {
-        if (!source.isFile || source.length() > BackgroundImageStore.MAX_BYTES) return null
-        val target = try {
-            File.createTempFile(BACKGROUND_CANDIDATE_PREFIX, BACKGROUND_CANDIDATE_SUFFIX, cacheDir)
-        } catch (t: Throwable) {
+    private fun fillBackgroundCandidateFile(source: File, target: File): File? {
+        if (!source.isFile || source.length() > BackgroundImageStore.MAX_BYTES) {
+            target.delete()
             return null
         }
         return try {
@@ -417,27 +483,76 @@ class AppearanceActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        // A pick that was never applied must not outlive the screen; without this, every abandoned
-        // pick leaves a cache file behind until the cache is trimmed. An apply that is still
-        // running clears its candidate after publication.
-        if (!applyInFlight) {
-            pendingFontCandidate.clear()
-            controller.state.pendingBackgroundImage?.delete()
-        }
+        // A pick that was never applied must not outlive the screen. An in-flight Apply owns its
+        // consumed candidates until its NonCancellable publication finishes; its finally cleans
+        // up when the activity is destroyed before completion.
+        if (!applyInFlight) cleanupPendingCandidates()
         super.onDestroy()
     }
 
+    private fun cleanupPendingCandidates() {
+        pendingFontCandidate.clear()
+        if (::controller.isInitialized) {
+            controller.state.pendingFontSource?.delete()
+            controller.state.pendingBackgroundImage?.delete()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::controller.isInitialized) {
+            val studio = controller.state.studio
+            outState.putString(
+                STATE_SESSION_BAR,
+                ComponentCodec.encodeSessionBarDraft(studio.draft.sessionBar),
+            )
+            outState.putString(
+                STATE_EXTRA_KEYS,
+                ComponentCodec.encodeExtraKeysDraft(studio.draft.extraKeys),
+            )
+            outState.putIntArray(
+                STATE_CLEARED_PAGES,
+                studio.explicitlyClearedExtraKeysPages.sorted().toIntArray(),
+            )
+        }
+    }
+
+    private fun restoreStudioDraft(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) return
+        val sessionBar = savedInstanceState.getString(STATE_SESSION_BAR)
+        val extraKeys = savedInstanceState.getString(STATE_EXTRA_KEYS)
+        if (sessionBar != null || extraKeys != null) {
+            controller.state.studio.draft = ComponentCustomization(
+                sessionBar = if (sessionBar != null) {
+                    ComponentCodec.decodeSessionBarDraft(sessionBar)
+                } else {
+                    controller.state.studio.draft.sessionBar
+                },
+                extraKeys = if (extraKeys != null) {
+                    ComponentCodec.decodeExtraKeysDraft(extraKeys)
+                } else {
+                    controller.state.studio.draft.extraKeys
+                },
+            )
+        }
+        val cleared = savedInstanceState.getIntArray(STATE_CLEARED_PAGES)
+        if (cleared != null) {
+            controller.state.restoreClearedExtraKeysPages(cleared.toSet())
+        }
+    }
+
+    private fun newFontCandidateFile(): File? = try {
+        File.createTempFile(FONT_CANDIDATE_PREFIX, FONT_CANDIDATE_SUFFIX, cacheDir)
+    } catch (t: Throwable) {
+        null
+    }
+
     /**
-     * Copies the picked document into a fresh cache file so the store installs a stable file and
-     * the preview sees a distinct path per pick. Returns `null` when the document cannot be read or
+     * Copies the picked document into [target] so the store installs a stable file and the
+     * preview sees a distinct path per pick. Returns `null` when the document cannot be read or
      * is obviously not a font-sized file.
      */
-    private fun copyFontToCache(uri: Uri): File? {
-        val target = try {
-            File.createTempFile(FONT_CANDIDATE_PREFIX, FONT_CANDIDATE_SUFFIX, cacheDir)
-        } catch (t: Throwable) {
-            return null
-        }
+    private fun fillFontCandidate(uri: Uri, target: File): File? {
         return try {
             val length = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
             if (length == 0L || length > FontValidator.MAX_FONT_BYTES) {
@@ -501,5 +616,8 @@ class AppearanceActivity : ComponentActivity() {
         const val EXPORT_FILE_NAME = "termux-colors.itermcolors"
         const val BACKGROUND_DIRECTORY = "backgrounds"
         const val BACKGROUND_GALLERY_DIRECTORY = "backgrounds/gallery"
+        private const val STATE_SESSION_BAR = "studio_state_session_bar"
+        private const val STATE_EXTRA_KEYS = "studio_state_extra_keys"
+        private const val STATE_CLEARED_PAGES = "studio_state_cleared_pages"
     }
 }

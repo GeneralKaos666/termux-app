@@ -106,11 +106,16 @@ class StudioState(saved: ComponentCustomization) {
      * Records a successful Apply. When [keepDraft] is true a later edit made during Apply stays
      * dirty against the newly saved baseline; otherwise the draft becomes the applied value.
      */
-    fun markApplied(clean: ComponentCustomization, keepDraft: Boolean = false) {
+    fun markApplied(
+        clean: ComponentCustomization,
+        keepDraft: Boolean = false,
+        appliedClearedPages: Set<Int> = explicitlyClearedExtraKeysPages,
+    ) {
         saved = clean
-        savedClearedExtraKeysPages = explicitlyClearedExtraKeysPages
+        savedClearedExtraKeysPages = appliedClearedPages
         if (!keepDraft) {
             draft = clean
+            clearedExtraKeysPages = appliedClearedPages
         }
     }
 

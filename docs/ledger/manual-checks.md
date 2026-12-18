@@ -1951,4 +1951,3 @@ Replaces the pending Studio Save/Discard rows in §59 and the Keyboard Extra key
 - [ ] **Studio deep links.** Searching `Session bar` or `Extra keys` in main Settings and
       tapping the result opens Appearance on Bar & keys with the matching sub-tab selected;
       no separate Studio screen is reachable.
-

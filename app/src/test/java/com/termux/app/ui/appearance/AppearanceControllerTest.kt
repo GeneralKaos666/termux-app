@@ -244,6 +244,32 @@ class AppearanceControllerTest {
     }
 
     @Test
+    fun `publishApplied deletes only consumed candidates and keeps a newer staged candidate`() {
+        val controller = controller()
+        val consumedFont = temp.newFile("consumed.ttf").apply { writeBytes(byteArrayOf(1)) }
+        val consumedBg = temp.newFile("consumed.jpg").apply { writeBytes(byteArrayOf(2)) }
+        val newerFont = temp.newFile("newer.ttf").apply { writeBytes(byteArrayOf(3)) }
+        controller.chooseFont(consumedFont)
+        controller.stageBackgroundImage(consumedBg)
+        controller.state.stagePendingFont(newerFont)
+
+        controller.publishApplied(
+            controller.state.snapshot(),
+            keepDraft = true,
+            consumed = AppearanceConsumed(
+                fontSource = consumedFont,
+                backgroundImage = consumedBg,
+            ),
+        )
+
+        assertFalse(consumedFont.exists())
+        assertFalse(consumedBg.exists())
+        assertTrue(newerFont.exists())
+        assertEquals(newerFont, controller.state.pendingFontSource)
+        assertNull(controller.state.pendingBackgroundImage)
+    }
+
+    @Test
     fun `removing an applied background marks pending removal and keeps file until apply`() {
         val active = temp.newFile("active.jpg").apply { writeBytes(byteArrayOf(1)) }
         val display = FakeDisplayPreferences(modeValue = "image", imagePathValue = active.absolutePath, imageExistsValue = true)

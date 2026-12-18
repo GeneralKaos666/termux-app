@@ -295,6 +295,31 @@ class AppearanceCommitterTest {
     }
 
     @Test
+    fun `failed commit keeps the active background and font until all writes succeed`() {
+        val backgroundDir = File(temp.root, "background").apply { mkdirs() }
+        val active = File(backgroundDir, BackgroundImageStore.DEFAULT_FILE_NAME).apply { writeBytes(byteArrayOf(1)) }
+        val fontFile = File(temp.root, "font.ttf").apply { writeBytes(ttfBytes()) }
+        val store = AppearanceStore(File(temp.root, "colors.properties"), fontFile, FakeAppearancePreferences())
+        val committed = committer(
+            store,
+            writer = FakeWriter(fail = true),
+            background = BackgroundImageStore(backgroundDir),
+        ).commit(
+            AppearanceCommitter.Request(
+                snapshot = snapshot(),
+                fontSource = null,
+                removeInstalledFont = true,
+                pendingBackgroundImage = null,
+                removeBackgroundImage = true,
+                previousImagePath = active.absolutePath,
+            ),
+        )
+        assertNull(committed)
+        assertTrue("active background survives a failed apply", active.exists())
+        assertTrue("installed font survives a failed apply", fontFile.exists())
+    }
+
+    @Test
     fun `commit writes components and fails when their repository rejects`() {
         val components = ComponentCustomization()
         val store = AppearanceStore(File(temp.root, "colors.properties"), File(temp.root, "font.ttf"), FakeAppearancePreferences())
