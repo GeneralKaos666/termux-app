@@ -3,6 +3,42 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.4.0] - 2026-12-18
+
+### Added
+
+- Show extra-keys chevron switch in Appearance → Layout → Extra keys; turning
+  it off hides the floating handle while keeping extra keys expanded.
+- Bar & keys tab in Appearance hosts the session-bar and extra-keys editors,
+  replacing the separate Studio screen.
+- Collapsible Appearance categories with current-value summaries; search opens
+  the matching section or tab.
+- Touch affordances for colour rows, log-level rows, palette swatches, gallery
+  choices and theme presets, including chevrons, selected markers, borders and
+  gallery hints.
+
+### Changed
+
+- Appearance is one staged editor across Terminal, App theme, Layout and Bar &
+  keys; Discard and Apply act on all staged changes together, with scoped reset
+  buttons and confirmations.
+- Main Settings is regrouped into Appearance, Input, System, Data, Companion
+  apps and About; Snippets moves under Input, global search stays pinned, and
+  duplicate Backup and Key layouts entries are gone.
+- Appearance tabs are Terminal, App theme, Layout and Bar & keys; terminal
+  spacing and link handling live in Terminal, and interface and component
+  transparency can reach 100%.
+- Extra-keys preset and handle controls are removed from Keyboard; all extra-key
+  controls live in Appearance → Layout → Extra keys.
+
+### Fixed
+
+- Tapping a plain URL in the terminal transcript opens it.
+- Active extra-key modifier highlights stay visible when their active and
+  resting styles match.
+- In-flight Appearance edits survive tab switches and apply operations, and
+  staged colours, fonts and background images never persist before Apply.
+
 ## [3.3.0] - 2026-12-17
 
 ### Added
