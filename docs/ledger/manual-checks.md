@@ -1915,3 +1915,40 @@ the pinned search field and regrouped cards are checked under both themes.
 - [ ] **No stranded collapsed grid.** Collapse the extra keys with the chevron, open Settings,
       turn Show extra-keys chevron off and return: the grid is expanded. With the switch off,
       command palette Toggle keys and Fn+q/k still toggle the whole extra-keys bar.
+
+## 62. Settings clarity (2026-12-18) — pending
+
+Replaces the pending Studio Save/Discard rows in §59 and the Keyboard Extra keys switch rows in
+§61. Run on a debug build in both dark and light chrome modes.
+
+- [ ] **Keyboard is soft keyboard only.** Settings → Keyboard shows only the Soft keyboard
+      section (soft-keyboard switch and only-if-no-hardware switch). No Extra keys header, handle
+      switch, preset chips or preset note is visible. Stored `extra_keys_preset`,
+      `extra_keys_page2_preset` and extra-keys-handle values still affect the terminal and
+      Bar & keys as before.
+- [ ] **Appearance has four tabs.** Appearance shows Terminal, App theme, Layout and Bar & keys
+      in that order. Layout has no Session bar or Extra keys Studio entry cards. Bar & keys
+      shows Session bar / Extra keys sub-tabs, reset action, live preview and editors; no Save
+      or Discard bar exists inside it.
+- [ ] **One staged draft and shared Apply bar.** Edit a Terminal control, an App theme control,
+      a Layout control, and a Bar & keys control in turn: nothing persists (reopen Appearance
+      and the old values return), Unsaved changes appears, and Apply/Discard enable on every
+      tab. Apply saves all four sections once and finishes the screen; Discard restores every
+      tab; Back with dirty changes asks to discard and cancelling keeps the draft.
+- [ ] **Invalid Bar & keys edit blocks Apply.** Delete an extra-key row or clear a session-bar
+      control payload in Bar & keys: validation issues show in the tab. Tap Apply: it reports
+      validation failure and writes nothing (terminal colors, app theme, layout and component
+      settings unchanged). Restoring the value and tapping Apply succeeds.
+- [ ] **Scoped resets stage defaults.** Reset colours and cursor, Reset app theme, Reset layout,
+      Reset session bar and Reset extra keys each show their scoped title/message, include
+      "Tap Apply to save", change only their own draft scope and keep Apply enabled until
+      applied or discarded.
+- [ ] **Touch affordances.** Appearance color rows and Advanced/plugin log-level rows show a
+      trailing chevron and are tappable across at least 48 dp. ANSI swatches show a resting
+      outline and the "Tap a swatch to edit it" hint; the selected app-theme preset shows a
+      check marker; recent background pictures show a border, "Tap a picture to use it" hint,
+      a use-picture description and a separate 48 dp remove button.
+- [ ] **Studio deep links.** Searching `Session bar` or `Extra keys` in main Settings and
+      tapping the result opens Appearance on Bar & keys with the matching sub-tab selected;
+      no separate Studio screen is reachable.
+
