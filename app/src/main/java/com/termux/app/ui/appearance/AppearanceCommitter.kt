@@ -5,6 +5,8 @@ import com.termux.app.data.appearance.BackgroundImageStore
 import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.sanitized
 import com.termux.app.domain.customization.sanitized
 import java.io.File
 
@@ -13,6 +15,7 @@ internal interface AppearanceCustomizationWriter {
     fun writeChrome(settings: ChromeThemeSettings)
     fun writeLayout(settings: LayoutSettings)
     fun writeInterfaceTransparency(percent: Int)
+    fun writeComponents(customization: ComponentCustomization): Boolean
 }
 
 /**
@@ -75,9 +78,11 @@ internal class AppearanceCommitter(
 
             val chrome = request.snapshot.chrome.sanitized()
             val layout = request.snapshot.layout.sanitized()
+            val components = request.snapshot.components.sanitized()
             writer.writeChrome(chrome)
             writer.writeLayout(layout)
             writer.writeInterfaceTransparency(display.interfaceTransparency)
+            if (!writer.writeComponents(components)) return null
 
             AppearanceSnapshot(
                 terminal = store.read(),
@@ -87,6 +92,7 @@ internal class AppearanceCommitter(
                 ),
                 chrome = chrome,
                 layout = layout,
+                components = components,
             )
         } catch (_: Throwable) {
             null

@@ -56,18 +56,23 @@ import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutLimits
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.MarginMode
+import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.snippets.Snippet
+import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.ui.ScreenScaffold
+import com.termux.app.ui.studio.DefaultExtraKeysSourceSnapshot
 import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.app.ui.theme.ShellMotion
 import java.io.File
 
-/** The three panes of the Appearance hub. */
+/** The four panes of the Appearance hub. */
 internal enum class AppearanceTab {
     TERMINAL,
     INTERFACE,
     LAYOUT,
+    BAR_KEYS,
 }
 
 /**
@@ -83,6 +88,7 @@ class AppearanceController(
     displayPreferences: DisplayPreferences? = null,
     initialChrome: ChromeThemeSettings = ChromeThemeSettings(),
     initialLayout: LayoutSettings = LayoutSettings(),
+    initialComponents: ComponentCustomization = ComponentCustomization(),
 ) {
 
     val state: AppearanceState = AppearanceState(
@@ -91,6 +97,7 @@ class AppearanceController(
             display = readDisplaySettings(displayPreferences),
             chrome = initialChrome,
             layout = initialLayout,
+            components = initialComponents,
         ),
     )
 
@@ -248,11 +255,14 @@ internal fun AppearanceScreen(
     onBack: () -> Unit = {},
     initialTab: AppearanceTab = AppearanceTab.TERMINAL,
     initialTargetKey: String? = null,
-    onOpenStudio: (StudioTab) -> Unit = {},
+    initialStudioTab: StudioTab = StudioTab.SESSION_BAR,
+    studioSnippets: List<Snippet> = emptyList(),
+    extraKeysSourceSnapshot: ExtraKeysSourceSnapshot = DefaultExtraKeysSourceSnapshot,
     backgroundPreviewDecoder: BackgroundPreviewDecoder = DefaultBackgroundPreviewDecoder,
 ) {
     val state = controller.state
     var tabIndex by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
+    var studioTabIndex by rememberSaveable { mutableIntStateOf(initialStudioTab.ordinal) }
     var colorTarget by remember { mutableStateOf<ColorTarget?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
     // Kept above the tab switch: tapping Image launches the picker, and the request must survive a
@@ -343,10 +353,17 @@ internal fun AppearanceScreen(
                     layout = state.layout,
                     onChange = { state.layout = it },
                     targetKey = initialTargetKey,
-                    onOpenStudio = onOpenStudio,
                     onReset = state::resetLayout,
                 )
             }
+
+            AppearanceTab.BAR_KEYS -> BarKeysTab(
+                state = state,
+                tab = StudioTab.entries[studioTabIndex.coerceIn(StudioTab.entries.indices)],
+                onTabChange = { studioTabIndex = it.ordinal },
+                snippets = studioSnippets,
+                sourceSnapshot = extraKeysSourceSnapshot,
+            )
         }
         }
         }
@@ -811,6 +828,7 @@ private fun AppearanceTab.labelRes(): Int = when (this) {
     AppearanceTab.TERMINAL -> R.string.appearance_tab_terminal
     AppearanceTab.INTERFACE -> R.string.appearance_tab_chrome
     AppearanceTab.LAYOUT -> R.string.appearance_tab_layout
+    AppearanceTab.BAR_KEYS -> R.string.appearance_tab_bar_keys
 }
 
 @Composable

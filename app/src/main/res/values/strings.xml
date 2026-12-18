@@ -154,7 +154,6 @@
     <string name="appearance_summary_pages_two">2 pages</string>
     <string name="appearance_summary_palette">Open from %1$s</string>
     <string name="appearance_summary_corners">%1$s · %2$d%3$s</string>
-    <string name="appearance_display_applies_immediately">Background, margin and layout changes apply immediately</string>
     <string name="appearance_background_image_error">Failed to read the selected image</string>
     <string name="appearance_apply_error">The appearance could not be saved</string>
     <string name="appearance_group_dark">Dark</string>
@@ -220,6 +219,7 @@
     <string name="appearance_tab_terminal">Terminal</string>
     <string name="appearance_tab_chrome">App theme</string>
     <string name="appearance_tab_layout">Layout</string>
+    <string name="appearance_tab_bar_keys">Bar &amp; keys</string>
     <string name="appearance_terminal_spacing">Terminal spacing</string>
     <string name="appearance_links">Link handling</string>
     <string name="appearance_chrome_source">App colour source</string>
@@ -245,6 +245,12 @@
     <string name="appearance_reset_theme_message">Resets app colour source, brightness, app colour scheme, accent and interface transparency. Tap Apply to save.</string>
     <string name="appearance_reset_layout_title">Reset layout?</string>
     <string name="appearance_reset_layout_message">Resets session bar placement and density, extra keys, command palette, floating bubble, corners and terminal padding. Tap Apply to save.</string>
+    <string name="appearance_reset_session_bar_button">Reset session bar</string>
+    <string name="appearance_reset_session_bar_title">Reset session bar?</string>
+    <string name="appearance_reset_session_bar_message">Restores default session-bar controls and default component style. Tap Apply to save.</string>
+    <string name="appearance_reset_extra_keys_button">Reset extra keys</string>
+    <string name="appearance_reset_extra_keys_title">Reset extra keys?</string>
+    <string name="appearance_reset_extra_keys_message">Clears custom extra-key pages and component style back to property, preset and default resolution. Tap Apply to save.</string>
     <string name="appearance_layout_session_bar">Session bar</string>
     <string name="appearance_layout_placement">Placement</string>
     <string name="appearance_layout_top">Top</string>
@@ -300,24 +306,12 @@
     <string name="appearance_discard_title">Discard changes?</string>
     <string name="appearance_discard_message">You have unsaved appearance changes.</string>
 
-    <string name="studio_title">Studio</string>
     <string name="studio_tab_session_bar">Session bar</string>
     <string name="studio_tab_extra_keys">Extra keys</string>
     <string name="studio_session_bar_title">Session bar</string>
     <string name="studio_extra_keys_title">Extra keys</string>
-    <string name="studio_session_bar_summary">Customize session bar appearance and controls in Studio</string>
-    <string name="studio_extra_keys_summary">Customize extra keys appearance and layout in Studio</string>
-    <string name="studio_session_bar_description">Style, arrange, and add controls.</string>
-    <string name="studio_extra_keys_description">Edit key layouts and style the keys.</string>
-    <string name="studio_reset">Reset</string>
-    <string name="studio_reset_title">Reset to defaults?</string>
-    <string name="studio_reset_message">This replaces the values on this tab with their defaults.</string>
-    <string name="studio_reset_confirm">Reset</string>
-    <string name="studio_discard_title">Discard changes?</string>
-    <string name="studio_discard_message">You have unsaved studio changes.</string>
-    <string name="studio_save">Save</string>
-    <string name="studio_discard">Discard</string>
-    <string name="studio_save_failed">Could not save changes. Try again.</string>
+    <string name="studio_session_bar_summary">Session bar controls and style</string>
+    <string name="studio_extra_keys_summary">Extra keys layout and style</string>
     <string name="studio_validation_failed">Fix the issues before saving.</string>
     <string name="studio_validation_heading">Fix before saving</string>
     <string name="studio_validation_empty_payload">Enter a command, text, or snippet.</string>

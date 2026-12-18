@@ -10,6 +10,7 @@ import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.appearance.WallpaperFit
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.component.ComponentCustomization
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -82,10 +83,12 @@ class AppearanceCommitterTest {
 
     private class FakeWriter(
         private val fail: Boolean = false,
+        private val componentsOk: Boolean = true,
     ) : AppearanceCustomizationWriter {
         var chrome: ChromeThemeSettings? = null
         var layout: LayoutSettings? = null
         var transparency: Int? = null
+        var components: ComponentCustomization? = null
         override fun writeChrome(settings: ChromeThemeSettings) {
             if (fail) throw IOException("writer failed")
             chrome = settings
@@ -97,6 +100,12 @@ class AppearanceCommitterTest {
         override fun writeInterfaceTransparency(percent: Int) {
             if (fail) throw IOException("writer failed")
             transparency = percent
+        }
+        override fun writeComponents(customization: ComponentCustomization): Boolean {
+            if (fail) throw IOException("writer failed")
+            if (!componentsOk) return false
+            components = customization
+            return true
         }
     }
 
@@ -126,7 +135,8 @@ class AppearanceCommitterTest {
         ),
         chrome: ChromeThemeSettings = ChromeThemeSettings(),
         layout: LayoutSettings = LayoutSettings(),
-    ) = AppearanceSnapshot(terminal, display, chrome, layout)
+        components: ComponentCustomization = ComponentCustomization(),
+    ) = AppearanceSnapshot(terminal, display, chrome, layout, components)
 
     private fun ttfBytes(): ByteArray = byteArrayOf(0x00, 0x01, 0x00, 0x00) + ByteArray(64)
 
@@ -282,6 +292,37 @@ class AppearanceCommitterTest {
             ),
         )
         assertNull(committed)
+    }
+
+    @Test
+    fun `commit writes components and fails when their repository rejects`() {
+        val components = ComponentCustomization()
+        val store = AppearanceStore(File(temp.root, "colors.properties"), File(temp.root, "font.ttf"), FakeAppearancePreferences())
+        val writer = FakeWriter()
+        val committed = committer(store, writer = writer).commit(
+            AppearanceCommitter.Request(
+                snapshot = snapshot(components = components),
+                fontSource = null,
+                removeInstalledFont = false,
+                pendingBackgroundImage = null,
+                removeBackgroundImage = false,
+                previousImagePath = null,
+            ),
+        )
+        assertNotNull(committed)
+        assertEquals(components, writer.components)
+
+        val rejected = committer(store, writer = FakeWriter(componentsOk = false)).commit(
+            AppearanceCommitter.Request(
+                snapshot = snapshot(components = components),
+                fontSource = null,
+                removeInstalledFont = false,
+                pendingBackgroundImage = null,
+                removeBackgroundImage = false,
+                previousImagePath = null,
+            ),
+        )
+        assertNull(rejected)
     }
 
     private fun backgroundDir(): String = temp.root.resolve("background").absolutePath

@@ -11,6 +11,10 @@ import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.appearance.colorLabel
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.ExtraKeysCustomization
+import com.termux.app.domain.customization.component.ExtraKeysPage
+import com.termux.app.domain.customization.component.ExtraKeySpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -58,6 +62,7 @@ class AppearanceStateTest {
         display = display(),
         chrome = ChromeThemeSettings(),
         layout = LayoutSettings(),
+        components = ComponentCustomization(),
     )
 
     private fun state(terminal: TerminalAppearance = appearance()) = AppearanceState(snapshot(terminal))
@@ -288,5 +293,62 @@ class AppearanceStateTest {
         assertTrue(state.busy)
         state.markBusy(false)
         assertFalse(state.busy)
+    }
+
+    @Test
+    fun `component edits share the draft dirty state and discard restores them`() {
+        val saved = ComponentCustomization(
+            extraKeys = ExtraKeysCustomization(
+                page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A")))),
+            ),
+        )
+        val state = AppearanceState(snapshot().copy(components = saved))
+
+        state.studio.update {
+            it.copy(extraKeys = it.extraKeys.copy(page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("B"))))))
+        }
+        assertTrue(state.isDirty)
+        assertEquals("B", state.snapshot().components.extraKeys.page1!!.rows.single().single().value)
+
+        state.discard()
+        assertFalse(state.isDirty)
+        assertEquals("A", state.studio.draft.extraKeys.page1!!.rows.single().single().value)
+    }
+
+    @Test
+    fun `component resets stage defaults and register cleared pages`() {
+        val saved = ComponentCustomization(
+            extraKeys = ExtraKeysCustomization(
+                page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A")))),
+                page2 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("B")))),
+            ),
+        )
+        val state = AppearanceState(snapshot().copy(components = saved))
+
+        state.resetExtraKeys()
+        assertTrue(state.isDirty)
+        assertNull(state.studio.draft.extraKeys.page1)
+        assertNull(state.studio.draft.extraKeys.page2)
+        assertEquals(setOf(1, 2), state.studio.explicitlyClearedExtraKeysPages)
+
+        state.resetSessionBar()
+        assertTrue(state.studio.draft.sessionBar.controls != null)
+    }
+
+    @Test
+    fun `publishApplied updates component saved baseline with keepDraft`() {
+        val state = state()
+        state.studio.update {
+            it.copy(extraKeys = it.extraKeys.copy(page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A"))))))
+        }
+        val clean = state.studio.materialize(state.layout)
+        val committed = state.snapshot().copy(components = clean)
+        state.studio.update {
+            it.copy(extraKeys = it.extraKeys.copy(page2 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("B"))))))
+        }
+        state.publishApplied(committed, keepDraft = true)
+        assertTrue(state.isDirty)
+        assertEquals("A", state.studio.saved.extraKeys.page1!!.rows.single().single().value)
+        assertEquals("B", state.studio.draft.extraKeys.page2!!.rows.single().single().value)
     }
 }

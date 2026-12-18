@@ -29,9 +29,16 @@ import com.termux.app.domain.appearance.PendingFontFile
 import com.termux.app.domain.appearance.exportItermColors
 import com.termux.app.domain.appearance.parseItermColors
 import com.termux.app.domain.appearance.readBounded
+import com.termux.app.data.customization.CustomizationProvider
+import com.termux.app.data.keys.ExtraKeysSourceReader
+import com.termux.app.data.keys.ExtraKeysSourceSnapshot
+import com.termux.app.data.snippets.SnippetStore
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
-import com.termux.app.ui.studio.StudioActivity
+import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.validateComponentCustomization
+import com.termux.app.domain.snippets.Snippet
+import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
@@ -50,7 +57,7 @@ import java.io.InputStream
  */
 class AppearanceActivity : ComponentActivity() {
 
-    private lateinit var controller: AppearanceController
+    internal lateinit var controller: AppearanceController
     private lateinit var preferences: AndroidAppearancePreferences
     private var displayPreferences: DisplayPreferences? = null
 
@@ -72,6 +79,8 @@ class AppearanceActivity : ComponentActivity() {
     /** The cache file staged for the last font pick, deleted when replaced or abandoned. */
     private val pendingFontCandidate = PendingFontFile()
     private var applyInFlight = false
+    private lateinit var sourceSnapshot: ExtraKeysSourceSnapshot
+    private var snippets: List<Snippet> = emptyList()
 
     /**
      * Copies the picked document into a cache candidate; the active background file and stored
@@ -134,8 +143,13 @@ class AppearanceActivity : ComponentActivity() {
         val expectedRemoveFont = state.removeInstalledFont
         val expectedBackground = state.pendingBackgroundImage
         val expectedRemoveBackground = state.removeBackgroundImagePending
+        val resolvedComponents = state.studio.materialize(expectedSnapshot.layout, sourceSnapshot)
+        if (validateComponentCustomization(resolvedComponents).isNotEmpty()) {
+            Toast.makeText(this, R.string.studio_validation_failed, Toast.LENGTH_LONG).show()
+            return
+        }
         val request = AppearanceCommitter.Request(
-            snapshot = expectedSnapshot,
+            snapshot = expectedSnapshot.copy(components = resolvedComponents),
             fontSource = expectedFont,
             removeInstalledFont = expectedRemoveFont,
             pendingBackgroundImage = expectedBackground,
@@ -148,6 +162,8 @@ class AppearanceActivity : ComponentActivity() {
             override fun writeLayout(settings: LayoutSettings) = repository.updateLayout(settings)
             override fun writeInterfaceTransparency(percent: Int) =
                 repository.updateChromeTransparency(percent)
+            override fun writeComponents(customization: ComponentCustomization): Boolean =
+                CustomizationProvider.componentRepository?.replace(customization) ?: false
         }
         val committer = AppearanceCommitter(
             store = store(),
@@ -242,6 +258,11 @@ class AppearanceActivity : ComponentActivity() {
             ?.let { runCatching { AppearanceTab.valueOf(it) }.getOrNull() }
             ?: AppearanceTab.TERMINAL
         val initialTargetKey = intent.getStringExtra(EXTRA_TARGET_KEY)
+        val initialStudioTab = intent.getStringExtra(EXTRA_INITIAL_STUDIO_TAB)
+            ?.let { runCatching { StudioTab.valueOf(it) }.getOrNull() }
+            ?: StudioTab.SESSION_BAR
+        sourceSnapshot = ExtraKeysSourceReader(this).snapshot()
+        snippets = SnippetStore(AndroidUiPreferences(this)).load()
         preferences = AndroidAppearancePreferences(this)
         val display = TermuxAppSharedPreferences.build(this)?.let {
             TermuxDisplayPreferences(it, AndroidUiPreferences(this))
@@ -261,12 +282,15 @@ class AppearanceActivity : ComponentActivity() {
             }
         }
         val repository = (application as TermuxApplication).customizationRepository
+        val initialComponents = CustomizationProvider.componentRepository?.state?.value
+            ?: ComponentCustomization()
         controller = runCatching {
             AppearanceController(
                 store = store(),
                 displayPreferences = display,
                 initialChrome = repository.state.value.chrome,
                 initialLayout = repository.state.value.layout,
+                initialComponents = initialComponents,
             )
         }.getOrElse {
             Toast.makeText(this, R.string.appearance_apply_error, Toast.LENGTH_LONG).show()
@@ -294,7 +318,9 @@ class AppearanceActivity : ComponentActivity() {
                     onBack = { finish() },
                     initialTab = initialTab,
                     initialTargetKey = initialTargetKey,
-                    onOpenStudio = { StudioActivity.start(this, it) },
+                    initialStudioTab = initialStudioTab,
+                    studioSnippets = snippets,
+                    extraKeysSourceSnapshot = sourceSnapshot,
                 )
             }
         }
@@ -464,6 +490,7 @@ class AppearanceActivity : ComponentActivity() {
         const val EXTRA_PREVIEW_LINES = "com.termux.app.extra.PREVIEW_LINES"
         const val EXTRA_INITIAL_TAB = "com.termux.app.extra.INITIAL_TAB"
         const val EXTRA_TARGET_KEY = "com.termux.app.extra.TARGET_KEY"
+        const val EXTRA_INITIAL_STUDIO_TAB = "com.termux.app.extra.INITIAL_STUDIO_TAB"
 
         const val FONT_CANDIDATE_PREFIX = "appearance-font-"
         const val FONT_CANDIDATE_SUFFIX = ".ttf"

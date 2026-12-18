@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,13 +28,6 @@ import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.PaletteTrigger
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
-import com.termux.app.ui.studio.StudioTab
-
-/** Test tags for the Studio entry cards on the Layout tab. */
-internal object StudioEntryTags {
-    const val SESSION_BAR = "layout_entry_session_bar"
-    const val EXTRA_KEYS = "layout_entry_extra_keys"
-}
 
 private enum class LayoutCategory { SESSION_BAR, EXTRA_KEYS, PALETTE, BUBBLE, CORNERS }
 
@@ -57,7 +49,6 @@ internal fun LayoutSection(
     layout: LayoutSettings,
     onChange: (LayoutSettings) -> Unit,
     targetKey: String? = null,
-    onOpenStudio: (StudioTab) -> Unit = {},
     onReset: () -> Unit = { onChange(LayoutSettings()) },
 ) {
     val initialCategory = remember { layoutCategoryFor(targetKey) }
@@ -148,13 +139,6 @@ internal fun LayoutSection(
                 onSelect = { onChange(layout.copy(sessionBarDensity = it)) },
                 labelRes = ::sessionBarDensityLabelRes,
             )
-            Spacer(Modifier.height(8.dp))
-            StudioEntryCard(
-                title = stringResource(R.string.studio_session_bar_title),
-                summary = stringResource(R.string.studio_session_bar_description),
-                tag = StudioEntryTags.SESSION_BAR,
-                onClick = { onOpenStudio(StudioTab.SESSION_BAR) },
-            )
         }
 
         CollapsibleSection(
@@ -166,13 +150,6 @@ internal fun LayoutSection(
             TargetAnchor(targetKey, "leaf.layout.extra_keys_scale")
             TargetAnchor(targetKey, "leaf.layout.keycap_style")
             TargetAnchor(targetKey, "leaf.layout.extra_keys_pages")
-            StudioEntryCard(
-                title = stringResource(R.string.studio_extra_keys_title),
-                summary = stringResource(R.string.studio_extra_keys_description),
-                tag = StudioEntryTags.EXTRA_KEYS,
-                onClick = { onOpenStudio(StudioTab.EXTRA_KEYS) },
-            )
-            Spacer(Modifier.height(8.dp))
             LabeledSlider(
                 tag = "layout_extra_keys_scale",
                 title = R.string.appearance_layout_scale,
@@ -341,31 +318,6 @@ internal fun LayoutSection(
     }
 }
 
-@Composable
-private fun StudioEntryCard(
-    title: String,
-    summary: String,
-    tag: String,
-    onClick: () -> Unit,
-) {
-    OutlinedCard(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .testTag(tag),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
 
 private fun sessionBarPlacementLabelRes(placement: SessionBarPlacement): Int =
     if (placement == SessionBarPlacement.TOP) {

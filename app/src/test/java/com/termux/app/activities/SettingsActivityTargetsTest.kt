@@ -3,7 +3,6 @@ package com.termux.app.activities
 import com.termux.app.domain.settings.SettingsDestination
 import com.termux.app.ui.appearance.AppearanceActivity
 import com.termux.app.ui.appearance.AppearanceTab
-import com.termux.app.ui.studio.StudioActivity
 import com.termux.app.ui.studio.StudioTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,14 +52,29 @@ class SettingsActivityTargetsTest {
     }
 
     @Test
-    fun `studio launch intent carries the tab extra`() {
+    fun `studio destinations route to appearance bar and keys tab`() {
         val context = RuntimeEnvironment.getApplication()
-        val intent = StudioActivity.intent(context, StudioTab.EXTRA_KEYS)
-        assertEquals(StudioActivity::class.java.name, intent.component?.className)
-        assertEquals(StudioTab.EXTRA_KEYS.name, intent.getStringExtra(StudioActivity.EXTRA_TAB))
+        val session = appearanceStudioIntent(context, StudioTab.SESSION_BAR)
+        assertEquals(AppearanceActivity::class.java.name, session.component?.className)
+        assertEquals(
+            AppearanceTab.BAR_KEYS.name,
+            session.getStringExtra(AppearanceActivity.EXTRA_INITIAL_TAB),
+        )
+        assertEquals(
+            StudioTab.SESSION_BAR.name,
+            session.getStringExtra(AppearanceActivity.EXTRA_INITIAL_STUDIO_TAB),
+        )
 
-        val sessionIntent = StudioActivity.intent(context, StudioTab.SESSION_BAR)
-        assertEquals(StudioTab.SESSION_BAR.name, sessionIntent.getStringExtra(StudioActivity.EXTRA_TAB))
+        val extraKeys = appearanceStudioIntent(context, StudioTab.EXTRA_KEYS)
+        assertEquals(AppearanceActivity::class.java.name, extraKeys.component?.className)
+        assertEquals(
+            AppearanceTab.BAR_KEYS.name,
+            extraKeys.getStringExtra(AppearanceActivity.EXTRA_INITIAL_TAB),
+        )
+        assertEquals(
+            StudioTab.EXTRA_KEYS.name,
+            extraKeys.getStringExtra(AppearanceActivity.EXTRA_INITIAL_STUDIO_TAB),
+        )
     }
 
     @Test

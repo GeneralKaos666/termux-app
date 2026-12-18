@@ -21,8 +21,10 @@ import com.termux.app.domain.customization.component.SessionBarCustomization
 import com.termux.app.domain.customization.component.SessionBarIcon
 import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
+import com.termux.app.domain.customization.component.validateComponentCustomization
 import com.termux.app.domain.snippets.Snippet
 import com.termux.R
+import com.termux.app.ui.appearance.BarKeysTab
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,15 +48,13 @@ class SessionBarEditorTest {
     private val context get() = RuntimeEnvironment.getApplication()
 
     private fun show(state: StudioState, snippets: List<Snippet> = emptyList()) {
+        val appearance = studioAppearanceState(state)
         compose.setContent {
             TermuxShellTheme {
-                StudioScreen(
-                    state = state,
+                BarKeysTab(
+                    state = appearance,
                     tab = StudioTab.SESSION_BAR,
                     onTabChange = {},
-                    onSave = {},
-                    onDiscard = {},
-                    onBack = {},
                     snippets = snippets,
                 )
             }
@@ -261,7 +261,7 @@ class SessionBarEditorTest {
             ),
         )
         show(state)
-        compose.onNodeWithTag(StudioTags.SAVE).assertIsEnabled()
+        assertTrue(validateComponentCustomization(state.draft).isEmpty())
 
         compose.onNodeWithTag(StudioEditorTags.controlEdit("custom-1"))
             .performScrollTo()
@@ -285,7 +285,7 @@ class SessionBarEditorTest {
                     context.getString(R.string.session_bar_action_run_command),
                 ) + ": " + context.getString(R.string.studio_validation_empty_payload),
             )
-        compose.onNodeWithTag(StudioTags.SAVE).assertIsNotEnabled()
+        assertTrue(validateComponentCustomization(state.draft).isNotEmpty())
 
         compose.onNodeWithTag(StudioEditorTags.PAYLOAD_FIELD)
             .performScrollTo()
@@ -297,7 +297,7 @@ class SessionBarEditorTest {
             SessionBarAction.RunCommand("echo hi"),
             state.draft.sessionBar.controls.orEmpty().first { it.id == "custom-1" }.action,
         )
-        compose.onNodeWithTag(StudioTags.SAVE).assertIsEnabled()
+        assertTrue(validateComponentCustomization(state.draft).isEmpty())
     }
 
     @Test
@@ -412,7 +412,7 @@ class SessionBarEditorTest {
         compose.onNodeWithTag(StudioEditorTags.contrastWarning(SessionBarStylePart.BAR))
             .performScrollTo()
             .assertExists()
-        compose.onNodeWithTag(StudioTags.SAVE).assertIsEnabled()
+        assertTrue(validateComponentCustomization(state.draft).isEmpty())
 
         compose.onNodeWithTag(StudioEditorTags.contrastFix(SessionBarStylePart.BAR))
             .performScrollTo()
@@ -424,7 +424,7 @@ class SessionBarEditorTest {
         val fixedContent = state.draft.sessionBar.style.bar.content
         assertNotNull(fixedContent)
         assertTrue(ColorMath.contrastRatio(fixedContent!!, black) >= 4.5)
-        compose.onNodeWithTag(StudioTags.SAVE).assertIsEnabled()
+        assertTrue(validateComponentCustomization(state.draft).isEmpty())
     }
 
     @Test

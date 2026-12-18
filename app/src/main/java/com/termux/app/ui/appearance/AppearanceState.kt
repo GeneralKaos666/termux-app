@@ -16,7 +16,9 @@ import com.termux.app.domain.appearance.WallpaperFit
 import com.termux.app.domain.appearance.sanitizeFontWeight
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.ui.ShellChromeState
+import com.termux.app.ui.studio.StudioState
 import java.io.File
 
 /** The last applied appearance values shared across all Appearance tabs. */
@@ -25,6 +27,7 @@ data class AppearanceSnapshot(
     val display: DisplaySettings,
     val chrome: ChromeThemeSettings,
     val layout: LayoutSettings,
+    val components: ComponentCustomization,
 )
 
 /** Reads the stored display/background preferences into one settings snapshot. */
@@ -54,7 +57,10 @@ internal fun readDisplaySettings(preferences: DisplayPreferences?): DisplaySetti
  * [applied] is the last persisted snapshot; the draft fields are what the screen shows and what
  * Apply writes. Pending font/background candidates are part of dirty state.
  */
-class AppearanceState(initial: AppearanceSnapshot) {
+class AppearanceState(
+    initial: AppearanceSnapshot,
+    studioState: StudioState = StudioState(initial.components),
+) {
 
     var applied: AppearanceSnapshot by mutableStateOf(initial)
         private set
@@ -68,6 +74,9 @@ class AppearanceState(initial: AppearanceSnapshot) {
     var chrome: ChromeThemeSettings by mutableStateOf(initial.chrome)
 
     var layout: LayoutSettings by mutableStateOf(initial.layout)
+
+    /** Staged session-bar and extra-keys component customization shared with the Bar & keys tab. */
+    val studio: StudioState = studioState
 
     var pendingFontSource: File? by mutableStateOf(null)
         private set
@@ -86,6 +95,7 @@ class AppearanceState(initial: AppearanceSnapshot) {
             display != applied.display ||
             chrome != applied.chrome ||
             layout != applied.layout ||
+            studio.isDirty ||
             pendingFontSource != null ||
             removeInstalledFont ||
             pendingBackgroundImage != null ||
@@ -150,12 +160,26 @@ class AppearanceState(initial: AppearanceSnapshot) {
         layout = LayoutSettings()
     }
 
+    /** Restores default session-bar controls and style in the draft. */
+    fun resetSessionBar() = studio.resetSessionBar()
+
+    /** Clears custom extra-key pages and style in the draft. */
+    fun resetExtraKeys() = studio.resetExtraKeys()
+
+    fun clearExtraKeysPage(page: Int) = studio.clearExtraKeysPage(page)
+
+    fun markExtraKeysPageEdited(page: Int) = studio.markExtraKeysPageEdited(page)
+
+    fun restoreClearedExtraKeysPages(pages: Set<Int>) =
+        studio.restoreExplicitlyClearedExtraKeysPages(pages)
+
     /** The current staged values ready for Apply. */
     fun snapshot(): AppearanceSnapshot = AppearanceSnapshot(
         terminal = draft,
         display = display,
         chrome = chrome,
         layout = layout,
+        components = studio.draft,
     )
 
     /** Throws every draft and pending asset flag away, restoring the applied snapshot. */
@@ -164,6 +188,7 @@ class AppearanceState(initial: AppearanceSnapshot) {
         display = applied.display
         chrome = applied.chrome
         layout = applied.layout
+        studio.discard()
         pendingFontSource = null
         removeInstalledFont = false
         pendingBackgroundImage = null
@@ -177,6 +202,7 @@ class AppearanceState(initial: AppearanceSnapshot) {
      */
     fun publishApplied(applied: AppearanceSnapshot, keepDraft: Boolean) {
         this.applied = applied
+        studio.markApplied(applied.components, keepDraft)
         pendingFontSource = null
         removeInstalledFont = false
         pendingBackgroundImage = null

@@ -27,11 +27,13 @@ import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeySpec
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ExtraKeysPage
+import com.termux.app.domain.customization.component.validateComponentCustomization
 import com.termux.app.domain.customization.component.PartStyle
 import com.termux.app.domain.keys.ExtraKeysLayoutSource
 import com.termux.app.domain.keys.ExtraKeysPage2Presets
 import com.termux.app.domain.keys.KeySetPresets
 import com.termux.app.ui.keys.ExtraKeysState
+import com.termux.app.ui.appearance.BarKeysTab
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
@@ -74,13 +76,10 @@ class ExtraKeysEditorTest {
                 CompositionLocalProvider(
                     LocalAppCustomization provides AppCustomization(layout = layout),
                 ) {
-                    StudioScreen(
-                        state = state,
+                    BarKeysTab(
+                        state = studioAppearanceState(state, layout),
                         tab = StudioTab.EXTRA_KEYS,
                         onTabChange = {},
-                        onSave = onSave,
-                        onDiscard = onDiscard,
-                        onBack = {},
                         sourceSnapshot = snapshot,
                     )
                 }
@@ -253,7 +252,7 @@ class ExtraKeysEditorTest {
         )
         assertEquals("EDITED", page.rows[0][1].value)
         assertTrue(state.isDirty)
-        assertTrue(state.save(repo, sourceSnapshot = snapshot))
+        assertTrue(state.commitForTest(repo, sourceSnapshot = snapshot))
         assertEquals(page, store.saved?.extraKeys?.page1)
     }
 
@@ -284,7 +283,7 @@ class ExtraKeysEditorTest {
 
         assertNull(state.draft.extraKeys.page1)
         compose.onNodeWithTag(ExtraKeysEditorTags.key(0, 0)).assertTextContains("PROP")
-        assertTrue(state.save(repo, sourceSnapshot = snapshot))
+        assertTrue(state.commitForTest(repo, sourceSnapshot = snapshot))
         assertNull(store.saved?.extraKeys?.page1)
     }
 
@@ -313,7 +312,7 @@ class ExtraKeysEditorTest {
 
         assertNull(state.draft.extraKeys.page1)
         compose.onNodeWithTag(ExtraKeysEditorTags.key(0, 0)).assertTextContains("PROP")
-        assertTrue(state.save(repo, sourceSnapshot = snapshot))
+        assertTrue(state.commitForTest(repo, sourceSnapshot = snapshot))
         assertNull(store.saved?.extraKeys?.page1)
     }
 
@@ -522,13 +521,13 @@ class ExtraKeysEditorTest {
             ),
         )
         show(state)
-        compose.onNodeWithTag(StudioTags.SAVE).assertIsEnabled()
+        assertTrue(validateComponentCustomization(state.draft).isEmpty())
 
         clickTag(ExtraKeysEditorTags.key(0, 0))
         clickDialogTag(ExtraKeysEditorTags.KEY_DELETE)
 
         assertTrue(state.draft.extraKeys.page1!!.rows[0].isEmpty())
-        compose.onNodeWithTag(StudioTags.SAVE).assertIsNotEnabled()
+        assertTrue(validateComponentCustomization(state.draft).isNotEmpty())
         compose.onNodeWithTag(ExtraKeysEditorTags.error("extraKeys.page1"))
             .assertExists()
             .assertTextContains(context.getString(R.string.studio_validation_empty_row))
@@ -550,7 +549,7 @@ class ExtraKeysEditorTest {
             ),
         )
         show(state)
-        compose.onNodeWithTag(StudioTags.SAVE).assertIsNotEnabled()
+        assertTrue(validateComponentCustomization(state.draft).isNotEmpty())
         compose.onNodeWithTag(StudioTags.validationIssue("extraKeys.page1"))
             .assertExists()
             .assertTextContains(
@@ -777,13 +776,10 @@ class ExtraKeysEditorTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             TermuxShellTheme {
-                StudioScreen(
-                    state = state,
+                BarKeysTab(
+                    state = studioAppearanceState(state),
                     tab = StudioTab.EXTRA_KEYS,
                     onTabChange = {},
-                    onSave = {},
-                    onDiscard = {},
-                    onBack = {},
                 )
             }
         }
@@ -835,7 +831,7 @@ class ExtraKeysEditorTest {
         compose.onNodeWithTag(ExtraKeysEditorTags.SOURCE_NOTE)
             .assertTextContains(context.getString(R.string.studio_extra_keys_property_note))
 
-        assertTrue(state.save(repo, sourceSnapshot = snapshot))
+        assertTrue(state.commitForTest(repo, sourceSnapshot = snapshot))
         assertNotNull(store.saved)
         assertNull(store.saved!!.extraKeys.page1)
         // Untouched Page 2 is still materialized from its seeded default.
@@ -863,7 +859,7 @@ class ExtraKeysEditorTest {
         clickDialogTag(ExtraKeysEditorTags.KEY_SAVE)
         assertNotNull(state.draft.extraKeys.page1)
         assertNull(state.draft.extraKeys.page2)
-        assertTrue(state.save(repo, sourceSnapshot = snapshot))
+        assertTrue(state.commitForTest(repo, sourceSnapshot = snapshot))
 
         val saved = requireNotNull(store.saved)
         assertNotNull(saved.extraKeys.page1)

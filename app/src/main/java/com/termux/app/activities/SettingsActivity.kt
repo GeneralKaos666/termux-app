@@ -30,7 +30,6 @@ import com.termux.app.ui.settings.SettingsScreen
 import com.termux.app.ui.settings.SettingsState
 import com.termux.app.ui.settings.settingsCatalog
 import com.termux.app.ui.snippets.SnippetsActivity
-import com.termux.app.ui.studio.StudioActivity
 import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.activities.ReportActivity
@@ -128,7 +127,9 @@ class SettingsActivity : AppCompatActivity() {
             SettingsDestination.FLOAT -> toggleFloat()
             SettingsDestination.STUDIO_SESSION_BAR,
             SettingsDestination.STUDIO_EXTRA_KEYS -> {
-                studioTabFor(destination)?.let { StudioActivity.start(this, it) }
+                studioTabFor(destination)?.let {
+                    startActivity(appearanceStudioIntent(this, it))
+                }
             }
             SettingsDestination.ABOUT -> openAbout()
             SettingsDestination.DONATE -> ShareUtils.openUrl(this, TermuxConstants.TERMUX_DONATE_URL)
@@ -210,6 +211,13 @@ internal fun appearanceIntent(context: Context, key: String): Intent =
     Intent(context, AppearanceActivity::class.java).apply {
         putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, appearanceTabFor(key).name)
         putExtra(AppearanceActivity.EXTRA_TARGET_KEY, key)
+    }
+
+/** Builds the Appearance launch intent for a Studio destination, opening Bar & keys on its tab. */
+internal fun appearanceStudioIntent(context: Context, tab: StudioTab): Intent =
+    Intent(context, AppearanceActivity::class.java).apply {
+        putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, AppearanceTab.BAR_KEYS.name)
+        putExtra(AppearanceActivity.EXTRA_INITIAL_STUDIO_TAB, tab.name)
     }
 
 /** The Appearance tab a leaf search result belongs to. */

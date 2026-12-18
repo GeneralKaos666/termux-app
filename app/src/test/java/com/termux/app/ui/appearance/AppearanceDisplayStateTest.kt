@@ -5,6 +5,7 @@ import com.termux.app.domain.appearance.TerminalAppearance
 import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.component.ComponentCustomization
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,7 +57,7 @@ class AppearanceDisplayStateTest {
     )
 
     private fun snapshot(display: com.termux.app.domain.appearance.DisplaySettings): AppearanceSnapshot =
-        AppearanceSnapshot(appearance, display, ChromeThemeSettings(), LayoutSettings())
+        AppearanceSnapshot(appearance, display, ChromeThemeSettings(), LayoutSettings(), ComponentCustomization())
 
     @Test
     fun `display values load from the preferences`() {

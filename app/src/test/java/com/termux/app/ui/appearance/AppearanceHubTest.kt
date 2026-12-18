@@ -25,7 +25,7 @@ import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.MarginMode
-import com.termux.app.ui.studio.StudioTab
+import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,6 +58,8 @@ class AppearanceHubTest {
         compose.onNodeWithText("App theme").performClick()
         compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertExists().assertIsNotEnabled()
         compose.onNodeWithText("Layout").performClick()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertExists().assertIsNotEnabled()
+        compose.onNodeWithText("Bar & keys").performClick()
         compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertExists().assertIsNotEnabled()
     }
 
@@ -198,7 +200,7 @@ class AppearanceHubTest {
         compose.onNodeWithText("Medium").assertExists()
         compose.onNodeWithText("Corners and buttons").assertExists()
         compose.onNodeWithText("Rounded · 24 dp").assertExists()
-        compose.onNodeWithTag(StudioEntryTags.SESSION_BAR).assertDoesNotExist()
+        compose.onNodeWithTag("layout_entry_session_bar").assertDoesNotExist()
     }
 
     @Test
@@ -351,18 +353,41 @@ class AppearanceHubTest {
     }
 
     @Test
-    fun `layout tab shows session bar and extra keys entry cards`() {
-        val opened = mutableListOf<StudioTab>()
-        setScreen(
-            controller(),
-            initialTab = AppearanceTab.LAYOUT,
-            onOpenStudio = { opened += it },
-        )
-        compose.onNodeWithText("Session bar").performClick()
-        compose.onNodeWithTag(StudioEntryTags.SESSION_BAR).performScrollTo().performClick()
-        compose.onNodeWithText("Extra keys").performScrollTo().performClick()
-        compose.onNodeWithTag(StudioEntryTags.EXTRA_KEYS).performScrollTo().performClick()
-        assertEquals(listOf(StudioTab.SESSION_BAR, StudioTab.EXTRA_KEYS), opened)
+    fun `bar and keys tab is the fourth tab with shared apply and inline editor`() {
+        val controller = controller()
+        setScreen(controller, initialTab = AppearanceTab.BAR_KEYS)
+
+        compose.onNodeWithText("Session bar").assertIsDisplayed()
+        compose.onNodeWithText("Extra keys").assertIsDisplayed()
+        compose.onNodeWithTag("studio_tab_session_bar").assertExists()
+        compose.onNodeWithTag("studio_reset").assertExists()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsNotEnabled()
+
+        compose.onNodeWithTag("studio_tab_extra_keys").performClick()
+        compose.onNodeWithTag("studio_reset").assertExists()
+        compose.onNodeWithTag("studio_save").assertDoesNotExist()
+        compose.onNodeWithTag("studio_discard").assertDoesNotExist()
+    }
+
+    @Test
+    fun `layout tab has no studio entry cards`() {
+        setScreen(controller(), initialTab = AppearanceTab.LAYOUT)
+
+        compose.onNodeWithTag("layout_entry_session_bar").assertDoesNotExist()
+        compose.onNodeWithTag("layout_entry_extra_keys").assertDoesNotExist()
+    }
+
+    @Test
+    fun `component draft edits enable apply and discard restores them`() {
+        val controller = controller()
+        setScreen(controller, initialTab = AppearanceTab.BAR_KEYS)
+        controller.state.resetExtraKeys()
+        compose.waitForIdle()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsEnabled()
+        compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).performClick()
+        compose.waitForIdle()
+        assertFalse(controller.hasUnsavedChanges)
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsNotEnabled()
     }
 
     private fun setScreen(
@@ -371,7 +396,6 @@ class AppearanceHubTest {
         initialTargetKey: String? = null,
         customPresets: List<ColorSchemePreset> = emptyList(),
         onApply: () -> Unit = {},
-        onOpenStudio: (StudioTab) -> Unit = {},
     ) {
         compose.setContent {
             TermuxShellTheme {
@@ -387,7 +411,6 @@ class AppearanceHubTest {
                     initialTab = initialTab,
                     initialTargetKey = initialTargetKey,
                     customPresets = customPresets,
-                    onOpenStudio = onOpenStudio,
                 )
             }
         }
@@ -396,6 +419,7 @@ class AppearanceHubTest {
     private fun controller(
         initialChrome: ChromeThemeSettings = ChromeThemeSettings(),
         initialLayout: LayoutSettings = LayoutSettings(),
+        initialComponents: ComponentCustomization = ComponentCustomization(),
     ): AppearanceController {
         val store = AppearanceStore(
             colorsFile = File(folder.root, "colors.properties"),
@@ -407,6 +431,7 @@ class AppearanceHubTest {
             HubDisplayPreferences(),
             initialChrome,
             initialLayout,
+            initialComponents,
         )
     }
 }

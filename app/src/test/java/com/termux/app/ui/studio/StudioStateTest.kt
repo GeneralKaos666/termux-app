@@ -1,7 +1,5 @@
 package com.termux.app.ui.studio
 
-import com.termux.app.data.customization.ComponentCustomizationRepository
-import com.termux.app.data.customization.ComponentStore
 import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.SessionAction
@@ -17,6 +15,7 @@ import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
 import com.termux.app.domain.customization.component.defaultSessionBarControls
 import com.termux.app.domain.customization.component.legacySessionBarControls
+import com.termux.app.domain.customization.component.validateComponentCustomization
 import com.termux.app.domain.keys.ExtraKeysPage2Presets
 import com.termux.app.domain.keys.KeySetPresets
 import org.junit.Assert.assertEquals
@@ -29,18 +28,31 @@ import org.junit.Test
 class StudioStateTest {
 
     @Test
-    fun `edits stay in draft until save`() {
-        val store = FakeComponentStore()
-        val repo = ComponentCustomizationRepository(store)
+    fun `edits stay in draft until markApplied`() {
         val state = StudioState(ComponentCustomization())
         state.update {
             it.copy(sessionBar = it.sessionBar.copy(controls = defaultSessionBarControls()))
         }
         assertTrue(state.isDirty)
-        assertNull(store.saved)
-        assertTrue(state.save(repo))
-        assertEquals(state.draft, repo.state.value)
+        state.markApplied(state.draft)
         assertFalse(state.isDirty)
+        assertEquals(state.draft, state.saved)
+    }
+
+    @Test
+    fun `markApplied with keepDraft preserves a later edit as dirty`() {
+        val state = StudioState(ComponentCustomization())
+        state.update {
+            it.copy(extraKeys = it.extraKeys.copy(page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A"))))))
+        }
+        val committed = state.materialize(LayoutSettings())
+        state.update {
+            it.copy(extraKeys = it.extraKeys.copy(page2 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("B"))))))
+        }
+        state.markApplied(committed, keepDraft = true)
+        assertTrue(state.isDirty)
+        assertEquals(committed.extraKeys.page1, state.saved.extraKeys.page1)
+        assertNotNull(state.draft.extraKeys.page2)
     }
 
     @Test
@@ -65,9 +77,7 @@ class StudioStateTest {
     }
 
     @Test
-    fun `style only save materializes legacy session bar controls`() {
-        val store = FakeComponentStore()
-        val repo = ComponentCustomizationRepository(store)
+    fun `materialize fills legacy session bar controls from layout`() {
         val layout = LayoutSettings(visibleSessionActions = listOf(SessionAction.FLOAT))
         val state = StudioState(ComponentCustomization())
         state.update {
@@ -78,16 +88,14 @@ class StudioStateTest {
             )
         }
         assertNull(state.draft.sessionBar.controls)
-        assertTrue(state.save(repo, layout = layout))
-        assertEquals(legacySessionBarControls(layout), store.saved?.sessionBar?.controls)
-        assertNotNull(store.saved?.sessionBar?.controls)
-        assertEquals(0xFF112233.toInt(), store.saved?.sessionBar?.style?.bar?.fill)
+        val resolved = state.materialize(layout)
+        assertEquals(legacySessionBarControls(layout), resolved.sessionBar.controls)
+        assertNotNull(resolved.sessionBar.controls)
+        assertEquals(0xFF112233.toInt(), resolved.sessionBar.style.bar?.fill)
     }
 
     @Test
-    fun `extra keys save materializes both pages but keeps an explicitly cleared page null`() {
-        val store = FakeComponentStore()
-        val repo = ComponentCustomizationRepository(store)
+    fun `materialize seeds both pages but keeps an explicitly cleared page null`() {
         val snapshot = ExtraKeysSourceSnapshot(
             propertyPage1Present = true,
             propertyPage2Present = false,
@@ -109,16 +117,14 @@ class StudioStateTest {
                 ),
             )
         }
-        assertTrue(state.save(repo, sourceSnapshot = snapshot))
-        assertNull(store.saved?.extraKeys?.page1)
-        assertEquals(seedExtraKeysPage(snapshot.presetPage2Id, 2), store.saved?.extraKeys?.page2)
-        assertEquals(0xFF445566.toInt(), store.saved?.extraKeys?.style?.bar?.fill)
+        val resolved = state.materialize(LayoutSettings(), snapshot)
+        assertNull(resolved.extraKeys.page1)
+        assertEquals(seedExtraKeysPage(snapshot.presetPage2Id, 2), resolved.extraKeys.page2)
+        assertEquals(0xFF445566.toInt(), resolved.extraKeys.style.bar?.fill)
     }
 
     @Test
-    fun `reset extra keys persists cleared pages on save`() {
-        val store = FakeComponentStore()
-        val repo = ComponentCustomizationRepository(store)
+    fun `reset extra keys materializes cleared pages as null`() {
         val saved = ComponentCustomization(
             extraKeys = ExtraKeysCustomization(
                 page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A")))),
@@ -127,9 +133,9 @@ class StudioStateTest {
         )
         val state = StudioState(saved)
         state.resetExtraKeys()
-        assertTrue(state.save(repo))
-        assertNull(store.saved?.extraKeys?.page1)
-        assertNull(store.saved?.extraKeys?.page2)
+        val resolved = state.materialize(LayoutSettings())
+        assertNull(resolved.extraKeys.page1)
+        assertNull(resolved.extraKeys.page2)
     }
 
     @Test
@@ -158,16 +164,32 @@ class StudioStateTest {
             ),
         )
         val appPage = ExtraKeysPage(listOf(listOf(ExtraKeySpec("APP"))))
+        assertEquals(appPage, ExtraKeysCustomization(page1 = appPage).seededPage(1, snapshot))
+    }
+
+    @Test
+    fun `materialize leaves validation to the apply caller`() {
+        val invalid = ComponentCustomization(
+            sessionBar = SessionBarCustomization(
+                controls = listOf(
+                    SessionBarControl(
+                        "custom",
+                        SessionBarAction.RunCommand("  "),
+                        SessionBarSlot.TRAILING,
+                    ),
+                ),
+            ),
+        )
+        val state = StudioState(invalid)
+        val resolved = state.materialize(LayoutSettings())
         assertEquals(
-            appPage,
-            ExtraKeysCustomization(page1 = appPage).seededPage(1, snapshot),
+            listOf("sessionBar.control.custom"),
+            validateComponentCustomization(resolved).map { it.path },
         )
     }
 
     @Test
-    fun `save materializes untouched pages from a valid imported property page`() {
-        val store = FakeComponentStore()
-        val repo = ComponentCustomizationRepository(store)
+    fun `materialize uses a valid imported property page and trims labels only when sanitized`() {
         val propertyPage1 = ExtraKeysPage(
             listOf(listOf(ExtraKeySpec("PROP1", label = "P", isMacro = true))),
         )
@@ -182,185 +204,13 @@ class StudioStateTest {
         )
         val state = StudioState(ComponentCustomization())
         state.clearExtraKeysPage(1)
-        assertTrue(state.save(repo, sourceSnapshot = snapshot))
-        assertNull(store.saved?.extraKeys?.page1)
-        assertEquals(propertyPage2, store.saved?.extraKeys?.page2)
+        val resolved = state.materialize(LayoutSettings(), snapshot)
+        assertNull(resolved.extraKeys.page1)
+        assertEquals(propertyPage2, resolved.extraKeys.page2)
 
-        val untouchedStore = FakeComponentStore()
-        val untouchedState = StudioState(ComponentCustomization())
-        assertTrue(
-            untouchedState.save(
-                ComponentCustomizationRepository(untouchedStore),
-                sourceSnapshot = snapshot,
-            ),
-        )
-        assertEquals(propertyPage1, untouchedStore.saved?.extraKeys?.page1)
-        assertEquals(propertyPage2, untouchedStore.saved?.extraKeys?.page2)
-    }
-
-    @Test
-    fun `reset with valid property shows property page in editor and saves cleared pages`() {
-        val store = FakeComponentStore()
-        val repo = ComponentCustomizationRepository(store)
-        val propertyPage = ExtraKeysPage(listOf(listOf(ExtraKeySpec("PROP"))))
-        val snapshot = ExtraKeysSourceSnapshot(
-            propertyPage1Present = true,
-            propertyPage2Present = false,
-            presetPage1Selected = false,
-            presetPage2Selected = false,
-            propertyPage1 = propertyPage,
-        )
-        val state = StudioState(
-            ComponentCustomization(
-                extraKeys = ExtraKeysCustomization(
-                    page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("APP")))),
-                    page2 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("APP2")))),
-                ),
-            ),
-        )
-        state.resetExtraKeys()
-        assertNull(state.draft.extraKeys.page1)
-        assertNull(state.draft.extraKeys.page2)
-        assertEquals(propertyPage, state.draft.extraKeys.seededPage(1, snapshot))
-        assertTrue(state.save(repo, sourceSnapshot = snapshot))
-        assertNull(store.saved?.extraKeys?.page1)
-        assertNull(store.saved?.extraKeys?.page2)
-    }
-
-    @Test
-    fun `failed save keeps draft`() {
-        val repo = ComponentCustomizationRepository(FakeComponentStore(saveOk = false))
-        val state = StudioState(ComponentCustomization())
-        state.update {
-            it.copy(
-                extraKeys = ExtraKeysCustomization(
-                    page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("A")))),
-                ),
-            )
-        }
-        assertFalse(state.save(repo))
-        assertTrue(state.isDirty)
-    }
-
-    @Test
-    fun `invalid draft is not saved and stays in draft`() {
-        val store = FakeComponentStore()
-        val repo = ComponentCustomizationRepository(store)
-        val state = StudioState(ComponentCustomization())
-        state.update {
-            it.copy(
-                sessionBar = it.sessionBar.copy(
-                    controls = listOf(
-                        SessionBarControl(
-                            "custom",
-                            SessionBarAction.RunCommand("  "),
-                            SessionBarSlot.TRAILING,
-                        ),
-                    ),
-                ),
-            )
-        }
-        assertFalse(state.save(repo))
-        assertNull(store.saved)
-        assertEquals("custom", state.draft.sessionBar.controls?.single()?.id)
-        assertTrue(state.isDirty)
-    }
-
-    @Test
-    fun `save outcome exposes validation issues once and repository rejection separately`() {
-        val repo = ComponentCustomizationRepository(FakeComponentStore())
-        val state = StudioState(ComponentCustomization())
-        state.update {
-            it.copy(
-                sessionBar = it.sessionBar.copy(
-                    controls = listOf(
-                        SessionBarControl(
-                            "custom",
-                            SessionBarAction.RunCommand(" "),
-                            SessionBarSlot.TRAILING,
-                        ),
-                    ),
-                ),
-            )
-        }
-        val invalid = state.saveWithOutcome(repo)
-        assertTrue(invalid is StudioSaveOutcome.Invalid)
-        assertEquals(
-            listOf("sessionBar.control.custom"),
-            (invalid as StudioSaveOutcome.Invalid).issues.map { it.path },
-        )
-
-        val rejectingState = StudioState(ComponentCustomization())
-        assertEquals(
-            StudioSaveOutcome.Rejected,
-            rejectingState.saveWithOutcome(ComponentCustomizationRepository(FakeComponentStore(saveOk = false))),
-        )
-        assertEquals(StudioSaveOutcome.Saved, StudioState(ComponentCustomization()).saveWithOutcome(repo))
-    }
-
-    @Test
-    fun `save trims and bounds control and key labels while seeding pages`() {
-        val store = FakeComponentStore()
-        val repo = ComponentCustomizationRepository(store)
-        val snapshot = ExtraKeysSourceSnapshot(
-            propertyPage1Present = false,
-            propertyPage2Present = false,
-            presetPage1Selected = true,
-            presetPage2Selected = true,
-            presetPage1Id = KeySetPresets.PRESET_VIM,
-            presetPage2Id = ExtraKeysPage2Presets.PRESET_FUNCTION,
-        )
-        val state = StudioState(ComponentCustomization())
-        state.update {
-            it.copy(
-                sessionBar = it.sessionBar.copy(
-                    controls = listOf(
-                        SessionBarControl(
-                            "long",
-                            SessionBarAction.SendText("hi", false),
-                            SessionBarSlot.TRAILING,
-                            label = "  " + "C".repeat(40) + "  ",
-                        ),
-                        SessionBarControl(
-                            "blank",
-                            SessionBarAction.NewFloat,
-                            SessionBarSlot.LEADING,
-                            label = "   ",
-                        ),
-                    ),
-                ),
-                extraKeys = it.extraKeys.copy(
-                    page1 = ExtraKeysPage(
-                        listOf(
-                            listOf(
-                                ExtraKeySpec(
-                                    value = "  KEY  ",
-                                    label = " " + "K".repeat(12) + " ",
-                                    popup = ExtraKeySpec(
-                                        value = " P ",
-                                        label = "        ",
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            )
-        }
-        assertTrue(state.save(repo, sourceSnapshot = snapshot))
-
-        val saved = requireNotNull(store.saved)
-        val controls = saved.sessionBar.controls.orEmpty()
-        assertEquals("C".repeat(32), controls.first { it.id == "long" }.label)
-        assertNull(controls.first { it.id == "blank" }.label)
-        val key = saved.extraKeys.page1!!.rows.single().single()
-        assertEquals("KEY", key.value)
-        assertEquals("K".repeat(8), key.label)
-        assertEquals(ExtraKeySpec("P", null), key.popup)
-        assertEquals(
-            seedExtraKeysPage(ExtraKeysPage2Presets.PRESET_FUNCTION, 2),
-            saved.extraKeys.page2,
-        )
+        val untouched = StudioState(ComponentCustomization()).materialize(LayoutSettings(), snapshot)
+        assertEquals(propertyPage1, untouched.extraKeys.page1)
+        assertEquals(propertyPage2, untouched.extraKeys.page2)
     }
 
     @Test
@@ -375,19 +225,5 @@ class StudioStateTest {
         )
         assertEquals(KeySetPresets.PRESET_DEFAULT, KeySetPresets.ALL.first().id)
         assertEquals(ExtraKeysPage2Presets.PRESET_DEFAULT, ExtraKeysPage2Presets.ALL.first().id)
-    }
-}
-
-private class FakeComponentStore(
-    private val saveOk: Boolean = true,
-) : ComponentStore {
-    var saved: ComponentCustomization? = null
-
-    override fun load(): ComponentCustomization = ComponentCustomization()
-
-    override fun save(customization: ComponentCustomization): Boolean {
-        if (!saveOk) return false
-        saved = customization
-        return true
     }
 }
