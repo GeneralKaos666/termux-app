@@ -25,8 +25,8 @@ import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.ui.ShellChromeState
 
 /**
- * Chrome tab: the colour source, brightness mode, bundled gallery, accent override, contrast
- * warning, and the interface transparency control that used to sit under the terminal layout.
+ * Interface tab: the colour source, brightness mode, bundled gallery, accent override, contrast
+ * warning, and the interface transparency control.
  */
 @Composable
 internal fun ChromeSection(

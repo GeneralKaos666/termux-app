@@ -102,6 +102,17 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `search finds retained backup and snippets rows`() {
+        screen(state())
+
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("backup")
+        compose.onNodeWithTag(SettingsTags.row("backup")).assertIsDisplayed()
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextClearance()
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("snippets")
+        compose.onNodeWithTag(SettingsTags.row("snippets")).assertIsDisplayed()
+    }
+
+    @Test
     fun `typing a query resets the scrolled list to the top`() {
         screen(state())
         compose.onNodeWithTag(SettingsTags.row("donate")).performScrollTo()

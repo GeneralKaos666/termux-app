@@ -36,7 +36,7 @@ internal object StudioEntryTags {
     const val EXTRA_KEYS = "layout_entry_extra_keys"
 }
 
-/** Layout tab: session bar, extra keys, terminal padding, palette trigger, and bubble size. */
+/** Layout tab: session bar, extra keys, palette trigger, floating bubble size, and corners. */
 @Composable
 internal fun LayoutSection(
     layout: LayoutSettings,

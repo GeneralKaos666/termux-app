@@ -1,6 +1,7 @@
 package com.termux.app.activities
 
 import com.termux.app.domain.settings.SettingsDestination
+import com.termux.app.ui.appearance.AppearanceActivity
 import com.termux.app.ui.appearance.AppearanceTab
 import com.termux.app.ui.studio.StudioActivity
 import com.termux.app.ui.studio.StudioTab
@@ -26,6 +27,22 @@ class SettingsActivityTargetsTest {
         assertEquals(AppearanceTab.TERMINAL, appearanceTabFor("leaf.display.font_size"))
         assertEquals(AppearanceTab.TERMINAL, appearanceTabFor("leaf.display.links"))
         assertEquals(AppearanceTab.LAYOUT, appearanceTabFor("leaf.layout.palette_trigger"))
+    }
+
+    @Test
+    fun `appearance leaf intent carries tab and target key`() {
+        val context = RuntimeEnvironment.getApplication()
+        val intent = appearanceIntent(context, "leaf.layout.margins")
+
+        assertEquals(AppearanceActivity::class.java.name, intent.component?.className)
+        assertEquals(
+            AppearanceTab.TERMINAL.name,
+            intent.getStringExtra(AppearanceActivity.EXTRA_INITIAL_TAB),
+        )
+        assertEquals(
+            "leaf.layout.margins",
+            intent.getStringExtra(AppearanceActivity.EXTRA_TARGET_KEY),
+        )
     }
 
     @Test

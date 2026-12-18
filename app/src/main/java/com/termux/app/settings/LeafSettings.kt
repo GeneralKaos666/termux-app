@@ -36,7 +36,7 @@ data class LeafSetting(
  * the same change that adds it to its screen.
  */
 val LEAF_SETTINGS: List<LeafSetting> = listOf(
-    // Display.
+    // Appearance.
     LeafSetting(
         "leaf.display.scheme", R.string.appearance_section_scheme,
         R.string.termux_display_preferences_title, appearance(),

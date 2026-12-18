@@ -69,12 +69,13 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-54 | Local socket accept loop, stop while blocked, second start | **passed 2026-12-09** on NX769J / API 36, build `2.6.3+3f21a6c` (real `EMFILE` accept failure, blocked `accept()` stop, rejected second start) | §40 below |
 | D-51 | Relative kitty placement (`P=`/`Q=`/`H=`/`V=`) lands at the parent offset | **passed 2026-12-08** on NX769J / API 36 (offset, scroll round trip, missing parent ENOENT) | §37 below |
 | D-52 | Compose display screen owns background, margin, layout and snippets | **passed 2026-12-08** on NX769J / API 36 (mode, pick/remove, sliders, margin, layout, snippets, restart, invalid pick) | §38 below |
-| D-57 | Compose keyboard screen persists all six values and keeps the hub search hit | **passed 2026-12-09** on NX769J / API 36 (both soft-keyboard switches, `compact`/`vim`/`default` + page-two `function` presets, layout gallery pick, search) | §42 below |
-| D-58 | Compose advanced screen persists all four values, opens backup, keeps the hub search hit | **passed 2026-12-09** on NX769J / API 36 (each log level + toast, three switches, backup row, search); the key-logcat row was not observable because this ROM's logd buffers are empty | §43 below |
+| D-57 | Compose keyboard screen persists all six values and keeps the hub search hit | **passed 2026-12-09** on NX769J / API 36 (both soft-keyboard switches, `compact`/`vim`/`default` + page-two `function` presets, layout gallery pick since retired 2026-12-17, search) | §42 below |
+| D-58 | Compose advanced screen persists all four values, opens backup, keeps the hub search hit | **passed 2026-12-09** on NX769J / API 36 (each log level + toast, three switches, backup row since moved to main Settings Data, search); the key-logcat row was not observable because this ROM's logd buffers are empty | §43 below |
 | D-59 | Active extra-key state, dialog contrast and shell theme | **passed 2026-12-10** on NX769J / API 36 (active key cell `#9E9E9E` with black glyph, discard dialog dark, palette and find bar render) | §47 below |
 | D-60 | Default text colour on secondary screens | **passed 2026-12-10** on NX769J / API 36 (Appearance, Snippets, Backup and Report titles and labels readable on black) | §47 below |
 | D-61 | Single Compose Settings, plugin screens, search, and chrome-painted Report/FileReceiver surfaces | **pending**; run §50 after installing the 2026-12-12 debug APK | §50 below |
 | D-62 | Package progress strip follows an apt/dpkg run and never resizes the terminal | **passed 2026-12-13** on NX769J / API 36, one item open | §59 below |
+| D-63 | Settings IA reorganization: main groups, pinned global search, Terminal/Interface/Layout, deduplicated Advanced/Keyboard | **pending**; run §60 on the next debug build | §60 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -724,11 +725,14 @@ search. Everything below is device-only: it is either feel, animation or a platf
       *2026-11-19 partial: the pressed key paints the inset stroke and the corner affordance appears
       only on popup keys (D-30/D-33 measurements), but the swipe-up popup path was exercised via
       D-30's `0x7e` byte rather than by watching the popup itself.*
-- [x] **Key layout gallery.** Open Settings → Keyboard → Key layouts. Each card previews the preset;
-      picking one changes the extra-keys bar on return, and a custom `extra-keys` property still wins.
+- [x] **Key layout gallery (retired 2026-12-17).** Open Settings → Keyboard → Key layouts. Each card
+      previews the preset; picking one changes the extra-keys bar on return, and a custom `extra-keys`
+      property still wins.
       *2026-11-19: the gallery lists Default / Compact / Vim with their key previews; picking Compact
       changed the terminal's bar to `ESC / ― ↹ CTRL ALT ↑ ↓`, and after appending
       `extra-keys = [['X','Y']]` and restarting the bar showed `X Y`, so the property wins.*
+      *2026-12-17: the Key layouts row and preview gallery were removed; inline preset chips remain
+      (see §60).*
 - [x] **Theme gallery and import.** Open the appearance screen: presets are grouped Dark/Light with a
       colour strip. Import an `.itermcolors` file and confirm the staged colours; import a truncated
       or non-plist file and confirm the rejection message appears and nothing changes.
@@ -1399,9 +1403,10 @@ Checked 2026-12-09 on NX769J / API 36 against debug build `2.6.3+8435f3b`.
 - [x] **Presets.** Picked `compact`, then `vim`, then back to `default`; `extra_keys_preset`
       followed each pick and the selected chip moved with it. Page two: `default` → `function`
       wrote `extra_keys_page2_preset` each time.
-- [x] **Key layouts.** The "Key layouts" row opened `KeyLayoutGalleryActivity`; Default was marked
-      "In use" for `extra_keys_preset=default`, and picking the Compact card set
+- [x] **Key layouts (retired 2026-12-17).** The "Key layouts" row opened `KeyLayoutGalleryActivity`;
+      Default was marked "In use" for `extra_keys_preset=default`, and picking the Compact card set
       `extra_keys_preset=compact`, closed the gallery, and left Compact selected on the screen.
+      *2026-12-17: the duplicate gallery row/activity was removed; inline preset chips remain (see §60).*
 - [x] **Search.** Searching "keyboard" from the hub found the Keyboard row.
 
 ## 43. D-58 — Compose advanced settings (2026-12-09)
@@ -1526,8 +1531,9 @@ Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizati
 `NewPresetsTest`, `BackgroundGalleryStoreTest`. Device checks still required:
 
 - [x] **Appearance hub.** Device pass 2026-12-10, NX769J / API 36, serial `FY233281031C`
-      (`10.0.0.169:35923`), version `3.0.0`. Terminal, Chrome and Layout tabs render; Chrome shows
-      the source/brightness/gallery/accent/transparency controls and Layout shows every control.
+      (`10.0.0.169:35923`), version `3.0.0`. Terminal, Interface (then Chrome) and Layout tabs render;
+      Interface shows the source/brightness/gallery/accent/transparency controls and Layout shows every
+      control.
 - [x] **Live chrome theme.** Selecting Nord, Dracula and Light recolored the session bar without a
       restart. Screenshot pixel samples: Dracula bar `#18191F`, Nord `#1A1D23`, light Nord at 50%
       transparency `#757677`.
@@ -1535,7 +1541,7 @@ Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizati
       showed the tab at `y≈2115` and the terminal above it.
 - [x] **XML Settings light mode.** Settings root rendered a black toolbar with white title and dark
       rows on white after Light mode; the earlier black-on-black screen is fixed.
-- [ ] **Follow terminal.** Chrome tab source Follow terminal; apply a dark terminal scheme, then a
+- [ ] **Follow terminal.** Interface tab source Follow terminal; apply a dark terminal scheme, then a
       light one. The session bar, extra keys, palette and dialogs recolor without a restart, and the
       light scheme stays readable.
 - [ ] **Bundled theme and accent.** Pick Nord, then Dracula; pick a custom accent. Every Compose
@@ -1570,9 +1576,9 @@ Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizati
       returned without a light flash or crash.
 - [x] **Secondary chrome.** All six secondary screens expose `Back`; it stayed fixed while their
       bodies scrolled. Appearance and Snippets retain their unsaved-edit Back prompt.
-- [x] **Tabs.** Tapping Appearance Terminal/Chrome/Layout changed content; each tab kept its
-      content while switching. Searching `transparency` and opening “Interface transparency” landed
-      on the Chrome tab with the control visible.
+- [x] **Tabs.** Tapping Appearance Terminal/Interface/Layout (then Terminal/Chrome/Layout) changed
+      content; each tab kept its content while switching. Searching `transparency` and opening
+      “Interface transparency” landed on the Interface tab with the control visible.
 - [x] **Dialogs.** The terminal More menu opened centred (not at the edge), used the chrome surface
       and check mark, and the palette opened themed and centred. The kill confirmation used the
       scheme surface and primary buttons.
@@ -1587,7 +1593,8 @@ Unit coverage: `CustomizationModelTest`, `ThemePaletteTest`, `AndroidCustomizati
       confirmation were not fully re-run after the last build.
 - [x] **Dialog behaviour.** Advanced log level: Debug then Cancel kept “Normal (default)”; Debug
       then OK persisted and was restored to Normal. Key Gallery showed `Back`/`In use`, selecting
-      Compact returned to Keyboard after the confirmation delay.
+      Compact returned to Keyboard after the confirmation delay (Key Gallery retired 2026-12-17;
+      inline preset chips remain, see §60).
 - [ ] **Received file.** Not run; needs a share intent with a real content URI.
 
 ## 50. Settings consolidation and chrome surfaces (2026-12-12)
@@ -1598,7 +1605,8 @@ fixes, so judge only the 2026-12-12 APK.
 - [ ] **One settings screen.** Settings opens directly to the sectioned list (Appearance, Input,
       Advanced, Data, Companion apps, About); there is no second “Termux” hub and no XML list.
 - [ ] **Search.** Typing `font` shows the leaf font-size row; clearing restores every section.
-      Opening an Appearance leaf lands on Terminal/Chrome/Layout as its key requires.
+      Opening an Appearance leaf lands on Terminal/Interface/Layout as its key requires;
+      `leaf.layout.margins` lands on Terminal spacing.
 - [ ] **Plugin rows.** With Termux:API installed the row opens its Debugging/log-level screen and the
       level persists. With a companion app absent its row is hidden and nothing crashes.
 - [ ] **About / Report.** About opens the report with the chrome background, toolbar and readable
@@ -1606,8 +1614,8 @@ fixes, so judge only the 2026-12-12 APK.
       is open repaints it without finishing the activity.
 - [ ] **Save file.** Sharing a file opens the name dialog on the chrome surface with readable input
       and buttons (light mode included).
-- [ ] **Secondary screens.** Appearance, Snippets, Keyboard, Advanced, Backup and Key Gallery use the
-      lifted surface backdrop, not a pure-black page, in every chrome mode.
+- [ ] **Secondary screens.** Appearance, Snippets, Keyboard, Advanced and Backup use the lifted
+      surface backdrop, not a pure-black page, in every chrome mode.
 - [ ] **Back.** Predictive back returns from a plugin screen to the main list, then out of Settings.
 
 ## 51. UI accessibility audit fixes (2026-12-12) — pending
@@ -1638,14 +1646,14 @@ These device checks are still open; record the verdict here after running the br
 ## 52. User colour schemes from `~/.termux/colors` (2026-12-12) — pending
 
 Each `~/.termux/colors/**` `*.properties` file becomes a preset named after its relative path
-without the extension, in the terminal tab and the Chrome tab's Bundled gallery.
+without the extension, in the terminal tab and the Interface tab's Bundled gallery.
 
 - [ ] **Listed.** Create `~/.termux/colors/nord-mine.properties` with a few keys; reopen Appearance
       and the card appears under the brightness group its background implies.
 - [ ] **Subdirectories.** A file at `~/.termux/colors/gruvbox/dark.properties` appears as card
       `gruvbox/dark`.
-- [ ] **Chrome gallery.** With Colour source = Bundled, the same card appears in the Chrome tab and
-      selecting it repaints the app chrome from that palette; it survives a restart.
+- [ ] **Interface gallery.** With Colour source = Bundled, the same card appears in the Interface tab
+      and selecting it repaints the app chrome from that palette; it survives a restart.
 - [ ] **Staged, not applied.** Tapping the card updates the preview and the colour rows; Discard
       leaves `colors.properties` and the scheme file unchanged.
 - [ ] **Applied.** Apply writes the palette to `colors.properties` and the terminal reloads with it.
@@ -1874,3 +1882,26 @@ persist only on Save. Check in both light and dark themes.
       rotate the device and restore after process death: the draft values, selected tab, selected
       extra-key page, preview state and expanded style sections survive; invalid draft values
       also survive unchanged; unsaved edits stay dirty until Save or Discard.
+
+## 60. D-63 — Settings IA reorganization (2026-12-17) — pending
+
+Run on a debug build after the settings reorganization; use both a dark and a light chrome mode so
+the pinned search field and regrouped cards are checked under both themes.
+
+- [ ] **Main sections.** Settings shows Appearance (Appearance), Input (Keyboard, Snippets), System
+      (Floating terminal, Advanced), Data (Backup & restore), Companion apps and About. Backup &
+      restore appears only under Data, never inside Advanced.
+- [ ] **Pinned global search.** Scroll the section list to Data/About; the search field stays pinned
+      at the top. Type a broad query: the result list starts at the top, clearing restores every
+      section, and searches for `Backup`, `Snippets`, `keyboard`, `Ask before opening`, `transparency`
+      and `margins` reach their main rows or leaf screens.
+- [ ] **Appearance tabs.** Open Appearance: Terminal, Interface and Layout render. Terminal spacing
+      groups Keyboard margin adjustment and Terminal padding; Links contains Ask before opening links;
+      Layout no longer contains terminal padding, and Interface shows Interface transparency and
+      Reset interface.
+- [ ] **Keyboard.** Both inline preset chip rows (page one and page two) persist and restore their
+      stored keys; no Key layouts row or preview gallery is shown.
+- [ ] **Advanced.** Only Logging and Notifications render; no Backup & restore row is present.
+- [ ] **Leaf navigation.** Searching a moved Appearance leaf lands on the right tab; opening
+      `leaf.layout.margins` lands on Terminal and Terminal spacing is visible. Back returns normally
+      from each settings screen.

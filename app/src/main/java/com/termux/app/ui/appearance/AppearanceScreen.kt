@@ -254,10 +254,10 @@ internal const val BACKGROUND_MODE_WALLPAPER = TerminalBackgroundMode.WALLPAPER
 internal const val BACKGROUND_MODE_IMAGE = TerminalBackgroundMode.IMAGE
 
 /**
- * The full-screen appearance editor: terminal, chrome, and layout tabs.
+ * The full-screen appearance editor: terminal, interface, and layout tabs.
  *
- * Terminal edits stay staged until Apply. Chrome and layout write immediately through their
- * callbacks, matching the background and margin controls they sit beside.
+ * Colour, cursor and font edits stay staged until Apply. Interface, layout and spacing edits write
+ * immediately through their callbacks, matching the background controls they sit beside.
  */
 @Composable
 internal fun AppearanceScreen(
@@ -638,9 +638,9 @@ private fun TerminalTab(
                 range = OPACITY_RANGE,
             ) { onDisplayChanged(state.display.copy(opacity = it)) }
 
+            SectionTitle(stringResource(R.string.appearance_terminal_spacing))
             TargetAnchor(targetKey, "leaf.display.margin")
             TargetAnchor(targetKey, "leaf.layout.margins")
-            SectionTitle(stringResource(R.string.appearance_terminal_spacing))
             MarginRow(display.marginEnabled) { onDisplayChanged(state.display.copy(marginEnabled = it)) }
             Text(
                 text = stringResource(R.string.appearance_layout_margins),
@@ -675,8 +675,8 @@ private fun TerminalTab(
                     range = 0..LayoutLimits.MAX_MARGIN_DP,
                 ) { onLayoutChanged(layout.copy(marginVerticalDp = it)) }
             }
-            TargetAnchor(targetKey, "leaf.display.links")
             SectionTitle(stringResource(R.string.appearance_links))
+            TargetAnchor(targetKey, "leaf.display.links")
             ToggleRow(
                 title = R.string.termux_terminal_view_link_action_sheet_title,
                 summary = R.string.termux_terminal_view_link_action_sheet_summary,

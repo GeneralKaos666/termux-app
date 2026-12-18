@@ -9,9 +9,13 @@ import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.MarginMode
 import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.TermuxShellTheme
+import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -27,8 +31,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.ConscryptMode
 import java.io.File
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -97,6 +103,61 @@ class AppearanceHubTest {
         setScreen(controller(), initialTab = AppearanceTab.LAYOUT)
         compose.onNodeWithText("Terminal padding").assertDoesNotExist()
         compose.onNodeWithText("Follow properties").assertDoesNotExist()
+    }
+
+    @Test
+    fun `target key scrolls terminal spacing into view`() {
+        setScreen(
+            controller(),
+            initialTab = AppearanceTab.TERMINAL,
+            initialTargetKey = "leaf.layout.margins",
+        )
+        compose.mainClock.advanceTimeBy(1000)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000))
+        compose.waitForIdle()
+        compose.onNodeWithText("Terminal spacing").assertIsDisplayed()
+    }
+
+    @Test
+    fun `terminal spacing controls invoke callbacks and survive tab switches`() {
+        val controller = controller()
+        val initialMargin = controller.state.display.marginEnabled
+        val layout = mutableStateOf(LayoutSettings())
+        var displayChange: DisplaySettings? = null
+        var layoutChange: LayoutSettings? = null
+        compose.setContent {
+            TermuxShellTheme {
+                AppearanceScreen(
+                    controller = controller,
+                    fontSizeRange = 10..30,
+                    onPickFont = {},
+                    onImport = {},
+                    onExport = {},
+                    onPickBackgroundImage = {},
+                    onRemoveBackgroundImage = {},
+                    onDisplayChanged = { displayChange = it },
+                    onApply = {},
+                    onDiscard = {},
+                    initialTab = AppearanceTab.TERMINAL,
+                    layout = layout.value,
+                    onLayoutChanged = {
+                        layoutChange = it
+                        layout.value = it
+                    },
+                )
+            }
+        }
+
+        compose.onNodeWithTag(AppearanceTags.DISPLAY_MARGIN).performScrollTo().performClick()
+        assertEquals(!initialMargin, displayChange?.marginEnabled)
+        compose.onNodeWithText("Ask before opening links").performScrollTo()
+        compose.onNode(hasText("Override") and hasClickAction()).assertIsDisplayed().performClick()
+        assertEquals(MarginMode.OVERRIDE, layoutChange?.marginMode)
+
+        compose.onNodeWithText("Interface").performClick()
+        compose.onNodeWithText("Terminal").performClick()
+        compose.onNodeWithText("Ask before opening links").performScrollTo()
+        compose.onNode(hasText("Override") and hasClickAction()).assertIsSelected()
     }
 
     @Test
@@ -187,8 +248,10 @@ class AppearanceHubTest {
         controller: AppearanceController,
         layout: LayoutSettings = LayoutSettings(),
         initialTab: AppearanceTab = AppearanceTab.TERMINAL,
+        initialTargetKey: String? = null,
         chrome: ChromeThemeSettings = ChromeThemeSettings(),
         customPresets: List<ColorSchemePreset> = emptyList(),
+        onDisplayChanged: (DisplaySettings) -> Unit = {},
         onChromeChanged: (ChromeThemeSettings) -> Unit = {},
         onLayoutChanged: (LayoutSettings) -> Unit = {},
         onOpenStudio: (StudioTab) -> Unit = {},
@@ -203,10 +266,11 @@ class AppearanceHubTest {
                     onExport = {},
                     onPickBackgroundImage = {},
                     onRemoveBackgroundImage = {},
-                    onDisplayChanged = {},
+                    onDisplayChanged = onDisplayChanged,
                     onApply = {},
                     onDiscard = {},
                     initialTab = initialTab,
+                    initialTargetKey = initialTargetKey,
                     chrome = chrome,
                     layout = layout,
                     customPresets = customPresets,

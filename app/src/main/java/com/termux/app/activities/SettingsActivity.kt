@@ -1,5 +1,6 @@
 package com.termux.app.activities
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
@@ -107,10 +108,10 @@ class SettingsActivity : AppCompatActivity() {
             is SettingsTarget.Plugin -> openPlugin(target.kind)
             is SettingsTarget.Destination -> handleDestination(target.kind)
             is SettingsTarget.Activity -> {
-                val intent = Intent(this, target.type)
-                if (target.type == AppearanceActivity::class.java) {
-                    intent.putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, appearanceTabFor(key).name)
-                    intent.putExtra(AppearanceActivity.EXTRA_TARGET_KEY, key)
+                val intent = if (target.type == AppearanceActivity::class.java) {
+                    appearanceIntent(this, key)
+                } else {
+                    Intent(this, target.type)
                 }
                 startActivity(intent)
             }
@@ -203,6 +204,13 @@ class SettingsActivity : AppCompatActivity() {
     }
 
 }
+
+/** Builds the Appearance launch intent for a leaf search result [key]. */
+internal fun appearanceIntent(context: Context, key: String): Intent =
+    Intent(context, AppearanceActivity::class.java).apply {
+        putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, appearanceTabFor(key).name)
+        putExtra(AppearanceActivity.EXTRA_TARGET_KEY, key)
+    }
 
 /** The Appearance tab a leaf search result belongs to. */
 internal fun appearanceTabFor(key: String): AppearanceTab = when {

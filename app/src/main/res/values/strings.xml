@@ -596,9 +596,6 @@
         <string name="termux_display_preferences_title">Appearance</string>
         <string name="termux_display_preferences_summary">Colours, font, background, interface and layout</string>
 
-            <!-- Layout Category -->
-            <string name="termux_display_layout_header">Layout</string>
-
             <string name="termux_display_interface_transparency_title">Interface transparency</string>
             <string name="termux_display_interface_transparency_summary" formatted="false">Fade the session tabs and extra-keys bar over the terminal background. 0% is fully opaque; the maximum keeps the bar labels readable.</string>
 
