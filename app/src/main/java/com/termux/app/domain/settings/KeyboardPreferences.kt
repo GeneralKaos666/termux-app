@@ -28,6 +28,8 @@ interface KeyboardPreferences {
     fun setSoftKeyboardEnabled(value: Boolean)
     fun isSoftKeyboardEnabledOnlyIfNoHardware(): Boolean
     fun setSoftKeyboardEnabledOnlyIfNoHardware(value: Boolean)
+    fun shouldShowExtraKeysHandle(): Boolean
+    fun setShowExtraKeysHandle(value: Boolean)
     fun getExtraKeysPreset(): String?
     fun setExtraKeysPreset(value: String?)
     fun getExtraKeysPage2Preset(): String?

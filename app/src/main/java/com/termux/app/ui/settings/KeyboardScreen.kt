@@ -21,6 +21,7 @@ object KeyboardTags {
     const val BACK = "keyboard_back"
     const val SOFT_KEYBOARD = "keyboard_soft_keyboard"
     const val SOFT_KEYBOARD_ONLY_IF_NO_HARDWARE = "keyboard_soft_keyboard_only_if_no_hardware"
+    const val EXTRA_KEYS_HANDLE = "keyboard_extra_keys_handle"
     const val PRESET_PAGE1 = "keyboard_preset_page1"
     const val PRESET_PAGE2 = "keyboard_preset_page2"
 
@@ -64,6 +65,18 @@ internal fun KeyboardScreen(
             SettingsSectionHeader(R.string.termux_keyboard_extra_keys_header)
 
             SettingsGroup {
+                SettingsSwitchRow(
+                    title = R.string.termux_extra_keys_handle_title,
+                    summary = if (state.showExtraKeysHandle) {
+                        R.string.termux_extra_keys_handle_on
+                    } else {
+                        R.string.termux_extra_keys_handle_off
+                    },
+                    checked = state.showExtraKeysHandle,
+                    tag = KeyboardTags.EXTRA_KEYS_HANDLE,
+                    onChange = state::updateShowExtraKeysHandle,
+                )
+                SettingsDivider()
                 PresetPicker(
                     title = R.string.termux_terminal_view_extra_keys_preset_title,
                     page = 1,

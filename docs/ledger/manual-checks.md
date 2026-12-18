@@ -1905,3 +1905,13 @@ the pinned search field and regrouped cards are checked under both themes.
 - [ ] **Leaf navigation.** Searching a moved Appearance leaf lands on the right tab; opening
       `leaf.layout.margins` lands on Terminal and Terminal spacing is visible. Back returns normally
       from each settings screen.
+
+## 61. Extra-keys chevron switch (2026-12-18) — pending
+
+- [ ] **Switch hides only the keys chevron.** In Settings → Keyboard → Extra keys turn off Show
+      extra-keys chevron and return to the terminal: the floating keys chevron, its background and
+      its 1 dp outline are gone, the keys grid is expanded, and the sessions chevron still shows.
+      Turn it back on and confirm the keys chevron with its configured outline returns.
+- [ ] **No stranded collapsed grid.** Collapse the extra keys with the chevron, open Settings,
+      turn Show extra-keys chevron off and return: the grid is expanded. With the switch off,
+      command palette Toggle keys and Fn+q/k still toggle the whole extra-keys bar.

@@ -653,6 +653,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         // Pick up an interface-transparency change made in Settings.
         syncInterfaceTransparency()
 
+        // Pick up the extra-keys chevron switch made in Settings.
+        mExtraKeysState?.handleVisible = mPreferences.shouldShowExtraKeysHandle()
+
         // Pick up snippets saved in the snippet editor.
         refreshSnippetChips()
 
@@ -926,6 +929,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val extraKeysState = ExtraKeysState()
         mExtraKeysState = extraKeysState
         extraKeysState.visible = mPreferences.shouldShowTerminalToolbar()
+        extraKeysState.handleVisible = mPreferences.shouldShowExtraKeysHandle()
         updateExtraKeysBar()
 
         val snackbarState = SnackbarState()

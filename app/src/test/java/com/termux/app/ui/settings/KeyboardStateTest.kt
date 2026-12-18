@@ -10,6 +10,7 @@ import org.junit.Test
 private class FakeKeyboardPreferences(
     var softEnabled: Boolean = false,
     var onlyIfNoHardware: Boolean = false,
+    var extraKeysHandle: Boolean = true,
     var preset: String? = ExtraKeysPreset.DEFAULT,
     var preset2: String? = ExtraKeysPreset.PAGE2_DEFAULT,
 ) : KeyboardPreferences {
@@ -17,6 +18,8 @@ private class FakeKeyboardPreferences(
     override fun setSoftKeyboardEnabled(value: Boolean) { softEnabled = value }
     override fun isSoftKeyboardEnabledOnlyIfNoHardware(): Boolean = onlyIfNoHardware
     override fun setSoftKeyboardEnabledOnlyIfNoHardware(value: Boolean) { onlyIfNoHardware = value }
+    override fun shouldShowExtraKeysHandle(): Boolean = extraKeysHandle
+    override fun setShowExtraKeysHandle(value: Boolean) { extraKeysHandle = value }
     override fun getExtraKeysPreset(): String? = preset
     override fun setExtraKeysPreset(value: String?) { preset = value }
     override fun getExtraKeysPage2Preset(): String? = preset2
@@ -28,11 +31,18 @@ class KeyboardStateTest {
     @Test
     fun `initial values come from the preferences`() {
         val state = KeyboardState(
-            FakeKeyboardPreferences(softEnabled = true, onlyIfNoHardware = true, preset = "vim", preset2 = "function"),
+            FakeKeyboardPreferences(
+                softEnabled = true,
+                onlyIfNoHardware = true,
+                extraKeysHandle = false,
+                preset = "vim",
+                preset2 = "function",
+            ),
         )
 
         assertTrue(state.softKeyboardEnabled)
         assertTrue(state.softKeyboardOnlyIfNoHardware)
+        assertFalse(state.showExtraKeysHandle)
         assertEquals("vim", state.pageOnePreset)
         assertEquals("function", state.pageTwoPreset)
     }
@@ -52,11 +62,13 @@ class KeyboardStateTest {
 
         state.updateSoftKeyboardEnabled(true)
         state.updateSoftKeyboardOnlyIfNoHardware(true)
+        state.updateShowExtraKeysHandle(false)
         state.choosePageOnePreset("emacs")
         state.choosePageTwoPreset("function")
 
         assertTrue(preferences.softEnabled)
         assertTrue(preferences.onlyIfNoHardware)
+        assertFalse(preferences.extraKeysHandle)
         assertEquals("emacs", preferences.preset)
         assertEquals("function", preferences.preset2)
     }

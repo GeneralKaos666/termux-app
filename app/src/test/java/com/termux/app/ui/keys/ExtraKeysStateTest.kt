@@ -18,6 +18,7 @@ class ExtraKeysStateTest {
         val state = ExtraKeysState()
         assertEquals(ExtraKeysState.PAGE_KEYS, state.page)
         assertFalse(state.textInputVisible)
+        assertTrue(state.handleVisible)
     }
 
     @Test

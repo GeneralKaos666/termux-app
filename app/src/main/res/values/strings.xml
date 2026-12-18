@@ -627,6 +627,9 @@
 
             <!-- Extra Keys Category -->
             <string name="termux_keyboard_extra_keys_header">Extra keys</string>
+            <string name="termux_extra_keys_handle_title">Show extra-keys chevron</string>
+            <string name="termux_extra_keys_handle_off">Hides the floating chevron and its outline; extra keys stay expanded.</string>
+            <string name="termux_extra_keys_handle_on">Shows the floating chevron and its outline above the extra keys. (Default)</string>
 
 
         <!-- Terminal IO Preferences -->

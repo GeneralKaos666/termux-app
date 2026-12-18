@@ -17,6 +17,9 @@ class ExtraKeysState {
     /** Whether the whole bar is shown. Mirrors the old "terminal toolbar" preference. */
     var visible: Boolean by mutableStateOf(false)
 
+    /** Whether the floating extra-keys chevron handle and its outline are shown. */
+    var handleVisible: Boolean by mutableStateOf(true)
+
     /**
      * Which page of the bar's pager is showing: [PAGE_KEYS] (the first key grid), [PAGE_KEYS_2] (the
      * second key grid, with its own layout) or [PAGE_WRITING] (the text-send field). Written by

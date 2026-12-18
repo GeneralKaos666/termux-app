@@ -18,6 +18,9 @@ class KeyboardState(private val preferences: KeyboardPreferences) {
     var softKeyboardOnlyIfNoHardware: Boolean by mutableStateOf(preferences.isSoftKeyboardEnabledOnlyIfNoHardware())
         private set
 
+    var showExtraKeysHandle: Boolean by mutableStateOf(preferences.shouldShowExtraKeysHandle())
+        private set
+
     var pageOnePreset: String by mutableStateOf(readPageOnePreset())
         private set
 
@@ -40,6 +43,11 @@ class KeyboardState(private val preferences: KeyboardPreferences) {
     fun updateSoftKeyboardOnlyIfNoHardware(enabled: Boolean) {
         softKeyboardOnlyIfNoHardware = enabled
         preferences.setSoftKeyboardEnabledOnlyIfNoHardware(enabled)
+    }
+
+    fun updateShowExtraKeysHandle(enabled: Boolean) {
+        showExtraKeysHandle = enabled
+        preferences.setShowExtraKeysHandle(enabled)
     }
 
     fun choosePageOnePreset(value: String) {

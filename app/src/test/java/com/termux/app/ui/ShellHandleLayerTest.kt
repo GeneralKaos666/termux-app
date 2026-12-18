@@ -13,6 +13,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,7 +30,7 @@ class ShellHandleLayerTest {
 
     private var expandCount = 0
 
-    private fun setLayer() {
+    private fun setLayer(keysVisible: Boolean = false) {
         compose.setContent {
             TermuxShellTheme {
                 Box(
@@ -39,7 +40,7 @@ class ShellHandleLayerTest {
                 ) {
                     ShellHandleLayer(
                         sessionsVisible = { true },
-                        keysVisible = { false },
+                        keysVisible = { keysVisible },
                         sessionsAtTop = true,
                         extraKeysExpanded = false,
                         bottomObstructionPx = 0,
@@ -59,6 +60,29 @@ class ShellHandleLayerTest {
         setLayer()
         compose.onNodeWithTag(ShellHandleTags.SESSIONS).performClick()
         assertEquals(1, expandCount)
+    }
+
+    @Test
+    fun `the keys chevron is absent while its visibility is off`() {
+        setLayer(keysVisible = false)
+
+        compose.onNodeWithTag(ShellHandleTags.KEYS).assertDoesNotExist()
+        compose.onNodeWithTag(ShellHandleTags.SESSIONS).assertExists()
+    }
+
+    @Test
+    fun `the keys chevron is present while its visibility is on`() {
+        setLayer(keysVisible = true)
+
+        compose.onNodeWithTag(ShellHandleTags.KEYS).assertExists()
+    }
+
+    @Test
+    fun `hiding the chevron keeps the key grid expanded`() {
+        assertTrue(extraKeysGridExpanded(extraKeysExpanded = true, handleVisible = true))
+        assertFalse(extraKeysGridExpanded(extraKeysExpanded = false, handleVisible = true))
+        assertTrue(extraKeysGridExpanded(extraKeysExpanded = false, handleVisible = false))
+        assertTrue(extraKeysGridExpanded(extraKeysExpanded = true, handleVisible = false))
     }
 
     @Test

@@ -102,6 +102,12 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_SHOW_TERMINAL_TOOLBAR = "show_extra_keys";
         public static final boolean DEFAULT_VALUE_SHOW_TERMINAL_TOOLBAR = true;
 
+        /**
+         * Defines the key for whether to show the floating extra-keys chevron handle and its outline.
+         */
+        public static final String KEY_SHOW_EXTRA_KEYS_HANDLE = "show_extra_keys_handle";
+        public static final boolean DEFAULT_VALUE_SHOW_EXTRA_KEYS_HANDLE = true;
+
 
         /**
          * Defines the key for the terminal background mode: a solid colour (the classic terminal

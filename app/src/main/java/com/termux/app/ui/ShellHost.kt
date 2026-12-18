@@ -123,6 +123,13 @@ interface ShellHostCallbacks {
 }
 
 /**
+ * The keys grid stays expanded unless the user collapsed it. When the floating chevron is off the
+ * grid cannot be collapsed, so a previously collapsed grid opens again and cannot get stranded.
+ */
+internal fun extraKeysGridExpanded(extraKeysExpanded: Boolean, handleVisible: Boolean): Boolean =
+    extraKeysExpanded || !handleVisible
+
+/**
  * Installs the Compose shell host into [composeView], rendering the sessions bar above the existing
  * [terminalView] (a [com.termux.view.TerminalView]) which is embedded through [AndroidView], and the
  * extra-keys bar below it.
@@ -223,8 +230,14 @@ private fun TerminalShellHost(
     var sessionsBarExpanded by rememberSaveable { mutableStateOf(true) }
 
     // Whether the extra-keys grids are expanded. Collapsed, the bar keeps no height and the
-    // terminal grows down to the bottom edge, where the floating handle restores the keys.
+    // terminal grows down to the bottom edge, where the floating handle restores the keys. When
+    // the chevron is switched off, the grid stays expanded.
     var extraKeysExpanded by rememberSaveable { mutableStateOf(true) }
+    val keysHandleVisible = extraKeysState.handleVisible
+    val keysExpanded = extraKeysGridExpanded(extraKeysExpanded, keysHandleVisible)
+    LaunchedEffect(keysHandleVisible) {
+        if (!keysHandleVisible) extraKeysExpanded = true
+    }
 
     // Measured heights of the bars, so a handle parked at the bottom rests above them instead of
     // under them. A hidden bar keeps the last height it measured: its exit is a fade, and
@@ -273,7 +286,7 @@ private fun TerminalShellHost(
 
                 ShellExtraKeys(
                     extraKeysState = extraKeysState,
-                    extraKeysExpanded = extraKeysExpanded,
+                    extraKeysExpanded = keysExpanded,
                     snippetChipsState = snippetChipsState,
                     savedTextInput = savedTextInput,
                     animationsEnabled = animationsEnabled,
@@ -285,9 +298,9 @@ private fun TerminalShellHost(
 
             ShellHandleLayer(
                 sessionsVisible = { !firstRunOverlayVisible() && !sessionsBarExpanded },
-                keysVisible = { extraKeysState.visible },
+                keysVisible = { extraKeysState.visible && extraKeysState.handleVisible },
                 sessionsAtTop = sessionsAbove,
-                extraKeysExpanded = extraKeysExpanded,
+                extraKeysExpanded = keysExpanded,
                 bottomObstructionPx = bottomObstructionPx(
                     extraKeysVisible = extraKeysState.visible,
                     extraKeysBarHeightPx = extraKeysBarHeightPx,
@@ -299,7 +312,7 @@ private fun TerminalShellHost(
                 // Ignore a click during the exit fade: expanding then would put the bar behind the
                 // first-run overlay.
                 onExpandSessions = { if (!firstRunOverlayVisible()) sessionsBarExpanded = true },
-                onToggleKeys = { extraKeysExpanded = !extraKeysExpanded },
+                onToggleKeys = { if (extraKeysState.handleVisible) extraKeysExpanded = !extraKeysExpanded },
                 animationsEnabled = animationsEnabled,
             )
 

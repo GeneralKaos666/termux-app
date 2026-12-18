@@ -82,6 +82,14 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return !currentValue;
     }
 
+    public boolean shouldShowExtraKeysHandle() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_SHOW_EXTRA_KEYS_HANDLE, TERMUX_APP.DEFAULT_VALUE_SHOW_EXTRA_KEYS_HANDLE);
+    }
+
+    public void setShowExtraKeysHandle(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_SHOW_EXTRA_KEYS_HANDLE, value, false);
+    }
+
 
 
     public boolean isTerminalMarginAdjustmentEnabled() {

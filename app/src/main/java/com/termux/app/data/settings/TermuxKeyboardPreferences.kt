@@ -13,6 +13,8 @@ class TermuxKeyboardPreferences(
         preferences.isSoftKeyboardEnabledOnlyIfNoHardware()
     override fun setSoftKeyboardEnabledOnlyIfNoHardware(value: Boolean) =
         preferences.setSoftKeyboardEnabledOnlyIfNoHardware(value)
+    override fun shouldShowExtraKeysHandle(): Boolean = preferences.shouldShowExtraKeysHandle()
+    override fun setShowExtraKeysHandle(value: Boolean) = preferences.setShowExtraKeysHandle(value)
     override fun getExtraKeysPreset(): String? = preferences.getExtraKeysPreset()
     override fun setExtraKeysPreset(value: String?) = preferences.setExtraKeysPreset(value)
     override fun getExtraKeysPage2Preset(): String? = preferences.getExtraKeysPage2Preset()
