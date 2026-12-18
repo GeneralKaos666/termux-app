@@ -1,6 +1,7 @@
 package com.termux.app.ui.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -32,11 +33,13 @@ import com.termux.app.ui.keys.QuickActionIcons
 @Composable
 internal fun SettingsScrollColumn(
     modifier: Modifier = Modifier,
+    scrollState: ScrollState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val state = scrollState ?: rememberScrollState()
     Column(
         modifier = modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(state)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         content = content,
     )

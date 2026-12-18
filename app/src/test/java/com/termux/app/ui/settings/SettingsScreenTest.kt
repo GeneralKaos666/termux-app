@@ -102,6 +102,15 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `typing a query resets the scrolled list to the top`() {
+        screen(state())
+        compose.onNodeWithTag(SettingsTags.row("donate")).performScrollTo()
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("e")
+
+        compose.onNodeWithTag(SettingsTags.row("display")).assertIsDisplayed()
+    }
+
+    @Test
     fun `an absent plugin contributes no row`() {
         screen(state(plugins = emptySet()))
 

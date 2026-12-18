@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,6 +49,8 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    val scrollState = rememberScrollState()
+    LaunchedEffect(query) { scrollState.scrollTo(0) }
 
     ScreenScaffold(
         title = stringResource(R.string.title_activity_termux_settings),
@@ -66,7 +70,10 @@ internal fun SettingsScreen(
                     .testTag(SettingsTags.SEARCH),
             )
 
-            SettingsScrollColumn(modifier = Modifier.weight(1f)) {
+            SettingsScrollColumn(
+                modifier = Modifier.weight(1f),
+                scrollState = scrollState,
+            ) {
                 if (query.isNotBlank()) {
                     val matches = state.matches(query)
                     if (matches.isEmpty()) {
