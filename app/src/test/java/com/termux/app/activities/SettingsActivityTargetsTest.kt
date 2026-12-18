@@ -21,7 +21,7 @@ class SettingsActivityTargetsTest {
 
     @Test
     fun `appearance leaf keys pick their tab`() {
-        assertEquals(AppearanceTab.CHROME, appearanceTabFor("leaf.chrome.mode"))
+        assertEquals(AppearanceTab.INTERFACE, appearanceTabFor("leaf.chrome.mode"))
         assertEquals(AppearanceTab.LAYOUT, appearanceTabFor("leaf.layout.margins"))
         assertEquals(AppearanceTab.TERMINAL, appearanceTabFor("leaf.display.font_size"))
     }

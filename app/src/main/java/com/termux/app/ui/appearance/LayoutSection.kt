@@ -25,7 +25,6 @@ import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.KeycapStyle
 import com.termux.app.domain.customization.LayoutLimits
 import com.termux.app.domain.customization.LayoutSettings
-import com.termux.app.domain.customization.MarginMode
 import com.termux.app.domain.customization.PaletteTrigger
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
@@ -144,37 +143,6 @@ internal fun LayoutSection(
                 label = R.string.appearance_layout_two_pages,
                 selected = layout.extraKeysPages == 2,
             ) { onChange(layout.copy(extraKeysPages = 2)) }
-        }
-
-        TargetAnchor(targetKey, "leaf.layout.margins")
-        SectionTitle(stringResource(R.string.appearance_layout_margins))
-        EnumChipRow(
-            entries = MarginMode.entries,
-            selected = layout.marginMode,
-            onSelect = { onChange(layout.copy(marginMode = it)) },
-            labelRes = { mode ->
-                if (mode == MarginMode.FOLLOW_PROPERTIES) {
-                    R.string.appearance_layout_follow_properties
-                } else {
-                    R.string.appearance_layout_override
-                }
-            },
-        )
-        if (layout.marginMode == MarginMode.OVERRIDE) {
-            LabeledSlider(
-                tag = "layout_margin_horizontal",
-                title = R.string.appearance_layout_margin_horizontal,
-                summary = R.string.appearance_layout_margin_horizontal_summary,
-                value = layout.marginHorizontalDp ?: 0,
-                range = 0..LayoutLimits.MAX_MARGIN_DP,
-            ) { onChange(layout.copy(marginHorizontalDp = it)) }
-            LabeledSlider(
-                tag = "layout_margin_vertical",
-                title = R.string.appearance_layout_margin_vertical,
-                summary = R.string.appearance_layout_margin_vertical_summary,
-                value = layout.marginVerticalDp ?: 0,
-                range = 0..LayoutLimits.MAX_MARGIN_DP,
-            ) { onChange(layout.copy(marginVerticalDp = it)) }
         }
 
         TargetAnchor(targetKey, "leaf.layout.palette_trigger")

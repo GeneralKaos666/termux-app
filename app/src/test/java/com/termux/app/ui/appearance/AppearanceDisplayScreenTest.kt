@@ -199,7 +199,7 @@ class AppearanceDisplayScreenTest {
             .assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..25f))
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_OPACITY)
             .assertRangeInfoEquals(ProgressBarRangeInfo(100f, 10f..100f))
-        compose.onNodeWithText("Chrome").performClick()
+        compose.onNodeWithText("Interface").performClick()
         compose.onNodeWithTag(AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY)
             .assertRangeInfoEquals(ProgressBarRangeInfo(30f, 0f..70f))
     }

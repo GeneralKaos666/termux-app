@@ -133,7 +133,7 @@ internal fun ChromeSection(
         }
 
         TargetAnchor(targetKey, "leaf.chrome.transparency")
-        SectionTitle(stringResource(R.string.termux_display_preferences_title))
+        SectionTitle(stringResource(R.string.appearance_tab_chrome))
         LabeledSlider(
             tag = AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY,
             title = R.string.termux_display_interface_transparency_title,

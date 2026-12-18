@@ -41,11 +41,11 @@ class AppearanceHubTest {
     val folder = TemporaryFolder()
 
     @Test
-    fun `terminal tab shows apply while chrome tab does not`() {
+    fun `terminal tab shows apply while interface tab does not`() {
         val controller = controller()
         setScreen(controller)
         compose.onNodeWithText("Apply").assertIsDisplayed()
-        compose.onNodeWithText("Chrome").performClick()
+        compose.onNodeWithText("Interface").performClick()
         compose.onNodeWithText("Colour source").assertIsDisplayed()
         compose.onNodeWithText("Apply").assertDoesNotExist()
     }
@@ -55,7 +55,7 @@ class AppearanceHubTest {
         val controller = controller()
         var changed: ChromeThemeSettings? = null
         setScreen(controller, onChromeChanged = { changed = it })
-        compose.onNodeWithText("Chrome").performClick()
+        compose.onNodeWithText("Interface").performClick()
         compose.onNodeWithText("Bundled").performClick()
         assertEquals(ChromeThemeSource.BUNDLED, changed?.source)
     }
@@ -65,7 +65,7 @@ class AppearanceHubTest {
         val controller = controller()
         controller.state.setForeground(0xFF123456.toInt())
         setScreen(controller)
-        compose.onNodeWithText("Chrome").performClick()
+        compose.onNodeWithText("Interface").performClick()
         compose.onNodeWithText("Terminal").performClick()
         assertTrue(controller.state.isDirty)
         assertEquals(0xFF123456.toInt(), controller.state.draft.colors.foreground)
@@ -77,10 +77,26 @@ class AppearanceHubTest {
         controller.state.setBackground(0xFF000000.toInt())
         controller.state.setForeground(0xFF111111.toInt())
         setScreen(controller)
-        compose.onNodeWithText("Chrome").performClick()
+        compose.onNodeWithText("Interface").performClick()
         compose.onNodeWithText(
             "This preset is below WCAG AA before adjustment; the app palette will correct it.",
         ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `terminal tab owns spacing and links controls`() {
+        setScreen(controller(), initialTab = AppearanceTab.TERMINAL)
+        compose.onNodeWithText("Terminal spacing").performScrollTo().assertExists()
+        compose.onNodeWithText("Keyboard margin adjustment").performScrollTo().assertExists()
+        compose.onNodeWithText("Ask before opening links").performScrollTo().assertExists()
+        compose.onNodeWithText("Terminal padding").performScrollTo().assertExists()
+    }
+
+    @Test
+    fun `layout tab no longer owns terminal margins`() {
+        setScreen(controller(), initialTab = AppearanceTab.LAYOUT)
+        compose.onNodeWithText("Terminal padding").assertDoesNotExist()
+        compose.onNodeWithText("Follow properties").assertDoesNotExist()
     }
 
     @Test
@@ -105,7 +121,7 @@ class AppearanceHubTest {
                 )
             }
         }
-        compose.onNodeWithText("Chrome").performClick()
+        compose.onNodeWithText("Interface").performClick()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Colour source").assertIsDisplayed()
     }
@@ -113,7 +129,7 @@ class AppearanceHubTest {
     @Test
     fun `settings search target opens the requested tab`() {
         val controller = controller()
-        setScreen(controller, initialTab = AppearanceTab.CHROME)
+        setScreen(controller, initialTab = AppearanceTab.INTERFACE)
         compose.onNodeWithText("Colour source").assertIsDisplayed()
     }
 
@@ -126,7 +142,7 @@ class AppearanceHubTest {
         var changed: ChromeThemeSettings? = null
         setScreen(
             controller(),
-            initialTab = AppearanceTab.CHROME,
+            initialTab = AppearanceTab.INTERFACE,
             chrome = ChromeThemeSettings(source = ChromeThemeSource.BUNDLED),
             customPresets = listOf(custom),
             onChromeChanged = { changed = it },

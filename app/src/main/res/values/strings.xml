@@ -131,7 +131,7 @@
 
 
     <!-- Terminal Appearance -->
-    <string name="title_activity_appearance">Terminal appearance</string>
+    <string name="title_activity_appearance">Appearance</string>
     <string name="appearance_section_scheme">Colour scheme</string>
     <string name="appearance_section_colors">Colours</string>
     <string name="appearance_section_cursor">Cursor</string>
@@ -199,8 +199,10 @@
     <string name="appearance_action_discard">Discard</string>
 
     <string name="appearance_tab_terminal">Terminal</string>
-    <string name="appearance_tab_chrome">Chrome</string>
+    <string name="appearance_tab_chrome">Interface</string>
     <string name="appearance_tab_layout">Layout</string>
+    <string name="appearance_terminal_spacing">Terminal spacing</string>
+    <string name="appearance_links">Links</string>
     <string name="appearance_chrome_source">Colour source</string>
     <string name="appearance_chrome_source_follow">Follow terminal</string>
     <string name="appearance_chrome_source_bundled">Bundled</string>
@@ -214,7 +216,7 @@
     <string name="appearance_chrome_accent">Accent colour</string>
     <string name="appearance_chrome_contrast_title">Contrast</string>
     <string name="appearance_chrome_contrast_warning">This preset is below WCAG AA before adjustment; the app palette will correct it.</string>
-    <string name="appearance_chrome_reset">Reset chrome</string>
+    <string name="appearance_chrome_reset">Reset interface</string>
     <string name="appearance_reset_title">Reset to defaults?</string>
     <string name="appearance_reset_message">This replaces the values on this tab with their defaults.</string>
     <string name="appearance_reset_confirm">Reset</string>
@@ -591,8 +593,8 @@
 
 
         <!-- Display Preferences -->
-        <string name="termux_display_preferences_title">Display</string>
-        <string name="termux_display_preferences_summary">Colours, font, background and layout</string>
+        <string name="termux_display_preferences_title">Appearance</string>
+        <string name="termux_display_preferences_summary">Colours, font, background, interface and layout</string>
 
             <!-- Layout Category -->
             <string name="termux_display_layout_header">Layout</string>
@@ -634,11 +636,10 @@
             <!-- View Category -->
 
                 <!-- Terminal View Margin Adjustment -->
-                <string name="termux_terminal_view_terminal_margin_adjustment_title">Terminal Margin Adjustment</string>
-                <string name="termux_terminal_view_terminal_margin_adjustment_off">Terminal margin adjustment will be disabled.</string>
-                <string name="termux_terminal_view_terminal_margin_adjustment_on">Terminal margin adjustment will be enabled.
-                    It should be enabled to try to fix the issue where soft keyboard covers part of extra keys/terminal view.
-                    If it causes screen flickering on your devices, then disable it. (Default)</string>
+                <string name="termux_terminal_view_terminal_margin_adjustment_title">Keyboard margin adjustment</string>
+                <string name="termux_terminal_view_terminal_margin_adjustment_off">Keyboard margin adjustment will be disabled.</string>
+                <string name="termux_terminal_view_terminal_margin_adjustment_on">Adjusts terminal spacing when the soft keyboard covers extra keys or the terminal.
+                    Disable if it causes screen flickering. (Default)</string>
 
             <!-- Background Category -->
 

@@ -56,7 +56,9 @@ import com.termux.app.domain.appearance.WallpaperFit
 import com.termux.app.domain.appearance.colorLabel
 import com.termux.app.domain.appearance.colorToHex
 import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.LayoutLimits
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.MarginMode
 import com.termux.app.ui.ScreenScaffold
 import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
@@ -70,7 +72,7 @@ import java.io.File
 /** The three panes of the Appearance hub. */
 internal enum class AppearanceTab {
     TERMINAL,
-    CHROME,
+    INTERFACE,
     LAYOUT,
 }
 
@@ -352,6 +354,8 @@ internal fun AppearanceScreen(
                 onGalleryRemove = onGalleryRemove,
                 customPresets = customPresets,
                 onDisplayChanged = onDisplayChanged,
+                layout = layout,
+                onLayoutChanged = onLayoutChanged,
                 onApply = onApply,
                 onColorTarget = { colorTarget = it },
                 backgroundPreviewDecoder = backgroundPreviewDecoder,
@@ -360,7 +364,7 @@ internal fun AppearanceScreen(
                 targetKey = initialTargetKey,
             )
 
-            AppearanceTab.CHROME -> AppearanceScrollableTab {
+            AppearanceTab.INTERFACE -> AppearanceScrollableTab {
                 ChromeSection(
                     chrome = chrome,
                     display = state.display,
@@ -437,6 +441,8 @@ private fun TerminalTab(
     onGalleryRemove: (File) -> Unit = {},
     customPresets: List<ColorSchemePreset> = emptyList(),
     onDisplayChanged: (DisplaySettings) -> Unit,
+    layout: LayoutSettings,
+    onLayoutChanged: (LayoutSettings) -> Unit,
     onApply: () -> Unit,
     onColorTarget: (ColorTarget?) -> Unit,
     backgroundPreviewDecoder: BackgroundPreviewDecoder,
@@ -633,9 +639,44 @@ private fun TerminalTab(
             ) { onDisplayChanged(state.display.copy(opacity = it)) }
 
             TargetAnchor(targetKey, "leaf.display.margin")
-            SectionTitle(stringResource(R.string.termux_display_preferences_title))
+            TargetAnchor(targetKey, "leaf.layout.margins")
+            SectionTitle(stringResource(R.string.appearance_terminal_spacing))
             MarginRow(display.marginEnabled) { onDisplayChanged(state.display.copy(marginEnabled = it)) }
-            SectionTitle(stringResource(R.string.termux_display_layout_header))
+            Text(
+                text = stringResource(R.string.appearance_layout_margins),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            EnumChipRow(
+                entries = MarginMode.entries,
+                selected = layout.marginMode,
+                onSelect = { onLayoutChanged(layout.copy(marginMode = it)) },
+                labelRes = { mode ->
+                    if (mode == MarginMode.FOLLOW_PROPERTIES) {
+                        R.string.appearance_layout_follow_properties
+                    } else {
+                        R.string.appearance_layout_override
+                    }
+                },
+            )
+            if (layout.marginMode == MarginMode.OVERRIDE) {
+                LabeledSlider(
+                    tag = "layout_margin_horizontal",
+                    title = R.string.appearance_layout_margin_horizontal,
+                    summary = R.string.appearance_layout_margin_horizontal_summary,
+                    value = layout.marginHorizontalDp ?: 0,
+                    range = 0..LayoutLimits.MAX_MARGIN_DP,
+                ) { onLayoutChanged(layout.copy(marginHorizontalDp = it)) }
+                LabeledSlider(
+                    tag = "layout_margin_vertical",
+                    title = R.string.appearance_layout_margin_vertical,
+                    summary = R.string.appearance_layout_margin_vertical_summary,
+                    value = layout.marginVerticalDp ?: 0,
+                    range = 0..LayoutLimits.MAX_MARGIN_DP,
+                ) { onLayoutChanged(layout.copy(marginVerticalDp = it)) }
+            }
+            TargetAnchor(targetKey, "leaf.display.links")
+            SectionTitle(stringResource(R.string.appearance_links))
             ToggleRow(
                 title = R.string.termux_terminal_view_link_action_sheet_title,
                 summary = R.string.termux_terminal_view_link_action_sheet_summary,
@@ -669,7 +710,7 @@ private fun TerminalTab(
 
 private fun AppearanceTab.labelRes(): Int = when (this) {
     AppearanceTab.TERMINAL -> R.string.appearance_tab_terminal
-    AppearanceTab.CHROME -> R.string.appearance_tab_chrome
+    AppearanceTab.INTERFACE -> R.string.appearance_tab_chrome
     AppearanceTab.LAYOUT -> R.string.appearance_tab_layout
 }
 
