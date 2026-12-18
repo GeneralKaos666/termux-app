@@ -2,7 +2,6 @@ package com.termux.app.ui.settings
 
 import com.termux.app.domain.settings.ExtraKeysPreset
 import com.termux.app.domain.settings.KeyboardPreferences
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,61 +28,29 @@ private class FakeKeyboardPreferences(
 class KeyboardStateTest {
 
     @Test
-    fun `initial values come from the preferences`() {
-        val state = KeyboardState(
-            FakeKeyboardPreferences(
-                softEnabled = true,
-                onlyIfNoHardware = true,
-                extraKeysHandle = false,
-                preset = "vim",
-                preset2 = "function",
-            ),
-        )
+    fun `initial soft keyboard values come from preferences`() {
+        val state = KeyboardState(FakeKeyboardPreferences(softEnabled = true, onlyIfNoHardware = true))
 
         assertTrue(state.softKeyboardEnabled)
         assertTrue(state.softKeyboardOnlyIfNoHardware)
-        assertFalse(state.showExtraKeysHandle)
-        assertEquals("vim", state.pageOnePreset)
-        assertEquals("function", state.pageTwoPreset)
     }
 
     @Test
-    fun `an unknown stored preset falls back to default`() {
-        val state = KeyboardState(FakeKeyboardPreferences(preset = "bogus", preset2 = "bogus"))
-
-        assertEquals(ExtraKeysPreset.DEFAULT, state.pageOnePreset)
-        assertEquals(ExtraKeysPreset.PAGE2_DEFAULT, state.pageTwoPreset)
-    }
-
-    @Test
-    fun `every setter persists immediately`() {
-        val preferences = FakeKeyboardPreferences()
+    fun `every setter persists immediately and stored extra-keys values stay untouched`() {
+        val preferences = FakeKeyboardPreferences(
+            extraKeysHandle = false,
+            preset = "vim",
+            preset2 = "function",
+        )
         val state = KeyboardState(preferences)
 
         state.updateSoftKeyboardEnabled(true)
         state.updateSoftKeyboardOnlyIfNoHardware(true)
-        state.updateShowExtraKeysHandle(false)
-        state.choosePageOnePreset("emacs")
-        state.choosePageTwoPreset("function")
 
         assertTrue(preferences.softEnabled)
         assertTrue(preferences.onlyIfNoHardware)
         assertFalse(preferences.extraKeysHandle)
-        assertEquals("emacs", preferences.preset)
-        assertEquals("function", preferences.preset2)
-    }
-
-    @Test
-    fun `an unsupported preset value is ignored`() {
-        val preferences = FakeKeyboardPreferences()
-        val state = KeyboardState(preferences)
-
-        state.choosePageOnePreset("bogus")
-        state.choosePageTwoPreset("vim")
-
-        assertEquals(ExtraKeysPreset.DEFAULT, state.pageOnePreset)
-        assertEquals(ExtraKeysPreset.PAGE2_DEFAULT, state.pageTwoPreset)
-        assertEquals(ExtraKeysPreset.DEFAULT, preferences.preset)
-        assertFalse(preferences.softEnabled)
+        assertTrue(preferences.preset == "vim")
+        assertTrue(preferences.preset2 == "function")
     }
 }

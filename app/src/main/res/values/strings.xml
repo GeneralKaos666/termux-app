@@ -620,16 +620,10 @@
 
         <!-- Keyboard Preferences -->
         <string name="termux_keyboard_preferences_title">Keyboard</string>
-        <string name="termux_keyboard_preferences_summary">On-screen keyboard and extra keys</string>
+        <string name="termux_keyboard_preferences_summary">On-screen keyboard</string>
 
             <!-- Soft Keyboard Category -->
             <string name="termux_keyboard_soft_keyboard_header">Soft keyboard</string>
-
-            <!-- Extra Keys Category -->
-            <string name="termux_keyboard_extra_keys_header">Extra keys</string>
-            <string name="termux_extra_keys_handle_title">Show extra-keys chevron</string>
-            <string name="termux_extra_keys_handle_off">Hides the floating chevron and its outline; extra keys stay expanded.</string>
-            <string name="termux_extra_keys_handle_on">Shows the floating chevron and its outline above the extra keys. (Default)</string>
 
 
         <!-- Terminal IO Preferences -->
@@ -682,19 +676,6 @@
                 <string name="termux_terminal_view_terminal_background_opacity_summary">How much of the background picture shows through. Percentage</string>
 
             <!-- Extra Keys Category -->
-
-                <!-- Extra Keys Preset -->
-                <string name="termux_terminal_view_extra_keys_preset_title">Preset</string>
-                <string name="termux_terminal_view_extra_keys_preset_entry_default">Default</string>
-                <string name="termux_terminal_view_extra_keys_preset_entry_compact">Compact</string>
-                <string name="termux_terminal_view_extra_keys_preset_entry_vim">Vim</string>
-                <string name="termux_terminal_view_extra_keys_preset_entry_emacs">Emacs</string>
-                <string name="termux_terminal_view_extra_keys_page2_preset_title">Second page preset</string>
-                <string name="termux_terminal_view_extra_keys_page2_preset_entry_default">Default</string>
-                <string name="termux_terminal_view_extra_keys_page2_preset_entry_function">Function</string>
-                <string name="termux_terminal_view_extra_keys_preset_note_title">Custom layouts win</string>
-                <string name="termux_terminal_view_extra_keys_preset_note_summary">An extra-keys or extra-keys-page2 property set in ~/.termux/termux.properties overrides the presets.</string>
-
 
 
     <!-- Termux:API App Preferences -->

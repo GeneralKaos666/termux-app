@@ -55,6 +55,15 @@ class LeafSettingsTest {
     }
 
     @Test
+    fun keyboardExtraKeysLeafEntriesAreRemoved() {
+        assertFalse(LEAF_SETTINGS.any { it.key == "leaf.keyboard.extra_keys" })
+        assertFalse(LEAF_SETTINGS.any { it.key == "leaf.keyboard.extra_keys_handle" })
+        assertTrue(LEAF_SETTINGS.any { it.key == "leaf.keyboard.soft_keyboard" })
+        assertTrue(LEAF_SETTINGS.any { it.key == "leaf.keyboard.soft_keyboard_enabled" })
+        assertTrue(LEAF_SETTINGS.any { it.key == "leaf.keyboard.soft_keyboard_only_if_no_hardware" })
+    }
+
+    @Test
     fun backupDuplicateLeafEntryIsRemoved() {
         assertFalse(LEAF_SETTINGS.any { it.key == "leaf.advanced.backup" })
     }

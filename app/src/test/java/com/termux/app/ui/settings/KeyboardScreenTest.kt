@@ -7,10 +7,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.termux.app.domain.settings.ExtraKeysPreset
 import com.termux.app.domain.settings.KeyboardPreferences
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -62,43 +60,15 @@ class KeyboardScreenTest {
     }
 
     @Test
-    fun `toggling the extra-keys chevron persists it`() {
-        val preferences = ScreenKeyboardPreferences()
-        val state = KeyboardState(preferences)
-        compose.setContent {
-            KeyboardScreen(state = state, onBack = {})
-        }
-
-        compose.onNodeWithTag(KeyboardTags.EXTRA_KEYS_HANDLE).assertIsOn()
-        compose.onNodeWithTag(KeyboardTags.EXTRA_KEYS_HANDLE).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-
-        assertEquals(false, preferences.extraKeysHandle)
-        assertEquals(false, state.showExtraKeysHandle)
-        compose.onNodeWithTag(KeyboardTags.EXTRA_KEYS_HANDLE).assertIsOff()
-    }
-
-    @Test
-    fun `selecting a page one preset persists and shows it`() {
-        val preferences = ScreenKeyboardPreferences()
-        val state = KeyboardState(preferences)
-        compose.setContent {
-            KeyboardScreen(state = state, onBack = {})
-        }
-
-        compose.onNodeWithTag(KeyboardTags.presetChip(1, "vim")).performScrollTo().performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-
-        assertEquals("vim", preferences.preset)
-        assertEquals("vim", state.pageOnePreset)
-    }
-
-    @Test
-    fun `key layouts preview row is gone`() {
+    fun `extra keys controls are gone from the keyboard screen`() {
         compose.setContent {
             KeyboardScreen(state = KeyboardState(ScreenKeyboardPreferences()), onBack = {})
         }
 
-        compose.onNodeWithText("Key layouts").assertDoesNotExist()
+        compose.onNodeWithTag(KeyboardTags.SOFT_KEYBOARD).assertExists()
+        compose.onNodeWithTag(KeyboardTags.SOFT_KEYBOARD_ONLY_IF_NO_HARDWARE).assertExists()
+        compose.onNodeWithText("Extra keys").assertDoesNotExist()
+        compose.onNodeWithText("Preset").assertDoesNotExist()
+        compose.onNodeWithText("Show extra-keys chevron").assertDoesNotExist()
     }
 }

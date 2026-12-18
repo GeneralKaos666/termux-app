@@ -3,7 +3,6 @@ package com.termux.app.ui.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.termux.app.domain.settings.ExtraKeysPreset
 import com.termux.app.domain.settings.KeyboardPreferences
 
 /**
@@ -18,23 +17,6 @@ class KeyboardState(private val preferences: KeyboardPreferences) {
     var softKeyboardOnlyIfNoHardware: Boolean by mutableStateOf(preferences.isSoftKeyboardEnabledOnlyIfNoHardware())
         private set
 
-    var showExtraKeysHandle: Boolean by mutableStateOf(preferences.shouldShowExtraKeysHandle())
-        private set
-
-    var pageOnePreset: String by mutableStateOf(readPageOnePreset())
-        private set
-
-    var pageTwoPreset: String by mutableStateOf(readPageTwoPreset())
-        private set
-
-    private fun readPageOnePreset(): String =
-        preferences.getExtraKeysPreset()?.takeIf { it in ExtraKeysPreset.PAGE1_VALUES }
-            ?: ExtraKeysPreset.DEFAULT
-
-    private fun readPageTwoPreset(): String =
-        preferences.getExtraKeysPage2Preset()?.takeIf { it in ExtraKeysPreset.PAGE2_VALUES }
-            ?: ExtraKeysPreset.PAGE2_DEFAULT
-
     fun updateSoftKeyboardEnabled(enabled: Boolean) {
         softKeyboardEnabled = enabled
         preferences.setSoftKeyboardEnabled(enabled)
@@ -43,22 +25,5 @@ class KeyboardState(private val preferences: KeyboardPreferences) {
     fun updateSoftKeyboardOnlyIfNoHardware(enabled: Boolean) {
         softKeyboardOnlyIfNoHardware = enabled
         preferences.setSoftKeyboardEnabledOnlyIfNoHardware(enabled)
-    }
-
-    fun updateShowExtraKeysHandle(enabled: Boolean) {
-        showExtraKeysHandle = enabled
-        preferences.setShowExtraKeysHandle(enabled)
-    }
-
-    fun choosePageOnePreset(value: String) {
-        if (value !in ExtraKeysPreset.PAGE1_VALUES) return
-        pageOnePreset = value
-        preferences.setExtraKeysPreset(value)
-    }
-
-    fun choosePageTwoPreset(value: String) {
-        if (value !in ExtraKeysPreset.PAGE2_VALUES) return
-        pageTwoPreset = value
-        preferences.setExtraKeysPage2Preset(value)
     }
 }
