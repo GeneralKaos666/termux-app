@@ -10,7 +10,7 @@ data class ComponentCustomization(
 
 /** Bounds shared by sanitization, validation and the editor UI. */
 object ComponentLimits {
-    const val MAX_TRANSPARENCY_PERCENT = 70
+    const val MAX_TRANSPARENCY_PERCENT = 100
     const val MAX_OUTLINE_WIDTH_DP = 4
     const val MAX_CORNER_RADIUS_DP = 24
 

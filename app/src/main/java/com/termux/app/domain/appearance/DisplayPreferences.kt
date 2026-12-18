@@ -19,6 +19,9 @@ data class DisplaySettings(
     val tintAlpha: Int = 0,
 )
 
+/** Highest interface transparency the chrome accepts; 100 leaves only the content visible. */
+const val MAX_INTERFACE_TRANSPARENCY_PERCENT = 100
+
 /** How the background picture maps into the shell area. */
 enum class WallpaperFit {
     CROP,

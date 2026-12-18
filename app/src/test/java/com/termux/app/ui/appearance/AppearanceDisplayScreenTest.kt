@@ -206,7 +206,7 @@ class AppearanceDisplayScreenTest {
         compose.onNodeWithText("App theme").performClick()
         compose.onNodeWithText("Interface transparency").performScrollTo().performClick()
         compose.onNodeWithTag(AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY)
-            .assertRangeInfoEquals(ProgressBarRangeInfo(30f, 0f..70f))
+            .assertRangeInfoEquals(ProgressBarRangeInfo(30f, 0f..100f))
     }
 
     @Test

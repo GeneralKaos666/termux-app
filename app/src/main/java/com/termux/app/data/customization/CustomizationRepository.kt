@@ -2,6 +2,7 @@ package com.termux.app.data.customization
 
 import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.ColorSchemes
+import com.termux.app.domain.appearance.MAX_INTERFACE_TRANSPARENCY_PERCENT
 import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.AppearanceMode
@@ -50,13 +51,15 @@ class CustomizationRepository(
     /** False when the applied colors file is missing or unreadable. */
     val terminalColorsAvailable: StateFlow<Boolean> = _terminalColorsAvailable.asStateFlow()
 
-    private val _transparency = MutableStateFlow(initialTransparency.coerceIn(0, 70))
+    private val _transparency = MutableStateFlow(
+        initialTransparency.coerceIn(0, MAX_INTERFACE_TRANSPARENCY_PERCENT),
+    )
 
-    /** Interface transparency, 0–70; provided to Compose app surfaces. */
+    /** Interface transparency, 0–100; provided to Compose app surfaces. */
     val transparency: StateFlow<Int> = _transparency.asStateFlow()
 
     fun updateChromeTransparency(percent: Int) {
-        _transparency.value = percent.coerceIn(0, 70)
+        _transparency.value = percent.coerceIn(0, MAX_INTERFACE_TRANSPARENCY_PERCENT)
     }
 
     fun updateChrome(settings: ChromeThemeSettings) {

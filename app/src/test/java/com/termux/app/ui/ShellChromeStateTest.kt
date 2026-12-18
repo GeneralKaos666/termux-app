@@ -1,5 +1,6 @@
 package com.termux.app.ui
 
+import com.termux.app.ui.theme.chromeSurfaceAlpha
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -9,14 +10,22 @@ class ShellChromeStateTest {
     fun `transparency maps to the inverse background alpha`() {
         assertEquals(1f, chromeBackgroundAlpha(0), 0f)
         assertEquals(0.7f, chromeBackgroundAlpha(30), 0f)
-        assertEquals(0.3f, chromeBackgroundAlpha(ShellChromeState.MAX_TRANSPARENCY_PERCENT), 0f)
+        assertEquals(0f, chromeBackgroundAlpha(100), 0f)
     }
 
     @Test
-    fun `transparency is clamped at the readable maximum`() {
-        assertEquals(0.3f, chromeBackgroundAlpha(100), 0f)
-        assertEquals(0.3f, chromeBackgroundAlpha(250), 0f)
+    fun `transparency is clamped at full transparency`() {
+        assertEquals(0f, chromeBackgroundAlpha(100), 0f)
+        assertEquals(0f, chromeBackgroundAlpha(250), 0f)
         assertEquals(1f, chromeBackgroundAlpha(-10), 0f)
+    }
+
+    @Test
+    fun `surface alpha fades all the way to transparent`() {
+        assertEquals(1f, chromeSurfaceAlpha(0), 0f)
+        assertEquals(0.5f, chromeSurfaceAlpha(50), 0f)
+        assertEquals(0f, chromeSurfaceAlpha(100), 0f)
+        assertEquals(0f, chromeSurfaceAlpha(150), 0f)
     }
 
     @Test
@@ -52,7 +61,10 @@ class ShellChromeStateTest {
         state.update(-5)
         assertEquals(0, state.barTransparencyPercent)
 
-        state.update(101)
-        assertEquals(ShellChromeState.MAX_TRANSPARENCY_PERCENT, state.barTransparencyPercent)
+        state.update(100)
+        assertEquals(100, state.barTransparencyPercent)
+
+        state.update(150)
+        assertEquals(100, state.barTransparencyPercent)
     }
 }

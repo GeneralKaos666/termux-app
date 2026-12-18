@@ -343,6 +343,32 @@ class SessionsBarCustomizationTest {
     }
 
     @Test
+    fun `bar transparency of 100 clears the background`() {
+        val style = ResolvedPartStyle(
+            fill = 0xFF112233.toInt(),
+            content = 0xFFFFFFFF.toInt(),
+            outline = 0xFF000000.toInt(),
+            outlineWidthDp = 0,
+            transparencyPercent = 100,
+            cornerStyle = CornerStyle.ROUNDED,
+            cornerRadiusDp = 0,
+            size = 48f,
+        )
+        assertEquals(0f, style.opacityAlpha(), 0f)
+        assertEquals(
+            Color(0xFF112233).copy(alpha = 0f),
+            resolveBarBackground(
+                style = style,
+                hasBarOverride = true,
+                backgroundAlpha = 1f,
+                bellFlash = false,
+                primary = Color.Red,
+                legacyFill = Color.Blue,
+            ),
+        )
+    }
+
+    @Test
     fun `indicator size and content overrides keep legacy color while fill override changes it`() {
         val indicator = ResolvedPartStyle(
             fill = 0xFFC0C0C0.toInt(),

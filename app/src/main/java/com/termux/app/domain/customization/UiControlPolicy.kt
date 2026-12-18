@@ -27,7 +27,7 @@ fun bubbleDiameterDp(size: BubbleSize): Int = when (size) {
 
 /**
  * Background opacity of the corner controls for a transparency percentage: 0% keeps the surface
- * fully opaque, [LayoutLimits.MAX_CORNER_TRANSPARENCY_PERCENT] leaves it at 30%.
+ * fully opaque, [LayoutLimits.MAX_CORNER_TRANSPARENCY_PERCENT] makes it transparent.
  */
 fun cornerBackgroundAlpha(transparencyPercent: Int): Float =
     1f - transparencyPercent.coerceIn(0, LayoutLimits.MAX_CORNER_TRANSPARENCY_PERCENT) / 100f

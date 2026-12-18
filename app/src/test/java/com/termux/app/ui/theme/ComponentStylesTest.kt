@@ -123,6 +123,18 @@ class ComponentStylesTest {
     }
 
     @Test
+    fun `background alpha maps 100 percent transparency to transparent`() {
+        val style = resolved().copy(
+            keyNormal = part(0xFF112233.toInt(), 0xFF445566.toInt(), 0xFF778899.toInt(), transparencyPercent = 100),
+        )
+        val transparent = style.toNativeExtraKeysStyle(
+            ExtraKeysStyle(keyNormal = PartStyle(transparencyPercent = 100)),
+        )!!.normalKey!!
+        assertEquals(0x00112233, transparent.fillColor)
+        assertEquals(0xFF445566.toInt(), transparent.contentColor)
+    }
+
+    @Test
     fun `native mapper copies every role and cut flag`() {
         val style = resolved()
         val overrides = ExtraKeysStyle(

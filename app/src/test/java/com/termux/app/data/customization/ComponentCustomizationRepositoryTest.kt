@@ -41,7 +41,7 @@ class ComponentCustomizationRepositoryTest {
             ),
         )
         val expected = input.sanitized()
-        assertEquals(70, expected.sessionBar.style.bar.transparencyPercent)
+        assertEquals(100, expected.sessionBar.style.bar.transparencyPercent)
         assertEquals(0xFF112233.toInt(), expected.sessionBar.style.bar.fill)
         assertEquals("custom", expected.sessionBar.controls?.single()?.id)
 

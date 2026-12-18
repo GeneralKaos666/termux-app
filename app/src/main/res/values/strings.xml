@@ -284,7 +284,7 @@
     <string name="appearance_layout_outline_custom">Custom</string>
     <string name="appearance_layout_outline_summary">Auto follows the theme; a custom colour overrides every corner control.</string>
     <string name="appearance_layout_corner_transparency">Transparency</string>
-    <string name="appearance_layout_corner_transparency_summary" formatted="false">Fade the background from 0% to 70%; icons and text stay solid.</string>
+    <string name="appearance_layout_corner_transparency_summary" formatted="false">Fade the background from 0% to 100%; icons and text stay solid.</string>
     <string name="appearance_layout_reset">Reset layout</string>
     <!-- Quoted so the leading space survives; appended straight after the number in the slider. -->
     <string name="appearance_unit_dp">" dp"</string>
@@ -615,7 +615,7 @@
         <string name="termux_display_preferences_summary">Colours, font, background, interface and layout</string>
 
             <string name="termux_display_interface_transparency_title">Interface transparency</string>
-            <string name="termux_display_interface_transparency_summary" formatted="false">Fade the session tabs and extra-keys bar over the terminal background. 0% is fully opaque; the maximum keeps the bar labels readable.</string>
+            <string name="termux_display_interface_transparency_summary" formatted="false">Fade the session tabs and extra-keys bar over the terminal background. 0% is fully opaque; 100% makes the backgrounds transparent while labels stay solid.</string>
 
 
         <!-- Keyboard Preferences -->

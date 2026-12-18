@@ -1,9 +1,10 @@
 package com.termux.app.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableIntStateOf
+import com.termux.app.domain.appearance.MAX_INTERFACE_TRANSPARENCY_PERCENT
 
 /**
  * Compose-observable state for the shell chrome (the sessions tab bar and the extra-keys bar, whose
@@ -13,9 +14,8 @@ class ShellChromeState {
 
     /**
      * Transparency percentage of the chrome bars, 0-[MAX_TRANSPARENCY_PERCENT]: 0 is fully opaque
-     * (the historical look), [MAX_TRANSPARENCY_PERCENT] the most transparent the bars may get. The
-     * bars fade over the full-screen terminal background; past [MAX_TRANSPARENCY_PERCENT] the bar
-     * labels lose their contrast against a light or busy background picture.
+     * (the historical look), [MAX_TRANSPARENCY_PERCENT] leaves the backgrounds fully transparent
+     * while labels and icons stay solid.
      */
     var barTransparencyPercent by mutableIntStateOf(DEFAULT_TRANSPARENCY_PERCENT)
         private set
@@ -83,12 +83,8 @@ class ShellChromeState {
     companion object {
         const val DEFAULT_TRANSPARENCY_PERCENT = 30
 
-        /**
-         * Highest transparency the chrome accepts. Above this the bar background becomes too thin
-         * to keep the labels readable over a light or busy wallpaper, so the stored preference is
-         * clamped rather than allowed to make the chrome illegible.
-         */
-        const val MAX_TRANSPARENCY_PERCENT = 70
+        /** Highest transparency the chrome accepts; at 100% only the labels and icons remain. */
+        const val MAX_TRANSPARENCY_PERCENT = MAX_INTERFACE_TRANSPARENCY_PERCENT
 
         /** How long the visual bell tints the chrome, in milliseconds. */
         const val BELL_FLASH_MILLIS = 250L
@@ -97,7 +93,7 @@ class ShellChromeState {
 
 /**
  * Maps a chrome transparency percentage to the background alpha used by the bars: 0% keeps the
- * background fully opaque, [ShellChromeState.MAX_TRANSPARENCY_PERCENT] leaves it at 30% opacity.
+ * background fully opaque, [ShellChromeState.MAX_TRANSPARENCY_PERCENT] makes it transparent.
  */
 fun chromeBackgroundAlpha(transparencyPercent: Int): Float =
     1f - transparencyPercent.coerceIn(0, ShellChromeState.MAX_TRANSPARENCY_PERCENT) / 100f

@@ -49,6 +49,8 @@ class ComponentStyleResolverTest {
     @Test fun `background alpha follows transparency percent`() {
         val part = ResolvedPartStyle(0xFF102030.toInt(), 0, 0, 0, 70, CornerStyle.ROUNDED, 0, 0f)
         assertEquals(0x4D102030, part.backgroundArgb())
+        val fullyTransparent = part.copy(transparencyPercent = 100)
+        assertEquals(0x00102030, fullyTransparent.backgroundArgb())
     }
 
     @Test fun `background alpha preserves transparent fill`() {
@@ -120,7 +122,7 @@ class ComponentStyleResolverTest {
         ).extraKeys
 
         assertEquals(0xFF010203.toInt(), resolved.keyNormal.fill)
-        assertEquals(70, resolved.keyNormal.transparencyPercent)
+        assertEquals(99, resolved.keyNormal.transparencyPercent)
         assertEquals(20f, resolved.keyNormal.size)
         assertEquals(palette.onSurface, resolved.keyNormal.content)
         assertEquals(24, resolved.writingField.cornerRadiusDp)
@@ -134,7 +136,7 @@ class ComponentStyleResolverTest {
             CornerStyle.CUT, 8, 24f,
         )
         val out = resolveControlStyle(base, PartStyle(transparencyPercent = 80, size = 99f))
-        assertEquals(80.coerceAtMost(70), out.transparencyPercent)
+        assertEquals(80, out.transparencyPercent)
         assertEquals(32f, out.size)
         assertEquals(base.fill, out.fill)
         assertEquals(base.cornerStyle, out.cornerStyle)

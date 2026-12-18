@@ -11,9 +11,14 @@ class ComponentSanitizerTest {
             cornerRadiusDp = 99, size = 99f).sanitized(ComponentPart.SESSION_CONTROL)
         assertEquals(0xFF123456.toInt(), s.fill)
         assertEquals(4, s.outlineWidthDp)
-        assertEquals(70, s.transparencyPercent)
+        assertEquals(90, s.transparencyPercent)
         assertEquals(24, s.cornerRadiusDp)
         assertEquals(32f, s.size)
+    }
+
+    @Test fun `part style transparency clamps at full transparency`() {
+        val s = PartStyle(transparencyPercent = 150).sanitized(ComponentPart.SESSION_CONTROL)
+        assertEquals(100, s.transparencyPercent)
     }
     @Test fun `size is clamped per part and dropped where unsupported`() {
         assertEquals(6f, PartStyle(size = 99f).sanitized(ComponentPart.SESSION_INDICATOR).size)

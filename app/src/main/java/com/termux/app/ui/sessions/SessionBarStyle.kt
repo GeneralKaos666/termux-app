@@ -1,6 +1,7 @@
 package com.termux.app.ui.sessions
 
 import androidx.compose.ui.graphics.Color
+import com.termux.app.domain.customization.component.ComponentLimits
 import com.termux.app.domain.customization.component.PartStyle
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.ui.fillColor
@@ -16,7 +17,7 @@ internal fun PartStyle.hasBarOverrideToken(): Boolean =
 
 /** The resolved fill opacity after applying the part's transparency percentage. */
 internal fun ResolvedPartStyle.opacityAlpha(): Float =
-    1f - transparencyPercent.coerceIn(0, 70) / 100f
+    1f - transparencyPercent.coerceIn(0, ComponentLimits.MAX_TRANSPARENCY_PERCENT) / 100f
 
 /**
  * Resolves the bar background. Without an explicit bar override the legacy surface fill and

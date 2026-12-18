@@ -108,12 +108,8 @@ object LayoutLimits {
     const val MAX_EXTRA_KEYS_SCALE = 140
     const val MAX_MARGIN_DP = 64
 
-    /**
-     * Highest background transparency the corner controls accept. Icons and labels keep their full
-     * opacity, so a control stays findable, but a thinner background than this melts into a busy
-     * terminal picture.
-     */
-    const val MAX_CORNER_TRANSPARENCY_PERCENT = 70
+    /** Highest background transparency the corner controls accept; icons and labels stay solid. */
+    const val MAX_CORNER_TRANSPARENCY_PERCENT = 100
 
     /** Largest corner radius that still changes a 48dp control; above half the side it is wasted. */
     const val MAX_CORNER_RADIUS_DP = 24

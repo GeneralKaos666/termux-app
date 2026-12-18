@@ -36,6 +36,19 @@ class CustomizationRepositoryTest {
     }
 
     @Test
+    fun `interface transparency accepts the full range through 100`() {
+        val repository = CustomizationRepository(FakeStore(), AppearanceMode.DARK) {
+            ColorSchemes.NORD.colors
+        }
+        repository.updateChromeTransparency(100)
+        assertEquals(100, repository.transparency.value)
+        repository.updateChromeTransparency(150)
+        assertEquals(100, repository.transparency.value)
+        repository.updateChromeTransparency(-5)
+        assertEquals(0, repository.transparency.value)
+    }
+
+    @Test
     fun `refresh terminal colors emits new colors`() {
         var colors = ColorSchemes.NORD.colors
         val repository = CustomizationRepository(FakeStore(), AppearanceMode.DARK) { colors }

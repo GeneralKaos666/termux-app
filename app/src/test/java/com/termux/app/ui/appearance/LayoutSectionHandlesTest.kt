@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -43,7 +45,8 @@ class LayoutSectionHandlesTest {
         compose.onNodeWithText("Cut").performClick()
         assertEquals(CornerStyle.CUT, layout.cornerStyle)
         compose.onNodeWithTag("layout_corner_radius").assertExists()
-        compose.onNodeWithTag("layout_corner_transparency").assertExists()
+        compose.onNodeWithTag("layout_corner_transparency")
+            .assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..100f))
 
         layout = LayoutSettings(outlineColor = 0xFF00FF00.toInt())
         compose.onNodeWithText("#00ff00").assertExists()

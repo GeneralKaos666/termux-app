@@ -49,14 +49,13 @@ val LocalAppCustomization = staticCompositionLocalOf { AppCustomization() }
 
 /**
  * Maps a chrome transparency percentage to the background alpha used by full-screen Compose
- * surfaces: 0% is opaque, 70% leaves 79% alpha. The chrome bars fade further (see
- * `chromeBackgroundAlpha`) because they sit directly over the terminal picture.
+ * surfaces: 0% is opaque and 100% makes the background transparent.
  */
 fun chromeSurfaceAlpha(transparencyPercent: Int): Float =
-    1f - transparencyPercent.coerceIn(0, ShellChromeState.MAX_TRANSPARENCY_PERCENT) / 100f * 0.3f
+    1f - transparencyPercent.coerceIn(0, ShellChromeState.MAX_TRANSPARENCY_PERCENT) / 100f
 
 
-/** The chrome transparency, 0–70, provided to Compose app surfaces. */
+/** The chrome transparency, 0–100, provided to Compose app surfaces. */
 val LocalChromeTransparency = staticCompositionLocalOf { ShellChromeState.DEFAULT_TRANSPARENCY_PERCENT }
 
 /** True when shell motion should animate; resolved once by [TermuxShellTheme]. */
