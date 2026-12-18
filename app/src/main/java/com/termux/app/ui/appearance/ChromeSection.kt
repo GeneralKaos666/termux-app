@@ -150,6 +150,7 @@ internal fun ChromeSection(
                 ColorRow(
                     stringResource(R.string.appearance_chrome_accent),
                     accentColor(chrome, preset.colors),
+                    chevronTag = "appearance_chrome_accent_chevron",
                 ) {
                     accentPicker = true
                 }

@@ -40,11 +40,17 @@ import com.termux.app.domain.appearance.colorToHex
 import com.termux.app.ui.keys.QuickActionIcons
 
 @Composable
-internal fun ColorRow(label: String, color: Int, onClick: () -> Unit) {
+internal fun ColorRow(
+    label: String,
+    color: Int,
+    chevronTag: String? = null,
+    onClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -57,6 +63,15 @@ internal fun ColorRow(label: String, color: Int, onClick: () -> Unit) {
                 .clip(RectangleShape)
                 .background(Color(color)),
         )
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            imageVector = QuickActionIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(24.dp)
+                .then(if (chevronTag != null) Modifier.testTag(chevronTag) else Modifier),
+        )
     }
 }
 
@@ -68,6 +83,12 @@ internal fun AnsiSwatches(
     onSelect: (Int) -> Unit,
 ) {
     Spacer(Modifier.height(8.dp))
+    Text(
+        text = stringResource(R.string.appearance_extended_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 4.dp),
+    )
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -172,16 +193,14 @@ private fun PaletteSwatch(
             .size(48.dp)
             .clip(RectangleShape)
             .background(Color(color))
-            .then(
-                if (isSelected == true) {
-                    Modifier.border(
-                        width = 2.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = RectangleShape,
-                    )
+            .border(
+                width = if (isSelected == true) 2.dp else 1.dp,
+                color = if (isSelected == true) {
+                    MaterialTheme.colorScheme.primary
                 } else {
-                    Modifier
+                    MaterialTheme.colorScheme.outlineVariant
                 },
+                shape = RectangleShape,
             )
             .clickable(onClick = onClick)
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)

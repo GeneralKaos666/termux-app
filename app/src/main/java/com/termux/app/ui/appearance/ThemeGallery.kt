@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -33,6 +36,7 @@ import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.customization.ColorMath
+import com.termux.app.ui.ShellIcons
 
 /** Presets split by how light their background is, so a dark pick is not buried among light ones. */
 data class PresetGroup(val light: Boolean, val presets: List<ColorSchemePreset>)
@@ -165,13 +169,28 @@ private fun PresetCard(
                 )
             }
         }
-        Text(
-            text = preset.name,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Text(
+                text = preset.name,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) {
+                Icon(
+                    imageVector = ShellIcons.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .testTag("appearance_theme_selected_marker"),
+                )
+            }
+        }
         if (lowContrast) {
             Text(
                 text = stringResource(R.string.appearance_low_contrast),

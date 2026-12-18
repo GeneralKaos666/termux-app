@@ -294,6 +294,7 @@ internal fun LayoutSection(
                 ColorRow(
                     label = stringResource(R.string.appearance_layout_outline_color),
                     color = layout.outlineColor,
+                    chevronTag = "appearance_layout_outline_chevron",
                 ) { outlinePicker = true }
             }
             Text(

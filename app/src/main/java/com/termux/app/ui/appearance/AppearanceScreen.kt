@@ -579,13 +579,25 @@ private fun TerminalTab(
                 onToggle = { coloursExpanded = !coloursExpanded },
             ) {
                 TargetAnchor(targetKey, "leaf.display.colors")
-                ColorRow(stringResource(R.string.appearance_color_background), draft.colors.background) {
+                ColorRow(
+                    stringResource(R.string.appearance_color_background),
+                    draft.colors.background,
+                    chevronTag = "appearance_color_background_chevron",
+                ) {
                     onColorTarget(BackgroundTarget)
                 }
-                ColorRow(stringResource(R.string.appearance_color_foreground), draft.colors.foreground) {
+                ColorRow(
+                    stringResource(R.string.appearance_color_foreground),
+                    draft.colors.foreground,
+                    chevronTag = "appearance_color_foreground_chevron",
+                ) {
                     onColorTarget(ForegroundTarget)
                 }
-                ColorRow(stringResource(R.string.appearance_color_cursor), draft.colors.cursor) {
+                ColorRow(
+                    stringResource(R.string.appearance_color_cursor),
+                    draft.colors.cursor,
+                    chevronTag = "appearance_color_cursor_chevron",
+                ) {
                     onColorTarget(CursorColorTarget)
                 }
                 AnsiSwatches(draft.colors, selectedIndex = selectedColorIndex) { index ->
@@ -700,7 +712,11 @@ private fun TerminalTab(
                     )
                 }
                 TargetAnchor(targetKey, "leaf.terminal.tint")
-                ColorRow(stringResource(R.string.appearance_background_tint), display.tintColor) {
+                ColorRow(
+                    stringResource(R.string.appearance_background_tint),
+                    display.tintColor,
+                    chevronTag = "appearance_background_tint_chevron",
+                ) {
                     tintPicker = true
                 }
                 LabeledSlider(

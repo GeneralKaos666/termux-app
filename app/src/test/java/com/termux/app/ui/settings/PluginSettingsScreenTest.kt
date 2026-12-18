@@ -81,4 +81,11 @@ class PluginSettingsScreenTest {
 
         assertNull(preferences.written)
     }
+
+    @Test
+    fun `log level row shows a chevron affordance`() {
+        screen()
+
+        compose.onNodeWithTag("${PluginSettingsTags.LOG_LEVEL}_chevron", useUnmergedTree = true).assertExists()
+    }
 }

@@ -2,6 +2,7 @@ package com.termux.app.ui.appearance
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,7 +31,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.app.data.decodeSampledBitmap
@@ -157,6 +161,12 @@ internal fun BackgroundGalleryRow(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    Text(
+        text = stringResource(R.string.appearance_gallery_use_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 4.dp),
+    )
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(entries, key = { it.absolutePath }) { file ->
             val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, file.absolutePath) {
@@ -164,21 +174,31 @@ internal fun BackgroundGalleryRow(
                     decodeSampledBitmap(file.absolutePath, 144, 144)?.asImageBitmap()
                 }
             }
-            Box(modifier = Modifier.size(72.dp)) {
-                bitmap?.let { loaded ->
-                    Image(
-                        bitmap = loaded,
-                        contentDescription = file.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clickable { onSelect(file) },
-                    )
+            val useLabel = stringResource(R.string.appearance_gallery_use_description, file.name)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                        .clickable(role = Role.Button) { onSelect(file) }
+                        .semantics { contentDescription = useLabel },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    bitmap?.let { loaded ->
+                        Image(
+                            bitmap = loaded,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
                 IconButton(
                     onClick = { onRemove(file) },
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
                         .size(48.dp)
                         .semantics { contentDescription = removeLabel },
                 ) {

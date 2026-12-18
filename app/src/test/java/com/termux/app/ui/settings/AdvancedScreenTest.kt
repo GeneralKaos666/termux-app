@@ -119,4 +119,11 @@ class AdvancedScreenTest {
 
         compose.onNodeWithText("Backup & restore").assertDoesNotExist()
     }
+
+    @Test
+    fun `log level row shows a chevron affordance`() {
+        screen()
+
+        compose.onNodeWithTag("${AdvancedTags.LOG_LEVEL}_chevron", useUnmergedTree = true).assertExists()
+    }
 }
