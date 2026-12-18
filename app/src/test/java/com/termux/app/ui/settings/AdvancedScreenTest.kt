@@ -31,11 +31,10 @@ class AdvancedScreenTest {
     private fun screen(
         preferences: FakeAdvancedPreferences = FakeAdvancedPreferences(),
         onBack: () -> Unit = {},
-        onOpenBackup: () -> Unit = {},
     ): AdvancedState {
         val state = AdvancedState(preferences)
         compose.setContent {
-            AdvancedScreen(state = state, onBack = onBack, onOpenBackup = onOpenBackup)
+            AdvancedScreen(state = state, onBack = onBack)
         }
         return state
     }
@@ -61,7 +60,6 @@ class AdvancedScreenTest {
             AdvancedTags.KEY_LOGGING,
             AdvancedTags.PLUGIN_ERRORS,
             AdvancedTags.CRASH_REPORTS,
-            AdvancedTags.BACKUP,
         ).forEach { compose.onNodeWithTag(it).assertExists() }
     }
 
@@ -116,13 +114,9 @@ class AdvancedScreenTest {
     }
 
     @Test
-    fun `the backup row invokes its callback`() {
-        var opened = false
-        screen(onOpenBackup = { opened = true })
+    fun `backup row is gone from advanced`() {
+        screen()
 
-        compose.onNodeWithTag(AdvancedTags.BACKUP).performScrollTo().performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-
-        assertTrue(opened)
+        compose.onNodeWithText("Backup & restore").assertDoesNotExist()
     }
 }

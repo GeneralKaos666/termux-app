@@ -8,7 +8,6 @@ import com.termux.app.domain.settings.SettingsTarget
 import com.termux.app.activities.AdvancedActivity
 import com.termux.app.activities.KeyboardActivity
 import com.termux.app.ui.appearance.AppearanceActivity
-import com.termux.app.ui.backup.BackupActivity
 import com.termux.app.ui.snippets.SnippetsActivity
 
 /**
@@ -197,10 +196,6 @@ val LEAF_SETTINGS: List<LeafSetting> = listOf(
     LeafSetting(
         "leaf.advanced.crash_notifications", R.string.termux_crash_report_notifications_enabled_title,
         R.string.termux_advanced_preferences_title, advanced(),
-    ),
-    LeafSetting(
-        "leaf.advanced.backup", R.string.termux_backup_preferences_title,
-        R.string.termux_advanced_preferences_title, SettingsTarget.Activity(BackupActivity::class.java),
     ),
 )
 

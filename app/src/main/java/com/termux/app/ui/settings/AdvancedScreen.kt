@@ -1,10 +1,7 @@
 package com.termux.app.ui.settings
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.ui.ScreenScaffold
 
@@ -15,7 +12,6 @@ object AdvancedTags {
     const val KEY_LOGGING = "advanced_key_logging"
     const val PLUGIN_ERRORS = "advanced_plugin_errors"
     const val CRASH_REPORTS = "advanced_crash_reports"
-    const val BACKUP = "advanced_backup"
 
     fun logLevelOption(value: Int) = "advanced_log_level_$value"
 }
@@ -24,7 +20,6 @@ object AdvancedTags {
 internal fun AdvancedScreen(
     state: AdvancedState,
     onBack: () -> Unit,
-    onOpenBackup: () -> Unit,
 ) {
     val logLevelLabel = rememberLogLevelLabel()
 
@@ -78,15 +73,6 @@ internal fun AdvancedScreen(
                     checked = state.crashReportNotificationsEnabled,
                     tag = AdvancedTags.CRASH_REPORTS,
                     onChange = state::updateCrashReportNotificationsEnabled,
-                )
-            }
-
-            SettingsGroup(modifier = Modifier.padding(top = 12.dp)) {
-                SettingsLinkRow(
-                    title = stringResource(R.string.termux_backup_preferences_title),
-                    onClick = onOpenBackup,
-                    summary = stringResource(R.string.termux_backup_preferences_summary),
-                    testTag = AdvancedTags.BACKUP,
                 )
             }
         }

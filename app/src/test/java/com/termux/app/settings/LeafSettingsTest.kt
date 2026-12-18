@@ -53,6 +53,11 @@ class LeafSettingsTest {
     }
 
     @Test
+    fun backupDuplicateLeafEntryIsRemoved() {
+        assertFalse(LEAF_SETTINGS.any { it.key == "leaf.advanced.backup" })
+    }
+
+    @Test
     fun resolvingTurnsEveryEntryIntoASearchRow() {
         val entries = leafSettings { "x" }
 

@@ -556,7 +556,7 @@
 
         <!-- Advanced Preferences -->
         <string name="termux_advanced_preferences_title">Advanced</string>
-        <string name="termux_advanced_preferences_summary">Logging, notifications and diagnostics</string>
+        <string name="termux_advanced_preferences_summary">Logging and notifications</string>
 
             <!-- Notifications Category -->
             <string name="termux_notifications_header">Notifications</string>
