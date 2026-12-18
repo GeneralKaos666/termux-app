@@ -1908,13 +1908,15 @@ the pinned search field and regrouped cards are checked under both themes.
 
 ## 61. Extra-keys chevron switch (2026-12-18) — pending
 
-- [ ] **Switch hides only the keys chevron.** In Settings → Keyboard → Extra keys turn off Show
-      extra-keys chevron and return to the terminal: the floating keys chevron, its background and
-      its 1 dp outline are gone, the keys grid is expanded, and the sessions chevron still shows.
-      Turn it back on and confirm the keys chevron with its configured outline returns.
-- [ ] **No stranded collapsed grid.** Collapse the extra keys with the chevron, open Settings,
-      turn Show extra-keys chevron off and return: the grid is expanded. With the switch off,
-      command palette Toggle keys and Fn+q/k still toggle the whole extra-keys bar.
+- [ ] **Switch hides only the keys chevron.** In Appearance → Layout → Extra keys turn off Show
+      extra-keys chevron, tap Apply, and return to the terminal: the floating keys chevron, its
+      background and its 1 dp outline are gone, the keys grid is expanded, and the sessions
+      chevron still shows. Turn it back on, Apply, and confirm the keys chevron with its configured
+      outline returns.
+- [ ] **No stranded collapsed grid.** Collapse the extra keys with the chevron, open Appearance →
+      Layout → Extra keys, turn Show extra-keys chevron off, tap Apply and return: the grid is
+      expanded. With the switch off, command palette Toggle keys and Fn+q/k still toggle the whole
+      extra-keys bar. Discarding an unsaved switch change restores the previous chevron state.
 
 ## 62. Settings clarity (2026-12-18) — pending
 

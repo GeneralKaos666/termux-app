@@ -90,6 +90,7 @@ class AppearanceController(
     initialChrome: ChromeThemeSettings = ChromeThemeSettings(),
     initialLayout: LayoutSettings = LayoutSettings(),
     initialComponents: ComponentCustomization = ComponentCustomization(),
+    initialShowExtraKeysHandle: Boolean = true,
 ) {
 
     val state: AppearanceState = AppearanceState(
@@ -99,6 +100,7 @@ class AppearanceController(
             chrome = initialChrome,
             layout = initialLayout,
             components = initialComponents,
+            showExtraKeysHandle = initialShowExtraKeysHandle,
         ),
     )
 
@@ -368,6 +370,8 @@ internal fun AppearanceScreen(
                     onChange = { state.layout = it },
                     targetKey = initialTargetKey,
                     onReset = state::resetLayout,
+                    showExtraKeysHandle = state.showExtraKeysHandle,
+                    onShowExtraKeysHandleChange = { state.showExtraKeysHandle = it },
                 )
             }
 

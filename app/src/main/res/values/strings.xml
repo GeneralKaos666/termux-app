@@ -266,6 +266,9 @@
     <string name="appearance_layout_keycap_outlined">Outlined</string>
     <string name="appearance_layout_keycap_elevated">Elevated</string>
     <string name="appearance_layout_keycap_divided">Divided</string>
+    <string name="appearance_layout_extra_keys_handle">Show extra-keys chevron</string>
+    <string name="appearance_layout_extra_keys_handle_off">Hides the floating chevron and its outline; extra keys stay expanded.</string>
+    <string name="appearance_layout_extra_keys_handle_on">Shows the floating chevron and its outline above the extra keys. (Default)</string>
     <string name="appearance_layout_pages">Key pages</string>
     <string name="appearance_layout_one_page">One</string>
     <string name="appearance_layout_two_pages">Two</string>

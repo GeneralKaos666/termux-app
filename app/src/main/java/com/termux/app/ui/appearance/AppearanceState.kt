@@ -37,6 +37,7 @@ data class AppearanceSnapshot(
     val chrome: ChromeThemeSettings,
     val layout: LayoutSettings,
     val components: ComponentCustomization,
+    val showExtraKeysHandle: Boolean = true,
 )
 
 /** Reads the stored display/background preferences into one settings snapshot. */
@@ -84,6 +85,9 @@ class AppearanceState(
 
     var layout: LayoutSettings by mutableStateOf(initial.layout)
 
+    /** Whether the floating extra-keys chevron and its outline are shown. */
+    var showExtraKeysHandle: Boolean by mutableStateOf(initial.showExtraKeysHandle)
+
     /** Staged session-bar and extra-keys component customization shared with the Bar & keys tab. */
     val studio: StudioState = studioState
 
@@ -104,6 +108,7 @@ class AppearanceState(
             display != applied.display ||
             chrome != applied.chrome ||
             layout != applied.layout ||
+            showExtraKeysHandle != applied.showExtraKeysHandle ||
             studio.isDirty ||
             pendingFontSource != null ||
             removeInstalledFont ||
@@ -164,9 +169,10 @@ class AppearanceState(
         )
     }
 
-    /** Restores layout values, including terminal padding. */
+    /** Restores layout values, including terminal padding and the extra-keys chevron. */
     fun resetLayout() {
         layout = LayoutSettings()
+        showExtraKeysHandle = true
     }
 
     /** Restores default session-bar controls and style in the draft. */
@@ -189,6 +195,7 @@ class AppearanceState(
         chrome = chrome,
         layout = layout,
         components = studio.draft,
+        showExtraKeysHandle = showExtraKeysHandle,
     )
 
     /** Throws every draft and pending asset flag away, restoring the applied snapshot. */
@@ -197,6 +204,7 @@ class AppearanceState(
         display = applied.display
         chrome = applied.chrome
         layout = applied.layout
+        showExtraKeysHandle = applied.showExtraKeysHandle
         studio.discard()
         pendingFontSource = null
         removeInstalledFont = false
@@ -237,6 +245,7 @@ class AppearanceState(
             display = applied.display
             chrome = applied.chrome
             layout = applied.layout
+            showExtraKeysHandle = applied.showExtraKeysHandle
         } else {
             val consumedFont = consumed.fontSource
             if (consumedFont != null && draft.fontPath == consumedFont.absolutePath) {

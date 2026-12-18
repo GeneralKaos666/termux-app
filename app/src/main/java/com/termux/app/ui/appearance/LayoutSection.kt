@@ -36,6 +36,7 @@ private fun layoutCategoryFor(targetKey: String?): LayoutCategory? = when (targe
     "leaf.layout.extra_keys_scale",
     "leaf.layout.keycap_style",
     "leaf.layout.extra_keys_pages",
+    "leaf.layout.extra_keys_handle",
     -> LayoutCategory.EXTRA_KEYS
     "leaf.layout.palette_trigger" -> LayoutCategory.PALETTE
     "leaf.layout.bubble_size" -> LayoutCategory.BUBBLE
@@ -50,6 +51,8 @@ internal fun LayoutSection(
     onChange: (LayoutSettings) -> Unit,
     targetKey: String? = null,
     onReset: () -> Unit = { onChange(LayoutSettings()) },
+    showExtraKeysHandle: Boolean = true,
+    onShowExtraKeysHandleChange: (Boolean) -> Unit = {},
 ) {
     val initialCategory = remember { layoutCategoryFor(targetKey) }
     var sessionBarExpanded by rememberSaveable {
@@ -150,6 +153,7 @@ internal fun LayoutSection(
             TargetAnchor(targetKey, "leaf.layout.extra_keys_scale")
             TargetAnchor(targetKey, "leaf.layout.keycap_style")
             TargetAnchor(targetKey, "leaf.layout.extra_keys_pages")
+            TargetAnchor(targetKey, "leaf.layout.extra_keys_handle")
             LabeledSlider(
                 tag = "layout_extra_keys_scale",
                 title = R.string.appearance_layout_scale,
@@ -183,6 +187,18 @@ internal fun LayoutSection(
                     selected = layout.extraKeysPages == 2,
                 ) { onChange(layout.copy(extraKeysPages = 2)) }
             }
+            Spacer(Modifier.height(8.dp))
+            ToggleRow(
+                title = R.string.appearance_layout_extra_keys_handle,
+                summary = if (showExtraKeysHandle) {
+                    R.string.appearance_layout_extra_keys_handle_on
+                } else {
+                    R.string.appearance_layout_extra_keys_handle_off
+                },
+                checked = showExtraKeysHandle,
+                tag = "layout_extra_keys_handle",
+                onChange = onShowExtraKeysHandleChange,
+            )
         }
 
         CollapsibleSection(

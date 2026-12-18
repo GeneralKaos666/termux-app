@@ -14,6 +14,7 @@ import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -29,6 +30,29 @@ class LayoutSectionHandlesTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun `extra-keys chevron switch edits the staged visibility`() {
+        var layout by mutableStateOf(LayoutSettings())
+        var showHandle by mutableStateOf(true)
+        compose.setContent {
+            TermuxShellTheme {
+                Column {
+                    LayoutSection(
+                        layout = layout,
+                        onChange = { layout = it },
+                        showExtraKeysHandle = showHandle,
+                        onShowExtraKeysHandleChange = { showHandle = it },
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Extra keys").performClick()
+        compose.onNodeWithTag("layout_extra_keys_handle").assertExists().performClick()
+
+        assertFalse(showHandle)
+    }
 
     @Test
     fun `corner style, radius, outline and transparency edit the layout`() {

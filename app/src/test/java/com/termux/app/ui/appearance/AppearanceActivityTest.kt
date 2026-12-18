@@ -103,6 +103,22 @@ class AppearanceActivityTest {
     }
 
     @Test
+    fun `stored hidden extra-keys chevron loads into the appearance draft`() {
+        val appPreferences = TermuxAppSharedPreferences.build(RuntimeEnvironment.getApplication())!!
+        val before = appPreferences.shouldShowExtraKeysHandle()
+        try {
+            appPreferences.setShowExtraKeysHandle(false)
+            val controller = Robolectric.buildActivity(AppearanceActivity::class.java).setup()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertFalse(controller.get().controller.state.showExtraKeysHandle)
+            assertFalse(controller.get().controller.hasUnsavedChanges)
+        } finally {
+            appPreferences.setShowExtraKeysHandle(before)
+        }
+    }
+
+    @Test
     fun `deep link extra opens bar and keys with matching sub-tab`() {
         val context = RuntimeEnvironment.getApplication()
         val intent = Intent(context, AppearanceActivity::class.java).apply {

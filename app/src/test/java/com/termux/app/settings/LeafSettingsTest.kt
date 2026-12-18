@@ -82,6 +82,13 @@ class LeafSettingsTest {
     }
 
     @Test
+    fun extraKeysChevronLeafEntryTargetsAppearanceLayout() {
+        val entry = LEAF_SETTINGS.single { it.key == "leaf.layout.extra_keys_handle" }
+        assertEquals(R.string.appearance_layout_extra_keys_handle, entry.titleRes)
+        assertEquals(SettingsTarget.Activity(AppearanceActivity::class.java), entry.target)
+    }
+
+    @Test
     fun resolvingTurnsEveryEntryIntoASearchRow() {
         val entries = leafSettings { "x" }
 

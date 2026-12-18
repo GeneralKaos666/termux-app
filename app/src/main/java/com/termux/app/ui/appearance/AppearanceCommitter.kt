@@ -16,6 +16,7 @@ internal interface AppearanceCustomizationWriter {
     fun writeLayout(settings: LayoutSettings)
     fun writeInterfaceTransparency(percent: Int)
     fun writeComponents(customization: ComponentCustomization): Boolean
+    fun writeShowExtraKeysHandle(show: Boolean)
 }
 
 /**
@@ -80,6 +81,7 @@ internal class AppearanceCommitter(
             writer.writeLayout(layout)
             writer.writeInterfaceTransparency(display.interfaceTransparency)
             if (!writer.writeComponents(components)) return null
+            writer.writeShowExtraKeysHandle(request.snapshot.showExtraKeysHandle)
             if (request.removeBackgroundImage) {
                 backgroundImageStore.remove(request.previousImagePath)
             }
@@ -96,6 +98,7 @@ internal class AppearanceCommitter(
                 chrome = chrome,
                 layout = layout,
                 components = components,
+                showExtraKeysHandle = request.snapshot.showExtraKeysHandle,
             )
         } catch (_: Throwable) {
             null

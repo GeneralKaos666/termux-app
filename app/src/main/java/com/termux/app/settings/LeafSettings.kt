@@ -132,6 +132,10 @@ val LEAF_SETTINGS: List<LeafSetting> = listOf(
         R.string.termux_display_preferences_title, appearance(),
     ),
     LeafSetting(
+        "leaf.layout.extra_keys_handle", R.string.appearance_layout_extra_keys_handle,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
+    LeafSetting(
         "leaf.layout.margins", R.string.appearance_layout_margins,
         R.string.termux_display_preferences_title, appearance(),
     ),

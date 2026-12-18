@@ -208,6 +208,31 @@ class AppearanceStateTest {
     }
 
     @Test
+    fun `extra-keys chevron stages in the draft and restores on discard or layout reset`() {
+        val state = state()
+        state.showExtraKeysHandle = false
+        assertTrue(state.isDirty)
+        assertFalse(state.snapshot().showExtraKeysHandle)
+
+        state.discard()
+        assertFalse(state.isDirty)
+        assertTrue(state.showExtraKeysHandle)
+
+        state.showExtraKeysHandle = false
+        state.resetLayout()
+        assertTrue(state.showExtraKeysHandle)
+        assertFalse(state.isDirty)
+    }
+
+    @Test
+    fun `initial snapshot carries a stored hidden chevron into a clean state`() {
+        val state = AppearanceState(snapshot().copy(showExtraKeysHandle = false))
+
+        assertFalse(state.showExtraKeysHandle)
+        assertFalse(state.isDirty)
+    }
+
+    @Test
     fun `reset layout resets layout values only`() {
         val state = state()
         state.layout = state.layout.copy(cornerRadiusDp = 2, marginVerticalDp = 10)

@@ -62,6 +62,7 @@ class AppearanceActivity : ComponentActivity() {
 
     internal lateinit var controller: AppearanceController
     private lateinit var preferences: AndroidAppearancePreferences
+    private var sharedPreferences: TermuxAppSharedPreferences? = null
     private var displayPreferences: DisplayPreferences? = null
 
     /** Owns the copied picture; a failed copy keeps the previous file. */
@@ -221,6 +222,9 @@ class AppearanceActivity : ComponentActivity() {
                 repository.updateChromeTransparency(percent)
             override fun writeComponents(customization: ComponentCustomization): Boolean =
                 CustomizationProvider.componentRepository?.replace(customization) ?: false
+            override fun writeShowExtraKeysHandle(show: Boolean) {
+                sharedPreferences?.setShowExtraKeysHandle(show)
+            }
         }
         val committer = AppearanceCommitter(
             store = store(),
@@ -322,7 +326,8 @@ class AppearanceActivity : ComponentActivity() {
         sourceSnapshot = ExtraKeysSourceReader(this).snapshot()
         snippets = SnippetStore(AndroidUiPreferences(this)).load()
         preferences = AndroidAppearancePreferences(this)
-        val display = TermuxAppSharedPreferences.build(this)?.let {
+        sharedPreferences = TermuxAppSharedPreferences.build(this)
+        val display = sharedPreferences?.let {
             TermuxDisplayPreferences(it, AndroidUiPreferences(this))
         }
         displayPreferences = display
@@ -349,6 +354,7 @@ class AppearanceActivity : ComponentActivity() {
                 initialChrome = repository.state.value.chrome,
                 initialLayout = repository.state.value.layout,
                 initialComponents = initialComponents,
+                initialShowExtraKeysHandle = sharedPreferences?.shouldShowExtraKeysHandle() ?: true,
             )
         }.getOrElse {
             Toast.makeText(this, R.string.appearance_apply_error, Toast.LENGTH_LONG).show()

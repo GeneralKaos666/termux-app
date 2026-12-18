@@ -89,6 +89,7 @@ class AppearanceCommitterTest {
         var layout: LayoutSettings? = null
         var transparency: Int? = null
         var components: ComponentCustomization? = null
+        var showExtraKeysHandle: Boolean? = null
         override fun writeChrome(settings: ChromeThemeSettings) {
             if (fail) throw IOException("writer failed")
             chrome = settings
@@ -106,6 +107,10 @@ class AppearanceCommitterTest {
             if (!componentsOk) return false
             components = customization
             return true
+        }
+        override fun writeShowExtraKeysHandle(show: Boolean) {
+            if (fail) throw IOException("writer failed")
+            showExtraKeysHandle = show
         }
     }
 
@@ -199,6 +204,29 @@ class AppearanceCommitterTest {
         assertEquals(base.chrome, writer.chrome)
         assertEquals(base.layout, writer.layout)
         assertEquals(70, writer.transparency)
+        assertEquals(true, writer.showExtraKeysHandle)
+    }
+
+    @Test
+    fun `commit persists the extra-keys chevron switch and returns it`() {
+        val store = AppearanceStore(File(temp.root, "colors.properties"), File(temp.root, "font.ttf"), FakeAppearancePreferences())
+        val writer = FakeWriter()
+        val hidden = snapshot().copy(showExtraKeysHandle = false)
+
+        val committed = committer(store, writer = writer).commit(
+            AppearanceCommitter.Request(
+                snapshot = hidden,
+                fontSource = null,
+                removeInstalledFont = false,
+                pendingBackgroundImage = null,
+                removeBackgroundImage = false,
+                previousImagePath = null,
+            ),
+        )
+
+        assertNotNull(committed)
+        assertEquals(false, writer.showExtraKeysHandle)
+        assertEquals(false, committed!!.showExtraKeysHandle)
     }
 
     @Test
