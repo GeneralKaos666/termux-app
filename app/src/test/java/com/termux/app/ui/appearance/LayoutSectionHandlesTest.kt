@@ -39,7 +39,7 @@ class LayoutSectionHandlesTest {
             }
         }
 
-        compose.onNodeWithText("Corners and buttons").assertExists()
+        compose.onNodeWithText("Corners and buttons").assertExists().performClick()
         compose.onNodeWithText("Cut").performClick()
         assertEquals(CornerStyle.CUT, layout.cornerStyle)
         compose.onNodeWithTag("layout_corner_radius").assertExists()

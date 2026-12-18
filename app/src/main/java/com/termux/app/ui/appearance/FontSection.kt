@@ -294,13 +294,11 @@ internal fun FontWeightRow(weight: Int, onChange: (Int) -> Unit) {
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        listOf(300 to R.string.appearance_font_weight_light, 400 to R.string.appearance_font_weight_regular,
-            500 to R.string.appearance_font_weight_medium, 600 to R.string.appearance_font_weight_semibold,
-            700 to R.string.appearance_font_weight_bold).forEach { (value, label) ->
+        FONT_WEIGHTS.forEach { value ->
             FilterChip(
                 selected = weight == value,
                 onClick = { onChange(value) },
-                label = { Text(stringResource(label)) },
+                label = { Text(stringResource(fontWeightLabelRes(value))) },
             )
         }
     }
@@ -320,10 +318,22 @@ internal fun LigaturesRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-private fun cursorStyleLabel(style: CursorStyle): Int = when (style) {
+internal fun cursorStyleLabel(style: CursorStyle?): Int = when (style) {
+    null -> R.string.appearance_cursor_style_default
     CursorStyle.BLOCK -> R.string.appearance_cursor_style_block
     CursorStyle.UNDERLINE -> R.string.appearance_cursor_style_underline
     CursorStyle.BAR -> R.string.appearance_cursor_style_bar
+}
+
+/** The Android font weights the UI offers, in increasing weight order. */
+internal val FONT_WEIGHTS = listOf(300, 400, 500, 600, 700)
+
+internal fun fontWeightLabelRes(weight: Int): Int = when (weight) {
+    300 -> R.string.appearance_font_weight_light
+    500 -> R.string.appearance_font_weight_medium
+    600 -> R.string.appearance_font_weight_semibold
+    700 -> R.string.appearance_font_weight_bold
+    else -> R.string.appearance_font_weight_regular
 }
 
 private const val DEFAULT_BLINK_RATE = 500

@@ -47,12 +47,12 @@ class AppearanceHubTest {
     val folder = TemporaryFolder()
 
     @Test
-    fun `terminal tab shows apply while interface tab does not`() {
+    fun `terminal tab shows apply while app theme tab does not`() {
         val controller = controller()
         setScreen(controller)
         compose.onNodeWithText("Apply").assertIsDisplayed()
-        compose.onNodeWithText("Interface").performClick()
-        compose.onNodeWithText("Colour source").assertIsDisplayed()
+        compose.onNodeWithText("App theme").performClick()
+        compose.onNodeWithText("App colour source").assertIsDisplayed()
         compose.onNodeWithText("Apply").assertDoesNotExist()
     }
 
@@ -61,7 +61,8 @@ class AppearanceHubTest {
         val controller = controller()
         var changed: ChromeThemeSettings? = null
         setScreen(controller, onChromeChanged = { changed = it })
-        compose.onNodeWithText("Interface").performClick()
+        compose.onNodeWithText("App theme").performClick()
+        compose.onNodeWithText("App colour source").performClick()
         compose.onNodeWithText("Bundled").performClick()
         assertEquals(ChromeThemeSource.BUNDLED, changed?.source)
     }
@@ -71,7 +72,7 @@ class AppearanceHubTest {
         val controller = controller()
         controller.state.setForeground(0xFF123456.toInt())
         setScreen(controller)
-        compose.onNodeWithText("Interface").performClick()
+        compose.onNodeWithText("App theme").performClick()
         compose.onNodeWithText("Terminal").performClick()
         assertTrue(controller.state.isDirty)
         assertEquals(0xFF123456.toInt(), controller.state.draft.colors.foreground)
@@ -83,19 +84,82 @@ class AppearanceHubTest {
         controller.state.setBackground(0xFF000000.toInt())
         controller.state.setForeground(0xFF111111.toInt())
         setScreen(controller)
-        compose.onNodeWithText("Interface").performClick()
+        compose.onNodeWithText("App theme").performClick()
         compose.onNodeWithText(
             "This preset is below WCAG AA before adjustment; the app palette will correct it.",
         ).assertIsDisplayed()
     }
 
     @Test
+    fun `terminal categories start collapsed with current-value summaries`() {
+        setScreen(controller(), initialTab = AppearanceTab.TERMINAL)
+
+        compose.onNodeWithText("Colour scheme").assertIsDisplayed()
+        compose.onNodeWithText("Termux Default").assertIsDisplayed()
+        compose.onNodeWithText("Custom colours").assertExists()
+        compose.onNodeWithText("Text").assertExists()
+        compose.onNodeWithText("Cursor").assertExists()
+        compose.onNodeWithText("Terminal background").assertExists()
+        compose.onNodeWithText("Terminal spacing").assertExists()
+        compose.onNodeWithText("Link handling").assertExists()
+        compose.onNodeWithText("Background #000000 · foreground #ffffff").assertExists()
+        compose.onNodeWithText("14 · Regular · Monospace (default)").assertExists()
+        compose.onNodeWithText("Style: Default · blink: Default").assertExists()
+        compose.onNodeWithText("Solid colour · opacity 100%").assertExists()
+        compose.onNodeWithText("Keyboard margin: off · padding: Follow properties").assertExists()
+        compose.onNodeWithText("Import").assertDoesNotExist()
+        compose.onNodeWithText("Choose font").assertDoesNotExist()
+    }
+
+    @Test
+    fun `expanding colour scheme shows presets and keeps state across tab switches`() {
+        setScreen(controller(), initialTab = AppearanceTab.TERMINAL)
+
+        compose.onNodeWithText("Nord").assertDoesNotExist()
+        compose.onNodeWithText("Colour scheme").performClick()
+        compose.onNodeWithText("Nord").assertExists()
+        compose.onNodeWithText("Import").assertExists()
+        compose.onNodeWithText("App theme").performClick()
+        compose.onNodeWithText("Terminal").performClick()
+        compose.onNodeWithText("Nord").assertExists()
+    }
+
+    @Test
+    fun `app theme categories are descriptive and start collapsed`() {
+        setScreen(controller(), initialTab = AppearanceTab.INTERFACE)
+
+        compose.onNodeWithText("App colour source").assertIsDisplayed()
+        compose.onNodeWithText("Light or dark").assertIsDisplayed()
+        compose.onNodeWithText("Interface transparency").assertExists()
+        compose.onNodeWithText("Follow terminal").assertIsDisplayed()
+        compose.onNodeWithText("Dark").assertIsDisplayed()
+        compose.onNodeWithText("Bundled").assertDoesNotExist()
+    }
+
+    @Test
+    fun `layout categories start collapsed with current-value summaries`() {
+        setScreen(controller(), initialTab = AppearanceTab.LAYOUT)
+
+        compose.onNodeWithText("Session bar").assertIsDisplayed()
+        compose.onNodeWithText("Top · Regular").assertIsDisplayed()
+        compose.onNodeWithText("Extra keys").assertExists()
+        compose.onNodeWithText("100% · Flat · 2 pages").assertExists()
+        compose.onNodeWithText("Command palette").assertExists()
+        compose.onNodeWithText("Open from Both").assertExists()
+        compose.onNodeWithText("Floating bubble").assertExists()
+        compose.onNodeWithText("Medium").assertExists()
+        compose.onNodeWithText("Corners and buttons").assertExists()
+        compose.onNodeWithText("Rounded · 24 dp").assertExists()
+        compose.onNodeWithTag(StudioEntryTags.SESSION_BAR).assertDoesNotExist()
+    }
+
+    @Test
     fun `terminal tab owns spacing and links controls`() {
         setScreen(controller(), initialTab = AppearanceTab.TERMINAL)
-        compose.onNodeWithText("Terminal spacing").performScrollTo().assertExists()
-        compose.onNodeWithText("Keyboard margin adjustment").performScrollTo().assertExists()
         compose.onNodeWithText("Ask before opening links").performScrollTo().assertExists()
-        compose.onNodeWithText("Terminal padding").performScrollTo().assertExists()
+        compose.onNodeWithText("Terminal spacing").performScrollTo().performClick()
+        compose.onNodeWithText("Keyboard margin adjustment").assertExists()
+        compose.onNodeWithText("Terminal padding").assertExists()
     }
 
     @Test
@@ -106,16 +170,38 @@ class AppearanceHubTest {
     }
 
     @Test
-    fun `target key scrolls terminal spacing into view`() {
+    fun `target key auto-expands terminal section and scrolls into view`() {
         setScreen(
             controller(),
             initialTab = AppearanceTab.TERMINAL,
-            initialTargetKey = "leaf.layout.margins",
+            initialTargetKey = "leaf.display.font_size",
         )
         compose.mainClock.advanceTimeBy(1000)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000))
         compose.waitForIdle()
-        compose.onNodeWithText("Terminal spacing").assertIsDisplayed()
+        compose.onNodeWithText("Font size").assertExists()
+        compose.onNodeWithText("Choose font").assertExists()
+    }
+
+    @Test
+    fun `target key auto-expands layout section`() {
+        setScreen(
+            controller(),
+            initialTab = AppearanceTab.LAYOUT,
+            initialTargetKey = "leaf.layout.extra_keys_scale",
+        )
+        compose.onNodeWithText("Key height").assertExists()
+        compose.onNodeWithText("Keycap style").assertExists()
+    }
+
+    @Test
+    fun `target key auto-expands app theme section`() {
+        setScreen(
+            controller(),
+            initialTab = AppearanceTab.INTERFACE,
+            initialTargetKey = "leaf.chrome.source",
+        )
+        compose.onNodeWithText("Bundled").assertExists()
     }
 
     @Test
@@ -148,13 +234,14 @@ class AppearanceHubTest {
             }
         }
 
+        compose.onNodeWithText("Terminal spacing").performScrollTo().performClick()
         compose.onNodeWithTag(AppearanceTags.DISPLAY_MARGIN).performScrollTo().performClick()
         assertEquals(!initialMargin, displayChange?.marginEnabled)
         compose.onNodeWithText("Ask before opening links").performScrollTo()
         compose.onNode(hasText("Override") and hasClickAction()).assertIsDisplayed().performClick()
         assertEquals(MarginMode.OVERRIDE, layoutChange?.marginMode)
 
-        compose.onNodeWithText("Interface").performClick()
+        compose.onNodeWithText("App theme").performClick()
         compose.onNodeWithText("Terminal").performClick()
         compose.onNodeWithText("Ask before opening links").performScrollTo()
         compose.onNode(hasText("Override") and hasClickAction()).assertIsSelected()
@@ -182,16 +269,16 @@ class AppearanceHubTest {
                 )
             }
         }
-        compose.onNodeWithText("Interface").performClick()
+        compose.onNodeWithText("App theme").performClick()
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("Colour source").assertIsDisplayed()
+        compose.onNodeWithText("App colour source").assertIsDisplayed()
     }
 
     @Test
     fun `settings search target opens the requested tab`() {
         val controller = controller()
         setScreen(controller, initialTab = AppearanceTab.INTERFACE)
-        compose.onNodeWithText("Colour source").assertIsDisplayed()
+        compose.onNodeWithText("App colour source").assertIsDisplayed()
     }
 
     @Test
@@ -208,6 +295,7 @@ class AppearanceHubTest {
             customPresets = listOf(custom),
             onChromeChanged = { changed = it },
         )
+        compose.onNodeWithText("App colour scheme").performScrollTo().performClick()
         compose.onNodeWithText("gruvbox/mine").performScrollTo().performClick()
         assertEquals("gruvbox/mine", changed?.presetName)
     }
@@ -239,7 +327,9 @@ class AppearanceHubTest {
             initialTab = AppearanceTab.LAYOUT,
             onOpenStudio = { opened += it },
         )
+        compose.onNodeWithText("Session bar").performClick()
         compose.onNodeWithTag(StudioEntryTags.SESSION_BAR).performScrollTo().performClick()
+        compose.onNodeWithText("Extra keys").performScrollTo().performClick()
         compose.onNodeWithTag(StudioEntryTags.EXTRA_KEYS).performScrollTo().performClick()
         assertEquals(listOf(StudioTab.SESSION_BAR, StudioTab.EXTRA_KEYS), opened)
     }

@@ -82,6 +82,7 @@ class AppearanceDisplayScreenTest {
 
     private fun showScreen(
         display: ScreenDisplayPreferences,
+        expandedSections: List<String> = listOf("Terminal background", "Terminal spacing"),
         onDisplayChanged: (DisplaySettings) -> Unit = {},
     ) {
         val store = AppearanceStore(
@@ -103,6 +104,9 @@ class AppearanceDisplayScreenTest {
                 onApply = {},
                 onDiscard = {},
             )
+        }
+        expandedSections.forEach { label ->
+            compose.onNodeWithText(label).performScrollTo().performClick()
         }
         shadowOf(Looper.getMainLooper()).idle()
     }
@@ -199,7 +203,8 @@ class AppearanceDisplayScreenTest {
             .assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..25f))
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_OPACITY)
             .assertRangeInfoEquals(ProgressBarRangeInfo(100f, 10f..100f))
-        compose.onNodeWithText("Interface").performClick()
+        compose.onNodeWithText("App theme").performClick()
+        compose.onNodeWithText("Interface transparency").performScrollTo().performClick()
         compose.onNodeWithTag(AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY)
             .assertRangeInfoEquals(ProgressBarRangeInfo(30f, 0f..70f))
     }
@@ -242,6 +247,7 @@ class AppearanceDisplayScreenTest {
                 onDiscard = {},
             )
         }
+        compose.onNodeWithText("Terminal background").performScrollTo().performClick()
 
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_MODE_WALLPAPER)
             .performScrollTo()

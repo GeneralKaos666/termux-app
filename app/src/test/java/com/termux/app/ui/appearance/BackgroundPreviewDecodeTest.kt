@@ -2,6 +2,9 @@ package com.termux.app.ui.appearance
 
 import android.os.Looper
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.termux.app.data.appearance.AppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.calculateInSampleSize
@@ -121,6 +124,8 @@ class BackgroundPreviewDecodeTest {
                 backgroundPreviewDecoder = decoder,
             )
         }
+        compose.onNodeWithText("Terminal background").performScrollTo().performClick()
+        compose.waitForIdle()
         shadowOf(Looper.getMainLooper()).idle()
 
         assertTrue("the preview never decoded ${image.name}", decoded.await(5, TimeUnit.SECONDS))

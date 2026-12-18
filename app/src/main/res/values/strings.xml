@@ -133,11 +133,27 @@
     <!-- Terminal Appearance -->
     <string name="title_activity_appearance">Appearance</string>
     <string name="appearance_section_scheme">Colour scheme</string>
-    <string name="appearance_section_colors">Colours</string>
+    <string name="appearance_section_colors">Custom colours</string>
     <string name="appearance_section_cursor">Cursor</string>
-    <string name="appearance_section_font">Font</string>
+    <string name="appearance_section_font">Text</string>
     <string name="appearance_section_extended">256-colour palette</string>
     <string name="appearance_extended_hint">Tap a swatch to edit it</string>
+    <string name="appearance_section_expanded">Expanded</string>
+    <string name="appearance_section_collapsed">Collapsed</string>
+    <string name="appearance_scheme_custom">Custom scheme</string>
+    <string name="appearance_summary_pair">%1$s · %2$s</string>
+    <string name="appearance_summary_custom_colours">Background %1$s · foreground %2$s</string>
+    <string name="appearance_summary_text">%1$d · %2$s · %3$s</string>
+    <string name="appearance_summary_cursor">Style: %1$s · blink: %2$s</string>
+    <string name="appearance_summary_background">%1$s · opacity %2$d%%</string>
+    <string name="appearance_summary_spacing_on">Keyboard margin: on · padding: %1$s</string>
+    <string name="appearance_summary_spacing_off">Keyboard margin: off · padding: %1$s</string>
+    <string name="appearance_summary_transparency">%1$d%% transparent</string>
+    <string name="appearance_summary_extra_keys">%1$d%% · %2$s · %3$s</string>
+    <string name="appearance_summary_pages_one">1 page</string>
+    <string name="appearance_summary_pages_two">2 pages</string>
+    <string name="appearance_summary_palette">Open from %1$s</string>
+    <string name="appearance_summary_corners">%1$s · %2$d%3$s</string>
     <string name="appearance_display_applies_immediately">Background, margin and layout changes apply immediately</string>
     <string name="appearance_background_image_error">Failed to read the selected image</string>
     <string name="appearance_apply_error">The appearance could not be saved</string>
@@ -199,24 +215,25 @@
     <string name="appearance_action_discard">Discard</string>
 
     <string name="appearance_tab_terminal">Terminal</string>
-    <string name="appearance_tab_chrome">Interface</string>
+    <string name="appearance_tab_chrome">App theme</string>
     <string name="appearance_tab_layout">Layout</string>
     <string name="appearance_terminal_spacing">Terminal spacing</string>
-    <string name="appearance_links">Links</string>
-    <string name="appearance_chrome_source">Colour source</string>
+    <string name="appearance_links">Link handling</string>
+    <string name="appearance_chrome_source">App colour source</string>
     <string name="appearance_chrome_source_follow">Follow terminal</string>
     <string name="appearance_chrome_source_bundled">Bundled</string>
     <string name="appearance_chrome_source_dynamic">System dynamic</string>
     <string name="appearance_chrome_source_dynamic_unavailable">System dynamic colour needs Android 12 or newer</string>
-    <string name="appearance_chrome_mode">Brightness</string>
+    <string name="appearance_chrome_mode">Light or dark</string>
     <string name="appearance_chrome_mode_light">Light</string>
     <string name="appearance_chrome_mode_dark">Dark</string>
     <string name="appearance_chrome_mode_system">System</string>
-    <string name="appearance_chrome_gallery">App theme</string>
+    <string name="appearance_chrome_gallery">App colour scheme</string>
     <string name="appearance_chrome_accent">Accent colour</string>
     <string name="appearance_chrome_contrast_title">Contrast</string>
     <string name="appearance_chrome_contrast_warning">This preset is below WCAG AA before adjustment; the app palette will correct it.</string>
-    <string name="appearance_chrome_reset">Reset interface</string>
+    <string name="appearance_chrome_transparency">Interface transparency</string>
+    <string name="appearance_chrome_reset">Reset app theme</string>
     <string name="appearance_reset_title">Reset to defaults?</string>
     <string name="appearance_reset_message">This replaces the values on this tab with their defaults.</string>
     <string name="appearance_reset_confirm">Reset</string>
@@ -227,7 +244,7 @@
     <string name="appearance_layout_density">Density</string>
     <string name="appearance_layout_compact">Compact</string>
     <string name="appearance_layout_regular">Regular</string>
-    <string name="appearance_layout_actions">Actions</string>
+    <string name="appearance_layout_actions">Session bar and extra keys</string>
     <string name="appearance_layout_extra_keys">Extra keys</string>
     <string name="appearance_layout_scale">Key height</string>
     <string name="appearance_layout_scale_summary" formatted="false">Scale the extra-keys rows from 80% to 140%.</string>
@@ -252,6 +269,7 @@
     <string name="appearance_layout_palette_shortcut">Hardware shortcut</string>
     <string name="appearance_layout_palette_both">Both</string>
     <string name="appearance_layout_bubble">Floating bubble</string>
+    <string name="appearance_layout_bubble_size">Bubble size</string>
     <string name="appearance_layout_bubble_small">Small</string>
     <string name="appearance_layout_bubble_medium">Medium</string>
     <string name="appearance_layout_bubble_large">Large</string>
@@ -641,7 +659,7 @@
             <!-- Background Category -->
 
                 <!-- Terminal Background -->
-                <string name="termux_terminal_view_terminal_background_title">Background</string>
+                <string name="termux_terminal_view_terminal_background_title">Terminal background</string>
                 <string name="termux_terminal_view_terminal_background_entry_solid">Solid colour</string>
                 <string name="termux_terminal_view_terminal_background_entry_wallpaper">System wallpaper</string>
                 <string name="termux_terminal_view_terminal_background_entry_image">Custom image</string>

@@ -452,7 +452,16 @@ private fun TerminalTab(
 ) {
     val state = controller.state
     val draft = state.draft
-    var extendedExpanded by remember { mutableStateOf(false) }
+    val initialCategory = remember { terminalCategoryFor(targetKey) }
+    var schemeExpanded by rememberSaveable { mutableStateOf(initialCategory == TerminalCategory.SCHEME) }
+    var coloursExpanded by rememberSaveable { mutableStateOf(initialCategory == TerminalCategory.COLOURS) }
+    var textExpanded by rememberSaveable { mutableStateOf(initialCategory == TerminalCategory.TEXT) }
+    var cursorExpanded by rememberSaveable { mutableStateOf(initialCategory == TerminalCategory.CURSOR) }
+    var backgroundExpanded by rememberSaveable {
+        mutableStateOf(initialCategory == TerminalCategory.BACKGROUND)
+    }
+    var spacingExpanded by rememberSaveable { mutableStateOf(initialCategory == TerminalCategory.SPACING) }
+    var extendedExpanded by rememberSaveable { mutableStateOf(targetKey == "leaf.display.palette") }
     var selectedColorIndex by remember { mutableStateOf<Int?>(null) }
     var tintPicker by remember { mutableStateOf(false) }
     val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
@@ -470,6 +479,60 @@ private fun TerminalTab(
         display.mode == BACKGROUND_MODE_IMAGE -> BACKGROUND_MODE_SOLID
         else -> display.mode
     }
+    val activePreset = galleryGroups(customPresets)
+        .asSequence()
+        .flatMap { it.presets.asSequence() }
+        .firstOrNull { it.colors == draft.colors }
+    val schemeSummary = activePreset?.name ?: stringResource(R.string.appearance_scheme_custom)
+    val coloursSummary = stringResource(
+        R.string.appearance_summary_custom_colours,
+        colorToHex(draft.colors.background),
+        colorToHex(draft.colors.foreground),
+    )
+    val fontName = draft.fontPath?.let(::File)?.name ?: stringResource(R.string.appearance_font_none)
+    val textSummary = stringResource(
+        R.string.appearance_summary_text,
+        draft.fontSize,
+        stringResource(fontWeightLabelRes(draft.fontWeight)),
+        fontName,
+    )
+    val blinkSummary = when {
+        draft.cursorBlinkRate == null -> stringResource(R.string.appearance_cursor_blink_default)
+        draft.cursorBlinkRate == 0 -> stringResource(R.string.appearance_cursor_blink_steady)
+        else -> stringResource(R.string.appearance_cursor_blink)
+    }
+    val cursorSummary = stringResource(
+        R.string.appearance_summary_cursor,
+        stringResource(cursorStyleLabel(draft.cursorStyle)),
+        blinkSummary,
+    )
+    val backgroundModeLabel = stringResource(
+        when (backgroundMode) {
+            BACKGROUND_MODE_WALLPAPER -> R.string.termux_terminal_view_terminal_background_entry_wallpaper
+            BACKGROUND_MODE_IMAGE -> R.string.termux_terminal_view_terminal_background_entry_image
+            else -> R.string.termux_terminal_view_terminal_background_entry_solid
+        },
+    )
+    val backgroundSummary = stringResource(
+        R.string.appearance_summary_background,
+        backgroundModeLabel,
+        display.opacity,
+    )
+    val paddingLabel = stringResource(
+        if (layout.marginMode == MarginMode.FOLLOW_PROPERTIES) {
+            R.string.appearance_layout_follow_properties
+        } else {
+            R.string.appearance_layout_override
+        },
+    )
+    val spacingSummary = stringResource(
+        if (display.marginEnabled) {
+            R.string.appearance_summary_spacing_on
+        } else {
+            R.string.appearance_summary_spacing_off
+        },
+        paddingLabel,
+    )
 
     Column(modifier = modifier.fillMaxWidth()) {
         PreviewPane(
@@ -485,198 +548,237 @@ private fun TerminalTab(
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            TargetAnchor(targetKey, "leaf.display.scheme")
-            SectionTitle(stringResource(R.string.appearance_section_scheme))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onImport) {
-                    Text(stringResource(R.string.appearance_import))
+            CollapsibleSection(
+                title = stringResource(R.string.appearance_section_scheme),
+                summary = schemeSummary,
+                expanded = schemeExpanded,
+                onToggle = { schemeExpanded = !schemeExpanded },
+                swatches = draft.colors.ansi.take(8),
+            ) {
+                TargetAnchor(targetKey, "leaf.display.scheme")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onImport) {
+                        Text(stringResource(R.string.appearance_import))
+                    }
+                    OutlinedButton(onClick = onExport) {
+                        Text(stringResource(R.string.appearance_export))
+                    }
                 }
-                OutlinedButton(onClick = onExport) {
-                    Text(stringResource(R.string.appearance_export))
-                }
+                Spacer(Modifier.height(8.dp))
+                ThemeGallery(
+                    selected = draft.colors,
+                    onSelect = { state.setColors(it) },
+                    customPresets = customPresets,
+                )
             }
-            Spacer(Modifier.height(8.dp))
-            ThemeGallery(
-                selected = draft.colors,
-                onSelect = { state.setColors(it) },
-                customPresets = customPresets,
-            )
 
-            TargetAnchor(targetKey, "leaf.display.colors")
-            SectionTitle(stringResource(R.string.appearance_section_colors))
-            ColorRow(stringResource(R.string.appearance_color_background), draft.colors.background) {
-                onColorTarget(BackgroundTarget)
-            }
-            ColorRow(stringResource(R.string.appearance_color_foreground), draft.colors.foreground) {
-                onColorTarget(ForegroundTarget)
-            }
-            ColorRow(stringResource(R.string.appearance_color_cursor), draft.colors.cursor) {
-                onColorTarget(CursorColorTarget)
-            }
-            AnsiSwatches(draft.colors, selectedIndex = selectedColorIndex) { index ->
-                selectedColorIndex = index
-                onColorTarget(AnsiTarget(index))
-            }
-            TargetAnchor(targetKey, "leaf.display.palette")
-            ExtendedPalette(
-                colors = draft.colors,
-                expanded = extendedExpanded,
-                selectedIndex = selectedColorIndex,
-                onToggle = { extendedExpanded = !extendedExpanded },
-                onSelect = { index ->
+            CollapsibleSection(
+                title = stringResource(R.string.appearance_section_colors),
+                summary = coloursSummary,
+                expanded = coloursExpanded,
+                onToggle = { coloursExpanded = !coloursExpanded },
+            ) {
+                TargetAnchor(targetKey, "leaf.display.colors")
+                ColorRow(stringResource(R.string.appearance_color_background), draft.colors.background) {
+                    onColorTarget(BackgroundTarget)
+                }
+                ColorRow(stringResource(R.string.appearance_color_foreground), draft.colors.foreground) {
+                    onColorTarget(ForegroundTarget)
+                }
+                ColorRow(stringResource(R.string.appearance_color_cursor), draft.colors.cursor) {
+                    onColorTarget(CursorColorTarget)
+                }
+                AnsiSwatches(draft.colors, selectedIndex = selectedColorIndex) { index ->
                     selectedColorIndex = index
                     onColorTarget(AnsiTarget(index))
-                },
-            )
+                }
+                TargetAnchor(targetKey, "leaf.display.palette")
+                ExtendedPalette(
+                    colors = draft.colors,
+                    expanded = extendedExpanded,
+                    selectedIndex = selectedColorIndex,
+                    onToggle = { extendedExpanded = !extendedExpanded },
+                    onSelect = { index ->
+                        selectedColorIndex = index
+                        onColorTarget(AnsiTarget(index))
+                    },
+                )
+            }
 
-            TargetAnchor(targetKey, "leaf.display.cursor")
-            SectionTitle(stringResource(R.string.appearance_section_cursor))
-            CursorStyleRow(draft.cursorStyle) { state.setCursorStyle(it) }
-            BlinkRow(draft.cursorBlinkRate) { state.setCursorBlinkRate(it) }
+            CollapsibleSection(
+                title = stringResource(R.string.appearance_section_font),
+                summary = textSummary,
+                expanded = textExpanded,
+                onToggle = { textExpanded = !textExpanded },
+            ) {
+                TargetAnchor(targetKey, "leaf.display.font")
+                TargetAnchor(targetKey, "leaf.display.font_size")
+                TargetAnchor(targetKey, "leaf.display.font_weight")
+                FontRow(
+                    fontFile = draft.fontPath?.let(::File),
+                    onChooseFont = onPickFont,
+                    onRemoveFont = controller::removeFont,
+                    enabled = !state.busy,
+                )
+                FontSizeRow(draft.fontSize, fontSizeRange) { state.setFontSize(it) }
+                FontWeightRow(draft.fontWeight) { state.setFontWeight(it) }
+                LigaturesRow(draft.ligatures) { state.setLigatures(it) }
+            }
 
-            TargetAnchor(targetKey, "leaf.display.font")
-            TargetAnchor(targetKey, "leaf.display.font_size")
-            TargetAnchor(targetKey, "leaf.display.font_weight")
-            SectionTitle(stringResource(R.string.appearance_section_font))
-            FontRow(
-                fontFile = draft.fontPath?.let(::File),
-                onChooseFont = onPickFont,
-                onRemoveFont = controller::removeFont,
-                enabled = !state.busy,
-            )
-            FontSizeRow(draft.fontSize, fontSizeRange) { state.setFontSize(it) }
-            FontWeightRow(draft.fontWeight) { state.setFontWeight(it) }
-            LigaturesRow(draft.ligatures) { state.setLigatures(it) }
+            CollapsibleSection(
+                title = stringResource(R.string.appearance_section_cursor),
+                summary = cursorSummary,
+                expanded = cursorExpanded,
+                onToggle = { cursorExpanded = !cursorExpanded },
+            ) {
+                TargetAnchor(targetKey, "leaf.display.cursor")
+                CursorStyleRow(draft.cursorStyle) { state.setCursorStyle(it) }
+                BlinkRow(draft.cursorBlinkRate) { state.setCursorBlinkRate(it) }
+            }
 
-            SectionTitle(stringResource(R.string.termux_terminal_view_terminal_background_title))
-            Text(
-                text = stringResource(R.string.appearance_display_applies_immediately),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            BackgroundModeRow(backgroundMode) { mode ->
-                if (mode == BACKGROUND_MODE_IMAGE && !display.imagePresent) {
-                    onImageModeRequestedChange(true)
-                } else {
-                    onImageModeRequestedChange(false)
-                    onDisplayChanged(state.display.copy(mode = mode))
+            CollapsibleSection(
+                title = stringResource(R.string.termux_terminal_view_terminal_background_title),
+                summary = backgroundSummary,
+                expanded = backgroundExpanded,
+                onToggle = { backgroundExpanded = !backgroundExpanded },
+            ) {
+                Text(
+                    text = stringResource(R.string.appearance_display_applies_immediately),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                BackgroundModeRow(backgroundMode) { mode ->
+                    if (mode == BACKGROUND_MODE_IMAGE && !display.imagePresent) {
+                        onImageModeRequestedChange(true)
+                    } else {
+                        onImageModeRequestedChange(false)
+                        onDisplayChanged(state.display.copy(mode = mode))
+                    }
+                }
+                if (backgroundMode == BACKGROUND_MODE_IMAGE) {
+                    if (display.imagePath != null) BackgroundImagePreview(
+                        display.imagePath,
+                        backgroundPreviewDecoder,
+                        display.fit,
+                        display.tintColor,
+                        display.tintAlpha,
+                    )
+                    BackgroundImageRow(
+                        imagePresent = display.imagePresent,
+                        onPick = onPickBackgroundImage,
+                        onRemove = onRemoveBackgroundImage,
+                    )
+                    BackgroundGalleryRow(
+                        entries = gallery,
+                        onSelect = onGallerySelect,
+                        onRemove = onGalleryRemove,
+                    )
+                }
+
+                TargetAnchor(targetKey, "leaf.terminal.fit")
+                Text(
+                    text = stringResource(R.string.appearance_background_fit),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = display.fit == WallpaperFit.CROP,
+                        onClick = { onDisplayChanged(state.display.copy(fit = WallpaperFit.CROP)) },
+                        label = { Text(stringResource(R.string.appearance_background_fit_crop)) },
+                    )
+                    FilterChip(
+                        selected = display.fit == WallpaperFit.FIT,
+                        onClick = { onDisplayChanged(state.display.copy(fit = WallpaperFit.FIT)) },
+                        label = { Text(stringResource(R.string.appearance_background_fit_fit)) },
+                    )
+                    FilterChip(
+                        selected = display.fit == WallpaperFit.FILL,
+                        onClick = { onDisplayChanged(state.display.copy(fit = WallpaperFit.FILL)) },
+                        label = { Text(stringResource(R.string.appearance_background_fit_fill)) },
+                    )
+                }
+                TargetAnchor(targetKey, "leaf.terminal.tint")
+                ColorRow(stringResource(R.string.appearance_background_tint), display.tintColor) {
+                    tintPicker = true
+                }
+                LabeledSlider(
+                    tag = "background_tint_alpha",
+                    title = R.string.appearance_background_tint_alpha,
+                    summary = R.string.appearance_background_tint_alpha_summary,
+                    value = display.tintAlpha,
+                    range = 0..100,
+                ) { onDisplayChanged(state.display.copy(tintAlpha = it)) }
+                LabeledSlider(
+                    tag = AppearanceTags.BACKGROUND_DIM,
+                    title = R.string.termux_terminal_view_terminal_background_dim_title,
+                    summary = R.string.termux_terminal_view_terminal_background_dim_summary,
+                    value = display.dim,
+                    range = DIM_RANGE,
+                ) { onDisplayChanged(state.display.copy(dim = it)) }
+                LabeledSlider(
+                    tag = AppearanceTags.BACKGROUND_BLUR,
+                    title = R.string.termux_terminal_view_terminal_background_blur_title,
+                    summary = R.string.termux_terminal_view_terminal_background_blur_summary,
+                    value = display.blur,
+                    range = BLUR_RANGE,
+                ) { onDisplayChanged(state.display.copy(blur = it)) }
+                LabeledSlider(
+                    tag = AppearanceTags.BACKGROUND_OPACITY,
+                    title = R.string.termux_terminal_view_terminal_background_opacity_title,
+                    summary = R.string.termux_terminal_view_terminal_background_opacity_summary,
+                    value = display.opacity,
+                    range = OPACITY_RANGE,
+                ) { onDisplayChanged(state.display.copy(opacity = it)) }
+            }
+
+            CollapsibleSection(
+                title = stringResource(R.string.appearance_terminal_spacing),
+                summary = spacingSummary,
+                expanded = spacingExpanded,
+                onToggle = { spacingExpanded = !spacingExpanded },
+            ) {
+                TargetAnchor(targetKey, "leaf.display.margin")
+                TargetAnchor(targetKey, "leaf.layout.margins")
+                MarginRow(display.marginEnabled) { onDisplayChanged(state.display.copy(marginEnabled = it)) }
+                Text(
+                    text = stringResource(R.string.appearance_layout_margins),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                EnumChipRow(
+                    entries = MarginMode.entries,
+                    selected = layout.marginMode,
+                    onSelect = { onLayoutChanged(layout.copy(marginMode = it)) },
+                    labelRes = { mode ->
+                        if (mode == MarginMode.FOLLOW_PROPERTIES) {
+                            R.string.appearance_layout_follow_properties
+                        } else {
+                            R.string.appearance_layout_override
+                        }
+                    },
+                )
+                if (layout.marginMode == MarginMode.OVERRIDE) {
+                    LabeledSlider(
+                        tag = "layout_margin_horizontal",
+                        title = R.string.appearance_layout_margin_horizontal,
+                        summary = R.string.appearance_layout_margin_horizontal_summary,
+                        value = layout.marginHorizontalDp ?: 0,
+                        range = 0..LayoutLimits.MAX_MARGIN_DP,
+                    ) { onLayoutChanged(layout.copy(marginHorizontalDp = it)) }
+                    LabeledSlider(
+                        tag = "layout_margin_vertical",
+                        title = R.string.appearance_layout_margin_vertical,
+                        summary = R.string.appearance_layout_margin_vertical_summary,
+                        value = layout.marginVerticalDp ?: 0,
+                        range = 0..LayoutLimits.MAX_MARGIN_DP,
+                    ) { onLayoutChanged(layout.copy(marginVerticalDp = it)) }
                 }
             }
-            if (backgroundMode == BACKGROUND_MODE_IMAGE) {
-                if (display.imagePath != null) BackgroundImagePreview(
-                    display.imagePath,
-                    backgroundPreviewDecoder,
-                    display.fit,
-                    display.tintColor,
-                    display.tintAlpha,
-                )
-                BackgroundImageRow(
-                    imagePresent = display.imagePresent,
-                    onPick = onPickBackgroundImage,
-                    onRemove = onRemoveBackgroundImage,
-                )
-                BackgroundGalleryRow(
-                    entries = gallery,
-                    onSelect = onGallerySelect,
-                    onRemove = onGalleryRemove,
-                )
-            }
 
-            TargetAnchor(targetKey, "leaf.terminal.fit")
-            Text(
-                text = stringResource(R.string.appearance_background_fit),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = display.fit == WallpaperFit.CROP,
-                    onClick = { onDisplayChanged(state.display.copy(fit = WallpaperFit.CROP)) },
-                    label = { Text(stringResource(R.string.appearance_background_fit_crop)) },
-                )
-                FilterChip(
-                    selected = display.fit == WallpaperFit.FIT,
-                    onClick = { onDisplayChanged(state.display.copy(fit = WallpaperFit.FIT)) },
-                    label = { Text(stringResource(R.string.appearance_background_fit_fit)) },
-                )
-                FilterChip(
-                    selected = display.fit == WallpaperFit.FILL,
-                    onClick = { onDisplayChanged(state.display.copy(fit = WallpaperFit.FILL)) },
-                    label = { Text(stringResource(R.string.appearance_background_fit_fill)) },
-                )
-            }
-            TargetAnchor(targetKey, "leaf.terminal.tint")
-            ColorRow(stringResource(R.string.appearance_background_tint), display.tintColor) {
-                tintPicker = true
-            }
-            LabeledSlider(
-                tag = "background_tint_alpha",
-                title = R.string.appearance_background_tint_alpha,
-                summary = R.string.appearance_background_tint_alpha_summary,
-                value = display.tintAlpha,
-                range = 0..100,
-            ) { onDisplayChanged(state.display.copy(tintAlpha = it)) }
-            LabeledSlider(
-                tag = AppearanceTags.BACKGROUND_DIM,
-                title = R.string.termux_terminal_view_terminal_background_dim_title,
-                summary = R.string.termux_terminal_view_terminal_background_dim_summary,
-                value = display.dim,
-                range = DIM_RANGE,
-            ) { onDisplayChanged(state.display.copy(dim = it)) }
-            LabeledSlider(
-                tag = AppearanceTags.BACKGROUND_BLUR,
-                title = R.string.termux_terminal_view_terminal_background_blur_title,
-                summary = R.string.termux_terminal_view_terminal_background_blur_summary,
-                value = display.blur,
-                range = BLUR_RANGE,
-            ) { onDisplayChanged(state.display.copy(blur = it)) }
-            LabeledSlider(
-                tag = AppearanceTags.BACKGROUND_OPACITY,
-                title = R.string.termux_terminal_view_terminal_background_opacity_title,
-                summary = R.string.termux_terminal_view_terminal_background_opacity_summary,
-                value = display.opacity,
-                range = OPACITY_RANGE,
-            ) { onDisplayChanged(state.display.copy(opacity = it)) }
-
-            SectionTitle(stringResource(R.string.appearance_terminal_spacing))
-            TargetAnchor(targetKey, "leaf.display.margin")
-            TargetAnchor(targetKey, "leaf.layout.margins")
-            MarginRow(display.marginEnabled) { onDisplayChanged(state.display.copy(marginEnabled = it)) }
-            Text(
-                text = stringResource(R.string.appearance_layout_margins),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            EnumChipRow(
-                entries = MarginMode.entries,
-                selected = layout.marginMode,
-                onSelect = { onLayoutChanged(layout.copy(marginMode = it)) },
-                labelRes = { mode ->
-                    if (mode == MarginMode.FOLLOW_PROPERTIES) {
-                        R.string.appearance_layout_follow_properties
-                    } else {
-                        R.string.appearance_layout_override
-                    }
-                },
-            )
-            if (layout.marginMode == MarginMode.OVERRIDE) {
-                LabeledSlider(
-                    tag = "layout_margin_horizontal",
-                    title = R.string.appearance_layout_margin_horizontal,
-                    summary = R.string.appearance_layout_margin_horizontal_summary,
-                    value = layout.marginHorizontalDp ?: 0,
-                    range = 0..LayoutLimits.MAX_MARGIN_DP,
-                ) { onLayoutChanged(layout.copy(marginHorizontalDp = it)) }
-                LabeledSlider(
-                    tag = "layout_margin_vertical",
-                    title = R.string.appearance_layout_margin_vertical,
-                    summary = R.string.appearance_layout_margin_vertical_summary,
-                    value = layout.marginVerticalDp ?: 0,
-                    range = 0..LayoutLimits.MAX_MARGIN_DP,
-                ) { onLayoutChanged(layout.copy(marginVerticalDp = it)) }
-            }
-            SectionTitle(stringResource(R.string.appearance_links))
             TargetAnchor(targetKey, "leaf.display.links")
+            SectionTitle(stringResource(R.string.appearance_links))
             ToggleRow(
                 title = R.string.termux_terminal_view_link_action_sheet_title,
                 summary = R.string.termux_terminal_view_link_action_sheet_summary,
@@ -706,6 +808,18 @@ private fun TerminalTab(
             },
         )
     }
+}
+
+private enum class TerminalCategory { SCHEME, COLOURS, TEXT, CURSOR, BACKGROUND, SPACING }
+
+private fun terminalCategoryFor(targetKey: String?): TerminalCategory? = when (targetKey) {
+    "leaf.display.scheme" -> TerminalCategory.SCHEME
+    "leaf.display.colors", "leaf.display.palette" -> TerminalCategory.COLOURS
+    "leaf.display.font", "leaf.display.font_size", "leaf.display.font_weight" -> TerminalCategory.TEXT
+    "leaf.display.cursor" -> TerminalCategory.CURSOR
+    "leaf.terminal.fit", "leaf.terminal.tint" -> TerminalCategory.BACKGROUND
+    "leaf.display.margin", "leaf.layout.margins" -> TerminalCategory.SPACING
+    else -> null
 }
 
 private fun AppearanceTab.labelRes(): Int = when (this) {
