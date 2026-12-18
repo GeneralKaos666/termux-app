@@ -1,6 +1,7 @@
 package com.termux.app.ui.keys
 
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
@@ -127,6 +128,7 @@ class ExtraKeysViewStyleTest {
         view.specialButtons.getValue(SpecialButton.CTRL).setIsActive(true)
         assertEquals(0xFFCCCCCC.toInt(), ctrl.currentTextColor)
         assertNotEquals(0xFF222222.toInt(), fillOf(ctrl))
+        assertSame("styled active modifier must be bold", Typeface.DEFAULT_BOLD, ctrl.typeface)
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.termux.app.ui.keys
 
 import android.content.res.ColorStateList
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
@@ -18,6 +19,9 @@ import com.termux.shared.termux.extrakeys.ExtraKeysView
 import com.termux.shared.termux.extrakeys.SpecialButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -268,6 +272,57 @@ class ExtraKeysViewNativeRenderingTest {
         assertEquals(0xFF222222.toInt(), fillOf(key))
         assertEquals(0xFFBBBBBB.toInt(), key.currentTextColor)
         assertEquals(expectedPx(16f), key.textSize, 0.01f)
+    }
+
+    @Test
+    fun `tapping each modifier lights a strong keycap and consuming clears it`() {
+        val modifiers = listOf(
+            SpecialButton.CTRL,
+            SpecialButton.ALT,
+            SpecialButton.SHIFT,
+            SpecialButton.FN,
+        )
+        val view = viewFor(null, """[["CTRL","ALT","SHIFT","FN"]]""")
+        modifiers.forEachIndexed { index, modifier ->
+            val key = button(view, index)
+            val restingBackground = key.background
+            val restingTextColor = key.currentTextColor
+            val restingTypeface = key.typeface
+
+            touch(key, MotionEvent.ACTION_DOWN)
+            touch(key, MotionEvent.ACTION_UP)
+
+            assertEquals(true, view.readSpecialButton(modifier, false))
+            assertNotSame(restingBackground, key.background)
+            assertEquals(view.buttonActiveBackgroundColor, fillOf(key))
+            val activeBackground = key.background as GradientDrawable
+            assertTrue("active key needs an outline ring", gradientStrokeWidth(activeBackground) > 0)
+            assertEquals(view.buttonActiveTextColor, key.currentTextColor)
+            assertSame("active key label must be bold", Typeface.DEFAULT_BOLD, key.typeface)
+
+            assertEquals(true, view.readSpecialButton(modifier, true))
+            assertSame(restingBackground, key.background)
+            assertEquals(restingTextColor, key.currentTextColor)
+            assertSame(restingTypeface, key.typeface)
+        }
+    }
+
+    @Test
+    fun `tapping an active modifier again turns the highlight off`() {
+        val view = viewFor(null, """[["CTRL"]]""")
+        val key = button(view, 0)
+        val restingBackground = key.background
+        val restingTypeface = key.typeface
+
+        touch(key, MotionEvent.ACTION_DOWN)
+        touch(key, MotionEvent.ACTION_UP)
+        assertEquals(true, view.readSpecialButton(SpecialButton.CTRL, false))
+
+        touch(key, MotionEvent.ACTION_DOWN)
+        touch(key, MotionEvent.ACTION_UP)
+        assertEquals(false, view.readSpecialButton(SpecialButton.CTRL, false))
+        assertSame(restingBackground, key.background)
+        assertSame(restingTypeface, key.typeface)
     }
 
     @Test

@@ -215,6 +215,7 @@ public class ExtraKeysView extends GridLayout {
     private final Map<MaterialButton, Drawable> mStockBackgrounds = new IdentityHashMap<>();
     private final Map<MaterialButton, ColorStateList> mStockBackgroundTints = new IdentityHashMap<>();
     private final Map<MaterialButton, Float> mBaseTextSizes = new IdentityHashMap<>();
+    private final Map<MaterialButton, Typeface> mBaseTypefaces = new IdentityHashMap<>();
 
     /** Bumped whenever the live style changes so touch restore can tell a stale snapshot. */
     private int mStyleVersion;
@@ -489,6 +490,7 @@ public class ExtraKeysView extends GridLayout {
         mStockBackgrounds.clear();
         mStockBackgroundTints.clear();
         mBaseTextSizes.clear();
+        mBaseTypefaces.clear();
 
         ExtraKeyButton[][] buttons = extraKeysInfo.getMatrix();
 
@@ -509,6 +511,7 @@ public class ExtraKeysView extends GridLayout {
                     mStockBackgrounds.put(button, button.getBackground());
                     mStockBackgroundTints.put(button, button.getBackgroundTintList());
                     mBaseTextSizes.put(button, button.getTextSize());
+                    mBaseTypefaces.put(button, button.getTypeface());
                 }
                 mButtonInfos.put(button, buttonInfo);
 
@@ -790,6 +793,7 @@ public class ExtraKeysView extends GridLayout {
         mStockBackgrounds.remove(button);
         mStockBackgroundTints.remove(button);
         mBaseTextSizes.remove(button);
+        mBaseTypefaces.remove(button);
     }
 
     /** Restores the resting appearance after a press or cancelled popup gesture. */
@@ -955,6 +959,7 @@ public class ExtraKeysView extends GridLayout {
         boolean active = state.isActive;
         button.setTextColor(specialButtonTextColor(active));
         applySpecialButtonTextSize(button, active);
+        applySpecialButtonTypeface(button, active);
         if (active) {
             button.setBackground(activeSpecialButtonBackground());
             button.setBackgroundTintList(null);
@@ -1000,6 +1005,16 @@ public class ExtraKeysView extends GridLayout {
         if (base != null) button.setTextSize(TypedValue.COMPLEX_UNIT_PX, base);
     }
 
+    /** Bolds an active special key label and restores the button's original typeface when cleared. */
+    void applySpecialButtonTypeface(MaterialButton button, boolean active) {
+        if (active) {
+            button.setTypeface(Typeface.DEFAULT_BOLD);
+        } else {
+            Typeface base = mBaseTypefaces.get(button);
+            if (base != null) button.setTypeface(base);
+        }
+    }
+
     private void applyPressedAppearance(MaterialButton button) {
         ExtraKeysStyle.KeyStyle pressed = pressedStyle();
         if (pressed != null) {
@@ -1019,6 +1034,7 @@ public class ExtraKeysView extends GridLayout {
             boolean active = state != null && state.isActive;
             button.setTextColor(specialButtonTextColor(active));
             applySpecialButtonTextSize(button, active);
+            applySpecialButtonTypeface(button, active);
             return;
         }
         ExtraKeysStyle.KeyStyle style = normalStyle();
@@ -1032,33 +1048,47 @@ public class ExtraKeysView extends GridLayout {
     }
 
     /**
-     * The active background for a pressed special button, in the selected style. Flat keeps the
-     * historical square fill; every other style paints the cap's own shape so an active CTRL looks
-     * like a lit keycap instead of a square pasted over one.
+     * The active background for a special button, in the selected style. Flat keeps the historical
+     * square shape; every other style paints the cap's own shape. All styles add a contrasting
+     * outline ring so a toggled modifier reads clearly at a glance.
      */
     Drawable activeKeycapBackground() {
         if (mKeycapStyle == KEYCAP_STYLE_FLAT) {
-            return new ColorDrawable(mButtonActiveBackgroundColor);
+            return activeKeycapBackground(0f);
         }
         return keycapBackground(true);
     }
 
+    /** The contrast ring stroke width for an active modifier keycap, in pixels. */
+    static int activeRingWidthPx(float density) {
+        return Math.max(1, Math.round(2f * density));
+    }
+
+    /** A solid active keycap fill with the contrasting active-label ring. */
+    private GradientDrawable activeKeycapBackground(float cornerRadiusPx) {
+        GradientDrawable cap = new GradientDrawable();
+        cap.setShape(GradientDrawable.RECTANGLE);
+        cap.setCornerRadius(cornerRadiusPx);
+        cap.setColor(mButtonActiveBackgroundColor);
+        cap.setStroke(activeRingWidthPx(getResources().getDisplayMetrics().density),
+            mButtonActiveTextColor);
+        return cap;
+    }
+
     /** The resting or active cap for the selected style; callers handle [KEYCAP_STYLE_FLAT]. */
     private GradientDrawable keycapBackground(boolean active) {
+        if (active) return activeKeycapBackground(dpToPx(4));
         float density = getResources().getDisplayMetrics().density;
         GradientDrawable cap = new GradientDrawable();
         cap.setShape(GradientDrawable.RECTANGLE);
         cap.setCornerRadius(dpToPx(4));
-        int fill = active
-            ? mButtonActiveBackgroundColor
-            : Color.argb(0x33, Color.red(mButtonActiveBackgroundColor),
-                Color.green(mButtonActiveBackgroundColor), Color.blue(mButtonActiveBackgroundColor));
         if (mKeycapStyle == KEYCAP_STYLE_OUTLINED) {
-            cap.setColor(active ? mButtonActiveBackgroundColor : Color.TRANSPARENT);
+            cap.setColor(Color.TRANSPARENT);
             cap.setStroke(keycapStrokeWidthPx(mKeycapStyle, density),
                 darken(mButtonActiveBackgroundColor, 0.72f));
         } else {
-            cap.setColor(fill);
+            cap.setColor(Color.argb(0x33, Color.red(mButtonActiveBackgroundColor),
+                Color.green(mButtonActiveBackgroundColor), Color.blue(mButtonActiveBackgroundColor)));
         }
         return cap;
     }
@@ -1312,6 +1342,7 @@ public class ExtraKeysView extends GridLayout {
         mStockBackgrounds.put(button, button.getBackground());
         mStockBackgroundTints.put(button, button.getBackgroundTintList());
         mBaseTextSizes.put(button, button.getTextSize());
+        mBaseTypefaces.put(button, button.getTypeface());
         if (needUpdate) state.buttons.add(button);
         applySpecialButtonAppearance(button, buttonKey, needUpdate);
         return button;
