@@ -4,11 +4,13 @@ name: Trigger Termux Library Builds on Jitpack
 # indexed yet when the release is published. This used to run on `release: published` and failed
 # whenever JitPack had not caught up. Nothing pins a release tag — the plugin apps pin commits — so
 # the check is manual: dispatch it with the tag or commit you want JitPack to build.
+# This fork publishes under the default JitPack group `com.github.GeneralKaos666.termux-app`;
+# the `com.termux.*` custom domain belongs to the upstream `termux` organization instead.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Tag or commit to build on JitPack, without the leading v (for example 2.6.3)'
+        description: 'Full tag (for example v3.3.0) or commit to build on JitPack'
         required: true
         type: string
       wait_seconds:
@@ -40,5 +42,5 @@ jobs:
           # later 200 must not hide an earlier 404.
           for module in terminal-emulator terminal-view termux-shared; do
             curl --fail --show-error --max-time 600 --no-progress-meter \
-              "https://jitpack.io/com/termux/termux-app/$module/$TERMUX_LIB_VERSION/$module-$TERMUX_LIB_VERSION.pom" || exit 1
+              "https://jitpack.io/com/github/GeneralKaos666/termux-app/$module/$TERMUX_LIB_VERSION/$module-$TERMUX_LIB_VERSION.pom" || exit 1
           done
