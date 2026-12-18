@@ -1,6 +1,9 @@
 # Settings consolidation and chrome surfaces design
 
 **Status:** approved 2026-12-12. **Decision owner:** maintainer.
+**Settings IA note (2026-12-17):** the settings information-architecture sections below are
+superseded by `2026-12-17-settings-ia-reorg-design.md`; the chrome-surface, theme-bridge and
+XML-removal decisions remain valid.
 **Supersedes:** `2026-12-09-settings-consolidation-design.md` (the "root and plugin screens stay
 XML" decision).
 
