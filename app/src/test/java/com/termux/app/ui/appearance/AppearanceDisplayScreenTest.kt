@@ -16,9 +16,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import com.termux.app.data.appearance.AppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.domain.appearance.DisplayPreferences
-import com.termux.app.domain.appearance.DisplaySettings
+import com.termux.app.domain.appearance.WallpaperFit
+import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.LayoutSettings
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -39,22 +42,23 @@ private class ScreenDisplayPreferences(
 ) : DisplayPreferences {
     var linkActionSheetValue = true
     var transparencyValue = 30
+    var writes = 0
     override fun getMode() = modeValue
-    override fun setMode(value: String) { modeValue = value }
+    override fun setMode(value: String) { writes++; modeValue = value }
     override fun getImagePath() = imagePathValue
-    override fun setImagePath(value: String?) { imagePathValue = value }
+    override fun setImagePath(value: String?) { writes++; imagePathValue = value }
     override fun getDim() = dimValue
-    override fun setDim(value: Int) { dimValue = value }
+    override fun setDim(value: Int) { writes++; dimValue = value }
     override fun getBlur() = blurValue
-    override fun setBlur(value: Int) { blurValue = value }
+    override fun setBlur(value: Int) { writes++; blurValue = value }
     override fun getOpacity() = opacityValue
-    override fun setOpacity(value: Int) { opacityValue = value }
+    override fun setOpacity(value: Int) { writes++; opacityValue = value }
     override fun isMarginEnabled() = marginValue
-    override fun setMarginEnabled(value: Boolean) { marginValue = value }
+    override fun setMarginEnabled(value: Boolean) { writes++; marginValue = value }
     override fun isLinkActionSheetEnabled() = linkActionSheetValue
-    override fun setLinkActionSheetEnabled(value: Boolean) { linkActionSheetValue = value }
+    override fun setLinkActionSheetEnabled(value: Boolean) { writes++; linkActionSheetValue = value }
     override fun getInterfaceTransparency() = transparencyValue
-    override fun setInterfaceTransparency(value: Int) { transparencyValue = value }
+    override fun setInterfaceTransparency(value: Int) { writes++; transparencyValue = value }
     override fun imageExists(path: String) = imageValue
 }
 
@@ -83,14 +87,19 @@ class AppearanceDisplayScreenTest {
     private fun showScreen(
         display: ScreenDisplayPreferences,
         expandedSections: List<String> = listOf("Terminal background", "Terminal spacing"),
-        onDisplayChanged: (DisplaySettings) -> Unit = {},
-    ) {
+        onPickBackgroundImage: () -> Unit = {},
+    ): AppearanceController {
         val store = AppearanceStore(
             colorsFile = File(temp.root, ".termux/colors.properties"),
             fontFile = File(temp.root, ".termux/font.ttf"),
             preferences = ScreenAppearancePreferences(),
         )
-        val controller = AppearanceController(store, display)
+        val controller = AppearanceController(
+            store,
+            display,
+            ChromeThemeSettings(),
+            LayoutSettings(),
+        )
         compose.setContent {
             AppearanceScreen(
                 controller = controller,
@@ -98,17 +107,16 @@ class AppearanceDisplayScreenTest {
                 onPickFont = {},
                 onImport = {},
                 onExport = {},
-                onPickBackgroundImage = {},
-                onRemoveBackgroundImage = {},
-                onDisplayChanged = onDisplayChanged,
+                onPickBackgroundImage = onPickBackgroundImage,
+                onRemoveBackgroundImage = controller::removeBackgroundImage,
                 onApply = {},
-                onDiscard = {},
             )
         }
         expandedSections.forEach { label ->
             compose.onNodeWithText(label).performScrollTo().performClick()
         }
         shadowOf(Looper.getMainLooper()).idle()
+        return controller
     }
 
     @Test
@@ -136,15 +144,15 @@ class AppearanceDisplayScreenTest {
     }
 
     @Test
-    fun `selecting image mode without a file reveals the picker without persisting it`() {
-        var reported: DisplaySettings? = null
-        showScreen(ScreenDisplayPreferences(modeValue = "solid")) { reported = it }
+    fun `selecting image mode without a file reveals the picker without changing the draft`() {
+        val controller = showScreen(ScreenDisplayPreferences(modeValue = "solid"))
 
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_MODE_IMAGE)
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick)
 
-        assertNull("image mode must not be stored before a picture exists", reported)
+        assertEquals("solid", controller.state.display.mode)
+        assertFalse(controller.hasUnsavedChanges)
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_CHOOSE_IMAGE).assertExists()
     }
 
@@ -163,6 +171,41 @@ class AppearanceDisplayScreenTest {
     }
 
     @Test
+    fun `a staged background image shows the controls without writing preferences`() {
+        val display = ScreenDisplayPreferences(modeValue = "solid")
+        val controller = showScreen(display)
+        val candidate = File(temp.root, "candidate.jpg").apply { writeBytes(byteArrayOf(1, 2)) }
+
+        controller.stageBackgroundImage(candidate)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_REMOVE_IMAGE).assertExists()
+        assertTrue(controller.hasUnsavedChanges)
+        assertEquals(0, display.writes)
+    }
+
+    @Test
+    fun `removing a background image stages solid mode and keeps the file until apply`() {
+        val active = File(temp.root, "active.jpg").apply { writeBytes(byteArrayOf(1, 2)) }
+        val display = ScreenDisplayPreferences(
+            modeValue = "image",
+            imagePathValue = active.absolutePath,
+            imageValue = true,
+        )
+        val controller = showScreen(display)
+
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_REMOVE_IMAGE)
+            .performScrollTo()
+            .performClick()
+
+        assertTrue(active.exists())
+        assertEquals("solid", controller.state.display.mode)
+        assertEquals(null, controller.state.display.imagePath)
+        assertTrue(controller.hasUnsavedChanges)
+        assertEquals(0, display.writes)
+    }
+
+    @Test
     fun `the picture sliders show the existing summaries`() {
         showScreen(ScreenDisplayPreferences())
 
@@ -173,15 +216,14 @@ class AppearanceDisplayScreenTest {
     }
 
     @Test
-    fun `an unchanged slider release does not persist`() {
-        var reported: DisplaySettings? = null
-        showScreen(ScreenDisplayPreferences()) { reported = it }
+    fun `an unchanged slider release does not mark dirty`() {
+        val controller = showScreen(ScreenDisplayPreferences())
 
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_DIM)
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(60f) }
 
-        assertNull(reported)
+        assertFalse(controller.hasUnsavedChanges)
     }
 
     @Test
@@ -224,35 +266,16 @@ class AppearanceDisplayScreenTest {
     }
 
     @Test
-    fun `changing the mode reports the new display state`() {
-        var reported: DisplaySettings? = null
+    fun `changing the mode stages the new display state without writing`() {
         val display = ScreenDisplayPreferences(modeValue = "solid")
-        val store = AppearanceStore(
-            colorsFile = File(temp.root, ".termux/colors.properties"),
-            fontFile = File(temp.root, ".termux/font.ttf"),
-            preferences = ScreenAppearancePreferences(),
-        )
-        val controller = AppearanceController(store, display)
-        compose.setContent {
-            AppearanceScreen(
-                controller = controller,
-                fontSizeRange = 10..30,
-                onPickFont = {},
-                onImport = {},
-                onExport = {},
-                onPickBackgroundImage = {},
-                onRemoveBackgroundImage = {},
-                onDisplayChanged = { reported = it },
-                onApply = {},
-                onDiscard = {},
-            )
-        }
-        compose.onNodeWithText("Terminal background").performScrollTo().performClick()
+        val controller = showScreen(display)
 
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_MODE_WALLPAPER)
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick)
 
-        assertEquals("wallpaper", reported?.mode)
+        assertEquals("wallpaper", controller.state.display.mode)
+        assertTrue(controller.hasUnsavedChanges)
+        assertEquals(0, display.writes)
     }
 }

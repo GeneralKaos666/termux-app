@@ -215,6 +215,7 @@
     <string name="appearance_action_confirm">OK</string>
     <string name="appearance_action_cancel">Cancel</string>
     <string name="appearance_action_discard">Discard</string>
+    <string name="appearance_unsaved_changes">Unsaved changes</string>
 
     <string name="appearance_tab_terminal">Terminal</string>
     <string name="appearance_tab_chrome">App theme</string>
@@ -236,9 +237,14 @@
     <string name="appearance_chrome_contrast_warning">This preset is below WCAG AA before adjustment; the app palette will correct it.</string>
     <string name="appearance_chrome_transparency">Interface transparency</string>
     <string name="appearance_chrome_reset">Reset app theme</string>
-    <string name="appearance_reset_title">Reset to defaults?</string>
-    <string name="appearance_reset_message">This replaces the values on this tab with their defaults.</string>
     <string name="appearance_reset_confirm">Reset</string>
+    <string name="appearance_reset_terminal_button">Reset colours and cursor</string>
+    <string name="appearance_reset_terminal_title">Reset colours and cursor?</string>
+    <string name="appearance_reset_terminal_message">Restores the default colour scheme and returns cursor shape and blink to termux.properties. Font, background, spacing and links stay. Tap Apply to save.</string>
+    <string name="appearance_reset_theme_title">Reset app theme?</string>
+    <string name="appearance_reset_theme_message">Resets app colour source, brightness, app colour scheme, accent and interface transparency. Tap Apply to save.</string>
+    <string name="appearance_reset_layout_title">Reset layout?</string>
+    <string name="appearance_reset_layout_message">Resets session bar placement and density, extra keys, command palette, floating bubble, corners and terminal padding. Tap Apply to save.</string>
     <string name="appearance_layout_session_bar">Session bar</string>
     <string name="appearance_layout_placement">Placement</string>
     <string name="appearance_layout_top">Top</string>

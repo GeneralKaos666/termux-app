@@ -43,13 +43,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.data.appearance.AppearanceStore
-import com.termux.app.data.appearance.AppearanceWriteResult
 import com.termux.app.data.decodeSampledBitmap
 import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.CursorStyle
 import com.termux.app.domain.appearance.DisplayPreferences
-import com.termux.app.domain.appearance.DisplaySettings
-import com.termux.app.domain.appearance.TerminalAppearance
 import com.termux.app.domain.appearance.TerminalBackgroundMode
 import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.appearance.WallpaperFit
@@ -64,9 +61,6 @@ import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.app.ui.theme.ShellMotion
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import java.io.File
 
 /** The three panes of the Appearance hub. */
@@ -79,50 +73,42 @@ internal enum class AppearanceTab {
 /**
  * State holder behind the appearance screen.
  *
- * Edits live in [AppearanceState.draft] and a picked font is held as a candidate; nothing is written
- * to `colors.properties`, `font.ttf` or the preferences until [apply]. [previewFontFile] is the file
- * the preview should render with the staged font.
+ * Edits live in [AppearanceState] drafts shared by all tabs; a picked font or background image is
+ * held as a staged candidate. Nothing is written to `colors.properties`, `font.ttf`, display
+ * preferences or customization stores until Apply. [previewFontFile] is the file the preview
+ * should render with the staged font.
  */
 class AppearanceController(
     private val store: AppearanceStore,
     displayPreferences: DisplayPreferences? = null,
+    initialChrome: ChromeThemeSettings = ChromeThemeSettings(),
+    initialLayout: LayoutSettings = LayoutSettings(),
 ) {
 
-    val state: AppearanceState = AppearanceState(store.read(), displayPreferences)
-
-    /** The picked (but not yet installed) font, if any. */
-    var pendingFontSource: File? by mutableStateOf(null)
-        private set
-
-    /** Whether [apply] should delete the font currently installed. */
-    var removeInstalledFont: Boolean by mutableStateOf(false)
-        private set
+    val state: AppearanceState = AppearanceState(
+        AppearanceSnapshot(
+            terminal = store.read(),
+            display = readDisplaySettings(displayPreferences),
+            chrome = initialChrome,
+            layout = initialLayout,
+        ),
+    )
 
     /** True when the screen holds edits the user has not applied or discarded. */
     val hasUnsavedChanges: Boolean
-        get() = state.isDirty || pendingFontSource != null || removeInstalledFont
+        get() = state.isDirty
 
     /**
      * The font the preview should use: the picked candidate, otherwise the installed font, or `null`
      * for the monospace fallback (including while a removal is staged).
      */
     val previewFontFile: File?
-        get() = pendingFontSource?.takeIf { it.isFile }
-            ?: if (!removeInstalledFont) state.draft.fontPath?.let(::File)?.takeIf { it.isFile } else null
-
-    /** Stages [source] as the font to install on the next [apply]. */
-    fun chooseFont(source: File) {
-        pendingFontSource = source
-        removeInstalledFont = false
-        state.setFontPath(source.path)
-    }
-
-    /** Stages the removal of the installed font (or cancels a pending font). */
-    fun removeFont() {
-        pendingFontSource = null
-        removeInstalledFont = state.loaded.fontPath != null
-        state.setFontPath(null)
-    }
+        get() = state.pendingFontSource?.takeIf { it.isFile }
+            ?: if (!state.removeInstalledFont) {
+                state.draft.fontPath?.let(::File)?.takeIf { it.isFile }
+            } else {
+                null
+            }
 
     /**
      * The cursor the preview should draw: the staged override, or the `termux.properties`/engine
@@ -131,78 +117,61 @@ class AppearanceController(
     val previewCursorStyle: CursorStyle
         get() = state.draft.cursorStyle ?: store.defaultCursorStyle()
 
-    /** Stages the Termux default scheme. */
-    fun resetToDefault() = state.resetToDefault()
+    /** Stages [source] as the font to install on the next Apply. */
+    fun chooseFont(source: File) {
+        state.pendingFontSource?.takeIf { it != source }?.delete()
+        state.stagePendingFont(source)
+        state.markRemoveInstalledFont(false)
+        state.setFontPath(source.path)
+    }
 
-    /** Throws away the staged edits, keeping the last applied appearance. */
+    /** Stages removal of the installed font (or cancels a pending font). */
+    fun removeFont() {
+        val pending = state.pendingFontSource
+        pending?.delete()
+        state.stagePendingFont(null)
+        state.markRemoveInstalledFont(state.applied.terminal.fontPath != null)
+        state.setFontPath(null)
+    }
+
+    /** Stages a background image candidate, replacing any previous candidate file. */
+    fun stageBackgroundImage(candidate: File) {
+        state.pendingBackgroundImage?.takeIf { it != candidate }?.delete()
+        state.stagePendingBackgroundImage(candidate)
+        state.markRemoveBackgroundImagePending(false)
+        state.display = state.display.copy(
+            mode = TerminalBackgroundMode.IMAGE,
+            imagePath = candidate.absolutePath,
+            imagePresent = true,
+        )
+    }
+
+    /** Stages removal of the background image, deleting any unapplied candidate first. */
+    fun removeBackgroundImage() {
+        state.pendingBackgroundImage?.delete()
+        state.stagePendingBackgroundImage(null)
+        state.markRemoveBackgroundImagePending(state.applied.display.imagePath != null)
+        state.display = state.display.copy(
+            mode = TerminalBackgroundMode.SOLID,
+            imagePath = null,
+            imagePresent = false,
+        )
+    }
+
+    /** Throws away every staged edit and deletes pending candidates. */
     fun discard() {
+        state.pendingFontSource?.delete()
+        state.pendingBackgroundImage?.delete()
         state.discard()
-        pendingFontSource = null
-        removeInstalledFont = false
     }
 
-    /**
-     * The disk half of [apply]: removes or installs the font, writes `colors.properties` and the
-     * preferences, then reads the result back. It touches no Compose state, so a caller may run it
-     * on an IO thread and hand the outcome to [completeApply] on the main thread.
-     */
-    internal fun applyStaged(
-        removingFont: Boolean,
-        fontSource: File?,
-        draft: TerminalAppearance,
-    ): StagedApply {
-        if (removingFont && fontSource == null) store.removeFont()
-        val result = store.write(draft, fontSource = fontSource)
-        return StagedApply(result, store.read())
-    }
-
-    /** The main-thread half of [apply]: publishes [staged] and clears the pending font. */
-    internal fun completeApply(staged: StagedApply, expectedDraft: TerminalAppearance = state.draft) {
-        pendingFontSource = null
-        removeInstalledFont = false
-        state.publishApplied(staged.appearance, keepDraft = state.draft != expectedDraft)
-    }
-
-    /**
-     * The screen's Apply path: writes [draft] on IO, then publishes it.
-     *
-     * Uncancellable on purpose: once Apply is pressed the store is already replacing
-     * `colors.properties` / `font.ttf`, so a cancellation midway (the screen is destroyed while the
-     * write runs) must not skip the publication, or the files and the visible appearance disagree
-     * until the next restart.
-     */
-    internal suspend fun applyAndPublish(
-        removingFont: Boolean,
-        fontSource: File?,
-        draft: TerminalAppearance,
-    ): StagedApply = withContext(NonCancellable) {
-        val staged = withContext(Dispatchers.IO) { applyStaged(removingFont, fontSource, draft) }
-        completeApply(staged, expectedDraft = draft)
-        staged
-    }
-
-    /** Whether the staged draft removes the installed font; read before [applyStaged] runs on IO. */
-    internal fun shouldRemoveInstalledFont(): Boolean = removeInstalledFont
-
-    /** The staged font to install, if any; read before [applyStaged] runs on IO. */
-    internal fun pendingFont(): File? = pendingFontSource
-
-    /** Writes the staged appearance; a rejected font leaves the installed one in place. */
-    fun apply(): AppearanceWriteResult {
-        val staged = applyStaged(removeInstalledFont, pendingFontSource, state.draft)
-        completeApply(staged)
-        return staged.result
+    /** Publishes a committed snapshot and clears staged candidate files. */
+    fun publishApplied(applied: AppearanceSnapshot, keepDraft: Boolean) {
+        state.pendingFontSource?.delete()
+        state.pendingBackgroundImage?.delete()
+        state.publishApplied(applied, keepDraft)
     }
 }
-
-/**
- * Outcome of the disk half of an apply: the store's result and the appearance read back from the
- * written files. Produced by [AppearanceController.applyStaged] off the main thread.
- */
-internal class StagedApply(
-    val result: AppearanceWriteResult,
-    val appearance: TerminalAppearance,
-)
 
 /** Which colour the picker is currently editing. */
 private sealed interface ColorTarget {
@@ -245,6 +214,8 @@ object AppearanceTags {
     const val DISPLAY_MARGIN = "display_margin"
     const val ACTION_CHOOSE_FONT = "appearance_action_choose_font"
     const val ACTION_APPLY = "appearance_action_apply"
+    const val ACTION_DISCARD = "appearance_action_discard"
+    const val UNSAVED_CHANGES = "appearance_unsaved_changes"
     const val DISPLAY_LINK_ACTION_SHEET = "display_link_action_sheet"
     const val DISPLAY_INTERFACE_TRANSPARENCY = "display_interface_transparency"
 }
@@ -273,16 +244,10 @@ internal fun AppearanceScreen(
     onGallerySelect: (File) -> Unit = {},
     onGalleryRemove: (File) -> Unit = {},
     customPresets: List<ColorSchemePreset> = emptyList(),
-    onDisplayChanged: (DisplaySettings) -> Unit,
     onApply: () -> Unit,
-    onDiscard: () -> Unit,
-    onBack: () -> Unit = onDiscard,
+    onBack: () -> Unit = {},
     initialTab: AppearanceTab = AppearanceTab.TERMINAL,
     initialTargetKey: String? = null,
-    chrome: ChromeThemeSettings = ChromeThemeSettings(),
-    layout: LayoutSettings = LayoutSettings(),
-    onChromeChanged: (ChromeThemeSettings) -> Unit = {},
-    onLayoutChanged: (LayoutSettings) -> Unit = {},
     onOpenStudio: (StudioTab) -> Unit = {},
     backgroundPreviewDecoder: BackgroundPreviewDecoder = DefaultBackgroundPreviewDecoder,
 ) {
@@ -353,10 +318,6 @@ internal fun AppearanceScreen(
                 onGallerySelect = onGallerySelect,
                 onGalleryRemove = onGalleryRemove,
                 customPresets = customPresets,
-                onDisplayChanged = onDisplayChanged,
-                layout = layout,
-                onLayoutChanged = onLayoutChanged,
-                onApply = onApply,
                 onColorTarget = { colorTarget = it },
                 backgroundPreviewDecoder = backgroundPreviewDecoder,
                 imageModeRequested = imageModeRequested,
@@ -366,27 +327,35 @@ internal fun AppearanceScreen(
 
             AppearanceTab.INTERFACE -> AppearanceScrollableTab {
                 ChromeSection(
-                    chrome = chrome,
+                    chrome = state.chrome,
                     display = state.display,
                     terminalColors = state.draft.colors,
                     customPresets = customPresets,
-                    onChange = onChromeChanged,
-                    onDisplayChanged = onDisplayChanged,
+                    onChange = { state.chrome = it },
+                    onDisplayChanged = { state.display = it },
+                    onReset = state::resetAppTheme,
                     targetKey = initialTargetKey,
                 )
             }
 
             AppearanceTab.LAYOUT -> AppearanceScrollableTab {
                 LayoutSection(
-                    layout = layout,
-                    onChange = onLayoutChanged,
+                    layout = state.layout,
+                    onChange = { state.layout = it },
                     targetKey = initialTargetKey,
                     onOpenStudio = onOpenStudio,
+                    onReset = state::resetLayout,
                 )
             }
         }
         }
         }
+        AppearanceApplyBar(
+            hasChanges = controller.hasUnsavedChanges,
+            busy = state.busy,
+            onDiscard = controller::discard,
+            onApply = onApply,
+        )
     }
     }
 
@@ -418,7 +387,7 @@ internal fun AppearanceScreen(
             onConfirm = {
                 confirmDiscard = false
                 controller.discard()
-                onDiscard()
+                onBack()
             },
             onDismiss = { confirmDiscard = false },
         )
@@ -440,10 +409,6 @@ private fun TerminalTab(
     onGallerySelect: (File) -> Unit = {},
     onGalleryRemove: (File) -> Unit = {},
     customPresets: List<ColorSchemePreset> = emptyList(),
-    onDisplayChanged: (DisplaySettings) -> Unit,
-    layout: LayoutSettings,
-    onLayoutChanged: (LayoutSettings) -> Unit,
-    onApply: () -> Unit,
     onColorTarget: (ColorTarget?) -> Unit,
     backgroundPreviewDecoder: BackgroundPreviewDecoder,
     imageModeRequested: Boolean,
@@ -464,8 +429,10 @@ private fun TerminalTab(
     var extendedExpanded by rememberSaveable { mutableStateOf(targetKey == "leaf.display.palette") }
     var selectedColorIndex by remember { mutableStateOf<Int?>(null) }
     var tintPicker by remember { mutableStateOf(false) }
+    var confirmReset by remember { mutableStateOf(false) }
     val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val display = state.display
+    val layout = state.layout
     // A pending "show image controls" request applies only while the user has not left image mode
     // or already has an image; otherwise Remove image would leave the Image chip selected.
     LaunchedEffect(display.mode, display.imagePresent) {
@@ -654,17 +621,12 @@ private fun TerminalTab(
                 expanded = backgroundExpanded,
                 onToggle = { backgroundExpanded = !backgroundExpanded },
             ) {
-                Text(
-                    text = stringResource(R.string.appearance_display_applies_immediately),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 BackgroundModeRow(backgroundMode) { mode ->
                     if (mode == BACKGROUND_MODE_IMAGE && !display.imagePresent) {
                         onImageModeRequestedChange(true)
                     } else {
                         onImageModeRequestedChange(false)
-                        onDisplayChanged(state.display.copy(mode = mode))
+                        state.display = state.display.copy(mode = mode)
                     }
                 }
                 if (backgroundMode == BACKGROUND_MODE_IMAGE) {
@@ -697,17 +659,17 @@ private fun TerminalTab(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = display.fit == WallpaperFit.CROP,
-                        onClick = { onDisplayChanged(state.display.copy(fit = WallpaperFit.CROP)) },
+                        onClick = { state.display = state.display.copy(fit = WallpaperFit.CROP) },
                         label = { Text(stringResource(R.string.appearance_background_fit_crop)) },
                     )
                     FilterChip(
                         selected = display.fit == WallpaperFit.FIT,
-                        onClick = { onDisplayChanged(state.display.copy(fit = WallpaperFit.FIT)) },
+                        onClick = { state.display = state.display.copy(fit = WallpaperFit.FIT) },
                         label = { Text(stringResource(R.string.appearance_background_fit_fit)) },
                     )
                     FilterChip(
                         selected = display.fit == WallpaperFit.FILL,
-                        onClick = { onDisplayChanged(state.display.copy(fit = WallpaperFit.FILL)) },
+                        onClick = { state.display = state.display.copy(fit = WallpaperFit.FILL) },
                         label = { Text(stringResource(R.string.appearance_background_fit_fill)) },
                     )
                 }
@@ -725,28 +687,28 @@ private fun TerminalTab(
                     summary = R.string.appearance_background_tint_alpha_summary,
                     value = display.tintAlpha,
                     range = 0..100,
-                ) { onDisplayChanged(state.display.copy(tintAlpha = it)) }
+                ) { state.display = state.display.copy(tintAlpha = it) }
                 LabeledSlider(
                     tag = AppearanceTags.BACKGROUND_DIM,
                     title = R.string.termux_terminal_view_terminal_background_dim_title,
                     summary = R.string.termux_terminal_view_terminal_background_dim_summary,
                     value = display.dim,
                     range = DIM_RANGE,
-                ) { onDisplayChanged(state.display.copy(dim = it)) }
+                ) { state.display = state.display.copy(dim = it) }
                 LabeledSlider(
                     tag = AppearanceTags.BACKGROUND_BLUR,
                     title = R.string.termux_terminal_view_terminal_background_blur_title,
                     summary = R.string.termux_terminal_view_terminal_background_blur_summary,
                     value = display.blur,
                     range = BLUR_RANGE,
-                ) { onDisplayChanged(state.display.copy(blur = it)) }
+                ) { state.display = state.display.copy(blur = it) }
                 LabeledSlider(
                     tag = AppearanceTags.BACKGROUND_OPACITY,
                     title = R.string.termux_terminal_view_terminal_background_opacity_title,
                     summary = R.string.termux_terminal_view_terminal_background_opacity_summary,
                     value = display.opacity,
                     range = OPACITY_RANGE,
-                ) { onDisplayChanged(state.display.copy(opacity = it)) }
+                ) { state.display = state.display.copy(opacity = it) }
             }
 
             CollapsibleSection(
@@ -757,7 +719,7 @@ private fun TerminalTab(
             ) {
                 TargetAnchor(targetKey, "leaf.display.margin")
                 TargetAnchor(targetKey, "leaf.layout.margins")
-                MarginRow(display.marginEnabled) { onDisplayChanged(state.display.copy(marginEnabled = it)) }
+                MarginRow(display.marginEnabled) { state.display = state.display.copy(marginEnabled = it) }
                 Text(
                     text = stringResource(R.string.appearance_layout_margins),
                     style = MaterialTheme.typography.titleSmall,
@@ -766,7 +728,7 @@ private fun TerminalTab(
                 EnumChipRow(
                     entries = MarginMode.entries,
                     selected = layout.marginMode,
-                    onSelect = { onLayoutChanged(layout.copy(marginMode = it)) },
+                    onSelect = { state.layout = layout.copy(marginMode = it) },
                     labelRes = { mode ->
                         if (mode == MarginMode.FOLLOW_PROPERTIES) {
                             R.string.appearance_layout_follow_properties
@@ -782,14 +744,14 @@ private fun TerminalTab(
                         summary = R.string.appearance_layout_margin_horizontal_summary,
                         value = layout.marginHorizontalDp ?: 0,
                         range = 0..LayoutLimits.MAX_MARGIN_DP,
-                    ) { onLayoutChanged(layout.copy(marginHorizontalDp = it)) }
+                    ) { state.layout = layout.copy(marginHorizontalDp = it) }
                     LabeledSlider(
                         tag = "layout_margin_vertical",
                         title = R.string.appearance_layout_margin_vertical,
                         summary = R.string.appearance_layout_margin_vertical_summary,
                         value = layout.marginVerticalDp ?: 0,
                         range = 0..LayoutLimits.MAX_MARGIN_DP,
-                    ) { onLayoutChanged(layout.copy(marginVerticalDp = it)) }
+                    ) { state.layout = layout.copy(marginVerticalDp = it) }
                 }
             }
 
@@ -800,17 +762,11 @@ private fun TerminalTab(
                 summary = R.string.termux_terminal_view_link_action_sheet_summary,
                 checked = display.linkActionSheet,
                 tag = AppearanceTags.DISPLAY_LINK_ACTION_SHEET,
-            ) { onDisplayChanged(state.display.copy(linkActionSheet = it)) }
+            ) { state.display = state.display.copy(linkActionSheet = it) }
 
+            AppearanceResetButton(R.string.appearance_reset_terminal_button) { confirmReset = true }
             Spacer(Modifier.height(16.dp))
         }
-
-        HorizontalDivider()
-        ActionBar(
-            onReset = controller::resetToDefault,
-            onApply = onApply,
-            enabled = !state.busy,
-        )
     }
 
     if (tintPicker) {
@@ -820,8 +776,21 @@ private fun TerminalTab(
             onDismiss = { tintPicker = false },
             onConfirm = { picked ->
                 tintPicker = false
-                onDisplayChanged(state.display.copy(tintColor = picked))
+                state.display = state.display.copy(tintColor = picked)
             },
+        )
+    }
+
+    if (confirmReset) {
+        AppearanceConfirmDialog(
+            title = R.string.appearance_reset_terminal_title,
+            message = R.string.appearance_reset_terminal_message,
+            confirmLabel = R.string.appearance_reset_confirm,
+            onConfirm = {
+                confirmReset = false
+                state.resetColoursAndCursor()
+            },
+            onDismiss = { confirmReset = false },
         )
     }
 }

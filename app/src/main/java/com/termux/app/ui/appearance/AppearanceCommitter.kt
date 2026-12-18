@@ -1,0 +1,95 @@
+package com.termux.app.ui.appearance
+
+import com.termux.app.data.appearance.AppearanceStore
+import com.termux.app.data.appearance.BackgroundImageStore
+import com.termux.app.domain.appearance.DisplayPreferences
+import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.sanitized
+import java.io.File
+
+/** Writes the non-terminal customization stores during one Appearance Apply. */
+internal interface AppearanceCustomizationWriter {
+    fun writeChrome(settings: ChromeThemeSettings)
+    fun writeLayout(settings: LayoutSettings)
+    fun writeInterfaceTransparency(percent: Int)
+}
+
+/**
+ * Commits every staged Appearance value in one Apply.
+ *
+ * Returns the committed snapshot on success or `null` when any write fails; callers keep the draft
+ * dirty so retrying is safe because each underlying write is idempotent.
+ */
+internal class AppearanceCommitter(
+    private val store: AppearanceStore,
+    private val displayPreferences: DisplayPreferences?,
+    private val writer: AppearanceCustomizationWriter,
+    private val backgroundImageStore: BackgroundImageStore,
+    private val isDecodableImage: (File) -> Boolean,
+) {
+
+    data class Request(
+        val snapshot: AppearanceSnapshot,
+        val fontSource: File?,
+        val removeInstalledFont: Boolean,
+        val pendingBackgroundImage: File?,
+        val removeBackgroundImage: Boolean,
+        val previousImagePath: String?,
+    )
+
+    fun commit(request: Request): AppearanceSnapshot? {
+        return try {
+            var committedImagePath = request.previousImagePath
+            if (request.removeBackgroundImage) {
+                backgroundImageStore.remove(committedImagePath)
+                committedImagePath = null
+            }
+            request.pendingBackgroundImage?.let { candidate ->
+                val installed = candidate.inputStream().use { input ->
+                    backgroundImageStore.copyFrom(input, isDecodableImage)
+                } ?: return null
+                committedImagePath = installed
+            }
+
+            if (request.removeInstalledFont && request.fontSource == null) {
+                store.removeFont()
+            }
+            val writeResult = store.write(request.snapshot.terminal, request.fontSource)
+            if (writeResult.fontError != null) return null
+
+            val display = request.snapshot.display
+            displayPreferences?.let { preferences ->
+                preferences.setMode(display.mode)
+                preferences.setImagePath(committedImagePath)
+                preferences.setDim(display.dim)
+                preferences.setBlur(display.blur)
+                preferences.setOpacity(display.opacity)
+                preferences.setMarginEnabled(display.marginEnabled)
+                preferences.setLinkActionSheetEnabled(display.linkActionSheet)
+                preferences.setInterfaceTransparency(display.interfaceTransparency)
+                preferences.setFit(display.fit)
+                preferences.setTintColor(display.tintColor)
+                preferences.setTintAlpha(display.tintAlpha)
+            }
+
+            val chrome = request.snapshot.chrome.sanitized()
+            val layout = request.snapshot.layout.sanitized()
+            writer.writeChrome(chrome)
+            writer.writeLayout(layout)
+            writer.writeInterfaceTransparency(display.interfaceTransparency)
+
+            AppearanceSnapshot(
+                terminal = store.read(),
+                display = display.copy(
+                    imagePath = committedImagePath,
+                    imagePresent = committedImagePath != null,
+                ),
+                chrome = chrome,
+                layout = layout,
+            )
+        } catch (_: Throwable) {
+            null
+        }
+    }
+}

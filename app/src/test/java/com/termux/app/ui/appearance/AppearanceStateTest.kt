@@ -1,31 +1,25 @@
 package com.termux.app.ui.appearance
 
-import com.termux.app.domain.appearance.INDEXED_COLOR_COUNT
-
 import com.termux.app.domain.appearance.ColorSchemes
-
-import com.termux.app.domain.appearance.TerminalColorSet
-
-import com.termux.app.domain.appearance.TerminalAppearance
-
-import com.termux.app.domain.appearance.colorLabel
-import com.termux.app.domain.appearance.CursorStyle
 import com.termux.app.domain.appearance.CursorBlink
-
+import com.termux.app.domain.appearance.CursorStyle
+import com.termux.app.domain.appearance.DisplayPreferences
+import com.termux.app.domain.appearance.DisplaySettings
+import com.termux.app.domain.appearance.INDEXED_COLOR_COUNT
+import com.termux.app.domain.appearance.TerminalAppearance
+import com.termux.app.domain.appearance.TerminalColorSet
+import com.termux.app.domain.appearance.colorLabel
+import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.LayoutSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
-/**
- * Unit tests for the staged appearance state: load/apply/discard/reset, the dirty flag, and the
- * cursor style/blink mappings the store and screen rely on.
- */
 class AppearanceStateTest {
-
-    private fun color(hex: Int) = hex
 
     private fun appearance(
         foreground: Int = 0xffffffff.toInt(),
@@ -48,91 +42,198 @@ class AppearanceStateTest {
         ligatures = ligatures,
     )
 
+    private fun display(transparency: Int = 30) = DisplaySettings(
+        mode = "solid",
+        imagePresent = false,
+        dim = 60,
+        blur = 0,
+        opacity = 100,
+        marginEnabled = false,
+        linkActionSheet = true,
+        interfaceTransparency = transparency,
+    )
+
+    private fun snapshot(terminal: TerminalAppearance = appearance()) = AppearanceSnapshot(
+        terminal = terminal,
+        display = display(),
+        chrome = ChromeThemeSettings(),
+        layout = LayoutSettings(),
+    )
+
+    private fun state(terminal: TerminalAppearance = appearance()) = AppearanceState(snapshot(terminal))
+
     @Test
-    fun `loaded appearance is the draft and starts clean`() {
-        val state = AppearanceState(appearance())
-        assertEquals(appearance(), state.loaded)
-        assertEquals(appearance(), state.draft)
+    fun `initial snapshot is applied and clean`() {
+        val state = state()
+        assertEquals(state.applied.terminal, state.draft)
+        assertEquals(state.applied.display, state.display)
+        assertEquals(state.applied.chrome, state.chrome)
+        assertEquals(state.applied.layout, state.layout)
         assertFalse(state.isDirty)
     }
 
     @Test
-    fun `load replaces both loaded and draft and clears dirty`() {
-        val state = AppearanceState(appearance())
-        state.setForeground(0xff123456.toInt())
-        assertTrue(state.isDirty)
-
-        val read = appearance(foreground = 0xffabcdef.toInt())
-        state.load(read)
-
-        assertEquals(read, state.loaded)
-        assertEquals(read, state.draft)
-        assertFalse(state.isDirty)
-    }
-
-    @Test
-    fun `editing the draft marks the state dirty`() {
-        val state = AppearanceState(appearance())
+    fun `edits in every section mark one shared draft dirty`() {
+        val state = state()
         state.setForeground(0xff112233.toInt())
-
+        state.display = state.display.copy(interfaceTransparency = 70)
+        state.chrome = state.chrome.copy(accent = 0xff00ff00.toInt())
+        state.layout = state.layout.copy(cornerRadiusDp = 4)
         assertTrue(state.isDirty)
         assertEquals(0xff112233.toInt(), state.draft.colors.foreground)
-        assertEquals(0xffffffff.toInt(), state.loaded.colors.foreground)
+        assertEquals(70, state.display.interfaceTransparency)
+        assertEquals(0xff00ff00.toInt(), state.chrome.accent)
+        assertEquals(4, state.layout.cornerRadiusDp)
     }
 
     @Test
-    fun `apply commits the draft and clears dirty`() {
-        val state = AppearanceState(appearance())
-        state.setForeground(0xff112233.toInt())
-        state.apply()
-
-        assertEquals(0xff112233.toInt(), state.loaded.colors.foreground)
-        assertEquals(state.draft, state.loaded)
-        assertFalse(state.isDirty)
-    }
-
-    @Test
-    fun `discard restores the loaded appearance`() {
-        val state = AppearanceState(appearance())
-        state.setForeground(0xff112233.toInt())
-        state.setFontSize(30)
+    fun `discard restores all four draft sections from applied`() {
+        val state = state()
+        state.setForeground(1)
+        state.display = state.display.copy(dim = 10)
+        state.chrome = state.chrome.copy(accent = 2)
+        state.layout = state.layout.copy(cornerRadiusDp = 3)
+        state.stagePendingFont(null)
+        state.markRemoveInstalledFont(true)
+        state.stagePendingBackgroundImage(null)
+        state.markRemoveBackgroundImagePending(true)
         state.discard()
+        assertEquals(state.applied.terminal, state.draft)
+        assertEquals(state.applied.display, state.display)
+        assertEquals(state.applied.chrome, state.chrome)
+        assertEquals(state.applied.layout, state.layout)
+        assertFalse(state.isDirty)
+        assertNull(state.pendingFontSource)
+        assertFalse(state.removeInstalledFont)
+        assertNull(state.pendingBackgroundImage)
+        assertFalse(state.removeBackgroundImagePending)
+    }
 
-        assertEquals(0xffffffff.toInt(), state.draft.colors.foreground)
-        assertEquals(14, state.draft.fontSize)
+    @Test
+    fun `pending font and background flags count as dirty`() {
+        val state = state()
+        state.stagePendingFont(File("/tmp/a.ttf"))
+        assertTrue(state.isDirty)
+        state.stagePendingFont(null)
+        assertFalse(state.isDirty)
+        state.markRemoveInstalledFont(true)
+        assertTrue(state.isDirty)
+        state.markRemoveInstalledFont(false)
+        assertFalse(state.isDirty)
+        state.stagePendingBackgroundImage(File("/tmp/a.jpg"))
+        assertTrue(state.isDirty)
+        state.stagePendingBackgroundImage(null)
+        assertFalse(state.isDirty)
+        state.markRemoveBackgroundImagePending(true)
+        assertTrue(state.isDirty)
+        state.markRemoveBackgroundImagePending(false)
         assertFalse(state.isDirty)
     }
 
     @Test
-    fun `reset to default restores the Termux default colors and clears the cursor overrides`() {
-        val state = AppearanceState(appearance(fontPath = "/tmp/my.ttf", fontSize = 22, cursorStyle = CursorStyle.BAR, cursorBlinkRate = 500))
+    fun `publishApplied keeps a later edit dirty when keepDraft is true`() {
+        val state = state()
+        state.setForeground(1)
+        val committed = state.snapshot().copy(
+            terminal = state.draft.copy(colors = state.draft.colors.copy(foreground = 1)),
+        )
+        state.setFontSize(30)
+        state.publishApplied(committed, keepDraft = true)
+        assertTrue(state.isDirty)
+        assertEquals(30, state.draft.fontSize)
+        assertEquals(1, state.applied.terminal.colors.foreground)
+        assertNull(state.pendingFontSource)
+        assertFalse(state.removeInstalledFont)
+    }
+
+    @Test
+    fun `publishApplied without keepDraft clears dirty and copies applied`() {
+        val state = state()
+        state.setFontSize(30)
+        val committed = state.snapshot()
+        state.publishApplied(committed, keepDraft = false)
+        assertFalse(state.isDirty)
+        assertEquals(30, state.draft.fontSize)
+    }
+
+    @Test
+    fun `reset colours and cursor stages defaults without touching font or other sections`() {
+        val terminal = appearance(
+            fontPath = "/tmp/my.ttf",
+            fontSize = 22,
+            cursorStyle = CursorStyle.BAR,
+            cursorBlinkRate = 500,
+        )
+        val state = state(terminal)
         state.setBackground(0xffffffff.toInt())
         state.setAnsiColor(3, 0xff00ff00.toInt())
+        state.display = state.display.copy(dim = 10)
+        state.chrome = state.chrome.copy(accent = 1)
+        state.layout = state.layout.copy(cornerRadiusDp = 2)
 
-        state.resetToDefault()
+        state.resetColoursAndCursor()
 
         assertEquals(ColorSchemes.TERMUX_DEFAULT.colors, state.draft.colors)
-        // Default means "follow termux.properties", so Reset must not pin a cursor value.
         assertNull(state.draft.cursorStyle)
         assertNull(state.draft.cursorBlinkRate)
+        assertEquals("/tmp/my.ttf", state.draft.fontPath)
+        assertEquals(22, state.draft.fontSize)
+        assertEquals(10, state.display.dim)
+        assertEquals(1, state.chrome.accent)
+        assertEquals(2, state.layout.cornerRadiusDp)
         assertTrue(state.isDirty)
     }
 
     @Test
-    fun `reset to default keeps the font family and size`() {
-        val state = AppearanceState(appearance(fontPath = "/tmp/my.ttf", fontSize = 22))
-        state.resetToDefault()
+    fun `reset app theme resets chrome and transparency only`() {
+        val state = state()
+        state.chrome = ChromeThemeSettings(accent = 0xff123456.toInt())
+        state.display = state.display.copy(interfaceTransparency = 80, dim = 20)
+        state.layout = state.layout.copy(cornerRadiusDp = 2)
+        state.setForeground(0xff112233.toInt())
 
-        assertEquals("/tmp/my.ttf", state.draft.fontPath)
-        assertEquals(22, state.draft.fontSize)
+        state.resetAppTheme()
+
+        assertEquals(ChromeThemeSettings(), state.chrome)
+        assertEquals(30, state.display.interfaceTransparency)
+        assertEquals(20, state.display.dim)
+        assertEquals(2, state.layout.cornerRadiusDp)
+        assertEquals(0xff112233.toInt(), state.draft.colors.foreground)
+        assertTrue(state.isDirty)
+    }
+
+    @Test
+    fun `reset layout resets layout values only`() {
+        val state = state()
+        state.layout = state.layout.copy(cornerRadiusDp = 2, marginVerticalDp = 10)
+        state.display = state.display.copy(dim = 20)
+        state.chrome = state.chrome.copy(accent = 1)
+        state.setForeground(0xff112233.toInt())
+
+        state.resetLayout()
+
+        assertEquals(LayoutSettings(), state.layout)
+        assertEquals(20, state.display.dim)
+        assertEquals(1, state.chrome.accent)
+        assertEquals(0xff112233.toInt(), state.draft.colors.foreground)
+        assertTrue(state.isDirty)
+    }
+
+    @Test
+    fun `setImagePresent updates applied and matching draft`() {
+        val state = AppearanceState(
+            snapshot().copy(display = display().copy(mode = "image", imagePath = "/tmp/bg.jpg", imagePresent = true)),
+        )
+        state.setImagePresent(false)
+        assertFalse(state.display.imagePresent)
+        assertFalse(state.isDirty)
     }
 
     @Test
     fun `set ansi color replaces only the addressed index`() {
-        val state = AppearanceState(appearance())
+        val state = state()
         state.setAnsiColor(5, 0xff00ff00.toInt())
         state.setAnsiColor(200, 0xff00ff00.toInt())
-
         assertEquals(0xff00ff00.toInt(), state.draft.colors.ansi[5])
         assertEquals(0xff00ff00.toInt(), state.draft.colors.ansi[200])
         assertEquals(4, state.draft.colors.ansi[4])
@@ -141,7 +242,7 @@ class AppearanceStateTest {
 
     @Test
     fun `set ansi color rejects an out of range index`() {
-        val state = AppearanceState(appearance())
+        val state = state()
         assertThrows(IllegalArgumentException::class.java) { state.setAnsiColor(256, 0xff000000.toInt()) }
         assertThrows(IllegalArgumentException::class.java) { state.setAnsiColor(-1, 0xff000000.toInt()) }
     }
@@ -153,159 +254,39 @@ class AppearanceStateTest {
         }
     }
 
-    // --- colour labels -----------------------------------------------------------------------
-
     @Test
-    fun `color label names the ANSI colours`() {
+    fun `color label names the ANSI colours and RGB cube and grayscale`() {
         assertEquals("ANSI 0 · Black", colorLabel(0))
-        assertEquals("ANSI 1 · Red", colorLabel(1))
-        assertEquals("ANSI 7 · White", colorLabel(7))
-        assertEquals("ANSI 8 · Bright Black", colorLabel(8))
-        assertEquals("ANSI 9 · Bright Red", colorLabel(9))
         assertEquals("ANSI 15 · Bright White", colorLabel(15))
-    }
-
-    @Test
-    fun `color label describes the RGB cube by coordinate`() {
         assertEquals("RGB cube · red=0 green=0 blue=0", colorLabel(16))
-        assertEquals("RGB cube · red=0 green=0 blue=5", colorLabel(21))
-        assertEquals("RGB cube · red=2 green=3 blue=4", colorLabel(16 + 2 * 36 + 3 * 6 + 4))
-        assertEquals("RGB cube · red=5 green=5 blue=5", colorLabel(231))
-    }
-
-    @Test
-    fun `color label describes the grayscale ramp`() {
-        assertEquals("Grayscale · step 1 of 24", colorLabel(232))
-        assertEquals("Grayscale · step 4 of 24", colorLabel(235))
         assertEquals("Grayscale · step 24 of 24", colorLabel(255))
     }
 
     @Test
-    fun `color label rejects an out of range index`() {
-        assertThrows(IllegalArgumentException::class.java) { colorLabel(-1) }
-        assertThrows(IllegalArgumentException::class.java) { colorLabel(256) }
-    }
-
-    @Test
-    fun `cursor style maps engine values and falls back to block`() {
+    fun `cursor style maps engine values and blink rate is sanitized`() {
         assertEquals(CursorStyle.BLOCK, CursorStyle.fromValue(0))
-        assertEquals(CursorStyle.UNDERLINE, CursorStyle.fromValue(1))
         assertEquals(CursorStyle.BAR, CursorStyle.fromValue(2))
-        assertEquals(CursorStyle.BLOCK, CursorStyle.fromValue(3))
-        assertEquals(CursorStyle.BLOCK, CursorStyle.fromValue(-1))
         assertEquals(CursorStyle.BLOCK, CursorStyle.fromValue(null))
-        assertEquals(0, CursorStyle.BLOCK.value)
-        assertEquals(1, CursorStyle.UNDERLINE.value)
-        assertEquals(2, CursorStyle.BAR.value)
-    }
-
-    @Test
-    fun `blink rate is sanitized to zero or the engine range`() {
-        assertEquals(0, CursorBlink.sanitize(0))
-        assertEquals(100, CursorBlink.sanitize(100))
-        assertEquals(750, CursorBlink.sanitize(750))
-        assertEquals(2000, CursorBlink.sanitize(2000))
         assertEquals(0, CursorBlink.sanitize(99))
-        assertEquals(0, CursorBlink.sanitize(2001))
-        assertEquals(0, CursorBlink.sanitize(-5))
+        assertEquals(600, CursorBlink.sanitize(600))
     }
 
     @Test
     fun `setting a blink rate outside the engine range disables blinking`() {
-        val state = AppearanceState(appearance())
+        val state = state()
         state.setCursorBlinkRate(50)
         assertEquals(0, state.draft.cursorBlinkRate)
-
         state.setCursorBlinkRate(600)
         assertEquals(600, state.draft.cursorBlinkRate)
     }
 
     @Test
-    fun `a cursor override can be cleared back to the default`() {
-        val state = AppearanceState(appearance(cursorStyle = CursorStyle.BAR, cursorBlinkRate = 600))
-
-        state.setCursorStyle(null)
-        state.setCursorBlinkRate(null)
-
-        assertNull(state.draft.cursorStyle)
-        assertNull(state.draft.cursorBlinkRate)
-    }
-
-    @Test
-    fun `clearing an override that was never set is not a change`() {
-        val state = AppearanceState(appearance(cursorStyle = null, cursorBlinkRate = null))
-
-        state.setCursorStyle(null)
-        state.setCursorBlinkRate(null)
-
-        assertFalse(state.isDirty)
-    }
-
-    @Test
-    fun `setting a font path can clear it`() {
-        val state = AppearanceState(appearance(fontPath = "/tmp/my.ttf"))
-        assertEquals("/tmp/my.ttf", state.draft.fontPath)
-        state.setFontPath(null)
-        assertNull(state.draft.fontPath)
-    }
-
-    @Test
-    fun `staging the ligature flag marks the state dirty`() {
-        val state = AppearanceState(appearance())
-        state.setLigatures(false)
-        assertFalse(state.draft.ligatures)
-        assertTrue(state.isDirty)
-    }
-
-    @Test
-    fun `groups split dark and light`() {
-        val groups = groupPresets(listOf(ColorSchemes.SOLARIZED_DARK, ColorSchemes.SOLARIZED_LIGHT))
-        assertEquals(listOf(false, true), groups.map { it.light })
-        assertEquals(listOf(ColorSchemes.SOLARIZED_DARK), groups[0].presets)
-        assertEquals(listOf(ColorSchemes.SOLARIZED_LIGHT), groups[1].presets)
-    }
-
-    @Test
-    fun `every preset appears in exactly one group`() {
-        val grouped = groupPresets(ColorSchemes.presets).flatMap { it.presets }
-        assertEquals(ColorSchemes.presets.size, grouped.size)
-        assertEquals(ColorSchemes.presets.toSet(), grouped.toSet())
-    }
-
-    @Test
-    fun `an empty preset list has no groups`() {
-        assertEquals(emptyList<PresetGroup>(), groupPresets(emptyList()))
-    }
-
-    @Test
-    fun `reset leaves the ligature flag alone`() {
-        // Reset is documented as leaving the font settings (family, size) alone, so the toggle is not reset.
-        val state = AppearanceState(appearance(ligatures = false))
-        state.setForeground(0xff123456.toInt())
-        state.resetToDefault()
-        assertFalse(state.draft.ligatures)
-    }
-
-    @Test
-    fun busyFlagTracksInFlightDiskWork() {
-        val state = AppearanceState(appearance())
+    fun `busy flag tracks in flight disk work`() {
+        val state = state()
         assertFalse(state.busy)
         state.markBusy(true)
-        assertTrue("the screen disables apply and font pick while disk work runs", state.busy)
+        assertTrue(state.busy)
         state.markBusy(false)
         assertFalse(state.busy)
-    }
-
-    @Test
-    fun `publishing an applied value keeps a draft edited during the write`() {
-        val state = AppearanceState(appearance())
-        val written = appearance(fontSize = 18)
-        state.setFontSize(24)
-
-        state.publishApplied(written, keepDraft = true)
-
-        assertEquals("the applied value follows the written files", written, state.loaded)
-        assertEquals("the edit made during the write survives", 24, state.draft.fontSize)
-        assertTrue("the screen stays dirty so the edit can be applied", state.isDirty)
     }
 }

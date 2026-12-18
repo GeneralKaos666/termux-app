@@ -118,9 +118,7 @@ class BackgroundPreviewDecodeTest {
                 onExport = {},
                 onPickBackgroundImage = {},
                 onRemoveBackgroundImage = {},
-                onDisplayChanged = {},
                 onApply = {},
-                onDiscard = {},
                 backgroundPreviewDecoder = decoder,
             )
         }

@@ -142,22 +142,3 @@ internal fun MarginRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
         onChange = onChange,
     )
 }
-
-@Composable
-internal fun ActionBar(enabled: Boolean, onReset: () -> Unit, onApply: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextButton(onClick = onReset, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.appearance_action_reset))
-        }
-        Button(
-            onClick = onApply,
-            enabled = enabled,
-            modifier = Modifier.testTag(AppearanceTags.ACTION_APPLY),
-        ) { Text(stringResource(R.string.appearance_action_apply)) }
-    }
-}

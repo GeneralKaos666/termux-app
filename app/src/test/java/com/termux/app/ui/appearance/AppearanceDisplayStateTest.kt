@@ -1,9 +1,10 @@
 package com.termux.app.ui.appearance
 
 import com.termux.app.domain.appearance.DisplayPreferences
-import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.TerminalAppearance
 import com.termux.app.domain.appearance.TerminalColorSet
+import com.termux.app.domain.customization.ChromeThemeSettings
+import com.termux.app.domain.customization.LayoutSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -54,51 +55,56 @@ class AppearanceDisplayStateTest {
         ligatures = true,
     )
 
+    private fun snapshot(display: com.termux.app.domain.appearance.DisplaySettings): AppearanceSnapshot =
+        AppearanceSnapshot(appearance, display, ChromeThemeSettings(), LayoutSettings())
+
     @Test
     fun `display values load from the preferences`() {
-        val state = AppearanceState(appearance, FakeDisplayPreferences())
+        val display = readDisplaySettings(FakeDisplayPreferences())
 
-        assertEquals("image", state.display.mode)
-        assertEquals(70, state.display.dim)
-        assertEquals(10, state.display.blur)
-        assertEquals(80, state.display.opacity)
-        assertTrue(state.display.marginEnabled)
-        assertTrue(state.display.imagePresent)
-        assertFalse(state.display.linkActionSheet)
-        assertEquals(20, state.display.interfaceTransparency)
+        assertEquals("image", display.mode)
+        assertEquals(70, display.dim)
+        assertEquals(10, display.blur)
+        assertEquals(80, display.opacity)
+        assertTrue(display.marginEnabled)
+        assertTrue(display.imagePresent)
+        assertFalse(display.linkActionSheet)
+        assertEquals(20, display.interfaceTransparency)
+        assertEquals("/tmp/bg.jpg", display.imagePath)
     }
 
     @Test
     fun `image presence is corrected after the off-main-thread check`() {
-        val preferences = FakeDisplayPreferences().apply { imageValue = false }
-        val state = AppearanceState(appearance, preferences)
+        val state = AppearanceState(snapshot(readDisplaySettings(FakeDisplayPreferences())))
 
         assertTrue("a stored path is assumed present until checked", state.display.imagePresent)
 
         state.setImagePresent(false)
 
         assertFalse(state.display.imagePresent)
+        assertFalse(state.isDirty)
     }
 
     @Test
-    fun `updateDisplay writes every value back`() {
+    fun `display edits stay staged and do not write preferences`() {
         val preferences = FakeDisplayPreferences()
-        val state = AppearanceState(appearance, preferences)
+        val state = AppearanceState(snapshot(readDisplaySettings(preferences)))
 
-        state.updateDisplay(
-            DisplaySettings(
-                mode = "solid", imagePresent = false, dim = 40, blur = 5, opacity = 90,
-                marginEnabled = false, linkActionSheet = true, interfaceTransparency = 50,
-            ),
+        state.display = state.display.copy(
+            mode = "solid",
+            imagePresent = false,
+            dim = 40,
+            blur = 5,
+            opacity = 90,
+            marginEnabled = false,
+            linkActionSheet = true,
+            interfaceTransparency = 50,
         )
 
-        assertEquals("solid", preferences.modeValue)
-        assertEquals(40, preferences.dimValue)
-        assertEquals(5, preferences.blurValue)
-        assertEquals(90, preferences.opacityValue)
-        assertFalse(preferences.marginValue)
-        assertTrue(preferences.linkActionSheetValue)
-        assertEquals(50, preferences.transparencyValue)
+        assertEquals("image", preferences.modeValue)
+        assertEquals(70, preferences.dimValue)
         assertEquals("solid", state.display.mode)
+        assertEquals(40, state.display.dim)
+        assertTrue(state.isDirty)
     }
 }

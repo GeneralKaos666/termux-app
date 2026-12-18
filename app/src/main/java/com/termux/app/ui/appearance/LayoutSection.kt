@@ -58,6 +58,7 @@ internal fun LayoutSection(
     onChange: (LayoutSettings) -> Unit,
     targetKey: String? = null,
     onOpenStudio: (StudioTab) -> Unit = {},
+    onReset: () -> Unit = { onChange(LayoutSettings()) },
 ) {
     val initialCategory = remember { layoutCategoryFor(targetKey) }
     var sessionBarExpanded by rememberSaveable {
@@ -328,12 +329,12 @@ internal fun LayoutSection(
 
     if (confirmReset) {
         AppearanceConfirmDialog(
-            title = R.string.appearance_reset_title,
-            message = R.string.appearance_reset_message,
+            title = R.string.appearance_reset_layout_title,
+            message = R.string.appearance_reset_layout_message,
             confirmLabel = R.string.appearance_reset_confirm,
             onConfirm = {
                 confirmReset = false
-                onChange(LayoutSettings())
+                onReset()
             },
             onDismiss = { confirmReset = false },
         )

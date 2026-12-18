@@ -48,6 +48,7 @@ internal fun ChromeSection(
     dynamicAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     onChange: (ChromeThemeSettings) -> Unit,
     onDisplayChanged: (DisplaySettings) -> Unit,
+    onReset: () -> Unit,
     targetKey: String? = null,
 ) {
     val initialCategory = remember { chromeCategoryFor(targetKey) }
@@ -195,13 +196,12 @@ internal fun ChromeSection(
 
     if (confirmReset) {
         AppearanceConfirmDialog(
-            title = R.string.appearance_reset_title,
-            message = R.string.appearance_reset_message,
+            title = R.string.appearance_reset_theme_title,
+            message = R.string.appearance_reset_theme_message,
             confirmLabel = R.string.appearance_reset_confirm,
             onConfirm = {
                 confirmReset = false
-                onChange(ChromeThemeSettings())
-                onDisplayChanged(display.copy(interfaceTransparency = ShellChromeState.DEFAULT_TRANSPARENCY_PERCENT))
+                onReset()
             },
             onDismiss = { confirmReset = false },
         )

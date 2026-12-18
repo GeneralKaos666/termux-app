@@ -18,16 +18,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -110,6 +114,53 @@ internal fun AppearanceResetButton(label: Int, onClick: () -> Unit) {
         Text(stringResource(label))
     }
     Spacer(Modifier.height(16.dp))
+}
+
+/** The shared Discard/Apply bar pinned below every Appearance tab. */
+@Composable
+internal fun AppearanceApplyBar(
+    hasChanges: Boolean,
+    busy: Boolean,
+    onDiscard: () -> Unit,
+    onApply: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (hasChanges) {
+                Text(
+                    text = stringResource(R.string.appearance_unsaved_changes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp)
+                        .testTag(AppearanceTags.UNSAVED_CHANGES),
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+            TextButton(
+                onClick = onDiscard,
+                enabled = hasChanges && !busy,
+                modifier = Modifier.testTag(AppearanceTags.ACTION_DISCARD),
+            ) {
+                Text(stringResource(R.string.appearance_action_discard))
+            }
+            Button(
+                onClick = onApply,
+                enabled = hasChanges && !busy,
+                modifier = Modifier.testTag(AppearanceTags.ACTION_APPLY),
+            ) {
+                Text(stringResource(R.string.appearance_action_apply))
+            }
+        }
+    }
 }
 
 @Composable

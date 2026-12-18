@@ -1,30 +1,34 @@
 package com.termux.app.ui.appearance
 
+import android.os.Looper
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.termux.app.data.appearance.AppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.app.domain.appearance.DisplaySettings
+import com.termux.app.domain.appearance.TerminalBackgroundMode
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.MarginMode
 import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.TermuxShellTheme
-import android.os.Looper
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,24 +51,68 @@ class AppearanceHubTest {
     val folder = TemporaryFolder()
 
     @Test
-    fun `terminal tab shows apply while app theme tab does not`() {
-        val controller = controller()
-        setScreen(controller)
-        compose.onNodeWithText("Apply").assertIsDisplayed()
+    fun `shared apply bar is on every tab and disabled while clean`() {
+        setScreen(controller())
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsNotEnabled()
+        compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).assertIsNotEnabled()
         compose.onNodeWithText("App theme").performClick()
-        compose.onNodeWithText("App colour source").assertIsDisplayed()
-        compose.onNodeWithText("Apply").assertDoesNotExist()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertExists().assertIsNotEnabled()
+        compose.onNodeWithText("Layout").performClick()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertExists().assertIsNotEnabled()
     }
 
     @Test
-    fun `changing the source writes immediately`() {
+    fun `editing a control enables apply and discard without writing`() {
         val controller = controller()
-        var changed: ChromeThemeSettings? = null
-        setScreen(controller, onChromeChanged = { changed = it })
+        setScreen(controller)
+        controller.state.setForeground(0xFF123456.toInt())
+        compose.waitForIdle()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsEnabled()
+        compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).assertIsEnabled()
+        compose.onNodeWithTag(AppearanceTags.UNSAVED_CHANGES).assertExists()
+        assertTrue(controller.hasUnsavedChanges)
+        assertFalse(File(folder.root, "colors.properties").exists())
+    }
+
+    @Test
+    fun `discard restores all drafts and disables the bar`() {
+        val controller = controller()
+        setScreen(controller)
+        controller.state.setForeground(0xFF123456.toInt())
+        controller.state.chrome = controller.state.chrome.copy(accent = 0xFF00FF00.toInt())
+        controller.state.layout = controller.state.layout.copy(cornerRadiusDp = 3)
+        controller.state.display = controller.state.display.copy(dim = 10)
+        compose.waitForIdle()
+        compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).performClick()
+        compose.waitForIdle()
+        assertFalse(controller.hasUnsavedChanges)
+        assertEquals(ChromeThemeSettings(), controller.state.chrome)
+        assertEquals(LayoutSettings(), controller.state.layout)
+        assertEquals(60, controller.state.display.dim)
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `applying calls the apply callback only while dirty`() {
+        var applies = 0
+        val controller = controller()
+        setScreen(controller, onApply = { applies++ })
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsNotEnabled()
+        controller.state.setForeground(0xFF123456.toInt())
+        compose.waitForIdle()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).performClick()
+        assertEquals(1, applies)
+    }
+
+    @Test
+    fun `changing the source stages it and marks the chrome draft dirty`() {
+        val controller = controller()
+        setScreen(controller)
         compose.onNodeWithText("App theme").performClick()
         compose.onNodeWithText("App colour source").performClick()
         compose.onNodeWithText("Bundled").performClick()
-        assertEquals(ChromeThemeSource.BUNDLED, changed?.source)
+        assertEquals(ChromeThemeSource.BUNDLED, controller.state.chrome.source)
+        assertTrue(controller.hasUnsavedChanges)
     }
 
     @Test
@@ -205,41 +253,18 @@ class AppearanceHubTest {
     }
 
     @Test
-    fun `terminal spacing controls invoke callbacks and survive tab switches`() {
+    fun `terminal spacing controls edit staged state and survive tab switches`() {
         val controller = controller()
         val initialMargin = controller.state.display.marginEnabled
-        val layout = mutableStateOf(LayoutSettings())
-        var displayChange: DisplaySettings? = null
-        var layoutChange: LayoutSettings? = null
-        compose.setContent {
-            TermuxShellTheme {
-                AppearanceScreen(
-                    controller = controller,
-                    fontSizeRange = 10..30,
-                    onPickFont = {},
-                    onImport = {},
-                    onExport = {},
-                    onPickBackgroundImage = {},
-                    onRemoveBackgroundImage = {},
-                    onDisplayChanged = { displayChange = it },
-                    onApply = {},
-                    onDiscard = {},
-                    initialTab = AppearanceTab.TERMINAL,
-                    layout = layout.value,
-                    onLayoutChanged = {
-                        layoutChange = it
-                        layout.value = it
-                    },
-                )
-            }
-        }
+        setScreen(controller, initialTab = AppearanceTab.TERMINAL)
 
         compose.onNodeWithText("Terminal spacing").performScrollTo().performClick()
         compose.onNodeWithTag(AppearanceTags.DISPLAY_MARGIN).performScrollTo().performClick()
-        assertEquals(!initialMargin, displayChange?.marginEnabled)
+        assertEquals(!initialMargin, controller.state.display.marginEnabled)
         compose.onNodeWithText("Ask before opening links").performScrollTo()
         compose.onNode(hasText("Override") and hasClickAction()).assertIsDisplayed().performClick()
-        assertEquals(MarginMode.OVERRIDE, layoutChange?.marginMode)
+        assertEquals(MarginMode.OVERRIDE, controller.state.layout.marginMode)
+        assertTrue(controller.hasUnsavedChanges)
 
         compose.onNodeWithText("App theme").performClick()
         compose.onNodeWithText("Terminal").performClick()
@@ -261,11 +286,7 @@ class AppearanceHubTest {
                     onExport = {},
                     onPickBackgroundImage = {},
                     onRemoveBackgroundImage = {},
-                    onDisplayChanged = {},
                     onApply = {},
-                    onDiscard = {},
-                    chrome = ChromeThemeSettings(),
-                    layout = LayoutSettings(),
                 )
             }
         }
@@ -282,41 +303,51 @@ class AppearanceHubTest {
     }
 
     @Test
-    fun `chrome gallery offers a user scheme and selects its name`() {
+    fun `chrome gallery offers a user scheme and stages its name`() {
         val custom = ColorSchemePreset(
             "gruvbox/mine",
             ColorSchemes.GRUVBOX_DARK.colors.copy(background = 0xFF123456.toInt()),
         )
-        var changed: ChromeThemeSettings? = null
-        setScreen(
-            controller(),
-            initialTab = AppearanceTab.INTERFACE,
-            chrome = ChromeThemeSettings(source = ChromeThemeSource.BUNDLED),
-            customPresets = listOf(custom),
-            onChromeChanged = { changed = it },
-        )
+        val controller = controller(initialChrome = ChromeThemeSettings(source = ChromeThemeSource.BUNDLED))
+        setScreen(controller, initialTab = AppearanceTab.INTERFACE, customPresets = listOf(custom))
         compose.onNodeWithText("App colour scheme").performScrollTo().performClick()
         compose.onNodeWithText("gruvbox/mine").performScrollTo().performClick()
-        assertEquals("gruvbox/mine", changed?.presetName)
+        assertEquals("gruvbox/mine", controller.state.chrome.presetName)
+        assertTrue(controller.hasUnsavedChanges)
     }
 
     @Test
-    fun `layout reset asks for confirmation and writes defaults`() {
-        val controller = controller()
-        var layout = LayoutSettings(extraKeysScalePercent = 120)
-        var changed: LayoutSettings? = null
-        setScreen(
-            controller,
-            layout = layout,
-            onLayoutChanged = {
-                changed = it
-                layout = it
-            },
+    fun `scoped resets stage defaults and keep the draft dirty`() {
+        val controller = controller(
+            initialChrome = ChromeThemeSettings(accent = 0xFF00FF00.toInt()),
+            initialLayout = LayoutSettings(extraKeysScalePercent = 120),
         )
-        compose.onNode(hasText("Layout") and hasClickAction()).performClick()
-        compose.onNodeWithText("Reset layout").performScrollTo().performClick()
+        controller.state.display = controller.state.display.copy(interfaceTransparency = 70, dim = 20)
+        controller.state.setForeground(0xFF000000.toInt())
+        setScreen(controller)
+
+        compose.onNodeWithText("Reset colours and cursor").performScrollTo().performClick()
+        compose.onNodeWithText("Reset colours and cursor?").assertExists()
         compose.onNodeWithText("Reset").performClick()
-        assertEquals(100, changed?.extraKeysScalePercent)
+        assertEquals(ColorSchemes.TERMUX_DEFAULT.colors, controller.state.draft.colors)
+        assertEquals(20, controller.state.display.dim)
+        assertTrue(controller.hasUnsavedChanges)
+
+        compose.onNodeWithText("App theme").performClick()
+        compose.onNodeWithText("Reset app theme").performScrollTo().performClick()
+        compose.onNodeWithText("Reset app theme?").assertExists()
+        compose.onNodeWithText("Reset").performClick()
+        assertEquals(ChromeThemeSettings(), controller.state.chrome)
+        assertEquals(30, controller.state.display.interfaceTransparency)
+        assertEquals(20, controller.state.display.dim)
+
+        compose.onNodeWithText("Layout").performClick()
+        compose.onNodeWithText("Reset layout").performScrollTo().performClick()
+        compose.onNodeWithText("Reset layout?").assertExists()
+        compose.onNodeWithText("Reset").performClick()
+        assertEquals(100, controller.state.layout.extraKeysScalePercent)
+        assertTrue(controller.hasUnsavedChanges)
+        assertFalse(File(folder.root, "colors.properties").exists())
     }
 
     @Test
@@ -336,14 +367,10 @@ class AppearanceHubTest {
 
     private fun setScreen(
         controller: AppearanceController,
-        layout: LayoutSettings = LayoutSettings(),
         initialTab: AppearanceTab = AppearanceTab.TERMINAL,
         initialTargetKey: String? = null,
-        chrome: ChromeThemeSettings = ChromeThemeSettings(),
         customPresets: List<ColorSchemePreset> = emptyList(),
-        onDisplayChanged: (DisplaySettings) -> Unit = {},
-        onChromeChanged: (ChromeThemeSettings) -> Unit = {},
-        onLayoutChanged: (LayoutSettings) -> Unit = {},
+        onApply: () -> Unit = {},
         onOpenStudio: (StudioTab) -> Unit = {},
     ) {
         compose.setContent {
@@ -356,29 +383,31 @@ class AppearanceHubTest {
                     onExport = {},
                     onPickBackgroundImage = {},
                     onRemoveBackgroundImage = {},
-                    onDisplayChanged = onDisplayChanged,
-                    onApply = {},
-                    onDiscard = {},
+                    onApply = onApply,
                     initialTab = initialTab,
                     initialTargetKey = initialTargetKey,
-                    chrome = chrome,
-                    layout = layout,
                     customPresets = customPresets,
-                    onChromeChanged = onChromeChanged,
-                    onLayoutChanged = onLayoutChanged,
                     onOpenStudio = onOpenStudio,
                 )
             }
         }
     }
 
-    private fun controller(): AppearanceController {
+    private fun controller(
+        initialChrome: ChromeThemeSettings = ChromeThemeSettings(),
+        initialLayout: LayoutSettings = LayoutSettings(),
+    ): AppearanceController {
         val store = AppearanceStore(
             colorsFile = File(folder.root, "colors.properties"),
             fontFile = File(folder.root, "font.ttf"),
             preferences = HubAppearancePreferences(),
         )
-        return AppearanceController(store, HubDisplayPreferences())
+        return AppearanceController(
+            store,
+            HubDisplayPreferences(),
+            initialChrome,
+            initialLayout,
+        )
     }
 }
 
