@@ -12,14 +12,14 @@ import org.junit.Test
 class SettingsCatalogTest {
 
     @Test
-    fun `sections are appearance input advanced data companions about`() {
+    fun `sections are appearance input system data companions about`() {
         val headers = settingsCatalog(emptySet()).map { it.headerRes }
 
         assertEquals(
             listOf(
                 R.string.settings_section_appearance,
                 R.string.settings_section_input,
-                R.string.settings_section_advanced,
+                R.string.settings_section_system,
                 R.string.settings_section_data,
                 R.string.settings_section_companions,
                 R.string.settings_section_about,
@@ -32,22 +32,19 @@ class SettingsCatalogTest {
     fun `rows keep their section and destination`() {
         val sections = settingsCatalog(emptySet())
 
-        assertEquals(
-            listOf("display", "snippets"),
-            sections[0].rows.map { it.key },
-        )
+        assertEquals(listOf("display"), sections[0].rows.map { it.key })
         assertEquals(SettingsTarget.Destination(SettingsDestination.APPEARANCE), sections[0].rows[0].target)
-        assertEquals(SettingsTarget.Destination(SettingsDestination.SNIPPETS), sections[0].rows[1].target)
 
-        assertEquals(listOf("keyboard"), sections[1].rows.map { it.key })
+        assertEquals(listOf("keyboard", "snippets"), sections[1].rows.map { it.key })
         assertEquals(SettingsTarget.Destination(SettingsDestination.KEYBOARD), sections[1].rows[0].target)
+        assertEquals(SettingsTarget.Destination(SettingsDestination.SNIPPETS), sections[1].rows[1].target)
 
-        assertEquals(listOf("advanced"), sections[2].rows.map { it.key })
-        assertEquals(SettingsTarget.Destination(SettingsDestination.ADVANCED), sections[2].rows[0].target)
+        assertEquals(listOf("termux_float", "advanced"), sections[2].rows.map { it.key })
+        assertEquals(SettingsTarget.Destination(SettingsDestination.FLOAT), sections[2].rows[0].target)
+        assertEquals(SettingsTarget.Destination(SettingsDestination.ADVANCED), sections[2].rows[1].target)
 
-        assertEquals(listOf("backup", "termux_float"), sections[3].rows.map { it.key })
+        assertEquals(listOf("backup"), sections[3].rows.map { it.key })
         assertEquals(SettingsTarget.Destination(SettingsDestination.BACKUP), sections[3].rows[0].target)
-        assertEquals(SettingsTarget.Destination(SettingsDestination.FLOAT), sections[3].rows[1].target)
 
         assertEquals(listOf("about", "donate"), sections[5].rows.map { it.key })
         assertEquals(SettingsTarget.Destination(SettingsDestination.ABOUT), sections[5].rows[0].target)

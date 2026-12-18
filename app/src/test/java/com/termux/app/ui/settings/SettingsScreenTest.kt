@@ -4,6 +4,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -48,7 +49,9 @@ class SettingsScreenTest {
                     target = it.target,
                 )
             }
-        } + leafSettings { context.getString(it) }.filter { it.key == "leaf.display.font_size" }
+        } + leafSettings { context.getString(it) }.filter {
+            it.key == "leaf.display.font_size" || it.key == "leaf.display.links"
+        }
         return SettingsState(plugins = plugins, showDonate = showDonate, searchEntries = entries)
     }
 
@@ -70,12 +73,32 @@ class SettingsScreenTest {
     fun `main list renders every section and row`() {
         screen(state())
 
-        listOf("display", "snippets", "keyboard", "advanced", "backup", "termux_api", "about", "donate")
-            .forEach { compose.onNodeWithTag(SettingsTags.row(it)).assertExists() }
-        // "Advanced" and "About" appear as both a header and a row, so the plain-text check covers
-        // only the headers whose text is unique.
-        listOf("Appearance", "Input", "Data", "Companion apps")
+        listOf(
+            "display", "keyboard", "snippets", "termux_float", "advanced", "backup",
+            "termux_api", "about", "donate",
+        ).forEach { compose.onNodeWithTag(SettingsTags.row(it)).assertExists() }
+        // "Appearance" is both the section header and its row title.
+        assertEquals(2, compose.onAllNodesWithText("Appearance").fetchSemanticsNodes().size)
+        listOf("Input", "System", "Data", "Companion apps")
             .forEach { compose.onNodeWithText(it).assertExists() }
+    }
+
+    @Test
+    fun `search stays pinned above the scrolling list`() {
+        screen(state())
+        val searchBottom = compose.onNodeWithTag(SettingsTags.SEARCH).getUnclippedBoundsInRoot().bottom
+        val firstRowTop = compose.onNodeWithTag(SettingsTags.row("display")).getUnclippedBoundsInRoot().top
+        assertTrue(searchBottom <= firstRowTop)
+        compose.onNodeWithTag(SettingsTags.row("donate")).performScrollTo()
+        compose.onNodeWithTag(SettingsTags.SEARCH).assertIsDisplayed()
+    }
+
+    @Test
+    fun `search finds the moved appearance links control`() {
+        screen(state())
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("Ask before opening")
+
+        compose.onNodeWithText("Ask before opening links").assertIsDisplayed()
     }
 
     @Test
@@ -98,7 +121,7 @@ class SettingsScreenTest {
 
         compose.onNodeWithTag(SettingsTags.SEARCH).performTextClearance()
 
-        compose.onNodeWithText("Snippets").assertIsDisplayed()
+        compose.onNodeWithText("Snippets").performScrollTo().assertIsDisplayed()
     }
 
     @Test

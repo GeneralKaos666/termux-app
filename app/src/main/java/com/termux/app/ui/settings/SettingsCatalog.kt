@@ -40,12 +40,6 @@ fun settingsCatalog(plugins: Set<PluginKind>): List<SettingsSection> = listOf(
                 R.string.termux_display_preferences_summary,
                 SettingsDestination.APPEARANCE,
             ),
-            row(
-                "snippets",
-                R.string.termux_display_snippets_title,
-                R.string.termux_display_snippets_summary,
-                SettingsDestination.SNIPPETS,
-            ),
         ),
     ),
     SettingsSection(
@@ -57,11 +51,23 @@ fun settingsCatalog(plugins: Set<PluginKind>): List<SettingsSection> = listOf(
                 R.string.termux_keyboard_preferences_summary,
                 SettingsDestination.KEYBOARD,
             ),
+            row(
+                "snippets",
+                R.string.termux_display_snippets_title,
+                R.string.termux_display_snippets_summary,
+                SettingsDestination.SNIPPETS,
+            ),
         ),
     ),
     SettingsSection(
-        R.string.settings_section_advanced,
+        R.string.settings_section_system,
         listOf(
+            row(
+                "termux_float",
+                R.string.termux_float_preferences_title,
+                R.string.termux_float_preferences_summary,
+                SettingsDestination.FLOAT,
+            ),
             row(
                 "advanced",
                 R.string.termux_advanced_preferences_title,
@@ -78,12 +84,6 @@ fun settingsCatalog(plugins: Set<PluginKind>): List<SettingsSection> = listOf(
                 R.string.termux_backup_preferences_title,
                 R.string.termux_backup_preferences_summary,
                 SettingsDestination.BACKUP,
-            ),
-            row(
-                "termux_float",
-                R.string.termux_float_preferences_title,
-                R.string.termux_float_preferences_summary,
-                SettingsDestination.FLOAT,
             ),
         ),
     ),

@@ -22,8 +22,10 @@ class SettingsActivityTargetsTest {
     @Test
     fun `appearance leaf keys pick their tab`() {
         assertEquals(AppearanceTab.INTERFACE, appearanceTabFor("leaf.chrome.mode"))
-        assertEquals(AppearanceTab.LAYOUT, appearanceTabFor("leaf.layout.margins"))
+        assertEquals(AppearanceTab.TERMINAL, appearanceTabFor("leaf.layout.margins"))
         assertEquals(AppearanceTab.TERMINAL, appearanceTabFor("leaf.display.font_size"))
+        assertEquals(AppearanceTab.TERMINAL, appearanceTabFor("leaf.display.links"))
+        assertEquals(AppearanceTab.LAYOUT, appearanceTabFor("leaf.layout.palette_trigger"))
     }
 
     @Test

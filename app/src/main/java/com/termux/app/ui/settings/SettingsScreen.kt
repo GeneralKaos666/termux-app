@@ -1,5 +1,6 @@
 package com.termux.app.ui.settings
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -52,7 +53,7 @@ internal fun SettingsScreen(
         onBack = onBack,
         backTestTag = SettingsTags.BACK,
     ) { bodyModifier ->
-        SettingsScrollColumn(bodyModifier) {
+        Column(modifier = bodyModifier) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -61,46 +62,48 @@ internal fun SettingsScreen(
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 16.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
                     .testTag(SettingsTags.SEARCH),
             )
 
-            if (query.isNotBlank()) {
-                val matches = state.matches(query)
-                if (matches.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.settings_search_no_results),
-                        modifier = Modifier.padding(vertical = 16.dp),
-                    )
-                } else {
-                    SettingsGroup(modifier = Modifier.testTag(SettingsTags.SEARCH_RESULTS_GROUP)) {
-                        matches.forEachIndexed { index, entry ->
-                            if (index > 0) SettingsDivider()
-                            SettingsRow(
-                                key = entry.key,
-                                title = entry.title,
-                                summary = entry.summary,
-                                target = entry.target,
-                                onNavigate = onNavigate,
-                            )
+            SettingsScrollColumn(modifier = Modifier.weight(1f)) {
+                if (query.isNotBlank()) {
+                    val matches = state.matches(query)
+                    if (matches.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.settings_search_no_results),
+                            modifier = Modifier.padding(vertical = 16.dp),
+                        )
+                    } else {
+                        SettingsGroup(modifier = Modifier.testTag(SettingsTags.SEARCH_RESULTS_GROUP)) {
+                            matches.forEachIndexed { index, entry ->
+                                if (index > 0) SettingsDivider()
+                                SettingsRow(
+                                    key = entry.key,
+                                    title = entry.title,
+                                    summary = entry.summary,
+                                    target = entry.target,
+                                    onNavigate = onNavigate,
+                                )
+                            }
                         }
                     }
-                }
-            } else {
-                sections.forEachIndexed { index, section ->
-                    val rows = state.visibleRows(section.rows)
-                    if (rows.isEmpty()) return@forEachIndexed
-                    SettingsSectionHeader(section.headerRes)
-                    SettingsGroup(modifier = Modifier.testTag(SettingsTags.group(index))) {
-                        rows.forEachIndexed { rowIndex, row ->
-                            if (rowIndex > 0) SettingsDivider()
-                            SettingsRow(
-                                key = row.key,
-                                title = stringResource(row.titleRes),
-                                summary = stringResource(row.summaryRes),
-                                target = row.target,
-                                onNavigate = onNavigate,
-                            )
+                } else {
+                    sections.forEachIndexed { index, section ->
+                        val rows = state.visibleRows(section.rows)
+                        if (rows.isEmpty()) return@forEachIndexed
+                        SettingsSectionHeader(section.headerRes)
+                        SettingsGroup(modifier = Modifier.testTag(SettingsTags.group(index))) {
+                            rows.forEachIndexed { rowIndex, row ->
+                                if (rowIndex > 0) SettingsDivider()
+                                SettingsRow(
+                                    key = row.key,
+                                    title = stringResource(row.titleRes),
+                                    summary = stringResource(row.summaryRes),
+                                    target = row.target,
+                                    onNavigate = onNavigate,
+                                )
+                            }
                         }
                     }
                 }

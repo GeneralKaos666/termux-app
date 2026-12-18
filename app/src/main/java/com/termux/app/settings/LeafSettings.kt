@@ -8,7 +8,6 @@ import com.termux.app.domain.settings.SettingsTarget
 import com.termux.app.activities.AdvancedActivity
 import com.termux.app.activities.KeyboardActivity
 import com.termux.app.ui.appearance.AppearanceActivity
-import com.termux.app.ui.snippets.SnippetsActivity
 
 /**
  * One setting that lives inside a leaf screen rather than on the hub.
@@ -71,8 +70,8 @@ val LEAF_SETTINGS: List<LeafSetting> = listOf(
         R.string.termux_display_preferences_title, appearance(),
     ),
     LeafSetting(
-        "leaf.display.snippets", R.string.termux_display_snippets_title,
-        R.string.termux_display_preferences_title, SettingsTarget.Activity(SnippetsActivity::class.java),
+        "leaf.display.links", R.string.termux_terminal_view_link_action_sheet_title,
+        R.string.termux_display_preferences_title, appearance(),
     ),
     LeafSetting(
         "leaf.chrome.source", R.string.appearance_chrome_source,

@@ -1,7 +1,9 @@
 package com.termux.app.settings
 
+import com.termux.R
 import com.termux.app.domain.settings.SettingsDestination
 import com.termux.app.domain.settings.SettingsTarget
+import com.termux.app.ui.appearance.AppearanceActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,6 +57,19 @@ class LeafSettingsTest {
     @Test
     fun backupDuplicateLeafEntryIsRemoved() {
         assertFalse(LEAF_SETTINGS.any { it.key == "leaf.advanced.backup" })
+    }
+
+    @Test
+    fun snippetsDuplicateLeafEntryIsRemoved() {
+        assertFalse(LEAF_SETTINGS.any { it.key == "leaf.display.snippets" })
+    }
+
+    @Test
+    fun linksLeafEntryTargetsAppearance() {
+        val entry = LEAF_SETTINGS.single { it.key == "leaf.display.links" }
+        assertEquals(R.string.termux_terminal_view_link_action_sheet_title, entry.titleRes)
+        assertEquals(R.string.termux_display_preferences_title, entry.summaryRes)
+        assertEquals(SettingsTarget.Activity(AppearanceActivity::class.java), entry.target)
     }
 
     @Test

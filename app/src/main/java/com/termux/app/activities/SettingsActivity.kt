@@ -206,6 +206,7 @@ class SettingsActivity : AppCompatActivity() {
 
 /** The Appearance tab a leaf search result belongs to. */
 internal fun appearanceTabFor(key: String): AppearanceTab = when {
+    key == "leaf.layout.margins" -> AppearanceTab.TERMINAL
     key.startsWith("leaf.chrome.") -> AppearanceTab.INTERFACE
     key.startsWith("leaf.layout.") -> AppearanceTab.LAYOUT
     else -> AppearanceTab.TERMINAL
