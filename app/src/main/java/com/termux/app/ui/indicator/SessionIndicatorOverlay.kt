@@ -10,7 +10,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -41,6 +43,14 @@ object SessionIndicatorTags {
     const val ICON = "session_indicator_icon"
     const val EVENT_GLYPH = "session_indicator_event_glyph"
 }
+
+/**
+ * Safe bounds for the indicator, excluding the IME inset: the activity root already shrinks above
+ * the keyboard, so keeping the IME bottom inset would subtract the keyboard twice and push a
+ * bottom anchor up to the top.
+ */
+internal fun indicatorSafeDrawingInsets(safeDrawing: WindowInsets, ime: WindowInsets): WindowInsets =
+    safeDrawing.exclude(ime)
 
 /**
  * Non-interactive session indicator overlay hosted at the root of the terminal shell.
@@ -77,7 +87,10 @@ internal fun SessionIndicatorOverlay(
 
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
-    val safePadding = WindowInsets.safeDrawing.asPaddingValues()
+    val safePadding = indicatorSafeDrawingInsets(
+        safeDrawing = WindowInsets.safeDrawing,
+        ime = WindowInsets.ime,
+    ).asPaddingValues()
     val safeLeftPx = with(density) {
         safePadding.calculateLeftPadding(layoutDirection).roundToPx()
     }
