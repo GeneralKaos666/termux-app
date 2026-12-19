@@ -1,0 +1,64 @@
+package com.termux.app.ui.indicator
+
+import androidx.compose.ui.graphics.Color
+import com.termux.app.domain.customization.indicator.IndicatorSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class IndicatorColorsTest {
+
+    @Test
+    fun `theme colors follow surface and on surface with full text alpha`() {
+        val surface = Color(0xFF102030)
+        val onSurface = Color(0xFFE0F0A0)
+
+        val resolved = resolveIndicatorColors(
+            settings = IndicatorSettings(),
+            themeSurface = surface,
+            themeOnSurface = onSurface,
+        )
+
+        assertEquals(surface.copy(alpha = 1f), resolved.background)
+        assertEquals(onSurface.copy(alpha = 1f), resolved.text)
+        assertEquals(1f, resolved.text.alpha, 0.0001f)
+        assertNull(resolved.border)
+    }
+
+    @Test
+    fun `custom colors override theme and opacity applies only to fill and border`() {
+        val settings = IndicatorSettings(
+            backgroundArgb = 0xFF112233.toInt(),
+            textArgb = 0xFF445566.toInt(),
+            borderArgb = 0xFF778899.toInt(),
+            opacityPercent = 50,
+        )
+
+        val resolved = resolveIndicatorColors(
+            settings = settings,
+            themeSurface = Color.Red,
+            themeOnSurface = Color.Blue,
+        )
+
+        assertEquals(Color(0xFF112233.toInt()).copy(alpha = 0.5f), resolved.background)
+        assertEquals(Color(0xFF445566.toInt()).copy(alpha = 1f), resolved.text)
+        assertEquals(Color(0xFF778899.toInt()).copy(alpha = 0.5f), resolved.border)
+        assertEquals(0.5f, resolved.background.alpha, 0.01f)
+        assertEquals(0.5f, resolved.border!!.alpha, 0.01f)
+        assertEquals(1f, resolved.text.alpha, 0.01f)
+    }
+
+    @Test
+    fun `null border stays null`() {
+        val resolved = resolveIndicatorColors(
+            settings = IndicatorSettings(
+                backgroundArgb = 0xFF112233.toInt(),
+                borderArgb = null,
+            ),
+            themeSurface = Color.Red,
+            themeOnSurface = Color.Blue,
+        )
+
+        assertNull(resolved.border)
+    }
+}

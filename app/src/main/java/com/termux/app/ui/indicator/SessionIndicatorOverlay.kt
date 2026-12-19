@@ -1,0 +1,156 @@
+package com.termux.app.ui.indicator
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.indicator.placeIndicator
+import com.termux.app.ui.theme.LocalAppCustomization
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
+import com.termux.app.ui.theme.ShellEaseOut
+import com.termux.app.ui.theme.ShellMotion
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+/** Semantics test tags of the session indicator overlay and its parts. */
+object SessionIndicatorTags {
+    const val ROOT = "session_indicator_overlay"
+    const val CARD = "session_indicator_card"
+    const val ICON = "session_indicator_icon"
+    const val EVENT_GLYPH = "session_indicator_event_glyph"
+}
+
+/**
+ * Non-interactive session indicator overlay hosted at the root of the terminal shell.
+ *
+ * The card is positioned inside the safe drawing area from [settings] and dismissed locally after
+ * [IndicatorSettings.durationMs] without clearing [SessionIndicatorState.payload], so a new event
+ * always restarts the timer. When [autoDismiss] is false (settings preview), the card stays until
+ * the payload changes or [suppressed] hides it.
+ */
+@Composable
+internal fun SessionIndicatorOverlay(
+    state: SessionIndicatorState,
+    modifier: Modifier = Modifier,
+    settings: IndicatorSettings = LocalAppCustomization.current.indicator,
+    animationsEnabled: Boolean = LocalShellAnimationsEnabled.current,
+    suppressed: () -> Boolean = { false },
+    autoDismiss: Boolean = true,
+) {
+    val payload = state.payload
+    if (payload == null || !settings.enabled || suppressed()) return
+
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(state.sequence, autoDismiss, settings.durationMs) {
+        visible = true
+        if (!autoDismiss) return@LaunchedEffect
+        delay(settings.durationMs.toLong())
+        visible = false
+    }
+
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val safePadding = WindowInsets.safeDrawing.asPaddingValues()
+    val safeLeftPx = with(density) {
+        safePadding.calculateLeftPadding(layoutDirection).roundToPx()
+    }
+    val safeTopPx = with(density) {
+        safePadding.calculateTopPadding().roundToPx()
+    }
+    val safeRightPx = with(density) {
+        safePadding.calculateRightPadding(layoutDirection).roundToPx()
+    }
+    val safeBottomPx = with(density) {
+        safePadding.calculateBottomPadding().roundToPx()
+    }
+    val animate = animationsEnabled && settings.animate
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val containerWidthPx = constraints.maxWidth
+        val maxWidthPx = ((containerWidthPx - safeLeftPx - safeRightPx)
+            .coerceAtLeast(0) * settings.maxWidthPercent.coerceIn(0, 100) / 100f)
+            .roundToInt()
+            .coerceIn(0, containerWidthPx)
+
+        Layout(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag(SessionIndicatorTags.ROOT),
+            content = {
+                AnimatedVisibility(
+                    visible = visible,
+                    enter = if (animate) {
+                        fadeIn(tween(ShellMotion.MEDIUM_MS, easing = ShellEaseOut)) +
+                            scaleIn(
+                                initialScale = 0.96f,
+                                animationSpec = tween(ShellMotion.MEDIUM_MS, easing = ShellEaseOut),
+                            )
+                    } else {
+                        EnterTransition.None
+                    },
+                    exit = if (animate) {
+                        fadeOut(tween(ShellMotion.SHORT_MS, easing = ShellEaseOut))
+                    } else {
+                        ExitTransition.None
+                    },
+                ) {
+                    SessionIndicatorCard(
+                        payload = payload,
+                        settings = settings,
+                        modifier = Modifier.widthIn(max = with(density) { maxWidthPx.toDp() }),
+                    )
+                }
+            },
+        ) { measurables, layoutConstraints ->
+            val placeables = measurables.map { measurable ->
+                measurable.measure(
+                    layoutConstraints.copy(
+                        minWidth = 0,
+                        maxWidth = maxWidthPx.coerceAtMost(layoutConstraints.maxWidth),
+                        minHeight = 0,
+                    ),
+                )
+            }
+            layout(layoutConstraints.maxWidth, layoutConstraints.maxHeight) {
+                val card = placeables.firstOrNull() ?: return@layout
+                val placement = placeIndicator(
+                    containerWidthPx = layoutConstraints.maxWidth,
+                    containerHeightPx = layoutConstraints.maxHeight,
+                    indicatorWidthPx = card.width,
+                    indicatorHeightPx = card.height,
+                    safeLeftPx = safeLeftPx,
+                    safeTopPx = safeTopPx,
+                    safeRightInsetPx = safeRightPx,
+                    safeBottomInsetPx = safeBottomPx,
+                    anchor = settings.anchor,
+                    offsetXDp = settings.offsetXdp,
+                    offsetYDp = settings.offsetYdp,
+                    density = density.density,
+                )
+                card.placeRelative(placement.leftPx, placement.topPx)
+            }
+        }
+    }
+}

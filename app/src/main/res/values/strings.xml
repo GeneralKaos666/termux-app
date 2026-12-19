@@ -856,4 +856,12 @@
     <string name="backup_read_failed">Could not read the backups. Check storage access and retry.</string>
     <string name="backup_retry_action">Retry</string>
     <string name="backup_undo_restore_action">Undo restore</string>
+
+    <!-- Session indicator event labels -->
+    <string name="indicator_event_switch">Switched</string>
+    <string name="indicator_event_created">New session</string>
+    <string name="indicator_event_closed">Closed</string>
+    <string name="indicator_event_exited">Exited</string>
+    <string name="indicator_event_title_changed">Title changed</string>
+    <string name="indicator_event_bell">Bell</string>
 </resources>
