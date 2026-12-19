@@ -1,6 +1,8 @@
 package com.termux.app.domain.customization
 
 import com.termux.app.domain.appearance.ColorSchemes
+import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.indicator.sanitized
 
 /** Where the chrome palette comes from. */
 enum class ChromeThemeSource {
@@ -100,6 +102,7 @@ data class LayoutSettings(
 data class AppCustomization(
     val chrome: ChromeThemeSettings = ChromeThemeSettings(),
     val layout: LayoutSettings = LayoutSettings(),
+    val indicator: IndicatorSettings = IndicatorSettings(),
 )
 
 /** Bounds shared by the store, the UI, and the shell. */
@@ -142,6 +145,7 @@ fun ChromeThemeSettings.sanitized(): ChromeThemeSettings = copy(
 fun AppCustomization.sanitized(): AppCustomization = copy(
     chrome = chrome.sanitized(),
     layout = layout.sanitized(),
+    indicator = indicator.sanitized(),
 )
 
 /** The `night-mode` property spelling of a resolved mode. */

@@ -1,5 +1,6 @@
 package com.termux.app.domain.customization
 
+import com.termux.app.domain.customization.indicator.IndicatorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -59,5 +60,10 @@ class CustomizationModelTest {
         assertEquals(LayoutLimits.MAX_EXTRA_KEYS_SCALE, layout.extraKeysScalePercent)
         assertEquals(2, layout.extraKeysPages)
         assertEquals(LayoutLimits.MAX_MARGIN_DP, layout.marginHorizontalDp)
+    }
+
+    @Test
+    fun `sanitized customization keeps default indicator settings`() {
+        assertEquals(IndicatorSettings(), AppCustomization().sanitized().indicator)
     }
 }
