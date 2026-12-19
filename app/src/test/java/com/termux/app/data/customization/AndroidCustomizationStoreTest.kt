@@ -13,6 +13,7 @@ import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.SessionAction
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
+import com.termux.app.domain.customization.indicator.IndicatorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Before
@@ -153,5 +154,31 @@ class AndroidCustomizationStoreTest {
             Context.MODE_PRIVATE,
         )
         assertFalse(preferences.contains("chrome_accent"))
+    }
+
+    @Test
+    fun `indicator settings roundtrip and absent key defaults`() {
+        assertEquals(IndicatorSettings(), store.load(AppearanceMode.DARK).indicator)
+
+        val indicator = IndicatorSettings(
+            enabled = false,
+            template = "{title}",
+            anchor = com.termux.app.domain.customization.indicator.IndicatorAnchor.BOTTOM_START,
+            offsetXdp = 8,
+            offsetYdp = -8,
+            backgroundArgb = 0xFF102030.toInt(),
+            durationMs = 4000,
+        )
+        store.saveIndicator(indicator)
+        assertEquals(indicator, store.load(AppearanceMode.DARK).indicator)
+    }
+
+    @Test
+    fun `corrupt indicator preference uses defaults`() {
+        context.getSharedPreferences(AppearancePreferenceKeys.PREFERENCES_FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putString("indicator", "{bad")
+            .commit()
+        assertEquals(IndicatorSettings(), store.load(AppearanceMode.DARK).indicator)
     }
 }

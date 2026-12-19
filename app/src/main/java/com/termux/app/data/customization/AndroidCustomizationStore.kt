@@ -13,6 +13,7 @@ import com.termux.app.domain.customization.PaletteTrigger
 import com.termux.app.domain.customization.SessionAction
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
+import com.termux.app.domain.customization.indicator.IndicatorSettings
 import com.termux.app.domain.customization.sanitized
 import androidx.core.content.edit
 
@@ -21,6 +22,7 @@ interface CustomizationStore {
     fun load(defaultMode: AppearanceMode): AppCustomization
     fun saveChrome(settings: ChromeThemeSettings)
     fun saveLayout(settings: LayoutSettings)
+    fun saveIndicator(settings: IndicatorSettings)
 }
 
 /**
@@ -42,6 +44,7 @@ class AndroidCustomizationStore(context: android.content.Context) : Customizatio
         AppCustomization(
             chrome = readChrome(defaultMode),
             layout = readLayout(),
+            indicator = readIndicator(),
         ).sanitized()
     }.getOrElse {
         AppCustomization(chrome = ChromeThemeSettings(mode = defaultMode))
@@ -54,6 +57,12 @@ class AndroidCustomizationStore(context: android.content.Context) : Customizatio
             putString(KEY_MODE, chrome.mode.name.lowercase())
             putString(KEY_PRESET, chrome.presetName)
             if (chrome.accent == null) remove(KEY_ACCENT) else putInt(KEY_ACCENT, chrome.accent)
+        }
+    }
+
+    override fun saveIndicator(settings: IndicatorSettings) {
+        preferences.edit {
+            putString(KEY_INDICATOR, IndicatorCodec.encode(settings))
         }
     }
 
@@ -80,6 +89,9 @@ class AndroidCustomizationStore(context: android.content.Context) : Customizatio
                 putInt(KEY_MARGIN_V, layout.marginVerticalDp)
         }
     }
+
+    private fun readIndicator(): IndicatorSettings =
+        IndicatorCodec.decode(preferences.getString(KEY_INDICATOR, null))
 
     private fun readChrome(defaultMode: AppearanceMode): ChromeThemeSettings = ChromeThemeSettings(
         source = enumValue(KEY_SOURCE, ChromeThemeSource.entries, ChromeThemeSource.FOLLOW_TERMINAL),
@@ -152,5 +164,6 @@ class AndroidCustomizationStore(context: android.content.Context) : Customizatio
         const val KEY_CORNER_RADIUS = "layout_corner_radius_dp"
         const val KEY_OUTLINE_COLOR = "layout_outline_color"
         const val KEY_CORNER_TRANSPARENCY = "layout_corner_transparency"
+        const val KEY_INDICATOR = "indicator"
     }
 }

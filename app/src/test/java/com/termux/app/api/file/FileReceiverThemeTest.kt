@@ -14,6 +14,7 @@ import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.indicator.IndicatorSettings
 import com.termux.app.ui.theme.shellColors
 import com.termux.shared.theme.TermuxCornerDrawable
 import com.termux.shared.theme.TermuxThemeProvider
@@ -43,6 +44,7 @@ class FileReceiverThemeTest {
                     AppCustomization(chrome = chrome)
                 override fun saveChrome(settings: ChromeThemeSettings) = Unit
                 override fun saveLayout(settings: LayoutSettings) = Unit
+                override fun saveIndicator(settings: IndicatorSettings) = Unit
             },
             defaultMode = if (light) AppearanceMode.LIGHT else AppearanceMode.DARK,
             readTerminalColors = { ColorSchemes.TOKYO_NIGHT.colors },
