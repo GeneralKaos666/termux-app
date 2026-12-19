@@ -1,0 +1,104 @@
+package com.termux.app.domain.customization.indicator
+
+import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class IndicatorTemplateTest {
+    private val utc = ZoneOffset.UTC
+
+    private fun payload(
+        index: Int = 1,
+        id: Int = 7,
+        count: Int = 3,
+        name: String? = "shell",
+        title: String? = "title",
+        cwd: String? = "/home",
+        event: IndicatorEvent = IndicatorEvent.SWITCH,
+        timestampMs: Long = 0L,
+    ) = IndicatorPayload(
+        index = index,
+        id = id,
+        count = count,
+        name = name,
+        title = title,
+        cwd = cwd,
+        event = event,
+        timestampMs = timestampMs,
+    )
+
+    @Test
+    fun `all tokens render`() {
+        val output = renderIndicatorTemplate(
+            template = "[{index}] {id} {name} {title} {cwd} {count} {event} {time}",
+            payload = payload(),
+            eventLabel = "switch",
+            zone = utc,
+        )
+        assertEquals("[1] 7 shell title /home 3 switch 00:00", output)
+    }
+
+    @Test
+    fun `empty tokens collapse spacing and unknown tokens stay literal`() {
+        val output = renderIndicatorTemplate(
+            template = "[{index}] {name} {title} {bogus}",
+            payload = payload(name = null, title = "shell"),
+            eventLabel = "switch",
+            zone = utc,
+        )
+        assertEquals("[1] shell {bogus}", output)
+    }
+
+    @Test
+    fun `multiline false joins lines and drops blank lines`() {
+        val output = renderIndicatorTemplate(
+            template = "[{index}]\n\n  {name}  ",
+            payload = payload(),
+            eventLabel = "switch",
+            multiline = false,
+            zone = utc,
+        )
+        assertEquals("[1] shell", output)
+    }
+
+    @Test
+    fun `output clamps to four lines and 256 characters`() {
+        val output = renderIndicatorTemplate(
+            template = "x".repeat(300),
+            payload = payload(),
+            eventLabel = "switch",
+            zone = utc,
+        )
+        assertTrue(output.length <= IndicatorLimits.OUTPUT_MAX_CHARS)
+        assertEquals(IndicatorLimits.OUTPUT_MAX_CHARS, output.length)
+        assertTrue(output.lines().size <= IndicatorLimits.OUTPUT_MAX_LINES)
+
+        val manyLines = renderIndicatorTemplate(
+            template = (1..10).joinToString("\n") { "line$it" },
+            payload = payload(),
+            eventLabel = "switch",
+            zone = utc,
+        )
+        assertEquals(IndicatorLimits.OUTPUT_MAX_LINES, manyLines.lines().size)
+        assertTrue(manyLines.length <= IndicatorLimits.OUTPUT_MAX_CHARS)
+    }
+
+    @Test
+    fun `multiline true preserves one newline between content lines`() {
+        val output = renderIndicatorTemplate(
+            template = "[{index}]\n{name}",
+            payload = payload(),
+            eventLabel = "switch",
+            zone = utc,
+        )
+        assertEquals("[1]\nshell", output)
+    }
+
+    @Test
+    fun `time label formats timestamp in zone as hours and minutes`() {
+        val timestamp = 3_723_000L
+        assertEquals("01:02", indicatorTimeLabel(timestamp, utc))
+        assertEquals("03:02", indicatorTimeLabel(timestamp, ZoneOffset.ofHours(2)))
+    }
+}
