@@ -83,11 +83,14 @@ private fun parseObject(obj: JSONObject, allowPopup: Boolean): ExtraKeySpec? {
     val value = validateValue(rawValue) ?: return null
     val (labelValid, label) = parseLabel(obj)
     if (!labelValid) return null
+    val rawPopup = obj.opt("popup")
     val popup = if (allowPopup && obj.has("popup") && !obj.isNull("popup")) {
-        when (val rawPopup = obj.opt("popup")) {
-            is String -> validateValue(rawPopup)?.let { ExtraKeySpec(it) } ?: return null
-            is JSONObject -> parseObject(rawPopup, allowPopup = false) ?: return null
-            else -> return null
+        if (rawPopup is String) {
+            validateValue(rawPopup)?.let { ExtraKeySpec(it) } ?: return null
+        } else if (rawPopup is JSONObject) {
+            parseObject(rawPopup, allowPopup = false) ?: return null
+        } else {
+            return null
         }
     } else {
         null
