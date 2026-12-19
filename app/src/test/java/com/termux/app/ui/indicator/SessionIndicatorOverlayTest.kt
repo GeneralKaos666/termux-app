@@ -129,6 +129,29 @@ class SessionIndicatorOverlayTest {
     }
 
     @Test
+    fun `suppressed hides the overlay`() {
+        val state = SessionIndicatorState().apply { show(samplePayload) }
+        val suppressed = mutableStateOf(false)
+        setOverlay(
+            state = state,
+            autoDismiss = false,
+            suppressed = { suppressed.value },
+        )
+        compose.onNodeWithTag(SessionIndicatorTags.ROOT).assertExists()
+        compose.onNodeWithTag(SessionIndicatorTags.CARD).assertExists()
+
+        suppressed.value = true
+        compose.waitForIdle()
+        compose.onNodeWithTag(SessionIndicatorTags.ROOT).assertDoesNotExist()
+        compose.onNodeWithTag(SessionIndicatorTags.CARD).assertDoesNotExist()
+
+        suppressed.value = false
+        compose.waitForIdle()
+        compose.onNodeWithTag(SessionIndicatorTags.ROOT).assertExists()
+        compose.onNodeWithTag(SessionIndicatorTags.CARD).assertExists()
+    }
+
+    @Test
     fun `renders template text and optional icon and event glyph`() {
         val state = SessionIndicatorState().apply { show(samplePayload) }
         setOverlay(state = state, autoDismiss = false)
