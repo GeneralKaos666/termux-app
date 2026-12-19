@@ -3,6 +3,24 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.5.0] - 2026-12-19
+
+### Added
+
+- Customizable in-app session indicator overlay replacing session-change toasts,
+  with placement, style, content and visibility controls and a live preview in
+  Appearance → Indicator.
+
+### Changed
+
+- Appearance stages indicator settings with the existing Apply/Discard flow.
+
+### Fixed
+
+- Indicator placement ignores IME insets, and indicator replay and first-run
+  gating behave correctly.
+- Keyboard popup when-expression no longer fails with a non-exhaustive match.
+
 ## [3.4.1] - 2026-12-18
 
 ### Fixed
