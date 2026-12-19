@@ -1960,19 +1960,22 @@ Run on a debug build with several sessions open; check in both dark and light ch
 with gesture and 3-button navigation where available.
 
 - [ ] **All anchors and insets.** Pick each of the nine anchors (`TOP_START` through
-      `BOTTOM_END`); at the default offset the card rests 12 dp inside the safe area, clear of
-      status/navigation bars, cutouts and the IME. Rotate and switch navigation modes: the
-      card stays inside the safe bounds.
+      `BOTTOM_END`); at the default offset start/end anchors rest 12 dp from the chosen safe
+      edge and center anchors are centered, all clear of status/navigation bars, cutouts and
+      the IME and inside the safe bounds. Rotate and switch navigation modes: the card stays
+      inside the safe bounds.
 - [ ] **Offsets and clamping.** Move horizontal and vertical offsets across `-64..64 dp`:
       positive X moves right and positive Y moves down. Push every anchor, especially bottom
       and end anchors with negative offsets, to the screen edges: the card clamps inside the
       safe bounds and is never clipped or off-screen.
-- [ ] **Follow theme vs custom colors.** In both themes, leave Background, Text and Border on
-      Follow theme and confirm they follow the shell surface/onSurface colors immediately.
-      Choose custom colors for each: the card uses them, and the custom values survive Apply
-      and restart. Opacity lowers only fill and border, with text remaining readable at 20%;
-      border width 0–4 dp shows or hides the border; shadow on/off visibly changes the
-      elevation; corner radius 0–32 dp and max width 50–100% apply.
+- [ ] **Follow theme vs custom colors.** In both themes, leave Background and Text on Follow
+      theme and confirm they follow the shell surface/onSurface colors immediately. Choose
+      Custom for each: the card uses those colors, and the custom values survive Apply and
+      restart. Border has only a color picker (no Follow theme): with the default/unset border
+      color no border is drawn; pick a custom border color and width 0–4 dp to show or hide
+      the border. Opacity lowers only fill and border, with text remaining readable at 20%;
+      shadow on/off visibly changes the elevation; corner radius 0–32 dp and max width
+      50–100% apply.
 - [ ] **Font scale and text.** Change system font scale (and the indicator text size
       11–24 sp): text scales with `sp` and stays inside the card; long names and templates
       clamp to 4 lines / 256 characters, and multiline off keeps a multi-line template on one
