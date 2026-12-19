@@ -38,11 +38,13 @@ import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.validateComponentCustomization
+import com.termux.app.domain.customization.indicator.IndicatorSettings
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
+import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -225,6 +227,8 @@ class AppearanceActivity : ComponentActivity() {
             override fun writeShowExtraKeysHandle(show: Boolean) {
                 sharedPreferences?.setShowExtraKeysHandle(show)
             }
+            override fun writeIndicator(settings: IndicatorSettings) =
+                repository.updateIndicator(settings)
         }
         val committer = AppearanceCommitter(
             store = store(),
@@ -347,6 +351,9 @@ class AppearanceActivity : ComponentActivity() {
         val repository = (application as TermuxApplication).customizationRepository
         val initialComponents = CustomizationProvider.componentRepository?.state?.value
             ?: ComponentCustomization()
+        val legacyIndicatorMasterOff = runCatching {
+            TermuxAppSharedProperties.getProperties().areTerminalSessionChangeToastsDisabled()
+        }.getOrDefault(false)
         controller = runCatching {
             AppearanceController(
                 store = store(),
@@ -355,6 +362,8 @@ class AppearanceActivity : ComponentActivity() {
                 initialLayout = repository.state.value.layout,
                 initialComponents = initialComponents,
                 initialShowExtraKeysHandle = sharedPreferences?.shouldShowExtraKeysHandle() ?: true,
+                initialIndicator = repository.state.value.indicator,
+                legacyIndicatorMasterOff = legacyIndicatorMasterOff,
             )
         }.getOrElse {
             Toast.makeText(this, R.string.appearance_apply_error, Toast.LENGTH_LONG).show()

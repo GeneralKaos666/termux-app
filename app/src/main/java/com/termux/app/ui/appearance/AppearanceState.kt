@@ -17,6 +17,7 @@ import com.termux.app.domain.appearance.sanitizeFontWeight
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.indicator.IndicatorSettings
 import com.termux.app.ui.ShellChromeState
 import com.termux.app.ui.studio.StudioState
 import java.io.File
@@ -38,6 +39,7 @@ data class AppearanceSnapshot(
     val layout: LayoutSettings,
     val components: ComponentCustomization,
     val showExtraKeysHandle: Boolean = true,
+    val indicator: IndicatorSettings = IndicatorSettings(),
 )
 
 /** Reads the stored display/background preferences into one settings snapshot. */
@@ -88,6 +90,9 @@ class AppearanceState(
     /** Whether the floating extra-keys chevron and its outline are shown. */
     var showExtraKeysHandle: Boolean by mutableStateOf(initial.showExtraKeysHandle)
 
+    /** Staged session indicator settings shared with the Indicator tab. */
+    var indicator: IndicatorSettings by mutableStateOf(initial.indicator)
+
     /** Staged session-bar and extra-keys component customization shared with the Bar & keys tab. */
     val studio: StudioState = studioState
 
@@ -109,6 +114,7 @@ class AppearanceState(
             chrome != applied.chrome ||
             layout != applied.layout ||
             showExtraKeysHandle != applied.showExtraKeysHandle ||
+            indicator != applied.indicator ||
             studio.isDirty ||
             pendingFontSource != null ||
             removeInstalledFont ||
@@ -175,6 +181,11 @@ class AppearanceState(
         showExtraKeysHandle = true
     }
 
+    /** Restores default indicator settings in the draft. */
+    fun resetIndicator() {
+        indicator = IndicatorSettings()
+    }
+
     /** Restores default session-bar controls and style in the draft. */
     fun resetSessionBar() = studio.resetSessionBar()
 
@@ -196,6 +207,7 @@ class AppearanceState(
         layout = layout,
         components = studio.draft,
         showExtraKeysHandle = showExtraKeysHandle,
+        indicator = indicator,
     )
 
     /** Throws every draft and pending asset flag away, restoring the applied snapshot. */
@@ -205,6 +217,7 @@ class AppearanceState(
         chrome = applied.chrome
         layout = applied.layout
         showExtraKeysHandle = applied.showExtraKeysHandle
+        indicator = applied.indicator
         studio.discard()
         pendingFontSource = null
         removeInstalledFont = false
@@ -246,6 +259,7 @@ class AppearanceState(
             chrome = applied.chrome
             layout = applied.layout
             showExtraKeysHandle = applied.showExtraKeysHandle
+            indicator = applied.indicator
         } else {
             val consumedFont = consumed.fontSource
             if (consumedFont != null && draft.fontPath == consumedFont.absolutePath) {

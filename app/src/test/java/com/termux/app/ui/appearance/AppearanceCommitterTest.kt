@@ -11,6 +11,8 @@ import com.termux.app.domain.appearance.WallpaperFit
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.indicator.IndicatorLimits
+import com.termux.app.domain.customization.indicator.IndicatorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -90,6 +92,7 @@ class AppearanceCommitterTest {
         var transparency: Int? = null
         var components: ComponentCustomization? = null
         var showExtraKeysHandle: Boolean? = null
+        var indicator: IndicatorSettings? = null
         override fun writeChrome(settings: ChromeThemeSettings) {
             if (fail) throw IOException("writer failed")
             chrome = settings
@@ -111,6 +114,10 @@ class AppearanceCommitterTest {
         override fun writeShowExtraKeysHandle(show: Boolean) {
             if (fail) throw IOException("writer failed")
             showExtraKeysHandle = show
+        }
+        override fun writeIndicator(settings: IndicatorSettings) {
+            if (fail) throw IOException("writer failed")
+            indicator = settings
         }
     }
 
@@ -227,6 +234,32 @@ class AppearanceCommitterTest {
         assertNotNull(committed)
         assertEquals(false, writer.showExtraKeysHandle)
         assertEquals(false, committed!!.showExtraKeysHandle)
+    }
+
+    @Test
+    fun `commit writes sanitized indicator and returns sanitized snapshot`() {
+        val store = AppearanceStore(
+            File(temp.root, "colors.properties"),
+            File(temp.root, "font.ttf"),
+            FakeAppearancePreferences(),
+        )
+        val writer = FakeWriter()
+        val unsanitized = IndicatorSettings(durationMs = 99999)
+
+        val committed = committer(store, writer = writer).commit(
+            AppearanceCommitter.Request(
+                snapshot = snapshot().copy(indicator = unsanitized),
+                fontSource = null,
+                removeInstalledFont = false,
+                pendingBackgroundImage = null,
+                removeBackgroundImage = false,
+                previousImagePath = null,
+            ),
+        )
+
+        assertNotNull(committed)
+        assertEquals(IndicatorLimits.MAX_DURATION_MS, writer.indicator?.durationMs)
+        assertEquals(IndicatorLimits.MAX_DURATION_MS, committed!!.indicator.durationMs)
     }
 
     @Test

@@ -7,6 +7,8 @@ import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.sanitized
+import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.indicator.sanitized as sanitizedIndicator
 import com.termux.app.domain.customization.sanitized
 import java.io.File
 
@@ -17,6 +19,7 @@ internal interface AppearanceCustomizationWriter {
     fun writeInterfaceTransparency(percent: Int)
     fun writeComponents(customization: ComponentCustomization): Boolean
     fun writeShowExtraKeysHandle(show: Boolean)
+    fun writeIndicator(settings: IndicatorSettings)
 }
 
 /**
@@ -77,11 +80,13 @@ internal class AppearanceCommitter(
             val chrome = request.snapshot.chrome.sanitized()
             val layout = request.snapshot.layout.sanitized()
             val components = request.snapshot.components.sanitized()
+            val indicator = request.snapshot.indicator.sanitizedIndicator()
             writer.writeChrome(chrome)
             writer.writeLayout(layout)
             writer.writeInterfaceTransparency(display.interfaceTransparency)
             if (!writer.writeComponents(components)) return null
             writer.writeShowExtraKeysHandle(request.snapshot.showExtraKeysHandle)
+            writer.writeIndicator(indicator)
             if (request.removeBackgroundImage) {
                 backgroundImageStore.remove(request.previousImagePath)
             }
@@ -99,6 +104,7 @@ internal class AppearanceCommitter(
                 layout = layout,
                 components = components,
                 showExtraKeysHandle = request.snapshot.showExtraKeysHandle,
+                indicator = indicator,
             )
         } catch (_: Throwable) {
             null

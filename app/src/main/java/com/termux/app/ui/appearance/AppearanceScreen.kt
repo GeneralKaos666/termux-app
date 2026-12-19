@@ -58,6 +58,7 @@ import com.termux.app.domain.customization.LayoutLimits
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.MarginMode
 import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.indicator.IndicatorSettings
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.ui.ScreenScaffold
@@ -91,6 +92,8 @@ class AppearanceController(
     initialLayout: LayoutSettings = LayoutSettings(),
     initialComponents: ComponentCustomization = ComponentCustomization(),
     initialShowExtraKeysHandle: Boolean = true,
+    initialIndicator: IndicatorSettings = IndicatorSettings(),
+    val legacyIndicatorMasterOff: Boolean = false,
 ) {
 
     val state: AppearanceState = AppearanceState(
@@ -101,6 +104,7 @@ class AppearanceController(
             layout = initialLayout,
             components = initialComponents,
             showExtraKeysHandle = initialShowExtraKeysHandle,
+            indicator = initialIndicator,
         ),
     )
 

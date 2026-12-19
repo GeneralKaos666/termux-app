@@ -15,6 +15,7 @@ import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.app.domain.customization.component.ExtraKeySpec
+import com.termux.app.domain.customization.indicator.IndicatorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -424,6 +425,67 @@ class AppearanceStateTest {
         val committed = captured.copy(components = state.studio.materialize(state.layout))
         val nextConsumed = AppearanceConsumed(clearedExtraKeysPages = setOf(1))
         state.publishApplied(committed, keepDraft = false, consumed = nextConsumed)
+        assertFalse(state.isDirty)
+    }
+
+    @Test
+    fun `editing indicator marks dirty and discard restores applied`() {
+        val state = AppearanceState(snapshot().copy(indicator = IndicatorSettings(template = "A")))
+        assertFalse(state.isDirty)
+
+        state.indicator = state.indicator.copy(template = "B")
+        assertTrue(state.isDirty)
+        assertEquals("B", state.snapshot().indicator.template)
+
+        state.discard()
+        assertEquals("A", state.indicator.template)
+        assertFalse(state.isDirty)
+    }
+
+    @Test
+    fun `resetLayout does not change indicator`() {
+        val state = AppearanceState(snapshot().copy(indicator = IndicatorSettings(template = "A")))
+        state.layout = state.layout.copy(cornerRadiusDp = 2)
+        state.indicator = state.indicator.copy(template = "B")
+
+        state.resetLayout()
+
+        assertEquals("B", state.indicator.template)
+        assertEquals(LayoutSettings(), state.layout)
+    }
+
+    @Test
+    fun `resetIndicator resets only indicator`() {
+        val state = AppearanceState(
+            snapshot().copy(indicator = IndicatorSettings(template = "A", durationMs = 3000)),
+        )
+        state.layout = state.layout.copy(cornerRadiusDp = 2)
+        state.chrome = state.chrome.copy(accent = 1)
+        state.indicator = state.indicator.copy(template = "B")
+
+        state.resetIndicator()
+
+        assertEquals(IndicatorSettings(), state.indicator)
+        assertEquals(2, state.layout.cornerRadiusDp)
+        assertEquals(1, state.chrome.accent)
+        assertTrue(state.isDirty)
+    }
+
+    @Test
+    fun `publishApplied copies indicator only when keepDraft is false`() {
+        val state = AppearanceState(
+            snapshot().copy(indicator = IndicatorSettings(template = "APPLIED")),
+        )
+        state.indicator = state.indicator.copy(template = "DRAFT")
+        val committed = state.snapshot().copy(indicator = IndicatorSettings(template = "COMMITTED"))
+
+        state.publishApplied(committed, keepDraft = true)
+        assertEquals("DRAFT", state.indicator.template)
+        assertEquals("COMMITTED", state.applied.indicator.template)
+        assertTrue(state.isDirty)
+
+        state.publishApplied(committed, keepDraft = false)
+        assertEquals("COMMITTED", state.indicator.template)
         assertFalse(state.isDirty)
     }
 
