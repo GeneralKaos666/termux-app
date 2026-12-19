@@ -33,6 +33,8 @@ import com.termux.app.domain.palette.PaletteLabels
 import com.termux.app.domain.palette.paletteEntries
 import com.termux.app.ui.background.TerminalBackgroundState
 import com.termux.app.ui.firstrun.FirstRunState
+import com.termux.app.ui.indicator.SessionIndicatorOverlay
+import com.termux.app.ui.indicator.SessionIndicatorState
 import com.termux.app.ui.keys.ExtraKeysState
 import com.termux.app.ui.snippets.SnippetChipsState
 import com.termux.app.ui.terminal.LinkActionState
@@ -157,6 +159,7 @@ fun installTerminalShellHost(
     callbacks: ShellHostCallbacks,
     searchSession: SearchSession? = null,
     actionsState: TerminalActionsState,
+    indicatorState: SessionIndicatorState,
 ) {
     composeView.setContent {
         TerminalShellHost(
@@ -174,6 +177,7 @@ fun installTerminalShellHost(
             callbacks,
             searchSession,
             actionsState,
+            indicatorState,
         )
     }
 }
@@ -194,6 +198,7 @@ private fun TerminalShellHost(
     callbacks: ShellHostCallbacks,
     searchSession: SearchSession?,
     actionsState: TerminalActionsState,
+    indicatorState: SessionIndicatorState,
 ) {
     val hostView = LocalView.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -325,6 +330,12 @@ private fun TerminalShellHost(
                 paletteState = paletteState,
                 linkActionState = linkActionState,
                 callbacks = callbacks,
+            )
+
+            SessionIndicatorOverlay(
+                state = indicatorState,
+                suppressed = { firstRunOverlayVisible() || shellChromeState.splashVisible },
+                modifier = Modifier.matchParentSize(),
             )
         }
     }

@@ -14,6 +14,8 @@ import com.termux.app.TermuxService
 import com.termux.app.data.appearance.AppearancePreferenceKeys
 import com.termux.app.domain.appearance.DEFAULT_FONT_WEIGHT
 import com.termux.app.domain.appearance.sanitizeFontWeight
+import com.termux.app.domain.customization.indicator.IndicatorEvent
+import com.termux.app.domain.customization.indicator.SessionIndicatorRules
 import com.termux.app.data.appearance.CursorPreferences
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.termux.app.ui.theme.ShellDialogTheming
@@ -138,10 +140,10 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
         if (!mActivity.isVisible()) return
 
         if (updatedSession !== mActivity.getCurrentSession()) {
-            // Only show toast for other sessions than the current one, since the user
+            // Only show the indicator for other sessions than the current one, since the user
             // probably consciously caused the title change to change in the current session
-            // and don't want an annoying toast for that.
-            mActivity.showToast(toToastTitle(updatedSession), true)
+            // and doesn't want an annoying indicator for that.
+            mActivity.showSessionIndicator(IndicatorEvent.TITLE_CHANGED, updatedSession)
         }
 
         termuxSessionListNotifyUpdated()
@@ -169,11 +171,11 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
                 Logger.logVerbose(LOG_TAG, "The \"" + finishedSession.mSessionName + "\" session will be force finished automatically since result in pending.")
         }
 
-        if (mActivity.isVisible() && finishedSession !== mActivity.getCurrentSession()) {
-            // Show toast for non-current sessions that exit.
-            // Verify that session was not removed before we got told about it finishing:
-            if (index >= 0)
-                mActivity.showToast(toToastTitle(finishedSession) + " - exited", true)
+        val explicitlyClosed = mSessionHandlesToRemoveOnExit.contains(finishedSession.mHandle)
+        if (index >= 0 &&
+            SessionIndicatorRules.shouldEmitExited(finishedSession === mActivity.getCurrentSession(), explicitlyClosed)
+        ) {
+            mActivity.showSessionIndicator(IndicatorEvent.EXITED, finishedSession)
         }
 
         if (mSessionHandlesToRemoveOnExit.remove(finishedSession.mHandle)) {
@@ -316,10 +318,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
     fun notifyOfSessionChange() {
         if (!mActivity.isVisible()) return
 
-        if (!mActivity.getProperties().areTerminalSessionChangeToastsDisabled()) {
-            val session = mActivity.getCurrentSession()
-            mActivity.showToast(toToastTitle(session), false)
-        }
+        mActivity.showSessionIndicator(IndicatorEvent.SWITCH, mActivity.getCurrentSession())
     }
 
     fun switchToSession(forward: Boolean) {
@@ -393,6 +392,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
             return null
         } else {
             val currentSession = mActivity.getCurrentSession()
+            val hadSessions = service.getTermuxSessionsSize() > 0
 
             val workingDirectory: String?
             if (currentSession == null) {
@@ -406,6 +406,9 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
 
             val newTerminalSession = newTermuxSession.terminalSession
             setCurrentSession(newTerminalSession)
+            if (SessionIndicatorRules.shouldEmitCreated(hadSessions)) {
+                mActivity.showSessionIndicator(IndicatorEvent.CREATED, newTerminalSession)
+            }
             return newTerminalSession
         }
     }
@@ -453,6 +456,8 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
      */
     fun closeSession(session: TerminalSession?) {
         if (session == null) return
+
+        mActivity.showSessionIndicator(IndicatorEvent.CLOSED, session)
 
         if (session.isRunning()) {
             mSessionHandlesToRemoveOnExit.add(session.mHandle)

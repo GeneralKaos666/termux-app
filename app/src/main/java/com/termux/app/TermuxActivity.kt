@@ -51,6 +51,9 @@ import com.termux.app.domain.customization.KeycapStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.SessionBarAction
+import com.termux.app.domain.customization.indicator.IndicatorEvent
+import com.termux.app.domain.customization.indicator.IndicatorPayload
+import com.termux.app.domain.customization.indicator.shouldShowIndicator
 import com.termux.app.domain.customization.keycapVisualsEnabled
 import com.termux.app.domain.customization.paletteShortcutEnabled
 import com.termux.app.domain.customization.resolveMargins
@@ -85,6 +88,7 @@ import com.termux.app.ui.appearance.AppearanceActivity
 import com.termux.app.ui.background.TerminalBackgroundState
 import com.termux.app.ui.firstrun.BootstrapStage
 import com.termux.app.ui.firstrun.FirstRunState
+import com.termux.app.ui.indicator.SessionIndicatorState
 import com.termux.app.ui.installTerminalShellHost
 import com.termux.app.ui.keys.ExtraKeysState
 import com.termux.app.ui.palette.PaletteState
@@ -267,6 +271,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      */
     private var mShellChromeState: ShellChromeState? = null
 
+    /** Compose-observable session indicator events shown by the shell overlay. */
+    private var mSessionIndicatorState: SessionIndicatorState? = null
+
     /**
      * Source of wallpaper and custom background bitmaps.
      */
@@ -281,6 +288,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      * Drives the first-run overlay (overlay visibility + install progress).
      */
     private var mFirstRunFlow: FirstRunFlow? = null
+
+    /** Visibility state of the first-run onboarding overlay, read when gating session events. */
+    private var mFirstRunState: FirstRunState? = null
 
     /** State of the command palette overlay; owned here so its shortcut can open it from a key event. */
     private var mPaletteState: PaletteState? = null
@@ -937,6 +947,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val terminalBackgroundState = TerminalBackgroundState()
         val shellChromeState = ShellChromeState()
         mShellChromeState = shellChromeState
+        val sessionIndicatorState = SessionIndicatorState()
+        mSessionIndicatorState = sessionIndicatorState
         mShellChromeController = ShellChromeController(shellChromeState) {
             if (this::mPreferences.isInitialized) mPreferences.getInterfaceTransparency() else 0
         }.apply {
@@ -965,6 +977,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         setMargins()
         syncInterfaceTransparency()
         val firstRunState = FirstRunState()
+        mFirstRunState = firstRunState
         mFirstRunFlow = FirstRunFlow(
             firstRunState,
             { onStage, onDone, onFailed ->
@@ -1008,7 +1021,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             terminalShellHost, mTerminalView, sessionsState,
             extraKeysState, snackbarState, terminalBackgroundState, shellChromeState, firstRunState,
             paletteState, snippetChipsState, linkActionState, savedTextInput, mShellHostCallbacks,
-            mSearchSession, terminalActionsState,
+            mSearchSession, terminalActionsState, sessionIndicatorState,
         )
 
         mTermuxTerminalViewClient?.onCreate()
@@ -1582,6 +1595,32 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     fun showBellFlash() {
         mShellChromeState?.flashBell()
         mSnackbarState?.showBell(getString(R.string.msg_bell))
+        showSessionIndicator(IndicatorEvent.BELL, getCurrentSession())
+    }
+
+    /** Posts a session lifecycle [event] to the overlay when settings, visibility and rules allow. */
+    fun showSessionIndicator(event: IndicatorEvent, session: TerminalSession?) {
+        if (session == null || !isVisible() || mShellChromeState?.splashVisible == true ||
+            mFirstRunState?.visible == true
+        ) return
+        val indicator = (application as TermuxApplication).customizationRepository.state.value.indicator
+        if (!shouldShowIndicator(event, indicator, getProperties().areTerminalSessionChangeToastsDisabled())) return
+        val service = getTermuxService() ?: return
+        val index = service.getIndexOfSession(session)
+        if (index < 0) return
+        val state = mSessionIndicatorState ?: return
+        state.show(
+            IndicatorPayload(
+                index = index + 1,
+                id = mSessionIds.idFor(session),
+                count = service.getTermuxSessionsSize(),
+                name = session.mSessionName,
+                title = session.title,
+                cwd = runCatching { session.cwd }.getOrNull(),
+                event = event,
+                timestampMs = System.currentTimeMillis(),
+            ),
+        )
     }
 
     /**
