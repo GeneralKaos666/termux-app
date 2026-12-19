@@ -6,10 +6,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.termux.app.domain.palette.PaletteAction
+import com.termux.app.domain.snippets.Snippet
 import com.termux.app.domain.terminal.LinkAction
+import com.termux.app.ui.KeysChevronGap
 import com.termux.app.ui.ShellHostCallbacks
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants
@@ -105,6 +110,47 @@ class ExtraKeysBarCollapseTest {
 
         assertTrue("expected focus hand-back when collapsing", leftWritingPage >= 1)
         assertEquals(ExtraKeysState.PAGE_KEYS, state.page)
+    }
+
+    @Test
+    fun `snippet chips leave the chevron gap above the keys`() {
+        val state = ExtraKeysState().apply { gridHeightPx = 208 }
+        var reserveGap by mutableStateOf(false)
+        var barHeight = 0
+        var gapPx = 0
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            gapPx = with(LocalDensity.current) { KeysChevronGap.roundToPx() }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    ExtraKeysBar(
+                        state = state,
+                        keysVisible = true,
+                        initialText = null,
+                        animationsEnabled = false,
+                        callbacks = callbacks,
+                        onLeaveWritingPage = {},
+                        snippets = listOf(Snippet("1", "git status", "git status")),
+                        reserveChevronGap = reserveGap,
+                        modifier = Modifier.onSizeChanged { barHeight = it.height },
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        val heightWithoutGap = barHeight
+
+        reserveGap = true
+        compose.waitForIdle()
+
+        assertEquals(heightWithoutGap + gapPx, barHeight)
     }
 
     @Test

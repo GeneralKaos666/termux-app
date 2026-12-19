@@ -1,5 +1,17 @@
 package com.termux.app.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** The 48dp touch target of a floating shell handle, matching the old IconButton default. */
+internal val ShellHandleSize: Dp = 48.dp
+
+/** Gap between a shell handle at rest and its edge. */
+internal val ShellHandleMargin: Dp = 4.dp
+
+/** Space reserved between snippet chips and the extra keys so the chevron sits between them. */
+internal val KeysChevronGap: Dp = ShellHandleSize + ShellHandleMargin
+
 /**
  * Top-start corner of a floating shell handle, in pixels, inside the shell box. Plain data so the
  * corner and clamp maths stay free of Compose and are unit-testable.

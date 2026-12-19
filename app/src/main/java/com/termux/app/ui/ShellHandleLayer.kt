@@ -42,12 +42,6 @@ internal object ShellHandleTags {
     const val KEYS = "shell_handle_keys"
 }
 
-/** The 48dp touch target of a floating handle, matching the old IconButton default. */
-private val HandleSize = 48.dp
-
-/** Gap between a handle at rest and the shell edge. */
-private val HandleMargin = 4.dp
-
 /** Distance a screen-reader move action shifts a handle. */
 private val HandleMoveStep = 24.dp
 
@@ -71,6 +65,7 @@ internal fun ShellHandleLayer(
     sessionsAtTop: Boolean,
     extraKeysExpanded: Boolean,
     bottomObstructionPx: Int,
+    keysBottomObstructionPx: Int = bottomObstructionPx,
     bellFlash: Boolean,
     onExpandSessions: () -> Unit,
     onToggleKeys: () -> Unit,
@@ -83,15 +78,19 @@ internal fun ShellHandleLayer(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
-        val frame = HandleFrame(
+        val baseFrame = HandleFrame(
             widthPx = constraints.maxWidth.toFloat(),
             heightPx = constraints.maxHeight.toFloat(),
-            handleSizePx = with(density) { HandleSize.toPx() },
-            marginPx = with(density) { HandleMargin.toPx() },
+            handleSizePx = with(density) { ShellHandleSize.toPx() },
+            marginPx = with(density) { ShellHandleMargin.toPx() },
             // The bars at the bottom of the shell take that space, so a handle parked in the bottom
             // corner rests just above them instead of under them. A collapsed bar measures zero.
             bottomObstructionPx = bottomObstructionPx.toFloat(),
         )
+        // The keys handle rests directly above the key grid, which lets the snippet chips sit
+        // above the chevron when they are present.
+        val frame = baseFrame
+        val keysFrame = baseFrame.copy(bottomObstructionPx = keysBottomObstructionPx.toFloat())
 
         AnimatedVisibility(
             visible = sessionsVisible(),
@@ -143,9 +142,10 @@ internal fun ShellHandleLayer(
                 contentDescription = stringResource(
                     if (extraKeysExpanded) R.string.action_hide_keys else R.string.action_show_keys,
                 ),
-                frame = frame,
-                position = keysPosition?.let(frame::clamp) ?: frame.defaultPosition(atTop = false),
-                onMove = { keysPosition = frame.clamp(it) },
+                frame = keysFrame,
+                position = keysPosition?.let(keysFrame::clamp)
+                    ?: keysFrame.defaultPosition(atTop = false),
+                onMove = { keysPosition = keysFrame.clamp(it) },
                 onReset = { keysPosition = null },
                 onClick = onToggleKeys,
                 containerColor = MaterialTheme.colorScheme.surface,

@@ -19,6 +19,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredHeight
@@ -36,6 +37,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -50,6 +52,7 @@ import com.termux.app.domain.customization.component.ResolvedExtraKeysStyle
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.keys.shouldHandBackFocus
 import com.termux.app.domain.snippets.Snippet
+import com.termux.app.ui.KeysChevronGap
 import com.termux.app.ui.ShellHostCallbacks
 import com.termux.app.ui.onlyIfOverridden
 import com.termux.app.ui.partBackground
@@ -140,6 +143,8 @@ fun ExtraKeysBar(
     modifier: Modifier = Modifier,
     snippets: List<Snippet> = emptyList(),
     onInsertSnippet: (String) -> Unit = {},
+    reserveChevronGap: Boolean = false,
+    onKeysHeightChanged: (Int) -> Unit = {},
 ) {
     // Hoisted above the pager so restored text is applied once when the writing page's view is
     // created, and not re-applied on every recomposition of the bar.
@@ -303,6 +308,10 @@ fun ExtraKeysBar(
                 style = snippetChipStyle,
             )
         }
+        if (showSnippets && reserveChevronGap) {
+            // Keeps the floating extra-keys chevron between the snippet chips and the key grid.
+            Spacer(modifier = Modifier.height(KeysChevronGap))
+        }
         HorizontalPager(
             state = pagerState,
             userScrollEnabled = keysVisible,
@@ -312,6 +321,7 @@ fun ExtraKeysBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(pagerHeight)
+                .onSizeChanged { onKeysHeightChanged(it.height) }
                 .clipToBounds()
                 .graphicsLayer { alpha = pagerAlpha }
                 .then(
