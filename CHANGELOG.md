@@ -3,6 +3,13 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.4.1] - 2026-12-18
+
+### Fixed
+
+- JitPack library builds verify the Jackson parent POM, so the terminal and
+  shared libraries publish again.
+
 ## [3.4.0] - 2026-12-18
 
 ### Added
