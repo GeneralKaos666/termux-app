@@ -159,6 +159,10 @@ val LEAF_SETTINGS: List<LeafSetting> = listOf(
         "leaf.terminal.tint", R.string.appearance_background_tint,
         R.string.termux_display_preferences_title, appearance(),
     ),
+    LeafSetting(
+        "leaf.appearance.indicator", R.string.appearance_tab_indicator,
+        R.string.termux_display_preferences_title, appearance(),
+    ),
 
     // Keyboard.
     LeafSetting(

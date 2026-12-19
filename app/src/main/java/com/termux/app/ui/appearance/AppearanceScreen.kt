@@ -69,11 +69,12 @@ import com.termux.app.ui.theme.ShellEaseOut
 import com.termux.app.ui.theme.ShellMotion
 import java.io.File
 
-/** The four panes of the Appearance hub. */
+/** The five panes of the Appearance hub. */
 internal enum class AppearanceTab {
     TERMINAL,
     INTERFACE,
     LAYOUT,
+    INDICATOR,
     BAR_KEYS,
 }
 
@@ -246,7 +247,7 @@ internal const val BACKGROUND_MODE_WALLPAPER = TerminalBackgroundMode.WALLPAPER
 internal const val BACKGROUND_MODE_IMAGE = TerminalBackgroundMode.IMAGE
 
 /**
- * The full-screen appearance editor: Terminal, App theme, Layout and Bar & keys tabs.
+ * The full-screen appearance editor: Terminal, App theme, Layout, Indicator and Bar & keys tabs.
  *
  * Every tab edits one shared staged draft; nothing writes until the shared Apply bar commits,
  * and Discard restores every tab from the applied snapshot.
@@ -376,6 +377,14 @@ internal fun AppearanceScreen(
                     onReset = state::resetLayout,
                     showExtraKeysHandle = state.showExtraKeysHandle,
                     onShowExtraKeysHandleChange = { state.showExtraKeysHandle = it },
+                )
+            }
+
+            AppearanceTab.INDICATOR -> AppearanceScrollableTab {
+                IndicatorTab(
+                    settings = state.indicator,
+                    onChange = { state.indicator = it },
+                    legacyMasterOff = controller.legacyIndicatorMasterOff,
                 )
             }
 
@@ -852,6 +861,7 @@ private fun AppearanceTab.labelRes(): Int = when (this) {
     AppearanceTab.TERMINAL -> R.string.appearance_tab_terminal
     AppearanceTab.INTERFACE -> R.string.appearance_tab_chrome
     AppearanceTab.LAYOUT -> R.string.appearance_tab_layout
+    AppearanceTab.INDICATOR -> R.string.appearance_tab_indicator
     AppearanceTab.BAR_KEYS -> R.string.appearance_tab_bar_keys
 }
 

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import com.termux.app.data.appearance.AppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.domain.appearance.ColorSchemePreset
@@ -350,6 +351,40 @@ class AppearanceHubTest {
         assertEquals(100, controller.state.layout.extraKeysScalePercent)
         assertTrue(controller.hasUnsavedChanges)
         assertFalse(File(folder.root, "colors.properties").exists())
+    }
+
+    @Test
+    fun `indicator tab appears after layout and stages edits`() {
+        val controller = controller()
+        setScreen(controller)
+
+        assertEquals(
+            listOf(
+                AppearanceTab.TERMINAL,
+                AppearanceTab.INTERFACE,
+                AppearanceTab.LAYOUT,
+                AppearanceTab.INDICATOR,
+                AppearanceTab.BAR_KEYS,
+            ),
+            AppearanceTab.entries,
+        )
+        compose.onNodeWithText("Indicator").assertIsDisplayed().performClick()
+
+        compose.onNodeWithTag(IndicatorTags.SHOW).performScrollTo().performClick()
+        assertFalse(controller.state.indicator.enabled)
+        assertTrue(controller.hasUnsavedChanges)
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsEnabled()
+
+        compose.onNodeWithTag(IndicatorTags.TEMPLATE).performScrollTo().performTextReplacement("[{name}] staged")
+        compose.waitForIdle()
+        val stagedTemplate = controller.state.indicator.template
+        assertEquals("[{name}] staged", stagedTemplate)
+
+        compose.onNodeWithText("Layout").performClick()
+        compose.onNodeWithText("Indicator").performClick()
+        compose.waitForIdle()
+        assertEquals(stagedTemplate, controller.state.indicator.template)
+        compose.onNodeWithTag(IndicatorTags.TEMPLATE).assertExists()
     }
 
     @Test

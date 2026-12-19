@@ -35,6 +35,7 @@ internal fun LabeledSlider(
     value: Int,
     range: IntRange,
     unit: String = "",
+    enabled: Boolean = true,
     onChange: (Int) -> Unit,
 ) {
     var sliderValue by remember(value) { mutableFloatStateOf(value.toFloat()) }
@@ -48,6 +49,7 @@ internal fun LabeledSlider(
         unit = unit,
         currentValue = { sliderValue },
         range = range,
+        enabled = enabled,
         onChange = { sliderValue = it },
         onCommit = {
             val chosen = sliderValue.toInt()
@@ -65,6 +67,7 @@ private fun SliderBlock(
     unit: String,
     currentValue: () -> Float,
     range: IntRange,
+    enabled: Boolean,
     onChange: (Float) -> Unit,
     onCommit: () -> Unit,
 ) {
@@ -99,6 +102,7 @@ private fun SliderBlock(
     sliderState.value = shownValue
     Slider(
         state = sliderState,
+        enabled = enabled,
         onValueChange = onChange,
         onValueChangeFinished = onCommit,
         modifier = Modifier
@@ -108,11 +112,18 @@ private fun SliderBlock(
 }
 
 @Composable
-internal fun ToggleRow(title: Int, summary: Int, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(
+    title: Int,
+    summary: Int,
+    checked: Boolean,
+    tag: String,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -124,7 +135,7 @@ internal fun ToggleRow(title: Int, summary: Int, checked: Boolean, tag: String, 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(checked = checked, enabled = enabled, onCheckedChange = null)
     }
 }
 

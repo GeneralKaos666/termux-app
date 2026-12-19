@@ -45,6 +45,23 @@ class SettingsActivityTargetsTest {
     }
 
     @Test
+    fun `indicator leaf key routes to indicator tab`() {
+        assertEquals(AppearanceTab.INDICATOR, appearanceTabFor("leaf.appearance.indicator"))
+
+        val context = RuntimeEnvironment.getApplication()
+        val intent = appearanceIntent(context, "leaf.appearance.indicator")
+        assertEquals(AppearanceActivity::class.java.name, intent.component?.className)
+        assertEquals(
+            AppearanceTab.INDICATOR.name,
+            intent.getStringExtra(AppearanceActivity.EXTRA_INITIAL_TAB),
+        )
+        assertEquals(
+            "leaf.appearance.indicator",
+            intent.getStringExtra(AppearanceActivity.EXTRA_TARGET_KEY),
+        )
+    }
+
+    @Test
     fun `studio destinations map to studio tabs`() {
         assertEquals(StudioTab.SESSION_BAR, studioTabFor(SettingsDestination.STUDIO_SESSION_BAR))
         assertEquals(StudioTab.EXTRA_KEYS, studioTabFor(SettingsDestination.STUDIO_EXTRA_KEYS))

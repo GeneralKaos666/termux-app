@@ -135,6 +135,20 @@ class AppearanceActivityTest {
     }
 
     @Test
+    fun `deep link extra opens indicator tab`() {
+        val context = RuntimeEnvironment.getApplication()
+        val intent = Intent(context, AppearanceActivity::class.java).apply {
+            putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, AppearanceTab.INDICATOR.name)
+        }
+        val controller = Robolectric.buildActivity(AppearanceActivity::class.java, intent).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val activity = controller.get()
+
+        assertEquals(AppearanceTab.INDICATOR, activity.parsedInitialTab)
+        assertFalse(activity.isFinishing)
+    }
+
+    @Test
     fun `screen destroy deletes staged candidates and keeps active files`() {
         val controller = Robolectric.buildActivity(AppearanceActivity::class.java).setup()
         shadowOf(Looper.getMainLooper()).idle()

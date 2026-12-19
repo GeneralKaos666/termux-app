@@ -112,9 +112,14 @@ internal fun AppearanceConfirmDialog(
 }
 
 @Composable
-internal fun AppearanceResetButton(label: Int, onClick: () -> Unit) {
+internal fun AppearanceResetButton(
+    label: Int,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     Spacer(Modifier.height(16.dp))
-    OutlinedButton(onClick = onClick) {
+    OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier) {
         Text(stringResource(label))
     }
     Spacer(Modifier.height(16.dp))
