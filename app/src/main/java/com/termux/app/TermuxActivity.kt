@@ -53,7 +53,7 @@ import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.SessionBarAction
 import com.termux.app.domain.customization.indicator.IndicatorEvent
 import com.termux.app.domain.customization.indicator.IndicatorPayload
-import com.termux.app.domain.customization.indicator.shouldShowIndicator
+import com.termux.app.domain.customization.indicator.SessionIndicatorRules
 import com.termux.app.domain.customization.keycapVisualsEnabled
 import com.termux.app.domain.customization.paletteShortcutEnabled
 import com.termux.app.domain.customization.resolveMargins
@@ -70,6 +70,7 @@ import com.termux.app.domain.sessions.tabSubtitle
 import com.termux.app.domain.terminal.canOpenLink
 import com.termux.app.terminal.FirstRunFlow
 import com.termux.app.terminal.SessionActions
+import com.termux.app.terminal.SessionIndicatorRouter
 import com.termux.app.terminal.SessionBarDispatchResult
 import com.termux.app.terminal.ShellChromeController
 import com.termux.app.terminal.dispatchSessionBarWrite
@@ -273,6 +274,11 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
     /** Compose-observable session indicator events shown by the shell overlay. */
     private var mSessionIndicatorState: SessionIndicatorState? = null
+
+    /** Routes session indicator events into [showSessionIndicator]. */
+    private val mSessionIndicatorRouter = SessionIndicatorRouter { event, session ->
+        showSessionIndicator(event, session)
+    }
 
     /**
      * Source of wallpaper and custom background bitmaps.
@@ -1595,28 +1601,35 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     fun showBellFlash() {
         mShellChromeState?.flashBell()
         mSnackbarState?.showBell(getString(R.string.msg_bell))
-        showSessionIndicator(IndicatorEvent.BELL, getCurrentSession())
+        mSessionIndicatorRouter.onBell(getCurrentSession())
     }
 
     /** Posts a session lifecycle [event] to the overlay when settings, visibility and rules allow. */
     fun showSessionIndicator(event: IndicatorEvent, session: TerminalSession?) {
-        if (session == null || !isVisible() || mShellChromeState?.splashVisible == true ||
-            mFirstRunState?.visible == true
-        ) return
         val indicator = (application as TermuxApplication).customizationRepository.state.value.indicator
-        if (!shouldShowIndicator(event, indicator, getProperties().areTerminalSessionChangeToastsDisabled())) return
+        if (!SessionIndicatorRules.shouldPostIndicator(
+                event = event,
+                settings = indicator,
+                legacyDisabled = getProperties().areTerminalSessionChangeToastsDisabled(),
+                hasSession = session != null,
+                activityVisible = isVisible(),
+                splashVisible = mShellChromeState?.splashVisible == true,
+                firstRunOverlayVisible = mFirstRunState?.visible == true,
+            )
+        ) return
+        val activeSession = session ?: return
         val service = getTermuxService() ?: return
-        val index = service.getIndexOfSession(session)
+        val index = service.getIndexOfSession(activeSession)
         if (index < 0) return
         val state = mSessionIndicatorState ?: return
         state.show(
             IndicatorPayload(
                 index = index + 1,
-                id = mSessionIds.idFor(session),
+                id = mSessionIds.idFor(activeSession),
                 count = service.getTermuxSessionsSize(),
-                name = session.mSessionName,
-                title = session.title,
-                cwd = runCatching { session.cwd }.getOrNull(),
+                name = activeSession.mSessionName,
+                title = activeSession.title,
+                cwd = runCatching { activeSession.cwd }.getOrNull(),
                 event = event,
                 timestampMs = System.currentTimeMillis(),
             ),

@@ -14,8 +14,6 @@ import com.termux.app.TermuxService
 import com.termux.app.data.appearance.AppearancePreferenceKeys
 import com.termux.app.domain.appearance.DEFAULT_FONT_WEIGHT
 import com.termux.app.domain.appearance.sanitizeFontWeight
-import com.termux.app.domain.customization.indicator.IndicatorEvent
-import com.termux.app.domain.customization.indicator.SessionIndicatorRules
 import com.termux.app.data.appearance.CursorPreferences
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.termux.app.ui.theme.ShellDialogTheming
@@ -39,7 +37,6 @@ import com.termux.view.textselection.HandleTint
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
-import java.util.HashSet
 import java.util.Properties
 
 /** The [TerminalSessionClient] implementation that may require an [Activity] for its interface methods. */
@@ -54,12 +51,10 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
 
     private var mBellSoundId = 0
 
-    /**
-     * Handles of terminal sessions that the user has closed from the sessions bar while their
-     * process was still running. Once such a process exits, the session is removed instead of
-     * being kept around as a finished session.
-     */
-    private val mSessionHandlesToRemoveOnExit: MutableSet<String> = HashSet()
+    /** Routes session lifecycle events to the activity's indicator overlay. */
+    private val mSessionIndicatorRouter = SessionIndicatorRouter { event, session ->
+        mActivity.showSessionIndicator(event, session)
+    }
 
     init {
         mCursorPreferences = CursorPreferences(activity)
@@ -143,7 +138,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
             // Only show the indicator for other sessions than the current one, since the user
             // probably consciously caused the title change to change in the current session
             // and doesn't want an annoying indicator for that.
-            mActivity.showSessionIndicator(IndicatorEvent.TITLE_CHANGED, updatedSession)
+            mSessionIndicatorRouter.onTitleChanged(updatedSession, mActivity.getCurrentSession())
         }
 
         termuxSessionListNotifyUpdated()
@@ -171,14 +166,13 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
                 Logger.logVerbose(LOG_TAG, "The \"" + finishedSession.mSessionName + "\" session will be force finished automatically since result in pending.")
         }
 
-        val explicitlyClosed = mSessionHandlesToRemoveOnExit.contains(finishedSession.mHandle)
-        if (index >= 0 &&
-            SessionIndicatorRules.shouldEmitExited(finishedSession === mActivity.getCurrentSession(), explicitlyClosed)
-        ) {
-            mActivity.showSessionIndicator(IndicatorEvent.EXITED, finishedSession)
-        }
+        val explicitlyClosed = mSessionIndicatorRouter.onSessionFinished(
+            finishedSession,
+            index,
+            finishedSession === mActivity.getCurrentSession(),
+        )
 
-        if (mSessionHandlesToRemoveOnExit.remove(finishedSession.mHandle)) {
+        if (explicitlyClosed) {
             // The user closed this session from the sessions bar while it was running, so drop it
             // now that the process has exited instead of keeping it as a finished session.
             removeFinishedSession(finishedSession)
@@ -318,7 +312,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
     fun notifyOfSessionChange() {
         if (!mActivity.isVisible()) return
 
-        mActivity.showSessionIndicator(IndicatorEvent.SWITCH, mActivity.getCurrentSession())
+        mSessionIndicatorRouter.onSwitch(mActivity.getCurrentSession())
     }
 
     fun switchToSession(forward: Boolean) {
@@ -406,9 +400,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
 
             val newTerminalSession = newTermuxSession.terminalSession
             setCurrentSession(newTerminalSession)
-            if (SessionIndicatorRules.shouldEmitCreated(hadSessions)) {
-                mActivity.showSessionIndicator(IndicatorEvent.CREATED, newTerminalSession)
-            }
+            mSessionIndicatorRouter.onCreated(hadSessions, newTerminalSession)
             return newTerminalSession
         }
     }
@@ -457,10 +449,9 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
     fun closeSession(session: TerminalSession?) {
         if (session == null) return
 
-        mActivity.showSessionIndicator(IndicatorEvent.CLOSED, session)
-
-        if (session.isRunning()) {
-            mSessionHandlesToRemoveOnExit.add(session.mHandle)
+        val willExitLater = session.isRunning()
+        mSessionIndicatorRouter.onClosed(session, willExitLater)
+        if (willExitLater) {
             session.finishIfRunning()
         } else {
             removeFinishedSession(session)

@@ -6,6 +6,24 @@ import org.junit.Test
 
 class SessionIndicatorRulesTest {
 
+    private fun canPost(
+        event: IndicatorEvent = IndicatorEvent.SWITCH,
+        settings: IndicatorSettings = IndicatorSettings(),
+        legacyDisabled: Boolean = false,
+        hasSession: Boolean = true,
+        activityVisible: Boolean = true,
+        splashVisible: Boolean = false,
+        firstRunOverlayVisible: Boolean = false,
+    ): Boolean = SessionIndicatorRules.shouldPostIndicator(
+        event = event,
+        settings = settings,
+        legacyDisabled = legacyDisabled,
+        hasSession = hasSession,
+        activityVisible = activityVisible,
+        splashVisible = splashVisible,
+        firstRunOverlayVisible = firstRunOverlayVisible,
+    )
+
     @Test
     fun `initial session does not emit created`() {
         assertFalse(SessionIndicatorRules.shouldEmitCreated(hadSessionsBefore = false))
@@ -29,5 +47,36 @@ class SessionIndicatorRulesTest {
     @Test
     fun `explicit close suppresses exited`() {
         assertFalse(SessionIndicatorRules.shouldEmitExited(isCurrent = false, explicitlyClosed = true))
+    }
+
+    @Test
+    fun `visible enabled session events post`() {
+        assertTrue(canPost())
+    }
+
+    @Test
+    fun `legacy master off blocks posting`() {
+        assertFalse(canPost(legacyDisabled = true))
+    }
+
+    @Test
+    fun `hidden activity drops events`() {
+        assertFalse(canPost(activityVisible = false))
+    }
+
+    @Test
+    fun `splash visible drops events`() {
+        assertFalse(canPost(splashVisible = true))
+    }
+
+    @Test
+    fun `first-run overlay visible drops events`() {
+        assertFalse(canPost(firstRunOverlayVisible = true))
+    }
+
+    @Test
+    fun `missing session and disabled settings drop events`() {
+        assertFalse(canPost(hasSession = false))
+        assertFalse(canPost(settings = IndicatorSettings(enabled = false)))
     }
 }
