@@ -137,7 +137,7 @@ internal fun ExtraKeysEditor(
         editTarget = null
     }
 
-    fun moveKey(target: KeyEditTarget, delta: Int) {
+    fun moveKey(target: KeyEditTarget, delta: Int, updated: ExtraKeySpec? = null) {
         updatePage { current ->
             current.copy(
                 rows = current.rows.mapIndexed { rowIndex, row ->
@@ -149,6 +149,7 @@ internal fun ExtraKeysEditor(
                             row
                         } else {
                             val mutable = row.toMutableList()
+                            if (updated != null) mutable[target.keyIndex] = updated
                             val key = mutable.removeAt(target.keyIndex)
                             mutable.add(to, key)
                             mutable
@@ -328,8 +329,8 @@ internal fun ExtraKeysEditor(
                             updateKey(target) { updated }
                             editTarget = null
                         },
-                        onMoveLeft = { moveKey(target, -1) },
-                        onMoveRight = { moveKey(target, 1) },
+                        onMoveLeft = { updated -> moveKey(target, -1, updated) },
+                        onMoveRight = { updated -> moveKey(target, 1, updated) },
                         onDelete = { deleteKey(target) },
                         onDismiss = { editTarget = null },
                     )

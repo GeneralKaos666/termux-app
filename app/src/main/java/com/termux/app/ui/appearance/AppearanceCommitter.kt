@@ -3,6 +3,7 @@ package com.termux.app.ui.appearance
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.appearance.BackgroundImageStore
 import com.termux.app.domain.appearance.DisplayPreferences
+import com.termux.app.domain.appearance.FontValidator
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
@@ -46,21 +47,49 @@ internal class AppearanceCommitter(
     )
 
     fun commit(request: Request): AppearanceSnapshot? {
+        var stagedBackground: File? = null
         return try {
+            // Validate and stage the fallible assets before touching any persisted state.
+            val fontError = request.fontSource?.let(FontValidator::validate)
+            if (fontError != null) return null
+            if (request.pendingBackgroundImage != null) {
+                stagedBackground = request.pendingBackgroundImage.inputStream().use { input ->
+                    backgroundImageStore.stageFrom(input, isDecodableImage)
+                } ?: return null
+            }
             var committedImagePath = if (request.removeBackgroundImage) {
                 null
             } else {
                 request.previousImagePath
             }
-            request.pendingBackgroundImage?.let { candidate ->
-                val installed = candidate.inputStream().use { input ->
-                    backgroundImageStore.copyFrom(input, isDecodableImage)
-                } ?: return null
-                committedImagePath = installed
-            }
+
+            val chrome = request.snapshot.chrome.sanitized()
+            val layout = request.snapshot.layout.sanitized()
+            val components = request.snapshot.components.sanitized()
+            val indicator = request.snapshot.indicator.sanitizedIndicator()
+            // Customization stores have no rollback API, so check the only replace call that can
+            // reject first, and persist customizations before mutating files and preferences.
+            if (!writer.writeComponents(components)) return null
+            writer.writeChrome(chrome)
+            writer.writeLayout(layout)
+            writer.writeInterfaceTransparency(request.snapshot.display.interfaceTransparency)
+            writer.writeShowExtraKeysHandle(request.snapshot.showExtraKeysHandle)
+            writer.writeIndicator(indicator)
 
             val writeResult = store.write(request.snapshot.terminal, request.fontSource)
             if (writeResult.fontError != null) return null
+
+            stagedBackground?.let { staged ->
+                committedImagePath = backgroundImageStore.install(staged)
+                    ?: return null
+                stagedBackground = null
+            }
+            if (request.removeInstalledFont && request.fontSource == null) {
+                if (!store.removeFont()) return null
+            }
+            if (request.removeBackgroundImage) {
+                backgroundImageStore.remove(request.previousImagePath)
+            }
 
             val display = request.snapshot.display
             displayPreferences?.let { preferences ->
@@ -77,23 +106,6 @@ internal class AppearanceCommitter(
                 preferences.setTintAlpha(display.tintAlpha)
             }
 
-            val chrome = request.snapshot.chrome.sanitized()
-            val layout = request.snapshot.layout.sanitized()
-            val components = request.snapshot.components.sanitized()
-            val indicator = request.snapshot.indicator.sanitizedIndicator()
-            writer.writeChrome(chrome)
-            writer.writeLayout(layout)
-            writer.writeInterfaceTransparency(display.interfaceTransparency)
-            if (!writer.writeComponents(components)) return null
-            writer.writeShowExtraKeysHandle(request.snapshot.showExtraKeysHandle)
-            writer.writeIndicator(indicator)
-            if (request.removeBackgroundImage) {
-                backgroundImageStore.remove(request.previousImagePath)
-            }
-            if (request.removeInstalledFont && request.fontSource == null) {
-                if (!store.removeFont()) return null
-            }
-
             AppearanceSnapshot(
                 terminal = store.read(),
                 display = display.copy(
@@ -108,6 +120,8 @@ internal class AppearanceCommitter(
             )
         } catch (_: Throwable) {
             null
+        } finally {
+            backgroundImageStore.discard(stagedBackground)
         }
     }
 }

@@ -14,15 +14,21 @@ class BackgroundImageStore(
 ) {
 
     /** Copies [input] into the background file, returning its path or `null` when the copy failed. */
-    fun copyFrom(input: InputStream?, isValid: (File) -> Boolean = { true }): String? {
+    fun copyFrom(input: InputStream?, isValid: (File) -> Boolean = { true }): String? =
+        stageFrom(input, isValid)?.let(::install)
+
+    /**
+     * Copies [input] into a unique temporary file without touching the active picture. Call
+     * [install] only after every other commit step can succeed, or [discard] on abort.
+     */
+    fun stageFrom(input: InputStream?, isValid: (File) -> Boolean = { true }): File? {
         if (input == null) return null
         if (!directory.exists() && !directory.mkdirs()) return null
-        val target = File(directory, fileName)
         // A unique temp per copy: two picks must not unlink or rename each other's partial file.
         val temporary = runCatching {
             File.createTempFile("$fileName.", ".tmp", directory)
         }.getOrNull() ?: return null
-        return try {
+        val written = try {
             temporary.outputStream().use { output ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 var total = 0L
@@ -37,12 +43,45 @@ class BackgroundImageStore(
                     output.write(buffer, 0, read)
                 }
             }
-            if (isValid(temporary) && temporary.renameTo(target)) target.absolutePath else null
+            true
         } catch (t: Throwable) {
-            null
-        } finally {
-            temporary.delete()
+            false
         }
+        return if (written && runCatching { isValid(temporary) }.getOrDefault(false)) {
+            temporary
+        } else {
+            temporary.delete()
+            null
+        }
+    }
+
+    /** Moves a staged copy into the active picture path, returning its absolute path. */
+    fun install(staged: File): String? {
+        val target = File(directory, fileName)
+        val temporary = if (staged.isFile && staged.parentFile == directory) {
+            staged
+        } else {
+            null
+        }
+        if (temporary == null) {
+            staged.delete()
+            return null
+        }
+        if (!directory.exists() && !directory.mkdirs()) {
+            temporary.delete()
+            return null
+        }
+        return if (temporary.renameTo(target)) {
+            target.absolutePath
+        } else {
+            temporary.delete()
+            null
+        }
+    }
+
+    /** Deletes a staged copy that will not be installed. */
+    fun discard(staged: File?) {
+        staged?.delete()
     }
 
     /** Deletes the stored picture, returning whether a file was removed. */

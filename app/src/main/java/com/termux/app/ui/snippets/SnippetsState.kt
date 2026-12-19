@@ -94,6 +94,38 @@ class SnippetsState(private val store: SnippetStore) {
         // Compare with what is stored, not with emptiness: a draft that deleted every row is still
         // an unsaved edit and must warn before it is thrown away.
         dirty = items != store.load()
+        nextDraftId = 1 + (items.mapNotNull { snippet ->
+            snippet.id.takeIf { it.startsWith(DRAFT_ID_PREFIX) }
+                ?.removePrefix(DRAFT_ID_PREFIX)
+                ?.toIntOrNull()
+        }.maxOrNull() ?: 0)
+    }
+
+    /** Losslessly encodes the current editor rows for saved-instance state, including blank rows. */
+    fun encodeDraft(): String = items.joinToString("|") { snippet ->
+        listOf(snippet.id, snippet.label, snippet.command).joinToString(".") { field ->
+            java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(field.toByteArray(Charsets.UTF_8))
+        }
+    }
+
+    /** Restores a draft written by [encodeDraft]. */
+    fun restoreDraft(raw: String?) {
+        if (raw == null) return
+        if (raw.isEmpty()) {
+            restore(emptyList())
+            return
+        }
+        val restored = runCatching {
+            raw.split("|").map { item ->
+                val fields = item.split(".")
+                require(fields.size == 3) { "malformed snippet draft row" }
+                fun decode(value: String): String =
+                    String(java.util.Base64.getUrlDecoder().decode(value), Charsets.UTF_8)
+                Snippet(id = decode(fields[0]), label = decode(fields[1]), command = decode(fields[2]))
+            }
+        }.getOrNull() ?: return
+        restore(restored)
     }
 
     /** Normalizes and persists the list, returning what was written. */

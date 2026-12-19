@@ -209,8 +209,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         writeText = { text -> mTermSession?.write(text) },
     )
 
-    private val mAccessibilityEnabled: Boolean
-
     init {
         mScroller = Scroller(context)
 
@@ -254,9 +252,6 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             override fun post(action: Runnable) { this@TerminalView.post(action) }
         })
         mGestureRecognizer = mGestureHandler.recognizer
-
-        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
-        mAccessibilityEnabled = am.isEnabled
     }
 
     /**
@@ -308,6 +303,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         setTopRow(0, false)
 
         updateSize()
+        updateAccessibilityDescription()
 
         // Wait with enabling the scrollbar until we have a terminal to get scroll position from.
         isVerticalScrollBarEnabled = true
@@ -413,8 +409,13 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         }
         // Result.NONE: nothing visible changed, so deliberately do not invalidate.
 
-        if (mAccessibilityEnabled) contentDescription = getText()
+        updateAccessibilityDescription()
         mAnimator.reconcileAnimations()
+    }
+
+    private fun updateAccessibilityDescription() {
+        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        contentDescription = if (manager?.isEnabled == true) getText() else null
     }
 
     /**
@@ -1113,6 +1114,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         mAnimator.reconcileAnimations()
+        updateAccessibilityDescription()
 
         selection.onAttached()
 

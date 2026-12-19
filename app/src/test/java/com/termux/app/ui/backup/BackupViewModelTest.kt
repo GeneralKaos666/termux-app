@@ -442,6 +442,19 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `an idle transfer snapshot clears the transfer card state`() {
+        val runner = FakeRunner()
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+        viewModel.open()
+
+        viewModel.onTransfer(TransferState(running = true, operation = "import"))
+        assertNotNull(viewModel.state.value.transfer)
+
+        viewModel.onTransfer(TransferState())
+        assertNull(viewModel.state.value.transfer)
+    }
+
+    @Test
     fun `start is refused while a transfer runs`() {
         val runner = FakeRunner()
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)

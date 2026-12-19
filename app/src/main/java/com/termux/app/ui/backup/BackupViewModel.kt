@@ -56,27 +56,36 @@ class BackupViewModel(
     private val commandInFlight = AtomicBoolean(false)
 
     /** Provisions the script, then loads the status and the backup list. */
-    fun open() = async {
+    fun open() {
+        if (!commandInFlight.compareAndSet(false, true)) return
         mutableState.update { it.copy(loading = true, busy = true, message = null) }
-        val provision = provisioner.provision()
-        mutableState.update { it.copy(provision = provision, loading = false) }
-        if (provision is ProvisionResult.Failed) {
-            // Not busy: the screen must still allow Reinstall to recover from a failed install.
-            mutableState.update { it.copy(busy = false, message = provision.message, messageIsError = true) }
-            return@async
+        async {
+            try {
+                val provision = provisioner.provision()
+                mutableState.update { it.copy(provision = provision, loading = false) }
+                if (provision is ProvisionResult.Failed) {
+                    // Not busy: the screen must still allow Reinstall to recover from a failed install.
+                    mutableState.update {
+                        it.copy(busy = false, message = provision.message, messageIsError = true)
+                    }
+                    return@async
+                }
+                runner.sweepStaleLock()
+                val progress = runner.attach()
+                mutableState.update { it.copy(run = progress, canCancelRun = runner.canCancel()) }
+                if (progress.state is BackupRunState.Running) {
+                    // Status and list are disk reads, so they work during a run too; only the
+                    // controls stay disabled until the run finishes.
+                    reloadAll()
+                    mutableState.update { it.copy(busy = true) }
+                    return@async
+                }
+                reloadAll()
+                mutableState.update { it.copy(busy = false, canCancelRun = false) }
+            } finally {
+                commandInFlight.set(false)
+            }
         }
-        runner.sweepStaleLock()
-        val progress = runner.attach()
-        mutableState.update { it.copy(run = progress, canCancelRun = runner.canCancel()) }
-        if (progress.state is BackupRunState.Running) {
-            // Status and list are disk reads, so they work during a run too; only the controls
-            // stay disabled until the run finishes.
-            reloadAll()
-            mutableState.update { it.copy(busy = true) }
-            return@async
-        }
-        reloadAll()
-        mutableState.update { it.copy(busy = false, canCancelRun = false) }
     }
 
     /** Reloads the backup list. */
@@ -166,7 +175,11 @@ class BackupViewModel(
 
     /** Publishes a transfer snapshot and reloads the list when one succeeds. */
     fun onTransfer(transfer: TransferState) {
-        mutableState.update { it.copy(transfer = transfer) }
+        val idle = !transfer.running &&
+            transfer.operation == null &&
+            transfer.progress == null &&
+            transfer.result == null
+        mutableState.update { it.copy(transfer = if (idle) null else transfer) }
         if (transfer.result is TransferResult.Success) {
             async { reloadAll() }
         }
@@ -417,18 +430,25 @@ class BackupViewModel(
     }
 
     /** Re-reads the status and the list after a failed read, repairing a failed install first. */
-    fun retry() = async {
-        mutableState.update { it.copy(busy = true, loading = true, message = null) }
-        if (state.value.provision is ProvisionResult.Failed) {
-            val provision = provisioner.provision(force = true)
-            publishProvision(provision)
-            if (provision is ProvisionResult.Failed) {
+    fun retry() {
+        if (!commandInFlight.compareAndSet(false, true)) return
+        async {
+            try {
+                mutableState.update { it.copy(busy = true, loading = true, message = null) }
+                if (state.value.provision is ProvisionResult.Failed) {
+                    val provision = provisioner.provision(force = true)
+                    publishProvision(provision)
+                    if (provision is ProvisionResult.Failed) {
+                        mutableState.update { it.copy(busy = false, loading = false) }
+                        return@async
+                    }
+                }
+                reloadAll()
                 mutableState.update { it.copy(busy = false, loading = false) }
-                return@async
+            } finally {
+                commandInFlight.set(false)
             }
         }
-        reloadAll()
-        mutableState.update { it.copy(busy = false, loading = false) }
     }
 
     private fun publishProvision(provision: ProvisionResult) {

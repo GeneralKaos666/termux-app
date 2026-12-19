@@ -135,6 +135,7 @@ fun BackupScreen(
                 state.status,
                 onGrantStorage = actions.onGrantStorage,
                 onRetry = actions.onRetry,
+                enabled = enabled,
             )
         }
 
@@ -269,7 +270,7 @@ private fun ResultCard(result: RunResult, undoAvailable: Boolean, onUndo: () -> 
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(16.dp),
         )
-        if (undoAvailable && result is RunResult.Success) {
+        if (undoAvailable && (result is RunResult.Success || result is RunResult.Partial)) {
             TextButton(onClick = onUndo, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) {
                 Text(stringResource(R.string.backup_undo_restore_action))
             }

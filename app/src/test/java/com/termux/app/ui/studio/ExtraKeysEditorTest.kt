@@ -937,6 +937,29 @@ class ExtraKeysEditorTest {
         assertFalse(extraKeysPreviewPageJson(customization, ExtraKeysState.PAGE_KEYS).contains("TWO"))
         assertFalse(extraKeysPreviewPageJson(customization, ExtraKeysState.PAGE_KEYS_2).contains("ONE"))
     }
+
+    @Test
+    fun `moving a key keeps the editor's unsaved field edits`() {
+        val saved = ComponentCustomization(
+            extraKeys = ExtraKeysCustomization(
+                page1 = ExtraKeysPage(
+                    listOf(listOf(ExtraKeySpec("A"), ExtraKeySpec("B"))),
+                ),
+            ),
+        )
+        val state = StudioState(saved)
+        show(state)
+
+        clickTag(ExtraKeysEditorTags.key(0, 0))
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextClearance()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextInput("C")
+        clickDialogTag(ExtraKeysEditorTags.KEY_MOVE_RIGHT)
+
+        assertEquals(
+            listOf("B", "C"),
+            state.draft.extraKeys.page1!!.rows[0].map { it.value },
+        )
+    }
 }
 
 private class RecordingStore : ComponentStore {

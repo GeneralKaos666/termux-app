@@ -138,6 +138,41 @@ class IndicatorTabTest {
     }
 
     @Test
+    fun `enabling show on an initially disabled preview renders the preview`() {
+        var settings by mutableStateOf(IndicatorSettings(enabled = false))
+        compose.setContent {
+            TermuxShellTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    IndicatorTab(settings = settings, onChange = { settings = it })
+                }
+            }
+        }
+
+        compose.onNodeWithText("[1] shell").assertDoesNotExist()
+        compose.onNodeWithTag(IndicatorTags.SHOW).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("[1] shell").assertExists()
+    }
+
+    @Test
+    fun `border follow theme clears a custom border colour`() {
+        var settings by mutableStateOf(IndicatorSettings(borderArgb = 0xFF112233.toInt()))
+        compose.setContent {
+            TermuxShellTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    IndicatorTab(settings = settings, onChange = { settings = it })
+                }
+            }
+        }
+
+        compose.onNodeWithTag(IndicatorTags.ANIMATE).performScrollTo()
+        compose.onNodeWithTag(IndicatorTags.BORDER_FOLLOW).performClick()
+
+        assertEquals(null, settings.borderArgb)
+    }
+
+    @Test
     fun `reset asks confirmation and restores defaults`() {
         var settings by mutableStateOf(
             IndicatorSettings(template = "custom", anchor = IndicatorAnchor.BOTTOM_END, enabled = false),

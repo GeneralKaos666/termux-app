@@ -13,6 +13,7 @@ import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.indicator.IndicatorLimits
 import com.termux.app.domain.customization.indicator.IndicatorSettings
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -409,6 +410,39 @@ class AppearanceCommitterTest {
             ),
         )
         assertNull(rejected)
+    }
+
+    @Test
+    fun `failed commit with a pending background leaves the active picture untouched`() {
+        val backgroundDir = File(temp.root, "background").apply { mkdirs() }
+        val active = File(backgroundDir, BackgroundImageStore.DEFAULT_FILE_NAME).apply {
+            writeBytes(byteArrayOf(9, 9, 9))
+        }
+        val candidate = temp.newFile("new.jpg").apply { writeBytes(byteArrayOf(1, 2)) }
+        val store = AppearanceStore(
+            File(temp.root, "colors.properties"),
+            File(temp.root, "font.ttf"),
+            FakeAppearancePreferences(),
+        )
+
+        val committed = committer(
+            store,
+            writer = FakeWriter(fail = true),
+            background = BackgroundImageStore(backgroundDir),
+        ).commit(
+            AppearanceCommitter.Request(
+                snapshot = snapshot(),
+                fontSource = null,
+                removeInstalledFont = false,
+                pendingBackgroundImage = candidate,
+                removeBackgroundImage = false,
+                previousImagePath = active.absolutePath,
+            ),
+        )
+
+        assertNull(committed)
+        assertArrayEquals(byteArrayOf(9, 9, 9), active.readBytes())
+        assertEquals(listOf(BackgroundImageStore.DEFAULT_FILE_NAME), backgroundDir.list()?.toList())
     }
 
     private fun backgroundDir(): String = temp.root.resolve("background").absolutePath

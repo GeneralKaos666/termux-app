@@ -97,6 +97,7 @@ import com.termux.app.ui.palette.isPaletteShortcut
 import com.termux.app.ui.search.SearchController
 import com.termux.app.ui.search.SearchSession
 import com.termux.app.ui.sessions.SessionRow
+import com.termux.app.ui.restoreTerminalFocusAfterSearch
 import com.termux.app.ui.sessions.SessionsState
 import com.termux.app.ui.sessions.presentSessionsBar
 import com.termux.app.ui.snippets.SnippetChipsState
@@ -368,11 +369,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     fun closeSearchIfOpen() {
         if (!this::mSearchSession.isInitialized || !mSearchSession.state.visible) return
         mSearchSession.close()
-        if (this::mTerminalView.isInitialized) {
-            mTerminalView.isFocusable = true
-            mTerminalView.isFocusableInTouchMode = true
-            mTerminalView.requestFocus()
-        }
+        if (this::mTerminalView.isInitialized) restoreTerminalFocusAfterSearch(mTerminalView)
     }
 
     private val mShellHostCallbacks: ShellHostCallbacks = ShellHostActions(object : ShellHostActions.Host {
@@ -831,13 +828,12 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val client = mTermuxTerminalSessionActivityClient
-        if (Intent.ACTION_RUN == intent.action && client != null) {
+        if (Intent.ACTION_RUN == intent.action && client != null && mTermuxService != null) {
             val isFailSafe = intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false)
-            client.addNewSession(isFailSafe, null)
-        } else {
-            // Not yet connected, or an unrelated intent: let onServiceConnected read it.
-            setIntent(intent)
+            if (client.addNewSession(isFailSafe, null) != null) return
         }
+        // Not yet connected, or the session could not be added: let onServiceConnected retry it.
+        setIntent(intent)
     }
 
     /** Starts the bootstrap install from the first-run overlay; the first session appears when done. */

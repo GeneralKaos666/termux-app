@@ -204,4 +204,36 @@ class SnippetsStateTest {
 
         assertFalse(state.dirty)
     }
+
+    @Test
+    fun `saved-instance draft keeps blank rows and advances draft ids`() {
+        val original = SnippetsState(store)
+        original.addBlank()
+        val encoded = original.encodeDraft()
+
+        val restored = SnippetsState(store)
+        restored.restoreDraft(encoded)
+        assertEquals(1, restored.items.size)
+        assertEquals("", restored.items.single().label)
+        assertTrue(restored.dirty)
+
+        restored.addBlank()
+        assertEquals(2, restored.items.size)
+        assertTrue(restored.items[0].id != restored.items[1].id)
+    }
+
+    @Test
+    fun `empty saved-instance draft restores as deleting every row`() {
+        val original = SnippetsState(store)
+        original.add("a", "a")
+        original.save()
+        original.remove(original.items.single().id)
+        val encoded = original.encodeDraft()
+
+        val restored = SnippetsState(store)
+        restored.restoreDraft(encoded)
+
+        assertTrue(restored.items.isEmpty())
+        assertTrue(restored.dirty)
+    }
 }

@@ -43,10 +43,11 @@ fun installTermuxThemeBridge(
             repository.state,
             repository.terminalColors,
             repository.terminalColorsAvailable,
-        ) { customization, _, _ -> customization.layout }
-            .collect { layout ->
+            repository.colorSchemes,
+        ) { _, _, _, _ -> Unit }
+            .collect {
                 TermuxThemeProvider.setColors(
-                    shellColors(appContext).toTermuxThemeColors(layout),
+                    shellColors(appContext).toTermuxThemeColors(shellLayout()),
                 )
             }
     }

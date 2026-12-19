@@ -1,5 +1,7 @@
 package com.termux.app.ui.theme
 
+import com.termux.R
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,6 +21,16 @@ class BarIconsTest {
     @Test
     fun `opaque light bars get dark icons`() {
         assertFalse(barIconsShouldBeLight(white, black))
+    }
+
+    @Test
+    fun `mid luminance bars use whichever icon colour has higher contrast`() {
+        // Luminance around 0.4: black icons are much more readable than white ones.
+        assertFalse(barIconsShouldBeLight(0xFF808080.toInt(), white))
+        assertEquals(
+            R.style.TermuxSelectionToolbarOverlayLight,
+            selectionToolbarStyleRes(0xFF808080.toInt()),
+        )
     }
 
     @Test

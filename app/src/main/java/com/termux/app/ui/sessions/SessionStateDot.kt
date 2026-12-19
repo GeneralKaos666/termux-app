@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.termux.app.domain.sessions.SessionState
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 
 /**
  * Status indicator for a session state. Each state is a distinct shape as well as a distinct
@@ -26,14 +28,16 @@ import com.termux.app.domain.sessions.SessionState
  */
 @Composable
 internal fun SessionStateDot(state: SessionState, unseen: Boolean) {
+    val animationsEnabled = LocalShellAnimationsEnabled.current
+    val colorSpec = if (animationsEnabled) tween<Color>(200) else snap()
     val color by animateColorAsState(
         targetValue = sessionStateColor(state),
-        animationSpec = tween(200),
+        animationSpec = colorSpec,
         label = "sessionStateColor",
     )
     val haloAlpha by animateFloatAsState(
         targetValue = if (unseen) 0.28f else 0f,
-        animationSpec = tween(200),
+        animationSpec = if (animationsEnabled) tween(200) else snap(),
         label = "sessionUnseenHalo",
     )
     // The wrapper keeps every tab the same width whether or not the halo is drawn, so a badge
@@ -71,7 +75,7 @@ internal fun SessionStateDot(state: SessionState, unseen: Boolean) {
 /** Status-dot color for a session state; each stays above 3:1 on the light and dark surfaces. */
 @Composable
 private fun sessionStateColor(state: SessionState): Color = when (state) {
-    SessionState.RUNNING -> Color(0xFF2E7D32)
+    SessionState.RUNNING -> MaterialTheme.colorScheme.primary
     SessionState.EXITED_SUCCESS -> MaterialTheme.colorScheme.onSurfaceVariant
-    SessionState.EXITED_ERROR -> Color(0xFFC62828)
+    SessionState.EXITED_ERROR -> MaterialTheme.colorScheme.error
 }

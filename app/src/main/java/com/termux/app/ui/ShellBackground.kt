@@ -26,6 +26,7 @@ import com.termux.app.ui.background.TerminalBackgroundState
 @Composable
 internal fun ShellBackground(
     state: TerminalBackgroundState,
+    modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
     // Reused across draws: the blur is recorded into this layer once per changed picture/size/
@@ -39,7 +40,7 @@ internal fun ShellBackground(
     // while the keyboard animates.
     val frameAnchor = remember { FrameAnchor() }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .clipToBounds()
             .drawBehind {

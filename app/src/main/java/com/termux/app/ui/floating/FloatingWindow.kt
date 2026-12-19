@@ -175,6 +175,7 @@ private fun FloatingWindowHeader(
     val moveDown = stringResource(R.string.float_move_down)
     val moveLeft = stringResource(R.string.float_move_left)
     val moveRight = stringResource(R.string.float_move_right)
+    val moveWindowLabel = stringResource(R.string.float_move_window)
 
     Row(
         modifier = Modifier
@@ -192,6 +193,7 @@ private fun FloatingWindowHeader(
             // Dragging is the fast path; these actions give switch-access and TalkBack users a
             // way to move the window without a pointer gesture.
             .semantics {
+                contentDescription = moveWindowLabel
                 customActions = listOf(
                     CustomAccessibilityAction(moveUp) { onDrag(IntOffset(0, -step)); onDragEnd(); true },
                     CustomAccessibilityAction(moveDown) { onDrag(IntOffset(0, step)); onDragEnd(); true },

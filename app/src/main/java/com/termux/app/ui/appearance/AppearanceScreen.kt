@@ -483,10 +483,10 @@ private fun TerminalTab(
     val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val display = state.display
     val layout = state.layout
-    // A pending "show image controls" request applies only while the user has not left image mode
-    // or already has an image; otherwise Remove image would leave the Image chip selected.
+    // A completed image pick speaks for itself: once the image is present the request is spent.
+    // Leaving it set while the user switches tabs keeps the pending Image mode alive.
     LaunchedEffect(display.mode, display.imagePresent) {
-        if (display.mode != BACKGROUND_MODE_IMAGE || display.imagePresent) {
+        if (display.mode == BACKGROUND_MODE_IMAGE && display.imagePresent) {
             onImageModeRequestedChange(false)
         }
     }
@@ -641,15 +641,15 @@ private fun TerminalTab(
                 onToggle = { textExpanded = !textExpanded },
             ) {
                 TargetAnchor(targetKey, "leaf.display.font")
-                TargetAnchor(targetKey, "leaf.display.font_size")
-                TargetAnchor(targetKey, "leaf.display.font_weight")
                 FontRow(
                     fontFile = draft.fontPath?.let(::File),
                     onChooseFont = onPickFont,
                     onRemoveFont = controller::removeFont,
                     enabled = !state.busy,
                 )
+                TargetAnchor(targetKey, "leaf.display.font_size")
                 FontSizeRow(draft.fontSize, fontSizeRange) { state.setFontSize(it) }
+                TargetAnchor(targetKey, "leaf.display.font_weight")
                 FontWeightRow(draft.fontWeight) { state.setFontWeight(it) }
                 LigaturesRow(draft.ligatures) { state.setLigatures(it) }
             }
@@ -671,7 +671,7 @@ private fun TerminalTab(
                 expanded = backgroundExpanded,
                 onToggle = { backgroundExpanded = !backgroundExpanded },
             ) {
-                BackgroundModeRow(backgroundMode) { mode ->
+                BackgroundModeRow(backgroundMode, enabled = !state.busy) { mode ->
                     if (mode == BACKGROUND_MODE_IMAGE && !display.imagePresent) {
                         onImageModeRequestedChange(true)
                     } else {
@@ -689,11 +689,16 @@ private fun TerminalTab(
                     )
                     BackgroundImageRow(
                         imagePresent = display.imagePresent,
-                        onPick = onPickBackgroundImage,
+                        enabled = !state.busy,
+                        onPick = {
+                            onImageModeRequestedChange(false)
+                            onPickBackgroundImage()
+                        },
                         onRemove = onRemoveBackgroundImage,
                     )
                     BackgroundGalleryRow(
                         entries = gallery,
+                        enabled = !state.busy,
                         onSelect = onGallerySelect,
                         onRemove = onGalleryRemove,
                     )

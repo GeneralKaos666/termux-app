@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,9 @@ internal fun ShellOverlays(
     callbacks: ShellHostCallbacks,
 ) {
     val firstRunVisible = firstRunOverlayVisible()
+    LaunchedEffect(firstRunVisible) {
+        if (firstRunVisible) shellChromeState.dismissSplash()
+    }
     // First-run onboarding covers the whole shell until the first session exists.
     AnimatedShellDialog(
         visible = firstRunVisible,
@@ -68,9 +72,7 @@ internal fun ShellOverlays(
     val searchVisible = searchSession?.state?.visible == true
     val closeSearch = {
         searchSession?.close()
-        terminalView.isFocusable = true
-        terminalView.isFocusableInTouchMode = true
-        terminalView.requestFocus()
+        restoreTerminalFocusAfterSearch(terminalView)
         Unit
     }
     AnimatedShellDialog(

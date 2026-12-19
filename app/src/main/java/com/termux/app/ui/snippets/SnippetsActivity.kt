@@ -5,8 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.termux.app.data.snippets.SnippetStore
 import com.termux.app.data.ui.AndroidUiPreferences
-import com.termux.app.domain.snippets.parseSnippets
-import com.termux.app.domain.snippets.serializeSnippets
 import com.termux.app.ui.theme.TermuxShellTheme
 
 /**
@@ -23,7 +21,7 @@ class SnippetsActivity : ComponentActivity() {
         state = SnippetsState(SnippetStore(AndroidUiPreferences(this)))
         // Edits live in memory until Apply; keep them across process death and font/ui mode
         // recreation instead of silently dropping the draft.
-        savedInstanceState?.getString(STATE_DRAFT)?.let { state.restore(parseSnippets(it)) }
+        state.restoreDraft(savedInstanceState?.getString(STATE_DRAFT))
 
         setContent {
             TermuxShellTheme {
@@ -41,7 +39,7 @@ class SnippetsActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putString(STATE_DRAFT, serializeSnippets(state.items))
+        outState.putString(STATE_DRAFT, state.encodeDraft())
     }
 
     private companion object {

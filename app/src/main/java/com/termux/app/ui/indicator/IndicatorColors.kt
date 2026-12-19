@@ -20,13 +20,17 @@ fun resolveIndicatorColors(
     settings: IndicatorSettings,
     themeSurface: Color,
     themeOnSurface: Color,
+    themeBorder: Color = themeOnSurface,
 ): IndicatorResolvedColors {
     val opacity = settings.opacityPercent.coerceIn(0, 100) / 100f
     val baseBackground = settings.backgroundArgb?.let(::Color) ?: themeSurface
     val baseText = settings.textArgb?.let(::Color) ?: themeOnSurface
+    val baseBorder = settings.borderArgb?.let(::Color)
+    val border = baseBorder?.copy(alpha = opacity)
+        ?: themeBorder.copy(alpha = opacity).takeIf { settings.borderWidthDp > 0 }
     return IndicatorResolvedColors(
         background = baseBackground.copy(alpha = opacity),
         text = baseText.copy(alpha = 1f),
-        border = settings.borderArgb?.let { Color(it).copy(alpha = opacity) },
+        border = border,
     )
 }

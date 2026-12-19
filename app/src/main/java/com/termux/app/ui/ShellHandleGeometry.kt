@@ -21,9 +21,11 @@ internal data class HandleFrame(
 ) {
 
     /** The corner position a handle starts at before the user drags it. */
-    fun defaultPosition(atTop: Boolean): HandlePosition = HandlePosition(
-        x = widthPx - handleSizePx - marginPx,
-        y = if (atTop) marginPx else heightPx - handleSizePx - marginPx - bottomObstructionPx,
+    fun defaultPosition(atTop: Boolean): HandlePosition = clamp(
+        HandlePosition(
+            x = widthPx - handleSizePx - marginPx,
+            y = if (atTop) marginPx else heightPx - handleSizePx - marginPx - bottomObstructionPx,
+        ),
     )
 
     /** Keeps a dragged position inside the margins, even when the box is smaller than the handle. */

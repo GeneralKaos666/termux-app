@@ -169,10 +169,15 @@ private fun SnippetRow(
                     .padding(top = 4.dp),
             )
         }
+        val deleteLabel = if (snippet.label.isBlank()) {
+            stringResource(R.string.snippets_delete)
+        } else {
+            stringResource(R.string.snippets_delete_named, snippet.label)
+        }
         IconButton(onClick = onDelete) {
             Icon(
                 imageVector = ShellIcons.Delete,
-                contentDescription = stringResource(R.string.snippets_delete),
+                contentDescription = deleteLabel,
             )
         }
     }

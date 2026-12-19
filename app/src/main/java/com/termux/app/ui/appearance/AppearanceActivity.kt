@@ -371,6 +371,7 @@ class AppearanceActivity : ComponentActivity() {
             return
         }
         restoreStudioDraft(savedInstanceState)
+        restoreAppearanceDraft(savedInstanceState)
         verifyBackgroundImage(display)
 
         setContent {
@@ -500,8 +501,9 @@ class AppearanceActivity : ComponentActivity() {
     override fun onDestroy() {
         // A pick that was never applied must not outlive the screen. An in-flight Apply owns its
         // consumed candidates until its NonCancellable publication finishes; its finally cleans
-        // up when the activity is destroyed before completion.
-        if (!applyInFlight) cleanupPendingCandidates()
+        // up when the activity is destroyed before completion. Configuration recreation keeps
+        // pending candidates because the saved draft restores them.
+        if (!applyInFlight && !isChangingConfigurations) cleanupPendingCandidates()
         super.onDestroy()
     }
 
@@ -529,7 +531,17 @@ class AppearanceActivity : ComponentActivity() {
                 STATE_CLEARED_PAGES,
                 studio.explicitlyClearedExtraKeysPages.sorted().toIntArray(),
             )
+            outState.putString(
+                STATE_APPEARANCE_DRAFT,
+                AppearanceSavedStateCodec.encode(controller.state),
+            )
         }
+    }
+
+    private fun restoreAppearanceDraft(savedInstanceState: Bundle?) {
+        val raw = savedInstanceState?.getString(STATE_APPEARANCE_DRAFT) ?: return
+        val restored = AppearanceSavedStateCodec.decode(raw) ?: return
+        controller.state.restoreSaved(restored)
     }
 
     private fun restoreStudioDraft(savedInstanceState: Bundle?) {
@@ -634,5 +646,6 @@ class AppearanceActivity : ComponentActivity() {
         private const val STATE_SESSION_BAR = "studio_state_session_bar"
         private const val STATE_EXTRA_KEYS = "studio_state_extra_keys"
         private const val STATE_CLEARED_PAGES = "studio_state_cleared_pages"
+        private const val STATE_APPEARANCE_DRAFT = "appearance_state_draft"
     }
 }

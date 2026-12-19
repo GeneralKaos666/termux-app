@@ -169,6 +169,50 @@ class AppearanceActivityTest {
     }
 
     @Test
+    fun `full draft and pending files restore from saved instance state`() {
+        val controller = Robolectric.buildActivity(AppearanceActivity::class.java).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val activity = controller.get()
+        val state = activity.controller.state
+        val fontCandidate = File(activity.cacheDir, "draft-font.ttf").apply { writeBytes(byteArrayOf(1, 2)) }
+        val backgroundCandidate = File(activity.cacheDir, "draft-bg.img").apply { writeBytes(byteArrayOf(3, 4)) }
+        state.setForeground(0xFF123456.toInt())
+        state.setFontSize(23)
+        state.display = state.display.copy(dim = 17, fit = com.termux.app.domain.appearance.WallpaperFit.FIT)
+        state.chrome = state.chrome.copy(accent = 0xFF654321.toInt())
+        state.layout = state.layout.copy(cornerRadiusDp = 7)
+        state.showExtraKeysHandle = false
+        state.indicator = com.termux.app.domain.customization.indicator.IndicatorSettings(
+            template = "draft",
+            durationMs = 1234,
+        )
+        activity.controller.chooseFont(fontCandidate)
+        activity.controller.stageBackgroundImage(backgroundCandidate)
+        val saved = Bundle()
+        controller.saveInstanceState(saved)
+
+        val restoredActivity = Robolectric.buildActivity(
+            AppearanceActivity::class.java,
+            activity.intent,
+        ).setup(saved).get()
+        shadowOf(Looper.getMainLooper()).idle()
+        val restored = restoredActivity.controller.state
+
+        assertEquals(0xFF123456.toInt(), restored.draft.colors.foreground)
+        assertEquals(23, restored.draft.fontSize)
+        assertEquals(17, restored.display.dim)
+        assertEquals(com.termux.app.domain.appearance.WallpaperFit.FIT, restored.display.fit)
+        assertEquals(0xFF654321.toInt(), restored.chrome.accent)
+        assertEquals(7, restored.layout.cornerRadiusDp)
+        assertFalse(restored.showExtraKeysHandle)
+        assertEquals("draft", restored.indicator.template)
+        assertEquals(1234, restored.indicator.durationMs)
+        assertEquals(fontCandidate, restored.pendingFontSource)
+        assertEquals(backgroundCandidate, restored.pendingBackgroundImage)
+        assertTrue(restoredActivity.controller.hasUnsavedChanges)
+    }
+
+    @Test
     fun `studio draft and cleared pages restore from saved instance state`() {
         val controller = Robolectric.buildActivity(AppearanceActivity::class.java).setup()
         shadowOf(Looper.getMainLooper()).idle()

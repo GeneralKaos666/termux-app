@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromePalette
+import com.termux.app.domain.customization.ColorMath
 
 /** Resolves [AppearanceMode] against the device's current night setting. */
 fun resolveDarkMode(mode: AppearanceMode, systemDark: Boolean): Boolean = when (mode) {
@@ -18,9 +19,11 @@ fun resolveDarkMode(mode: AppearanceMode, systemDark: Boolean): Boolean = when (
 /** Converts the pure palette into the Material 3 scheme every Compose surface consumes. */
 fun ChromePalette.toColorScheme(dark: Boolean): ColorScheme {
     fun color(argb: Int) = Color(argb)
+    val inverseSurfaceColor = color(onBackground)
     val primaryColor = color(primary)
     val surfaceColor = color(surface)
     val surfaceVariantColor = color(surfaceVariant)
+    val inversePrimaryColor = Color(ColorMath.ensureContrast(primary, onBackground, 4.5))
     val base = if (dark) darkColorScheme() else lightColorScheme()
     return base.copy(
         primary = primaryColor,
@@ -40,9 +43,9 @@ fun ChromePalette.toColorScheme(dark: Boolean): ColorScheme {
         surfaceVariant = surfaceVariantColor,
         onSurfaceVariant = color(onSurfaceVariant),
         surfaceTint = primaryColor,
-        inverseSurface = color(onBackground),
+        inverseSurface = inverseSurfaceColor,
         inverseOnSurface = color(background),
-        inversePrimary = primaryColor,
+        inversePrimary = inversePrimaryColor,
         error = color(error),
         onError = color(onError),
         outline = color(outline),

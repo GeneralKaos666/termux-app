@@ -201,6 +201,7 @@
     <string name="appearance_background_fit_crop">Crop</string>
     <string name="appearance_background_fit_fit">Fit</string>
     <string name="appearance_background_fit_fill">Fill</string>
+    <string name="appearance_background_preview_description">Background image preview</string>
     <string name="appearance_background_recent">Recent pictures</string>
     <string name="appearance_gallery_remove">Remove from gallery</string>
     <string name="appearance_gallery_remove_glyph">×</string>
@@ -376,6 +377,8 @@
     <string name="appearance_indicator_duration_summary">How long the indicator stays visible, 500 to 8000 ms.</string>
     <string name="appearance_indicator_background">Background</string>
     <string name="appearance_indicator_text">Text</string>
+    <string name="appearance_indicator_preview_name">shell</string>
+    <string name="appearance_indicator_preview_title">~/project</string>
     <string name="appearance_indicator_border_color">Border colour</string>
     <string name="appearance_indicator_follow_theme">Follow theme</string>
     <string name="appearance_indicator_custom">Custom</string>
@@ -609,6 +612,7 @@
     <string name="float_move_down">Move down</string>
     <string name="float_move_left">Move left</string>
     <string name="float_move_right">Move right</string>
+    <string name="float_move_window">Move floating window</string>
     <string name="float_overlay_permission_explainer">Grant \"Display over other apps\" permission to show the floating terminal.</string>
 
 
@@ -817,6 +821,10 @@
     <string name="search_previous">Previous match</string>
     <string name="search_next">Next match</string>
     <string name="search_close">Close search</string>
+    <string name="search_match_counter">%1$d/%2$d</string>
+    <string name="search_case_glyph">Aa</string>
+    <string name="search_regex_glyph">.*</string>
+    <string name="search_whole_word_glyph">W</string>
     <string name="title_activity_snippets">Snippets</string>
     <string name="snippets_title">Snippets</string>
     <string name="snippets_apply">Apply</string>
@@ -828,6 +836,7 @@
     <string name="snippets_label">Label</string>
     <string name="snippets_command">Command</string>
     <string name="snippets_delete">Delete snippet</string>
+    <string name="snippets_delete_named">Delete %1$s</string>
     <string name="snippets_empty">No snippets yet. Add one to get a quick chip above the keys.</string>
     <string name="snippets_discard_title">Discard snippet changes?</string>
     <string name="snippets_discard_message">You have unsaved snippet changes.</string>
@@ -938,6 +947,20 @@
     <string name="backup_read_failed">Could not read the backups. Check storage access and retry.</string>
     <string name="backup_retry_action">Retry</string>
     <string name="backup_undo_restore_action">Undo restore</string>
+
+    <string name="file_receiver_error_no_content">Send action without content - nothing to save.</string>
+    <string name="file_receiver_error_no_data_uri">Data uri not passed.</string>
+    <string name="file_receiver_error_invalid_path">File path from data uri is null, empty or invalid.</string>
+    <string name="file_receiver_error_resolve_path">Cannot resolve file path: %1$s.</string>
+    <string name="file_receiver_error_private_storage">Cannot receive a file from app-private storage.</string>
+    <string name="file_receiver_error_open_file">Cannot open file: %1$s.</string>
+    <string name="file_receiver_error_unable_receive">Unable to receive any file or URL.</string>
+    <string name="file_receiver_error_handle_shared">Unable to handle shared content:\n\n%1$s</string>
+    <string name="file_receiver_error_missing_editor">The following file does not exist:\n$HOME/bin/termux-file-editor\n\nCreate this file as a script or a symlink - it will be called with the received file as only argument.</string>
+    <string name="file_receiver_error_missing_url_opener">The following file does not exist:\n$HOME/bin/termux-url-opener\n\nCreate this file as a script or a symlink - it will be called with the shared URL as the first argument.</string>
+    <string name="file_receiver_error_empty_name">File name cannot be empty or contain a path</string>
+    <string name="file_receiver_error_create_directory">Cannot create directory: %1$s</string>
+    <string name="file_receiver_error_save_file">Error saving file:\n\n%1$s</string>
 
     <!-- Session indicator event labels -->
     <string name="indicator_event_switch">Switched</string>

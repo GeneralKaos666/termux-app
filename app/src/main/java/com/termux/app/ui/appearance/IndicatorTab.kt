@@ -20,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -35,6 +34,7 @@ import com.termux.app.domain.customization.indicator.IndicatorPayload
 import com.termux.app.domain.customization.indicator.IndicatorSettings
 import com.termux.app.ui.indicator.SessionIndicatorOverlay
 import com.termux.app.ui.indicator.SessionIndicatorState
+import com.termux.shared.termux.TermuxConstants
 
 /** Test tags for the Appearance -> Indicator tab controls. */
 object IndicatorTags {
@@ -60,6 +60,8 @@ object IndicatorTags {
     const val TEXT_FOLLOW = "indicator_text_follow"
     const val TEXT_CUSTOM = "indicator_text_custom"
     const val BORDER_COLOR = "indicator_border_color"
+    const val BORDER_FOLLOW = "indicator_border_follow"
+    const val BORDER_CUSTOM = "indicator_border_custom"
     const val SHADOW = "indicator_shadow"
     const val ANIMATE = "indicator_animate"
     const val RESET = "indicator_reset"
@@ -98,21 +100,22 @@ internal fun IndicatorTab(
     var borderPicker by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
 
-    val previewState = remember {
-        SessionIndicatorState().apply {
-            show(
-                IndicatorPayload(
-                    index = 1,
-                    id = 1,
-                    count = 2,
-                    name = "shell",
-                    title = "~/project",
-                    cwd = "/data/data/com.termux/files/home",
-                    event = IndicatorEvent.SWITCH,
-                    timestampMs = System.currentTimeMillis(),
-                ),
-            )
-        }
+    val previewName = stringResource(R.string.appearance_indicator_preview_name)
+    val previewTitle = stringResource(R.string.appearance_indicator_preview_title)
+    val previewPayload = remember(previewName, previewTitle) {
+        IndicatorPayload(
+            index = 1,
+            id = 1,
+            count = 2,
+            name = previewName,
+            title = previewTitle,
+            cwd = TermuxConstants.TERMUX_HOME_DIR_PATH,
+            event = IndicatorEvent.SWITCH,
+            timestampMs = System.currentTimeMillis(),
+        )
+    }
+    val previewState = remember(previewPayload) {
+        SessionIndicatorState().apply { show(previewPayload) }
     }
     val themeBackground = MaterialTheme.colorScheme.surfaceContainerHigh.toArgb()
     val themeText = MaterialTheme.colorScheme.onSurface.toArgb()
@@ -132,7 +135,7 @@ internal fun IndicatorTab(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(160.dp)
-                .background(Color.Black)
+                .background(MaterialTheme.colorScheme.background)
                 .testTag(IndicatorTags.PREVIEW),
         ) {
             SessionIndicatorOverlay(
@@ -141,6 +144,7 @@ internal fun IndicatorTab(
                 settings = settings,
                 animationsEnabled = false,
                 autoDismiss = false,
+                useWindowInsets = false,
             )
         }
 
@@ -427,6 +431,20 @@ internal fun IndicatorTab(
             modifier = Modifier.testTag(IndicatorTags.BORDER_COLOR),
             enabled = controlsEnabled,
         ) { borderPicker = true }
+        ChipRow {
+            ChoiceChip(
+                label = R.string.appearance_indicator_follow_theme,
+                selected = settings.borderArgb == null,
+                enabled = controlsEnabled,
+                modifier = Modifier.testTag(IndicatorTags.BORDER_FOLLOW),
+            ) { onChange(settings.copy(borderArgb = null)) }
+            ChoiceChip(
+                label = R.string.appearance_indicator_custom,
+                selected = settings.borderArgb != null,
+                enabled = controlsEnabled,
+                modifier = Modifier.testTag(IndicatorTags.BORDER_CUSTOM),
+            ) { borderPicker = true }
+        }
         ToggleRow(
             title = R.string.appearance_indicator_shadow,
             summary = R.string.appearance_indicator_shadow_summary,

@@ -83,22 +83,24 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
             return false
         }
 
+        val actionMode = mActionMode
+        mActionMode = null
+        actionMode?.finish()
+        clearSelectionState()
+        return true
+    }
+
+    private fun clearSelectionState() {
         mStartHandle.hide()
         mEndHandle.hide()
-
-        // This will hide the TextSelectionCursorController
         mSelectionToolbar?.dismiss()
         mSelectionToolbar = null
-        mActionMode?.finish()
         mActionMode = null
-
         mSelX1 = -1
         mSelY1 = -1
         mSelX2 = -1
         mSelY2 = -1
         mIsSelectingText = false
-
-        return true
     }
 
     override fun render() {
@@ -172,6 +174,7 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
             }
 
             override fun onDestroyActionMode(mode: ActionMode) {
+                clearSelectionState()
             }
         }
 
@@ -190,7 +193,7 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
             }
 
             override fun onDestroyActionMode(mode: ActionMode) {
-                // Ignore.
+                if (mode === mActionMode) clearSelectionState()
             }
 
             override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {

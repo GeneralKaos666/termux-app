@@ -36,6 +36,7 @@ import com.termux.app.domain.customization.component.SessionBarControl
 import com.termux.app.domain.customization.component.SessionBarIcon
 import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.ValidationIssue
+import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.ShellIcons
 import com.termux.app.ui.keys.QuickActionIcons
 import com.termux.app.ui.sessions.SessionBarIcons
@@ -53,6 +54,7 @@ internal fun ControlRow(
     onMoveSlot: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    snippets: List<Snippet> = emptyList(),
 ) {
     val label = control.displayLabel()
     val controlErrors = errors.filter { it.path == "sessionBar.control.${control.id}" }
@@ -77,7 +79,7 @@ internal fun ControlRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = behaviorSummary(control.action),
+                    text = behaviorSummary(control.action, snippets),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -262,7 +264,10 @@ internal fun SessionBarControl.displayLabel(): String {
 }
 
 @Composable
-internal fun behaviorSummary(action: SessionBarAction): String = when (action) {
+internal fun behaviorSummary(
+    action: SessionBarAction,
+    snippets: List<Snippet> = emptyList(),
+): String = when (action) {
     SessionBarAction.Collapse -> stringResource(R.string.studio_behavior_collapse)
     SessionBarAction.NewSession -> stringResource(R.string.studio_behavior_new_session)
     SessionBarAction.NewFloat -> stringResource(R.string.studio_behavior_new_float)
@@ -297,10 +302,14 @@ internal fun behaviorSummary(action: SessionBarAction): String = when (action) {
             stringResource(R.string.studio_behavior_insert_snippet),
         )
     } else {
+        val label = snippets.firstOrNull { it.id == action.snippetId }
+            ?.label
+            ?.takeIf { it.isNotBlank() }
+            ?: action.snippetId
         stringResource(
             R.string.studio_behavior_payload,
             stringResource(R.string.studio_behavior_insert_snippet),
-            action.snippetId,
+            label,
         )
     }
 }

@@ -49,8 +49,8 @@ internal fun ExtraKeyEditorDialog(
     canMoveLeft: Boolean,
     canMoveRight: Boolean,
     onSave: (ExtraKeySpec) -> Unit,
-    onMoveLeft: () -> Unit,
-    onMoveRight: () -> Unit,
+    onMoveLeft: (ExtraKeySpec) -> Unit,
+    onMoveRight: (ExtraKeySpec) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -65,6 +65,24 @@ internal fun ExtraKeyEditorDialog(
     val valueInvalid = value.trim().isEmpty()
     val popupInvalid = popupEnabled && popupValue.trim().isEmpty()
     val valid = !valueInvalid && !popupInvalid
+
+    fun currentSpec(): ExtraKeySpec {
+        val popup = if (popupEnabled) {
+            ExtraKeySpec(
+                value = popupValue.trim(),
+                label = popupLabel.trim().takeIf { it.isNotEmpty() },
+                isMacro = popupIsMacro,
+            )
+        } else {
+            null
+        }
+        return ExtraKeySpec(
+            value = value.trim(),
+            label = label.trim().takeIf { it.isNotEmpty() },
+            popup = popup,
+            isMacro = isMacro,
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -159,7 +177,7 @@ internal fun ExtraKeyEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     TextButton(
-                        onClick = onMoveLeft,
+                        onClick = { onMoveLeft(currentSpec()) },
                         enabled = canMoveLeft,
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -168,7 +186,7 @@ internal fun ExtraKeyEditorDialog(
                         Text(stringResource(R.string.studio_extra_keys_key_move_left))
                     }
                     TextButton(
-                        onClick = onMoveRight,
+                        onClick = { onMoveRight(currentSpec()) },
                         enabled = canMoveRight,
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -189,25 +207,7 @@ internal fun ExtraKeyEditorDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = {
-                    val popup = if (popupEnabled) {
-                        ExtraKeySpec(
-                            value = popupValue.trim(),
-                            label = popupLabel.trim().takeIf { it.isNotEmpty() },
-                            isMacro = popupIsMacro,
-                        )
-                    } else {
-                        null
-                    }
-                    onSave(
-                        ExtraKeySpec(
-                            value = value.trim(),
-                            label = label.trim().takeIf { it.isNotEmpty() },
-                            popup = popup,
-                            isMacro = isMacro,
-                        ),
-                    )
-                },
+                onClick = { onSave(currentSpec()) },
                 enabled = valid,
                 modifier = Modifier.testTag(ExtraKeysEditorTags.KEY_SAVE),
             ) {

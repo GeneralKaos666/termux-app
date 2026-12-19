@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.viewinterop.AndroidView
 import com.termux.R
 import com.termux.app.domain.customization.component.SessionBarAction
@@ -60,6 +61,20 @@ import com.termux.shared.termux.extrakeys.ExtraKeysView
  */
 internal val ChromeFadeIn = tween<Float>(durationMillis = 150, easing = ShellEaseOut)
 internal val ChromeFadeOut = tween<Float>(durationMillis = 120, easing = ShellEaseOut)
+
+/**
+ * Restores the terminal's focus ownership after the find bar closes, including clearing the
+ * Compose host's focusability set by [TermuxActivity.openSearch].
+ */
+fun restoreTerminalFocusAfterSearch(terminalView: View) {
+    terminalView.isFocusable = true
+    terminalView.isFocusableInTouchMode = true
+    terminalView.rootView.findViewById<View>(R.id.terminal_shell_host)?.let { host ->
+        host.isFocusable = false
+        host.isFocusableInTouchMode = false
+    }
+    terminalView.requestFocus()
+}
 
 /**
  * Callbacks from the Compose shell back to the hosting Java activity, so the Compose tree never has
@@ -257,7 +272,14 @@ private fun TerminalShellHost(
     // them rather than the system light/dark setting. Material You (dark variant) on API 31+,
     // Termux palette fallback elsewhere; see the theme module.
     TermuxShellTheme {
-        ShellBackground(terminalBackgroundState) {
+        ShellBackground(
+            state = terminalBackgroundState,
+            modifier = if (shellChromeState.splashVisible) {
+                Modifier.clearAndSetSemantics {}
+            } else {
+                Modifier
+            },
+        ) {
             val sessionsAbove = sessionsBarAboveTerminal(LocalAppCustomization.current.layout.sessionBarPlacement)
             val sessionsBar: @Composable (Modifier) -> Unit = { barModifier ->
                 ShellSessionsBar(

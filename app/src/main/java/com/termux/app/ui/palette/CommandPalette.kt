@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -78,7 +77,32 @@ fun CommandPalette(
             focusRequester = focusRequester,
             keyboard = keyboard,
         )
-        Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.DirectionDown -> {
+                            state.moveSelection(1)
+                            true
+                        }
+                        Key.DirectionUp -> {
+                            state.moveSelection(-1)
+                            true
+                        }
+                        Key.Enter, Key.NumPadEnter -> {
+                            state.selected()?.let(onChoose)
+                            true
+                        }
+                        Key.Escape -> {
+                            onDismiss()
+                            true
+                        }
+                        else -> false
+                    }
+                },
+        ) {
             // Transparent tap catcher; the dialog window provides the dim, so the app does not
             // stack a second scrim on top of it.
             Box(
@@ -90,9 +114,13 @@ fun CommandPalette(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .imePadding()
                     .padding(horizontal = 16.dp, vertical = 16.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) awaitPointerEvent()
+                        }
+                    },
                 shape = MaterialTheme.shapes.extraLarge,
                 tonalElevation = 6.dp,
                 color = MaterialTheme.colorScheme.surface,
@@ -109,29 +137,7 @@ fun CommandPalette(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .focusRequester(focusRequester)
-                            .onPreviewKeyEvent { event ->
-                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                when (event.key) {
-                                    Key.DirectionDown -> {
-                                        state.moveSelection(1)
-                                        true
-                                    }
-                                    Key.DirectionUp -> {
-                                        state.moveSelection(-1)
-                                        true
-                                    }
-                                    Key.Enter, Key.NumPadEnter -> {
-                                        state.selected()?.let(onChoose)
-                                        true
-                                    }
-                                    Key.Escape -> {
-                                        onDismiss()
-                                        true
-                                    }
-                                    else -> false
-                                }
-                            },
+                            .focusRequester(focusRequester),
                     )
 
                     if (state.filtered.isEmpty()) {
@@ -145,7 +151,12 @@ fun CommandPalette(
                         )
                     } else {
                         val listState = rememberLazyListState()
-                        LaunchedEffect(state.selectedIndex, state.filtered.size) {
+                        LaunchedEffect(
+                            state.selectedIndex,
+                            state.filtered.size,
+                            state.query,
+                            state.filtered.firstOrNull()?.id,
+                        ) {
                             if (state.filtered.isNotEmpty()) {
                                 listState.animateScrollToItem(
                                     state.selectedIndex.coerceIn(0, state.filtered.lastIndex),

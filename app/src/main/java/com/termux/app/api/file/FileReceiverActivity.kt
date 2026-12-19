@@ -88,13 +88,13 @@ class FileReceiverActivity : AppCompatActivity() {
                     promptNameAndSave(ByteArrayInputStream(sharedText.toByteArray(StandardCharsets.UTF_8)), subject)
                 }
             } else {
-                showErrorDialogAndQuit("Send action without content - nothing to save.")
+                showErrorDialogAndQuit(getString(R.string.file_receiver_error_no_content))
             }
         } else {
             val dataUri = intent.data
 
             if (dataUri == null) {
-                showErrorDialogAndQuit("Data uri not passed.")
+                showErrorDialogAndQuit(getString(R.string.file_receiver_error_no_data_uri))
                 return
             }
 
@@ -109,21 +109,23 @@ class FileReceiverActivity : AppCompatActivity() {
                 // Get full path including fragment (anything after last "#")
                 val path = UriUtils.getUriFilePathWithFragment(dataUri)
                 if (DataUtils.isNullOrEmpty(path)) {
-                    showErrorDialogAndQuit("File path from data uri is null, empty or invalid.")
+                    showErrorDialogAndQuit(getString(R.string.file_receiver_error_invalid_path))
                     return
                 }
 
                 val file = try {
                     File(path!!).canonicalFile
                 } catch (e: IOException) {
-                    showErrorDialogAndQuit("Cannot resolve file path: " + e.message + ".")
+                    showErrorDialogAndQuit(
+                        getString(R.string.file_receiver_error_resolve_path, e.message),
+                    )
                     return
                 }
 
                 // A file:// URI comes from another app and is read with this app's privileges, so
                 // never let it point into /data, where all app-private storage lives.
                 if (file.path.startsWith("/data/") || file.path.startsWith("/data_mirror/")) {
-                    showErrorDialogAndQuit("Cannot receive a file from app-private storage.")
+                    showErrorDialogAndQuit(getString(R.string.file_receiver_error_private_storage))
                     return
                 }
 
@@ -131,10 +133,10 @@ class FileReceiverActivity : AppCompatActivity() {
                     val inputStream = FileInputStream(file)
                     promptNameAndSave(inputStream, file.name)
                 } catch (e: FileNotFoundException) {
-                    showErrorDialogAndQuit("Cannot open file: " + e.message + ".")
+                    showErrorDialogAndQuit(getString(R.string.file_receiver_error_open_file, e.message))
                 }
             } else {
-                showErrorDialogAndQuit("Unable to receive any file or URL.")
+                showErrorDialogAndQuit(getString(R.string.file_receiver_error_unable_receive))
             }
         }
     }
@@ -162,7 +164,9 @@ class FileReceiverActivity : AppCompatActivity() {
                 return@launch
             }
             opened.onSuccess { promptNameAndSave(it.stream, it.fileName) }
-                .onFailure { showErrorDialogAndQuit("Unable to handle shared content:\n\n" + it.message) }
+                .onFailure {
+                    showErrorDialogAndQuit(getString(R.string.file_receiver_error_handle_shared, it.message))
+                }
         }
     }
 
@@ -202,10 +206,7 @@ class FileReceiverActivity : AppCompatActivity() {
 
                     val editorProgramFile = File(EDITOR_PROGRAM)
                     if (!editorProgramFile.isFile) {
-                        showErrorDialogAndQuit(
-                            "The following file does not exist:\n\$HOME/bin/termux-file-editor\n\n" +
-                                "Create this file as a script or a symlink - it will be called with the received file as only argument.",
-                        )
+                        showErrorDialogAndQuit(getString(R.string.file_receiver_error_missing_editor))
                         return@saveStreamWithNameAsync
                     }
 
@@ -287,16 +288,18 @@ class FileReceiverActivity : AppCompatActivity() {
 
             val fileName = safeReceivedFileName(attachmentFileName)
             if (fileName == null) {
-                return SaveResult.Failed("File name cannot be empty or contain a path")
+                return SaveResult.Failed(getString(R.string.file_receiver_error_empty_name))
             }
 
             if (!receiveDir.isDirectory && !receiveDir.mkdirs()) {
-                return SaveResult.Failed("Cannot create directory: " + receiveDir.getAbsolutePath())
+                return SaveResult.Failed(
+                    getString(R.string.file_receiver_error_create_directory, receiveDir.absolutePath),
+                )
             }
 
             val outFile = uniqueReceivedFile(receiveDir, fileName)
             if (!isDirectChildOf(receiveDir, outFile)) {
-                return SaveResult.Failed("File name cannot be empty or contain a path")
+                return SaveResult.Failed(getString(R.string.file_receiver_error_empty_name))
             }
 
             try {
@@ -313,7 +316,7 @@ class FileReceiverActivity : AppCompatActivity() {
                 // SecurityException when a provider revokes access mid-read, and any other runtime
                 // failure, used to escape the coroutine and crash the app.
                 Logger.logStackTraceWithMessage(LOG_TAG, "Error saving file", e)
-                return SaveResult.Failed("Error saving file:\n\n$e")
+                return SaveResult.Failed(getString(R.string.file_receiver_error_save_file, e))
             }
         }
     }
@@ -321,10 +324,7 @@ class FileReceiverActivity : AppCompatActivity() {
     fun handleUrlAndFinish(url: String) {
         val urlOpenerProgramFile = File(URL_OPENER_PROGRAM)
         if (!urlOpenerProgramFile.isFile) {
-            showErrorDialogAndQuit(
-                "The following file does not exist:\n\$HOME/bin/termux-url-opener\n\n" +
-                    "Create this file as a script or a symlink - it will be called with the shared URL as the first argument.",
-            )
+            showErrorDialogAndQuit(getString(R.string.file_receiver_error_missing_url_opener))
             return
         }
 

@@ -210,6 +210,34 @@ class AppearanceState(
         indicator = indicator,
     )
 
+    /** Restores a saved-instance draft after Activity recreation. */
+    internal fun restoreSaved(saved: SavedAppearanceDraft) {
+        val pendingFont = saved.pendingFontPath?.let(::File)?.takeIf { it.isFile }
+        val pendingBackground = saved.pendingBackgroundPath?.let(::File)?.takeIf { it.isFile }
+        draft = if (saved.pendingFontPath != null && pendingFont == null) {
+            saved.draft.copy(fontPath = applied.terminal.fontPath)
+        } else {
+            saved.draft
+        }
+        display = if (saved.pendingBackgroundPath != null && pendingBackground == null) {
+            saved.display.copy(
+                mode = applied.display.mode,
+                imagePath = applied.display.imagePath,
+                imagePresent = applied.display.imagePresent,
+            )
+        } else {
+            saved.display
+        }
+        chrome = saved.chrome
+        layout = saved.layout
+        showExtraKeysHandle = saved.showExtraKeysHandle
+        indicator = saved.indicator
+        pendingFontSource = pendingFont
+        removeInstalledFont = saved.removeInstalledFont
+        pendingBackgroundImage = pendingBackground
+        removeBackgroundImagePending = saved.removeBackgroundImagePending
+    }
+
     /** Throws every draft and pending asset flag away, restoring the applied snapshot. */
     fun discard() {
         draft = applied.terminal

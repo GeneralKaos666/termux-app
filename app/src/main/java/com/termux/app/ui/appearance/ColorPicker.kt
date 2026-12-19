@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.ui.liveRegionPolite
@@ -142,31 +144,37 @@ fun ColorPickerDialog(
                 )
                 // The square stays the fast path; the two sliders give switch-access and TalkBack
                 // users an adjustable control for the same values.
+                val saturationLabel = stringResource(R.string.appearance_color_picker_saturation)
+                val brightnessLabel = stringResource(R.string.appearance_color_picker_brightness)
+                val hueLabel = stringResource(R.string.appearance_color_picker_hue)
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = stringResource(R.string.appearance_color_picker_saturation),
+                    text = saturationLabel,
                     style = MaterialTheme.typography.labelMedium,
                 )
                 Slider(
                     state = saturationState,
                     onValueChange = { saturation -> stage(hsv.copy(saturation = saturation)) },
+                    modifier = Modifier.semantics { contentDescription = saturationLabel },
                 )
                 Text(
-                    text = stringResource(R.string.appearance_color_picker_brightness),
+                    text = brightnessLabel,
                     style = MaterialTheme.typography.labelMedium,
                 )
                 Slider(
                     state = brightnessState,
                     onValueChange = { value -> stage(hsv.copy(value = value)) },
+                    modifier = Modifier.semantics { contentDescription = brightnessLabel },
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = stringResource(R.string.appearance_color_picker_hue),
+                    text = hueLabel,
                     style = MaterialTheme.typography.labelMedium,
                 )
                 Slider(
                     state = hueState,
                     onValueChange = { hue -> stage(hsv.copy(hue = hue)) },
+                    modifier = Modifier.semantics { contentDescription = hueLabel },
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(

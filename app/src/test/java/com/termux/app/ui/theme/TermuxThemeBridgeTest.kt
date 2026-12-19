@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -88,6 +89,36 @@ class TermuxThemeBridgeTest {
         assertEquals(true, mapped.cornerCut)
         assertEquals(8, mapped.cornerRadiusDp)
         assertEquals(0xFFB56CFF.toInt(), mapped.cornerOutlineColor)
+    }
+
+    @Test
+    fun `a custom colour scheme refresh republishes the colours`() {
+        val context = RuntimeEnvironment.getApplication()
+        var customSchemes = emptyList<com.termux.app.domain.appearance.ColorSchemePreset>()
+        val repository = CustomizationRepository(
+            store = store,
+            defaultMode = AppearanceMode.DARK,
+            readColorSchemes = { customSchemes },
+            readTerminalColors = { ColorSchemes.TERMUX_DEFAULT.colors },
+        )
+        CustomizationProvider.repository = repository
+        repository.updateChrome(
+            ChromeThemeSettings(
+                source = com.termux.app.domain.customization.ChromeThemeSource.BUNDLED,
+                presetName = "custom",
+            ),
+        )
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        installTermuxThemeBridge(context, repository, scope)
+        val before = TermuxThemeProvider.getColors()!!.background
+
+        customSchemes = listOf(
+            com.termux.app.domain.appearance.ColorSchemePreset("custom", ColorSchemes.NORD.colors),
+        )
+        repository.refreshColorSchemes()
+
+        assertEquals(shellColors(context).background, TermuxThemeProvider.getColors()!!.background)
+        assertTrue(before != TermuxThemeProvider.getColors()!!.background)
     }
 
     @Test

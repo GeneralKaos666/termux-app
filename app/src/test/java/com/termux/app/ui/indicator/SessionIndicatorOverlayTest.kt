@@ -129,6 +129,22 @@ class SessionIndicatorOverlayTest {
     }
 
     @Test
+    fun `enabling settings after opening disabled shows the existing payload`() {
+        val state = SessionIndicatorState().apply { show(samplePayload) }
+        val settings = setOverlayWithSettings(
+            state = state,
+            initialSettings = IndicatorSettings(enabled = false),
+            autoDismiss = false,
+        )
+
+        compose.onNodeWithTag(SessionIndicatorTags.CARD).assertDoesNotExist()
+        settings.value = IndicatorSettings(enabled = true)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(SessionIndicatorTags.CARD).assertExists()
+    }
+
+    @Test
     fun `suppressed hides the overlay`() {
         val state = SessionIndicatorState().apply { show(samplePayload) }
         val suppressed = mutableStateOf(false)

@@ -260,7 +260,7 @@ internal fun ControlEditorDialog(
                         modifier = Modifier.testTag(StudioEditorTags.BEHAVIOR_FIXED),
                     )
                     Text(
-                        text = behaviorSummary(action),
+                        text = behaviorSummary(action, snippets),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 } else {

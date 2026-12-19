@@ -34,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,18 +110,37 @@ fun SearchBar(
             ) {
                 if (state.query.isNotEmpty()) {
                     Text(
-                        text = "${if (state.activeIndex >= 0) state.activeIndex + 1 else 0}/${state.matches.size}",
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                        text = stringResource(
+                            R.string.search_match_counter,
+                            if (state.activeIndex >= 0) state.activeIndex + 1 else 0,
+                            state.matches.size,
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .padding(start = 12.dp, end = 6.dp)
                             .liveRegionPolite(),
                     )
                 }
-                ToggleButton("Aa", state.ignoreCase, onToggleCase, stringResource(R.string.search_case))
-                ToggleButton(".*", state.useRegex, onToggleRegex, stringResource(R.string.search_regex))
-                ToggleButton("W", state.wholeWord, onToggleWord, stringResource(R.string.search_whole_word))
+                ToggleButton(
+                    label = stringResource(R.string.search_case_glyph),
+                    active = state.ignoreCase,
+                    onClick = onToggleCase,
+                    description = stringResource(R.string.search_case),
+                )
+                ToggleButton(
+                    label = stringResource(R.string.search_regex_glyph),
+                    active = state.useRegex,
+                    onClick = onToggleRegex,
+                    description = stringResource(R.string.search_regex),
+                )
+                ToggleButton(
+                    label = stringResource(R.string.search_whole_word_glyph),
+                    active = state.wholeWord,
+                    onClick = onToggleWord,
+                    description = stringResource(R.string.search_whole_word),
+                )
                 SearchIconButton(SearchIcons.Previous, previousDescription, onPrevious)
                 SearchIconButton(SearchIcons.Next, nextDescription, onNext)
             }
@@ -160,7 +178,6 @@ private fun ToggleButton(label: String, active: Boolean, onClick: () -> Unit, de
         onClick = onClick,
         modifier = Modifier.semantics {
             contentDescription = description
-            selected = active
             role = androidx.compose.ui.semantics.Role.Checkbox
             toggleableState = androidx.compose.ui.state.ToggleableState(active)
         },

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,39 +69,52 @@ internal fun SessionIndicatorOverlay(
     animationsEnabled: Boolean = LocalShellAnimationsEnabled.current,
     suppressed: () -> Boolean = { false },
     autoDismiss: Boolean = true,
+    useWindowInsets: Boolean = true,
 ) {
     val payload = state.payload
     var visible by remember { mutableStateOf(false) }
-    // Keep the visibility state and effect composed across disabled/suppressed branches, and key
-    // only on the event sequence. A settings change (including duration or enabled) must not restart
-    // the effect and replay a payload that already timed out; each event captures its duration.
-    LaunchedEffect(state.sequence) {
-        if (state.sequence <= 0 || state.payload == null || !settings.enabled || suppressed()) {
+    var handledSequence by remember { mutableIntStateOf(0) }
+    val eligible = payload != null && settings.enabled && !suppressed()
+    // Key on eligibility so a preview opened while disabled appears when Show is turned on.
+    // Handled sequences are remembered so disabling after dismissal never replays an old event.
+    LaunchedEffect(state.sequence, eligible) {
+        if (state.sequence <= 0 || !eligible || state.sequence == handledSequence) {
             return@LaunchedEffect
         }
+        handledSequence = state.sequence
         visible = true
-        if (!autoDismiss) return@LaunchedEffect
+    }
+    // Keep the dismiss timer independent of eligibility changes so suppressing/re-enabling the
+    // shell does not restart or cancel an in-flight duration.
+    LaunchedEffect(state.sequence, visible, autoDismiss) {
+        if (!visible || !autoDismiss || handledSequence != state.sequence) {
+            return@LaunchedEffect
+        }
         delay(settings.durationMs.toLong())
-        visible = false
+        if (handledSequence == state.sequence) visible = false
     }
     if (payload == null || !settings.enabled || suppressed()) return
 
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
-    val safePadding = indicatorSafeDrawingInsets(
-        safeDrawing = WindowInsets.safeDrawing,
-        ime = WindowInsets.ime,
-    ).asPaddingValues()
-    val safeLeftPx = with(density) {
+    val safePadding = if (useWindowInsets) {
+        indicatorSafeDrawingInsets(
+            safeDrawing = WindowInsets.safeDrawing,
+            ime = WindowInsets.ime,
+        ).asPaddingValues()
+    } else {
+        null
+    }
+    val safeLeftPx = if (safePadding == null) 0 else with(density) {
         safePadding.calculateLeftPadding(layoutDirection).roundToPx()
     }
-    val safeTopPx = with(density) {
+    val safeTopPx = if (safePadding == null) 0 else with(density) {
         safePadding.calculateTopPadding().roundToPx()
     }
-    val safeRightPx = with(density) {
+    val safeRightPx = if (safePadding == null) 0 else with(density) {
         safePadding.calculateRightPadding(layoutDirection).roundToPx()
     }
-    val safeBottomPx = with(density) {
+    val safeBottomPx = if (safePadding == null) 0 else with(density) {
         safePadding.calculateBottomPadding().roundToPx()
     }
     val animate = animationsEnabled && settings.animate

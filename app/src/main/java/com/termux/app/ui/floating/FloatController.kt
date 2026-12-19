@@ -15,6 +15,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
+import android.view.ViewPropertyAnimator
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.compose.ui.unit.IntOffset
@@ -102,6 +103,10 @@ class FloatController @JvmOverloads constructor(
     /** Whether the expanded window overlay is currently added. */
     private var shown = false
 
+    /** Invalidates stale hide/collapse end actions when the window is shown or removed. */
+    private var windowAnimationToken = 0
+    private var windowAnimator: ViewPropertyAnimator? = null
+
     /**
      * Shows the expanded floating terminal. If the overlay permission is missing, launches the
      * system manage-overlay screen and does nothing else.
@@ -123,6 +128,7 @@ class FloatController @JvmOverloads constructor(
 
     /** Expands to the window, hiding the bubble. */
     fun show() {
+        cancelWindowAnimation()
         removeBubble()
         showWindow()
     }
@@ -213,6 +219,7 @@ class FloatController @JvmOverloads constructor(
             com.termux.shared.logger.Logger.logStackTraceWithMessage(
                 "FloatController", "Failed to add the float window overlay", e,
             )
+            overlay.destroy()
             windowOverlay = null
             windowParams = null
             shown = false
@@ -257,6 +264,7 @@ class FloatController @JvmOverloads constructor(
     }
 
     private fun removeWindow() {
+        cancelWindowAnimation()
         windowOverlay?.let { overlay ->
             detachOverlay(overlay, "Failed to remove the float window overlay")
         }
@@ -317,18 +325,34 @@ class FloatController @JvmOverloads constructor(
             after()
             return
         }
-        view.animate()
+        windowAnimator?.cancel()
+        val token = ++windowAnimationToken
+        val animator = view.animate()
             .alpha(0f)
             .scaleX(0.92f)
             .scaleY(0.92f)
             .setDuration(120)
             .withEndAction {
+                if (token != windowAnimationToken) return@withEndAction
+                windowAnimator = null
                 view.alpha = 1f
                 view.scaleX = 1f
                 view.scaleY = 1f
                 after()
             }
-            .start()
+        windowAnimator = animator
+        animator.start()
+    }
+
+    private fun cancelWindowAnimation() {
+        windowAnimationToken++
+        windowAnimator?.cancel()
+        windowAnimator = null
+        windowOverlay?.view?.let { view ->
+            view.alpha = 1f
+            view.scaleX = 1f
+            view.scaleY = 1f
+        }
     }
 
     private fun showBubble(x: Int? = null, y: Int? = null) {
@@ -379,8 +403,11 @@ class FloatController @JvmOverloads constructor(
         val params = bubbleParams ?: return
         val size = dp(currentBubbleDiameterDp())
         if (params.width == size && params.height == size) return
+        val metrics = context.resources.displayMetrics
         params.width = size
         params.height = size
+        params.x = FloatWindowGeometry.clampX(params.x, size, metrics.widthPixels)
+        params.y = FloatWindowGeometry.clampY(params.y, size, metrics.heightPixels)
         bubbleOverlay?.view?.let { windowManager?.updateViewLayout(it, params) }
     }
 

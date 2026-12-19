@@ -69,6 +69,45 @@ class ExtraKeysBarCollapseTest {
     }
 
     @Test
+    fun `collapsing from the writing page hands focus back`() {
+        val state = ExtraKeysState().apply {
+            gridHeightPx = 208
+            page = ExtraKeysState.PAGE_WRITING
+        }
+        var keysVisible by mutableStateOf(true)
+        var leftWritingPage = 0
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    ExtraKeysBar(
+                        state = state,
+                        keysVisible = keysVisible,
+                        initialText = null,
+                        animationsEnabled = false,
+                        callbacks = callbacks,
+                        onLeaveWritingPage = { leftWritingPage++ },
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        keysVisible = false
+        compose.waitForIdle()
+
+        assertTrue("expected focus hand-back when collapsing", leftWritingPage >= 1)
+        assertEquals(ExtraKeysState.PAGE_KEYS, state.page)
+    }
+
+    @Test
     fun `reopening the collapsed keys keeps every row half of the grid height`() {
         val state = ExtraKeysState()
         state.gridHeightPx = 208

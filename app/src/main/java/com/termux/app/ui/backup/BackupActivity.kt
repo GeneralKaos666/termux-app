@@ -14,7 +14,7 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
@@ -84,7 +84,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
             val root = viewModel.state.value.status?.root ?: return@registerForActivityResult
             if (uri == null) return@registerForActivityResult
             persistTreePermission(uri)
-            coordinator.startImport(AndroidSafDocumentTree(this, uri), File(root))
+            coordinator.startImport(AndroidSafDocumentTree(applicationContext, uri), File(root))
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,7 +111,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
 
         setContent {
             TermuxShellTheme {
-                val state by viewModel.state.collectAsState()
+                val state by viewModel.state.collectAsStateWithLifecycle()
                 BackupScreen(
                     state = state,
                     actions = actions(),
@@ -196,13 +196,20 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
                 )
                 BackupArchive.write(source, target)
                 launch(Dispatchers.Main) {
-                    startActivity(BackupArchive.shareIntent(this@BackupActivity, target))
+                    if (isDestroyed || isFinishing) return@launch
+                    try {
+                        startActivity(BackupArchive.shareIntent(this@BackupActivity, target))
+                    } catch (e: Exception) {
+                        Toast.makeText(
+                            applicationContext, R.string.backup_share_failed, Toast.LENGTH_LONG,
+                        ).show()
+                    }
                 }
             } catch (e: Exception) {
                 launch(Dispatchers.Main) {
                     if (isDestroyed) return@launch
                     Toast.makeText(
-                        this@BackupActivity, R.string.backup_share_failed, Toast.LENGTH_LONG,
+                        applicationContext, R.string.backup_share_failed, Toast.LENGTH_LONG,
                     ).show()
                 }
             }
@@ -236,7 +243,8 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
      * disappear. Ask before that happens, not after.
      */
     private fun requestBack() {
-        if (viewModel.state.value.run?.state is BackupRunState.Running) {
+        val state = viewModel.state.value
+        if (state.busy || state.run?.state is BackupRunState.Running || state.transfer?.running == true) {
             confirmLeave = true
         } else {
             finish()

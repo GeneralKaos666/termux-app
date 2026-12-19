@@ -6,12 +6,17 @@ import android.os.Bundle
 import android.os.Environment
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.termux.R
 import com.termux.app.TermuxService
 import com.termux.app.data.settings.AndroidPluginPreferences
 import com.termux.app.domain.customization.nightModeName
@@ -172,36 +177,42 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun openAbout() {
-        Thread {
-            val title = "About"
-
-            val aboutString = StringBuilder()
-            aboutString.append(
-                TermuxUtils.getAppInfoMarkdownString(
-                    this,
-                    TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES,
-                ),
-            )
-            aboutString.append("\n\n").append(AndroidUtils.getDeviceInfoMarkdownString(this, true))
-            aboutString.append("\n\n").append(TermuxUtils.getImportantLinksMarkdownString(this))
-
-            val userActionName = UserAction.ABOUT.getName()
-
-            val reportInfo = ReportInfo(
-                userActionName,
-                TermuxConstants.TERMUX_APP.TERMUX_SETTINGS_ACTIVITY_NAME, title,
-            )
-            reportInfo.setReportString(aboutString.toString())
-            reportInfo.setReportSaveFileLabelAndPath(
-                userActionName,
-                Environment.getExternalStorageDirectory().toString() + "/" +
-                    FileUtils.sanitizeFileName(
-                        TermuxConstants.TERMUX_APP_NAME + "-" + userActionName + ".log", true, true,
+        lifecycleScope.launch {
+            val title = getString(R.string.about_preference_title)
+            val reportInfo = withContext(Dispatchers.IO) {
+                val aboutString = StringBuilder()
+                aboutString.append(
+                    TermuxUtils.getAppInfoMarkdownString(
+                        this@SettingsActivity,
+                        TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES,
                     ),
-            )
+                )
+                aboutString.append("\n\n")
+                    .append(AndroidUtils.getDeviceInfoMarkdownString(this@SettingsActivity, true))
+                aboutString.append("\n\n")
+                    .append(TermuxUtils.getImportantLinksMarkdownString(this@SettingsActivity))
 
-            ReportActivity.startReportActivity(this, reportInfo)
-        }.start()
+                val userActionName = UserAction.ABOUT.getName()
+                ReportInfo(
+                    userActionName,
+                    TermuxConstants.TERMUX_APP.TERMUX_SETTINGS_ACTIVITY_NAME, title,
+                ).apply {
+                    setReportString(aboutString.toString())
+                    setReportSaveFileLabelAndPath(
+                        userActionName,
+                        Environment.getExternalStorageDirectory().toString() + "/" +
+                            FileUtils.sanitizeFileName(
+                                TermuxConstants.TERMUX_APP_NAME + "-" + userActionName + ".log",
+                                true,
+                                true,
+                            ),
+                    )
+                }
+            }
+            if (!isDestroyed && !isFinishing) {
+                ReportActivity.startReportActivity(this@SettingsActivity, reportInfo)
+            }
+        }
     }
 
 }

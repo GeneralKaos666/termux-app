@@ -43,6 +43,13 @@ class ShellHandleGeometryTest {
     }
 
     @Test
+    fun `tiny shells clamp the default handle position too`() {
+        val tiny = HandleFrame(widthPx = 30f, heightPx = 30f, handleSizePx = 48f, marginPx = 4f)
+        assertEquals(HandlePosition(4f, 4f), tiny.defaultPosition(atTop = true))
+        assertEquals(HandlePosition(4f, 4f), tiny.defaultPosition(atTop = false))
+    }
+
+    @Test
     fun `a hidden bar stops obstructing even though its height is stale`() {
         val stale = 120
 

@@ -164,18 +164,21 @@ internal fun barIconsShouldBeLight(barColor: Int, contentBackground: Int): Boole
     // WCAG relative luminance, the same rule the selection overlay uses below: the two surfaces sit
     // next to each other, so a weighted average over gamma-encoded channels would call a mid grey
     // light in one place and dark in the other.
-    return ColorMath.relativeLuminance(effective) < 0.5
+    return lightIconsForLuminance(ColorMath.relativeLuminance(effective))
 }
+
+internal fun lightIconsForLuminance(luminance: Double): Boolean =
+    1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05
 
 /**
  * The theme overlay for a resolved shell background: it points `android:actionModeStyle` at the
- * dark or light selection toolbar. 0.5 luminance is the light boundary.
+ * dark or light selection toolbar.
  */
 fun selectionToolbarStyleRes(shellBackground: Int): Int =
-    if (ColorMath.relativeLuminance(shellBackground) > 0.5) {
-        R.style.TermuxSelectionToolbarOverlayLight
-    } else {
+    if (lightIconsForLuminance(ColorMath.relativeLuminance(shellBackground))) {
         R.style.TermuxSelectionToolbarOverlayDark
+    } else {
+        R.style.TermuxSelectionToolbarOverlayLight
     }
 
 /** Whether the device is currently in night mode, for non-Compose call sites. */

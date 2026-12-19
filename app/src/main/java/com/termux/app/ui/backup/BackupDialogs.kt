@@ -175,13 +175,18 @@ internal fun TransferCard(transfer: TransferState, onCancel: () -> Unit) {
 }
 
 @Composable
-internal fun StatusCard(status: BackupStatus?, onGrantStorage: () -> Unit, onRetry: () -> Unit = {}) {
+internal fun StatusCard(
+    status: BackupStatus?,
+    onGrantStorage: () -> Unit,
+    onRetry: () -> Unit = {},
+    enabled: Boolean = true,
+) {
     BackupCard(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (status == null) {
             // The read failed or is still running: never leave the user with "unknown" and no way
             // to try again.
             Text(stringResource(R.string.backup_unknown_value), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.backup_retry_action)) }
+            TextButton(onClick = onRetry, enabled = enabled) { Text(stringResource(R.string.backup_retry_action)) }
             return@BackupCard
         }
         LabeledValue(R.string.backup_directory_label, status.root)
@@ -202,7 +207,7 @@ internal fun StatusCard(status: BackupStatus?, onGrantStorage: () -> Unit, onRet
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
-            TextButton(onClick = onGrantStorage) {
+            TextButton(onClick = onGrantStorage, enabled = enabled) {
                 Text(stringResource(R.string.backup_grant_storage_action))
             }
         }

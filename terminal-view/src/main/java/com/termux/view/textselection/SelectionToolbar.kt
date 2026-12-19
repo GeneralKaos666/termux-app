@@ -110,9 +110,9 @@ internal class SelectionToolbar(
         popup = PopupWindow(anchor.context).apply {
             width = ViewGroup.LayoutParams.WRAP_CONTENT
             height = ViewGroup.LayoutParams.WRAP_CONTENT
-            isFocusable = false
+            isFocusable = true
             isTouchable = true
-            isOutsideTouchable = false
+            isOutsideTouchable = true
             isClippingEnabled = false
             animationStyle = 0
             elevation = 4f * density

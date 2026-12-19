@@ -133,7 +133,6 @@ internal fun ChromeSection(
                 swatches = previewColors.ansi.take(8),
             ) {
                 TargetAnchor(targetKey, "leaf.chrome.theme")
-                TargetAnchor(targetKey, "leaf.chrome.accent")
                 ThemeGallery(
                     selected = previewColors,
                     onSelect = { colors ->
@@ -148,6 +147,7 @@ internal fun ChromeSection(
                     },
                     customPresets = customPresets,
                 )
+                TargetAnchor(targetKey, "leaf.chrome.accent")
                 ColorRow(
                     stringResource(R.string.appearance_chrome_accent),
                     accentColor(chrome, preset.colors),

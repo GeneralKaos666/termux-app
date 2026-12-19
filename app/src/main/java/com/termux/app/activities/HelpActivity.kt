@@ -12,7 +12,11 @@ import android.widget.ProgressBar
 import android.widget.RelativeLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import com.termux.app.TermuxApplication
+import com.termux.app.domain.customization.nightModeName
+import com.termux.shared.activity.media.AppCompatActivityUtils
 import com.termux.shared.termux.TermuxConstants
+import com.termux.shared.theme.NightMode
 import androidx.core.net.toUri
 
 /** Basic embedded browser for viewing help pages. */
@@ -22,6 +26,14 @@ class HelpActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val customization = (application as? TermuxApplication)?.customizationRepository
+        AppCompatActivityUtils.setNightMode(
+            this,
+            customization?.state?.value?.chrome?.mode?.nightModeName()
+                ?: NightMode.TRUE.getName(),
+            true,
+        )
 
         val progressLayout = RelativeLayout(this)
         val lParams = RelativeLayout.LayoutParams(

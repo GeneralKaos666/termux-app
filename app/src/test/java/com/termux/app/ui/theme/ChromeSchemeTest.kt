@@ -3,6 +3,7 @@ package com.termux.app.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.toArgb
 import com.termux.app.domain.customization.AppearanceMode
+import com.termux.app.domain.customization.ColorMath
 import com.termux.app.domain.customization.ChromePalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,6 +72,18 @@ class ChromeSchemeTest {
         assertEquals(palette.surfaceContainerHighest, scheme.surfaceContainerHighest.toArgb())
         assertEquals(palette.background, scheme.surfaceDim.toArgb())
         assertEquals(palette.surfaceContainerHighest, scheme.surfaceBright.toArgb())
+    }
+
+    @Test
+    fun `inverse primary stays readable on the inverse surface`() {
+        for (dark in listOf(true, false)) {
+            val scheme = palette.toColorScheme(dark = dark)
+            val ratio = ColorMath.contrastRatio(
+                scheme.inversePrimary.toArgb(),
+                scheme.inverseSurface.toArgb(),
+            )
+            assertTrue("dark=$dark inverse primary contrast=$ratio", ratio >= 4.5)
+        }
     }
 
     @Test

@@ -141,6 +141,7 @@ internal fun SessionBarEditor(
                 val index = slotControls.indexOfFirst { it.id == control.id }
                 ControlRow(
                     control = control,
+                    snippets = snippets,
                     errors = errors,
                     canMoveUp = index > 0,
                     canMoveDown = index in 0 until slotControls.lastIndex,

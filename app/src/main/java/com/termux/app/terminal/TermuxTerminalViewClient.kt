@@ -16,6 +16,10 @@ import com.termux.app.data.appearance.CursorPreferences
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.termux.app.models.UserAction
 import com.termux.app.terminal.io.KeyboardShortcut
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.termux.app.ui.theme.ShellDialogTheming
 import com.termux.app.ui.theme.buildSelectionToolbarStyle
 import com.termux.app.ui.theme.shellColors
@@ -715,8 +719,8 @@ class TermuxTerminalViewClient(
     private fun reportIssueFromTranscript(transcriptText: String, addTermuxDebugInfo: Boolean) {
         Logger.showToast(mActivity, mActivity.getString(R.string.msg_generating_report), true)
 
-        object : Thread() {
-            override fun run() {
+        mActivity.lifecycleScope.launch {
+            val reportInfo = withContext(Dispatchers.IO) {
                 val reportString = StringBuilder()
 
                 val title = TermuxConstants.TERMUX_APP_NAME + " Report Issue"
@@ -747,21 +751,23 @@ class TermuxTerminalViewClient(
 
                 val userActionName = UserAction.REPORT_ISSUE_FROM_TRANSCRIPT.getName()
 
-                val reportInfo = ReportInfo(
+                ReportInfo(
                     userActionName,
                     TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY_NAME, title,
-                )
-                reportInfo.reportString = reportString.toString()
-                reportInfo.reportStringSuffix = "\n\n" + TermuxUtils.getReportIssueMarkdownString(mActivity)
-                reportInfo.setReportSaveFileLabelAndPath(
-                    userActionName,
-                    Environment.getExternalStorageDirectory().toString() + "/" +
-                        FileUtils.sanitizeFileName(TermuxConstants.TERMUX_APP_NAME + "-" + userActionName + ".log", true, true),
-                )
-
+                ).apply {
+                    this.reportString = reportString.toString()
+                    reportStringSuffix = "\n\n" + TermuxUtils.getReportIssueMarkdownString(mActivity)
+                    setReportSaveFileLabelAndPath(
+                        userActionName,
+                        Environment.getExternalStorageDirectory().toString() + "/" +
+                            FileUtils.sanitizeFileName(TermuxConstants.TERMUX_APP_NAME + "-" + userActionName + ".log", true, true),
+                    )
+                }
+            }
+            if (!mActivity.isDestroyed && !mActivity.isFinishing) {
                 ReportActivity.startReportActivity(mActivity, reportInfo)
             }
-        }.start()
+        }
     }
 
     fun doPaste() {

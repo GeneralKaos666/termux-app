@@ -44,7 +44,7 @@ import com.termux.R
 import com.termux.app.domain.appearance.WallpaperFit
 
 @Composable
-internal fun BackgroundModeRow(mode: String, onSelect: (String) -> Unit) {
+internal fun BackgroundModeRow(mode: String, enabled: Boolean = true, onSelect: (String) -> Unit) {
     val modes = listOf(
         Triple(
             R.string.termux_terminal_view_terminal_background_entry_solid,
@@ -67,6 +67,7 @@ internal fun BackgroundModeRow(mode: String, onSelect: (String) -> Unit) {
             ChoiceChip(
                 label = label,
                 selected = mode == value,
+                enabled = enabled,
                 onClick = { onSelect(value) },
                 modifier = Modifier.testTag(tag),
             )
@@ -104,7 +105,7 @@ internal fun BackgroundImagePreview(
         bitmap?.let { loaded ->
             Image(
                 bitmap = loaded,
-                contentDescription = stringResource(R.string.termux_terminal_view_terminal_background_choose_image_title),
+                contentDescription = stringResource(R.string.appearance_background_preview_description),
                 contentScale = when (fit) {
                     WallpaperFit.CROP -> ContentScale.Crop
                     WallpaperFit.FIT -> ContentScale.Fit
@@ -124,7 +125,12 @@ internal fun BackgroundImagePreview(
 }
 
 @Composable
-internal fun BackgroundImageRow(imagePresent: Boolean, onPick: () -> Unit, onRemove: () -> Unit) {
+internal fun BackgroundImageRow(
+    imagePresent: Boolean,
+    enabled: Boolean = true,
+    onPick: () -> Unit,
+    onRemove: () -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -135,12 +141,16 @@ internal fun BackgroundImageRow(imagePresent: Boolean, onPick: () -> Unit, onRem
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = onPick, modifier = Modifier.testTag(AppearanceTags.BACKGROUND_CHOOSE_IMAGE)) {
+        TextButton(
+            onClick = onPick,
+            enabled = enabled,
+            modifier = Modifier.testTag(AppearanceTags.BACKGROUND_CHOOSE_IMAGE),
+        ) {
             Text(stringResource(R.string.termux_terminal_view_terminal_background_choose_image_title))
         }
         TextButton(
             onClick = onRemove,
-            enabled = imagePresent,
+            enabled = enabled && imagePresent,
             modifier = Modifier.testTag(AppearanceTags.BACKGROUND_REMOVE_IMAGE),
         ) {
             Text(stringResource(R.string.appearance_action_remove_image))
@@ -151,6 +161,7 @@ internal fun BackgroundImageRow(imagePresent: Boolean, onPick: () -> Unit, onRem
 @Composable
 internal fun BackgroundGalleryRow(
     entries: List<File>,
+    enabled: Boolean = true,
     onSelect: (File) -> Unit,
     onRemove: (File) -> Unit,
 ) {
@@ -183,7 +194,7 @@ internal fun BackgroundGalleryRow(
                             width = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant,
                         )
-                        .clickable(role = Role.Button) { onSelect(file) }
+                        .clickable(enabled = enabled, role = Role.Button) { onSelect(file) }
                         .semantics { contentDescription = useLabel },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -198,6 +209,7 @@ internal fun BackgroundGalleryRow(
                 }
                 IconButton(
                     onClick = { onRemove(file) },
+                    enabled = enabled,
                     modifier = Modifier
                         .size(48.dp)
                         .semantics { contentDescription = removeLabel },

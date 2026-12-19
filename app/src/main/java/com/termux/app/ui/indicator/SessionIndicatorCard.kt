@@ -81,6 +81,7 @@ internal fun SessionIndicatorCard(
         settings = settings,
         themeSurface = MaterialTheme.colorScheme.surfaceContainerHigh,
         themeOnSurface = MaterialTheme.colorScheme.onSurface,
+        themeBorder = MaterialTheme.colorScheme.outlineVariant,
     )
     val eventLabel = indicatorEventLabel(payload.event)
     val text = remember(settings.template, payload, eventLabel, settings.multiline) {

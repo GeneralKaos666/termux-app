@@ -49,6 +49,19 @@ class IndicatorColorsTest {
     }
 
     @Test
+    fun `theme border is used when border width is set without a custom border colour`() {
+        val themeBorder = Color(0xFF778899)
+        val resolved = resolveIndicatorColors(
+            settings = IndicatorSettings(borderWidthDp = 2, opacityPercent = 50),
+            themeSurface = Color.Red,
+            themeOnSurface = Color.Blue,
+            themeBorder = themeBorder,
+        )
+
+        assertEquals(themeBorder.copy(alpha = 0.5f), resolved.border)
+    }
+
+    @Test
     fun `null border stays null`() {
         val resolved = resolveIndicatorColors(
             settings = IndicatorSettings(

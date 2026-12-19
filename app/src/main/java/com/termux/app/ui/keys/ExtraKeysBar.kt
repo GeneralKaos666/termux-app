@@ -13,10 +13,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -32,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -215,10 +214,11 @@ fun ExtraKeysBar(
     // Java-initiated direction). Visibility is part of the key: the writing page can also be reached
     // while the keys are collapsed, so the page index alone does not change and the field would stay
     // unfocused behind the keyboard binding to the terminal.
-    LaunchedEffect(pagerState, keysVisible, keyPages) {
+    val currentKeysVisible by rememberUpdatedState(keysVisible)
+    LaunchedEffect(pagerState, keyPages) {
         var previousWriting = false
         snapshotFlow {
-            pagerState.settledPage == writingPage && keysVisible
+            pagerState.settledPage == writingPage && currentKeysVisible
         }.collect { writing ->
             val page = statePage(pagerState.settledPage)
             if (state.page != page) state.page = page
@@ -287,14 +287,12 @@ fun ExtraKeysBar(
         AnimatedVisibility(
             visible = showSnippets,
             enter = if (animationsEnabled) {
-                fadeIn(tween(ShellMotion.SHORT_MS, easing = ShellEaseOut)) +
-                    expandVertically(tween(ShellMotion.MEDIUM_MS, easing = ShellEaseOut))
+                fadeIn(tween(ShellMotion.SHORT_MS, easing = ShellEaseOut))
             } else {
                 EnterTransition.None
             },
             exit = if (animationsEnabled) {
-                fadeOut(tween(ShellMotion.SHORT_MS, easing = ShellEaseOut)) +
-                    shrinkVertically(tween(ShellMotion.MEDIUM_MS, easing = ShellEaseOut))
+                fadeOut(tween(ShellMotion.SHORT_MS, easing = ShellEaseOut))
             } else {
                 ExitTransition.None
             },
