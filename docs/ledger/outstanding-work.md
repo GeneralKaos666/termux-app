@@ -363,6 +363,18 @@ theme-provider colours. The spec sentence covers the style-token work itself; th
 later, in `255f75a1`, `eae06504`, `333119b3` and `b9f89d80`. All are backward compatible and none
 touch the package identity or the ABI. The spec's acceptance line is now scoped to say so.
 
+### 1.8 Session indicator — 2026-12-18 `[check]`
+
+Customizable Compose session indicator replaces the fixed session-change Android toast:
+`docs/specs/2026-12-18-session-indicator-design.md`, plan
+`docs/plans/2026-12-18-session-indicator.md`, Appearance → Indicator settings tab. Domain
+models, persistence, overlay, event routing and staged Appearance edits are implemented and
+covered by unit/Compose tests; **device manual checks remain** in `manual-checks.md` §63
+(anchors/safe insets and offset clamping, theme vs custom colors/opacity/border/shadow/font
+scale, all trigger toggles, preview/reset, no overlap with shell chrome/splash, touch
+pass-through, rotation drop, reduced motion, TalkBack live region, and
+`disable-terminal-session-change-toast=true` suppression). Not complete until those pass.
+
 ---
 
 ## 2. Terminal engine program

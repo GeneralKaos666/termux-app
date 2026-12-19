@@ -1953,3 +1953,59 @@ Replaces the pending Studio Save/Discard rows in §59 and the Keyboard Extra key
 - [ ] **Studio deep links.** Searching `Session bar` or `Extra keys` in main Settings and
       tapping the result opens Appearance on Bar & keys with the matching sub-tab selected;
       no separate Studio screen is reachable.
+
+## 63. Session indicator (2026-12-18) — pending
+
+Run on a debug build with several sessions open; check in both dark and light chrome, and
+with gesture and 3-button navigation where available.
+
+- [ ] **All anchors and insets.** Pick each of the nine anchors (`TOP_START` through
+      `BOTTOM_END`); at the default offset the card rests 12 dp inside the safe area, clear of
+      status/navigation bars, cutouts and the IME. Rotate and switch navigation modes: the
+      card stays inside the safe bounds.
+- [ ] **Offsets and clamping.** Move horizontal and vertical offsets across `-64..64 dp`:
+      positive X moves right and positive Y moves down. Push every anchor, especially bottom
+      and end anchors with negative offsets, to the screen edges: the card clamps inside the
+      safe bounds and is never clipped or off-screen.
+- [ ] **Follow theme vs custom colors.** In both themes, leave Background, Text and Border on
+      Follow theme and confirm they follow the shell surface/onSurface colors immediately.
+      Choose custom colors for each: the card uses them, and the custom values survive Apply
+      and restart. Opacity lowers only fill and border, with text remaining readable at 20%;
+      border width 0–4 dp shows or hides the border; shadow on/off visibly changes the
+      elevation; corner radius 0–32 dp and max width 50–100% apply.
+- [ ] **Font scale and text.** Change system font scale (and the indicator text size
+      11–24 sp): text scales with `sp` and stays inside the card; long names and templates
+      clamp to 4 lines / 256 characters, and multiline off keeps a multi-line template on one
+      line.
+- [ ] **Every trigger toggle.** Switch tabs, create a new session (not the startup session),
+      explicitly close a session, let a background session exit naturally, change a background
+      session's title, and ring the bell. Each toggle in Appearance → Indicator enables or
+      disables only its event; an explicit close shows only the closed indicator, not a later
+      exited one; the bell flash/snackbar and unrelated system toasts still work.
+- [ ] **Indicator controls and preview.** In Appearance → Indicator toggle Show indicator,
+      Show icon, Show event glyph and Animate; edit the template with token chips and confirm
+      the mock preview updates immediately from the staged draft. Apply persists all values
+      across restart; Discard reverts them; Reset asks for confirmation and resets only the
+      indicator.
+- [ ] **No overlap with shell chrome and overlays.** With the sessions bar, extra-keys bar,
+      snackbar, command palette/dialog or first-run/splash overlay on screen, the indicator
+      does not overlap controls or appear during splash/first-run. It renders above the
+      terminal and shell bars when visible, and a new event replaces and restarts the visible
+      card.
+- [ ] **Touch pass-through.** With the indicator visible, tap/swipe on the terminal beneath
+      it, drag the sessions bar, and type with the extra-keys bar: touches reach the terminal
+      and controls, and the indicator consumes none.
+- [ ] **Rotation drops in-flight card.** Trigger the indicator, rotate while it is visible:
+      the in-flight card is dropped (no stale card reappears) and a fresh event works normally
+      afterwards.
+- [ ] **Reduced motion.** Turn on the system "remove animations" setting (or set
+      `ANIMATOR_DURATION_SCALE` to 0): enter/exit are instant, auto-dismiss still runs, and
+      turning it off while the app is running restores the motion. The Animate switch off also
+      makes enter/exit instant.
+- [ ] **TalkBack announcement.** With TalkBack on, trigger the indicator: it is announced as
+      a polite live region without stealing focus, and can be dismissed/left without action.
+- [ ] **Legacy master off.** Set `disable-terminal-session-change-toast=true` in
+      `~/.termux/termux.properties`, reload settings: no indicator appears on any trigger even
+      when Show indicator and triggers are enabled, and Appearance → Indicator shows the
+      disabled notice and disables its controls. Removing the property restores the overlay
+      and controls.

@@ -39,9 +39,9 @@ class IndicatorTabTest {
         legacyMasterOff: Boolean = false,
         onSettings: (IndicatorSettings) -> Unit = {},
     ) {
+        var settings by mutableStateOf(initial)
         compose.setContent {
             TermuxShellTheme {
-                var settings by mutableStateOf(initial)
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     IndicatorTab(
                         settings = settings,
