@@ -38,8 +38,9 @@ class FirstRunFlow(
         state.stage = stage
     }
 
-    /** The install finished; [onInstalled] adds the first session. */
+    /** The install finished; hides the overlay and [onInstalled] adds the first session. */
     fun done() {
+        state.visible = false
         onInstalled()
     }
 

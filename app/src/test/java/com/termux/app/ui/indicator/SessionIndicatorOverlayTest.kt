@@ -280,6 +280,57 @@ class SessionIndicatorOverlayTest {
     }
 
     @Test
+    fun `duration change after dismissal does not replay old payload`() {
+        val state = SessionIndicatorState().apply { show(samplePayload) }
+        val settings = setOverlayWithSettings(
+            state = state,
+            initialSettings = IndicatorSettings(durationMs = 1000),
+            autoDismiss = true,
+        )
+        compose.onNodeWithTag(SessionIndicatorTags.CARD).assertExists()
+
+        compose.mainClock.advanceTimeBy(1100)
+        compose.waitForIdle()
+        compose.onNodeWithTag(SessionIndicatorTags.CARD).assertDoesNotExist()
+
+        settings.value = IndicatorSettings(durationMs = 2500)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(100)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(SessionIndicatorTags.CARD).assertDoesNotExist()
+        assertEquals(samplePayload, state.payload)
+    }
+
+    @Test
+    fun `disable then re-enable after dismissal does not replay old payload and a new event shows`() {
+        val state = SessionIndicatorState().apply { show(samplePayload) }
+        val settings = setOverlayWithSettings(
+            state = state,
+            initialSettings = IndicatorSettings(durationMs = 1000),
+            autoDismiss = true,
+        )
+        compose.onNodeWithTag(SessionIndicatorTags.CARD).assertExists()
+
+        compose.mainClock.advanceTimeBy(1100)
+        compose.waitForIdle()
+        compose.onNodeWithTag(SessionIndicatorTags.CARD).assertDoesNotExist()
+
+        settings.value = IndicatorSettings(enabled = false, durationMs = 1000)
+        compose.waitForIdle()
+        compose.onNodeWithTag(SessionIndicatorTags.ROOT).assertDoesNotExist()
+
+        settings.value = IndicatorSettings(enabled = true, durationMs = 1000)
+        compose.waitForIdle()
+        compose.onNodeWithTag(SessionIndicatorTags.CARD).assertDoesNotExist()
+
+        compose.runOnIdle { state.show(eventPayload("fresh", IndicatorEvent.BELL)) }
+        compose.waitForIdle()
+        compose.onNodeWithTag(SessionIndicatorTags.CARD).assertExists()
+        compose.onNodeWithText("[2] fresh").assertExists()
+    }
+
+    @Test
     fun `autoDismiss false keeps card visible`() {
         val state = SessionIndicatorState().apply { show(samplePayload) }
         setOverlay(

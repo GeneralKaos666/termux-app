@@ -66,6 +66,7 @@ class FirstRunFlowTest {
     fun failureEndsTheInstall() {
         val state = FirstRunState()
         val flow = flow(state)
+        flow.show()
         flow.beginInstall()
 
         reportFailed!!.invoke()
@@ -73,5 +74,29 @@ class FirstRunFlowTest {
         assertFalse(state.installing)
         assertTrue(state.failed)
         assertNull(state.stage)
+        assertTrue("a failed install must leave the overlay visible for retry", state.visible)
+    }
+
+    @Test
+    fun successHidesOverlayBeforeAddingTheFirstSession() {
+        val state = FirstRunState()
+        var visibleWhenInstalled: Boolean? = null
+        var installed = 0
+        val flow = FirstRunFlow(
+            state,
+            { _, _, _ -> },
+            onInstalled = {
+                installed++
+                visibleWhenInstalled = state.visible
+            },
+        )
+
+        flow.show()
+        flow.beginInstall()
+        flow.done()
+
+        assertEquals(1, installed)
+        assertFalse("successful install must clear the first-run overlay flag", state.visible)
+        assertFalse("the session must be added only after the overlay flag clears", visibleWhenInstalled!!)
     }
 }

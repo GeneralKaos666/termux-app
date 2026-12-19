@@ -60,15 +60,20 @@ internal fun SessionIndicatorOverlay(
     autoDismiss: Boolean = true,
 ) {
     val payload = state.payload
-    if (payload == null || !settings.enabled || suppressed()) return
-
     var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(state.sequence, autoDismiss, settings.durationMs) {
+    // Keep the visibility state and effect composed across disabled/suppressed branches, and key
+    // only on the event sequence. A settings change (including duration or enabled) must not restart
+    // the effect and replay a payload that already timed out; each event captures its duration.
+    LaunchedEffect(state.sequence) {
+        if (state.sequence <= 0 || state.payload == null || !settings.enabled || suppressed()) {
+            return@LaunchedEffect
+        }
         visible = true
         if (!autoDismiss) return@LaunchedEffect
         delay(settings.durationMs.toLong())
         visible = false
     }
+    if (payload == null || !settings.enabled || suppressed()) return
 
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
