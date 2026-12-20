@@ -130,6 +130,51 @@ class ComponentStyleResolverTest {
         assertEquals(palette.surface, resolved.writingField.fill)
     }
 
+    @Test fun `modifier roles inherit normal key style until overridden`() {
+        val style = ExtraKeysStyle(
+            keyNormal = PartStyle(transparencyPercent = 70, cornerRadiusDp = 10),
+            keyModifier = PartStyle(outlineWidthDp = 1),
+        )
+        val resolved = resolveComponentStyles(
+            palette,
+            LayoutSettings(cornerTransparencyPercent = 100),
+            ComponentCustomization(extraKeys = ExtraKeysCustomization(style = style)),
+        ).extraKeys
+
+        assertEquals(70, resolved.keyModifier.transparencyPercent)
+        assertEquals(10, resolved.keyModifier.cornerRadiusDp)
+        assertEquals(resolved.keyNormal.fill, resolved.keyModifier.fill)
+        assertEquals(1, resolved.keyModifier.outlineWidthDp)
+
+        val overridden = resolveComponentStyles(
+            palette,
+            LayoutSettings(cornerTransparencyPercent = 100),
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    style = style.copy(
+                        keyModifier = PartStyle(transparencyPercent = 40, outlineWidthDp = 2),
+                    ),
+                ),
+            ),
+        ).extraKeys
+        assertEquals(40, overridden.keyModifier.transparencyPercent)
+        assertEquals(2, overridden.keyModifier.outlineWidthDp)
+
+        val active = resolveComponentStyles(
+            palette,
+            LayoutSettings(cornerTransparencyPercent = 100),
+            ComponentCustomization(
+                extraKeys = ExtraKeysCustomization(
+                    style = style.copy(
+                        keyModifierActive = PartStyle(fill = 0xFF224466.toInt()),
+                    ),
+                ),
+            ),
+        ).extraKeys
+        assertEquals(70, active.keyModifierActive.transparencyPercent)
+        assertEquals(0xFF224466.toInt(), active.keyModifierActive.fill)
+    }
+
     @Test fun `control override keeps toggle tokens and sanitizes size`() {
         val base = ResolvedPartStyle(
             0xFF101010.toInt(), 0xFF202020.toInt(), 0xFF303030.toInt(), 1, 10,

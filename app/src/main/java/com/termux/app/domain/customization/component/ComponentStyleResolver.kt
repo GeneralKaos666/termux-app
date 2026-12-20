@@ -158,15 +158,20 @@ fun resolveComponentStyles(
         inheritedBase(cleanLayout, chrome, chrome.surface, chrome.onSurface, size)
     }
     val extraStyle = cleanCustom.extraKeys.style
+    // Key roles inherit from the more general role so a normal-key change carries to modifier caps
+    // unless that role overrides the token; every role still falls back to the layout and palette.
+    val keyNormal = resolvePart(ComponentPart.EXTRA_KEY_NORMAL, extraBase(14f), extraStyle.keyNormal)
+    val keyModifier = resolvePart(ComponentPart.EXTRA_KEY_MODIFIER, keyNormal, extraStyle.keyModifier)
+    val keyModifierActive = resolvePart(
+        ComponentPart.EXTRA_KEY_MODIFIER_ACTIVE,
+        keyModifier,
+        extraStyle.keyModifierActive,
+    )
     val extraKeys = ResolvedExtraKeysStyle(
         bar = resolvePart(ComponentPart.EXTRA_BAR, extraBase(0f), extraStyle.bar),
-        keyNormal = resolvePart(ComponentPart.EXTRA_KEY_NORMAL, extraBase(14f), extraStyle.keyNormal),
-        keyModifier = resolvePart(ComponentPart.EXTRA_KEY_MODIFIER, extraBase(14f), extraStyle.keyModifier),
-        keyModifierActive = resolvePart(
-            ComponentPart.EXTRA_KEY_MODIFIER_ACTIVE,
-            extraBase(14f),
-            extraStyle.keyModifierActive,
-        ),
+        keyNormal = keyNormal,
+        keyModifier = keyModifier,
+        keyModifierActive = keyModifierActive,
         keyPressed = resolvePart(ComponentPart.EXTRA_KEY_PRESSED, extraBase(14f), extraStyle.keyPressed),
         keyPopup = resolvePart(ComponentPart.EXTRA_KEY_POPUP, extraBase(14f), extraStyle.keyPopup),
         writingField = resolvePart(ComponentPart.EXTRA_WRITING_FIELD, extraBase(56f), extraStyle.writingField),
