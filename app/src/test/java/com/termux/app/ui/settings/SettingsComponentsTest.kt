@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -69,5 +70,43 @@ class SettingsComponentsTest {
 
         compose.onNodeWithTag("switch").assertIsOff().performClick()
         assertTrue(checked)
+    }
+
+    @Test
+    fun `a link row with a trailing action replaces the chevron`() {
+        var clicked = false
+        compose.setContent {
+            TermuxShellTheme {
+                SettingsGroup {
+                    SettingsLinkRow(
+                        title = "Floating terminal",
+                        summary = "Open or close the floating terminal window.",
+                        onClick = { clicked = true },
+                        testTag = "action_row",
+                        trailingAction = "Toggle",
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithTag("action_row").assertHasClickAction().performClick()
+        assertTrue(clicked)
+        compose.onNodeWithTag("action_row_action", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("action_row_chevron", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `settings intro and notice render their copy`() {
+        compose.setContent {
+            TermuxShellTheme {
+                androidx.compose.foundation.layout.Column {
+                    SettingsScreenIntro("Intro copy")
+                    SettingsNotice("Termux:API is not installed.")
+                }
+            }
+        }
+
+        compose.onNodeWithText("Intro copy").assertExists()
+        compose.onNodeWithText("Termux:API is not installed.").assertExists()
     }
 }

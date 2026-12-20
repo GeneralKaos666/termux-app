@@ -18,6 +18,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +41,7 @@ internal fun SettingsScrollColumn(
     Column(
         modifier = modifier
             .verticalScroll(state)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         content = content,
     )
 }
@@ -52,11 +53,42 @@ internal fun SettingsSectionHeader(title: Int) {
         text = stringResource(title),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 24.dp, bottom = 8.dp, start = 4.dp),
+        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp, start = 4.dp),
     )
 }
 
-/** One card of related settings rows, matching the Appearance and Backup card language. */
+/** A short screen-level explanation above the settings sections. */
+@Composable
+internal fun SettingsScreenIntro(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp),
+    )
+}
+
+/** A tonal status notice, used when a setting cannot be changed. */
+@Composable
+internal fun SettingsNotice(text: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(12.dp),
+        )
+    }
+}
+
+/** One card of related settings rows, matching the Appearance card language. */
 @Composable
 internal fun SettingsGroup(
     modifier: Modifier = Modifier,
@@ -64,23 +96,26 @@ internal fun SettingsGroup(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp), content = content)
+        Column(content = content)
     }
 }
 
 /** The inset rule between two rows of a [SettingsGroup]. */
 @Composable
 internal fun SettingsDivider() {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant,
+        modifier = Modifier.padding(horizontal = 12.dp),
+    )
 }
 
-/** A navigation row: title, optional summary and a trailing chevron. */
+/** A navigation row: title, optional summary and a trailing chevron or action label. */
 @Composable
 internal fun SettingsLinkRow(
     title: String,
@@ -88,6 +123,7 @@ internal fun SettingsLinkRow(
     modifier: Modifier = Modifier,
     summary: String = "",
     testTag: String,
+    trailingAction: String? = null,
 ) {
     Row(
         modifier = modifier
@@ -95,18 +131,29 @@ internal fun SettingsLinkRow(
             .heightIn(min = 56.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag(testTag)
-            .padding(vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingsRowText(title = title, summary = summary, modifier = Modifier.weight(1f))
-        Icon(
-            imageVector = QuickActionIcons.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .size(24.dp)
-                .testTag("${testTag}_chevron"),
-        )
+        if (trailingAction != null) {
+            Text(
+                text = trailingAction,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .testTag("${testTag}_action"),
+            )
+        } else {
+            Icon(
+                imageVector = QuickActionIcons.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(24.dp)
+                    .testTag("${testTag}_chevron"),
+            )
+        }
     }
 }
 
@@ -139,7 +186,7 @@ internal fun SettingsSwitchRow(
             .heightIn(min = 56.dp)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .testTag(tag)
-            .padding(vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
