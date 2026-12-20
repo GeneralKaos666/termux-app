@@ -3,6 +3,26 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.5.1] - 2026-12-19
+
+### Changed
+
+- Renamed the session indicator to status indicator in Appearance, strings
+  and settings; existing indicator preferences migrate on save.
+- Placed the snippet chips above the extra-keys chevron and handle.
+- Compact session tabs use smaller horizontal padding so short titles narrow
+  properly.
+
+### Fixed
+
+- Terminal selection toolbar no longer takes focus and triggers the Android 16
+  IME focus-race crash on long press.
+- Extra-key modifier keys inherit the normal key style, and styled keycaps keep
+  their look while pressed.
+- Fixed UI audit findings in Appearance draft persistence and commit ordering,
+  backup lifecycle state, shell overlay focus and insets, contrast, and
+  accessibility.
+
 ## [3.5.0] - 2026-12-19
 
 ### Added
