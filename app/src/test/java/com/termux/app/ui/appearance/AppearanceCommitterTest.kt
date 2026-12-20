@@ -445,5 +445,33 @@ class AppearanceCommitterTest {
         assertEquals(listOf(BackgroundImageStore.DEFAULT_FILE_NAME), backgroundDir.list()?.toList())
     }
 
+    @Test
+    fun `commit fails before writing when display preferences are unavailable`() {
+        val colorsFile = File(temp.root, "colors.properties")
+        val store = AppearanceStore(colorsFile, File(temp.root, "font.ttf"), FakeAppearancePreferences())
+        val writer = FakeWriter()
+
+        val committed = AppearanceCommitter(
+            store = store,
+            displayPreferences = null,
+            writer = writer,
+            backgroundImageStore = BackgroundImageStore(File(temp.root, "background")),
+            isDecodableImage = { true },
+        ).commit(
+            AppearanceCommitter.Request(
+                snapshot = snapshot(),
+                fontSource = null,
+                removeInstalledFont = false,
+                pendingBackgroundImage = null,
+                removeBackgroundImage = false,
+                previousImagePath = null,
+            ),
+        )
+
+        assertNull(committed)
+        assertNull("nothing may be written when preferences are unavailable", writer.components)
+        assertFalse("colors file must not be written", colorsFile.exists())
+    }
+
     private fun backgroundDir(): String = temp.root.resolve("background").absolutePath
 }

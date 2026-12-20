@@ -38,23 +38,23 @@ class AndroidPluginPreferences(context: Context) {
         private val context: Context,
         private val preferences: TermuxAPIAppSharedPreferences,
     ) : PluginPreferences {
-        override fun getLogLevel(): Int = preferences.getLogLevel(false)
-        override fun setLogLevel(level: Int) = preferences.setLogLevel(context, level, false)
+        override fun getLogLevel(): Int = preferences.getLogLevel(true)
+        override fun setLogLevel(level: Int) = preferences.setLogLevel(context, level, true)
     }
 
     private class TaskerPreferences(
         private val context: Context,
         private val preferences: TermuxTaskerAppSharedPreferences,
     ) : PluginPreferences {
-        override fun getLogLevel(): Int = preferences.getLogLevel(false)
-        override fun setLogLevel(level: Int) = preferences.setLogLevel(context, level, false)
+        override fun getLogLevel(): Int = preferences.getLogLevel(true)
+        override fun setLogLevel(level: Int) = preferences.setLogLevel(context, level, true)
     }
 
     private class WidgetPreferences(
         private val context: Context,
         private val preferences: TermuxWidgetAppSharedPreferences,
     ) : PluginPreferences {
-        override fun getLogLevel(): Int = preferences.getLogLevel(false)
-        override fun setLogLevel(level: Int) = preferences.setLogLevel(context, level, false)
+        override fun getLogLevel(): Int = preferences.getLogLevel(true)
+        override fun setLogLevel(level: Int) = preferences.setLogLevel(context, level, true)
     }
 }

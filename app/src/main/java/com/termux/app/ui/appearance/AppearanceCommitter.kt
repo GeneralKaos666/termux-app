@@ -47,6 +47,7 @@ internal class AppearanceCommitter(
     )
 
     fun commit(request: Request): AppearanceSnapshot? {
+        val preferences = displayPreferences ?: return null
         var stagedBackground: File? = null
         return try {
             // Validate and stage the fallible assets before touching any persisted state.
@@ -92,19 +93,17 @@ internal class AppearanceCommitter(
             }
 
             val display = request.snapshot.display
-            displayPreferences?.let { preferences ->
-                preferences.setMode(display.mode)
-                preferences.setImagePath(committedImagePath)
-                preferences.setDim(display.dim)
-                preferences.setBlur(display.blur)
-                preferences.setOpacity(display.opacity)
-                preferences.setMarginEnabled(display.marginEnabled)
-                preferences.setLinkActionSheetEnabled(display.linkActionSheet)
-                preferences.setInterfaceTransparency(display.interfaceTransparency)
-                preferences.setFit(display.fit)
-                preferences.setTintColor(display.tintColor)
-                preferences.setTintAlpha(display.tintAlpha)
-            }
+            preferences.setMode(display.mode)
+            preferences.setImagePath(committedImagePath)
+            preferences.setDim(display.dim)
+            preferences.setBlur(display.blur)
+            preferences.setOpacity(display.opacity)
+            preferences.setMarginEnabled(display.marginEnabled)
+            preferences.setLinkActionSheetEnabled(display.linkActionSheet)
+            preferences.setInterfaceTransparency(display.interfaceTransparency)
+            preferences.setFit(display.fit)
+            preferences.setTintColor(display.tintColor)
+            preferences.setTintAlpha(display.tintAlpha)
 
             AppearanceSnapshot(
                 terminal = store.read(),
