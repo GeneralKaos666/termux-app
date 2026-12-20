@@ -806,7 +806,10 @@
 
     <!-- Termux:API App Preferences -->
     <string name="termux_api_preferences_title">&TERMUX_API_APP_NAME;</string>
-    <string name="termux_api_preferences_summary">Preferences for &TERMUX_API_APP_NAME; app</string>
+    <string name="termux_api_preferences_summary">Logging level for &TERMUX_API_APP_NAME;</string>
+    <string name="plugin_settings_intro">Logging for %1$s.</string>
+    <string name="plugin_settings_unavailable">%1$s is not installed. Install the companion app to change its log level.</string>
+    <string name="plugin_settings_unavailable_value">Companion app not installed</string>
 
 
 
@@ -818,13 +821,13 @@
 
     <!-- Termux:Tasker App Preferences -->
     <string name="termux_tasker_preferences_title">&TERMUX_TASKER_APP_NAME;</string>
-    <string name="termux_tasker_preferences_summary">Preferences for &TERMUX_TASKER_APP_NAME; app</string>
+    <string name="termux_tasker_preferences_summary">Logging level for &TERMUX_TASKER_APP_NAME;</string>
 
 
 
     <!-- Termux:Widget App Preferences -->
     <string name="termux_widget_preferences_title">&TERMUX_WIDGET_APP_NAME;</string>
-    <string name="termux_widget_preferences_summary">Preferences for &TERMUX_WIDGET_APP_NAME; app</string>
+    <string name="termux_widget_preferences_summary">Logging level for &TERMUX_WIDGET_APP_NAME;</string>
 
 
 

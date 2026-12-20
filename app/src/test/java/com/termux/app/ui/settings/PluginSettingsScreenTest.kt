@@ -88,4 +88,25 @@ class PluginSettingsScreenTest {
 
         compose.onNodeWithTag("${PluginSettingsTags.LOG_LEVEL}_chevron", useUnmergedTree = true).assertExists()
     }
+
+    @Test
+    fun `available companion shows logging intro`() {
+        screen()
+
+        compose.onNodeWithText("Logging for Termux:API.").assertExists()
+    }
+
+    @Test
+    fun `missing companion shows notice and blocks the picker`() {
+        compose.setContent {
+            PluginSettingsScreen(PluginSettingsState(PluginKind.API, null), onBack = {})
+        }
+
+        compose.onNodeWithText(
+            "Termux:API is not installed. Install the companion app to change its log level.",
+        ).assertExists()
+        compose.onNodeWithText("Companion app not installed").assertExists()
+        compose.onNodeWithTag(PluginSettingsTags.LOG_LEVEL).performClick()
+        compose.onNodeWithTag(PluginSettingsTags.option(LogLevels.VALUES.last())).assertDoesNotExist()
+    }
 }

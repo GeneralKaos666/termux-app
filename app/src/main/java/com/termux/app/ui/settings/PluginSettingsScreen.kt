@@ -17,18 +17,26 @@ object PluginSettingsTags {
 /** One companion app's settings, currently its logging level. */
 @Composable
 internal fun PluginSettingsScreen(state: PluginSettingsState, onBack: () -> Unit) {
+    val pluginName = stringResource(titleRes(state.kind))
+    val availableLabel = rememberLogLevelLabel()
+    val unavailableValue = stringResource(R.string.plugin_settings_unavailable_value)
     ScreenScaffold(
-        title = stringResource(titleRes(state.kind)),
+        title = pluginName,
         onBack = onBack,
         backTestTag = PluginSettingsTags.BACK,
     ) { bodyModifier ->
         SettingsScrollColumn(bodyModifier) {
+            if (state.enabled) {
+                SettingsScreenIntro(stringResource(R.string.plugin_settings_intro, pluginName))
+            } else {
+                SettingsNotice(stringResource(R.string.plugin_settings_unavailable, pluginName))
+            }
             SettingsSectionHeader(R.string.termux_logging_header)
 
             SettingsGroup {
                 LogLevelSetting(
                     value = state.logLevel,
-                    label = rememberLogLevelLabel(),
+                    label = if (state.enabled) availableLabel else { { unavailableValue } },
                     onChoose = state::chooseLogLevel,
                     enabled = state.enabled,
                     rowTestTag = PluginSettingsTags.LOG_LEVEL,
