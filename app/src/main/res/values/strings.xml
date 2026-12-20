@@ -744,6 +744,10 @@
         <!-- Keyboard Preferences -->
         <string name="termux_keyboard_preferences_title">Keyboard</string>
         <string name="termux_keyboard_preferences_summary">On-screen keyboard</string>
+        <string name="settings_keyboard_summary_on">On-screen keyboard on</string>
+        <string name="settings_keyboard_summary_off">On-screen keyboard off</string>
+        <string name="settings_keyboard_summary_only_no_hardware">Only without a hardware keyboard</string>
+        <string name="settings_advanced_summary_log_level">Log level: %1$s</string>
 
             <!-- Soft Keyboard Category -->
             <string name="termux_keyboard_soft_keyboard_header">Soft keyboard</string>

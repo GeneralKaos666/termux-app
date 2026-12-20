@@ -1,5 +1,8 @@
 package com.termux.app.ui.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.termux.app.domain.settings.PluginKind
 import com.termux.app.domain.settings.SettingsEntry
 import com.termux.app.domain.settings.filterSettings
@@ -8,13 +11,36 @@ import com.termux.app.domain.settings.filterSettings
  * State for the single Settings screen.
  *
  * [searchEntries] is the resolved catalog plus the leaf controls, built by the activity because the
- * UI layer may not read the settings resources directly.
+ * UI layer may not read the settings resources directly. [keyboardSummary] and [advancedSummary]
+ * are live display-only summaries refreshed by the activity; search matching keeps using
+ * [searchEntries].
  */
 class SettingsState(
     val plugins: Set<PluginKind>,
     val showDonate: Boolean,
     private val searchEntries: List<SettingsEntry>,
+    keyboardSummary: String? = null,
+    advancedSummary: String? = null,
 ) {
+
+    var keyboardSummary: String? by mutableStateOf(keyboardSummary)
+        private set
+
+    var advancedSummary: String? by mutableStateOf(advancedSummary)
+        private set
+
+    /** Updates the displayed Keyboard and Advanced hub summaries. */
+    internal fun updateSummaries(summaries: SettingsSummaries) {
+        keyboardSummary = summaries.keyboard
+        advancedSummary = summaries.advanced
+    }
+
+    /** The summary shown for a hub or search-result row, preferring a live override. */
+    fun displaySummary(key: String, fallback: String): String = when (key) {
+        "keyboard" -> keyboardSummary ?: fallback
+        "advanced" -> advancedSummary ?: fallback
+        else -> fallback
+    }
 
     /** The rows matching [query], with hidden rows removed. */
     fun matches(query: String): List<SettingsEntry> =

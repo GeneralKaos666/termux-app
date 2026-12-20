@@ -4,8 +4,10 @@ import android.os.Bundle
 import android.os.Looper
 import android.view.ViewGroup
 import androidx.compose.ui.platform.ComposeView
+import com.termux.app.ui.settings.SettingsSummaries
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +50,18 @@ class SettingsActivityTest {
         assertFalse(restored.isFinishing)
         val content = restored.findViewById<ViewGroup>(android.R.id.content)
         assertTrue(content.getChildAt(0) is ComposeView)
+    }
+
+    @Test
+    fun `returning to the activity refreshes hub summaries`() {
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val activity = controller.get()
+        activity.settingsState.updateSummaries(SettingsSummaries("stale", "stale"))
+
+        controller.pause().resume()
+
+        assertNotEquals("stale", activity.settingsState.keyboardSummary)
+        assertNotEquals("stale", activity.settingsState.advancedSummary)
     }
 
     @Test

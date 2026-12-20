@@ -19,6 +19,8 @@ import androidx.compose.runtime.setValue
 import com.termux.R
 import com.termux.app.TermuxService
 import com.termux.app.data.settings.AndroidPluginPreferences
+import com.termux.app.data.settings.TermuxAdvancedPreferences
+import com.termux.app.data.settings.TermuxKeyboardPreferences
 import com.termux.app.domain.customization.nightModeName
 import com.termux.app.domain.settings.PluginKind
 import com.termux.app.domain.settings.SettingsDestination
@@ -29,10 +31,14 @@ import com.termux.app.settings.leafSettings
 import com.termux.app.ui.appearance.AppearanceActivity
 import com.termux.app.ui.appearance.AppearanceTab
 import com.termux.app.ui.backup.BackupActivity
+import com.termux.app.ui.settings.AdvancedState
+import com.termux.app.ui.settings.KeyboardState
 import com.termux.app.ui.settings.PluginSettingsScreen
 import com.termux.app.ui.settings.PluginSettingsState
 import com.termux.app.ui.settings.SettingsScreen
 import com.termux.app.ui.settings.SettingsState
+import com.termux.app.ui.settings.SettingsSummaries
+import com.termux.app.ui.settings.buildSettingsSummaries
 import com.termux.app.ui.settings.settingsCatalog
 import com.termux.app.ui.snippets.SnippetsActivity
 import com.termux.app.ui.studio.StudioTab
@@ -43,9 +49,11 @@ import com.termux.shared.android.AndroidUtils
 import com.termux.shared.android.PackageUtils
 import com.termux.shared.file.FileUtils
 import com.termux.shared.interact.ShareUtils
+import com.termux.shared.logger.Logger
 import com.termux.shared.models.ReportInfo
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.TermuxUtils
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import com.termux.shared.theme.NightMode
 
 /**
@@ -53,6 +61,8 @@ import com.termux.shared.theme.NightMode
  * Donate actions. Every row persists immediately; there is no Apply step.
  */
 class SettingsActivity : AppCompatActivity() {
+
+    internal lateinit var settingsState: SettingsState
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,11 +77,16 @@ class SettingsActivity : AppCompatActivity() {
         )
 
         val plugins = AndroidPluginPreferences(this)
-        val state = SettingsState(
-            plugins = plugins.available(),
+        val availablePlugins = plugins.available()
+        val summaries = loadSummaries()
+        settingsState = SettingsState(
+            plugins = availablePlugins,
             showDonate = showDonate(),
-            searchEntries = searchEntries(plugins.available()),
+            searchEntries = searchEntries(availablePlugins),
+            keyboardSummary = summaries.keyboard,
+            advancedSummary = summaries.advanced,
         )
+        val state = settingsState
 
         setContent {
             TermuxShellTheme {
@@ -100,6 +115,32 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshSummaries()
+    }
+
+    /** Refreshes the hub's live Keyboard and Advanced summaries after returning from a screen. */
+    internal fun refreshSummaries() {
+        if (!::settingsState.isInitialized) return
+        settingsState.updateSummaries(loadSummaries())
+    }
+
+    private fun loadSummaries(): SettingsSummaries {
+        val preferences = TermuxAppSharedPreferences.build(this)
+            ?: return SettingsSummaries(null, null)
+        val keyboard = KeyboardState(TermuxKeyboardPreferences(preferences))
+        val advanced = AdvancedState(TermuxAdvancedPreferences(applicationContext, preferences))
+        return buildSettingsSummaries(
+            softKeyboardEnabled = keyboard.softKeyboardEnabled,
+            onlyIfNoHardware = keyboard.softKeyboardOnlyIfNoHardware,
+            logLevel = advanced.logLevel,
+            formatKeyboard = { getString(it) },
+            formatLogLevel = { Logger.getLogLevelLabel(this, it, true) },
+            formatAdvanced = { getString(R.string.settings_advanced_summary_log_level, it) },
+        )
     }
 
     private fun handleTarget(
