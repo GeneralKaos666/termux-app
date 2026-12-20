@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.domain.settings.LogLevels
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -108,5 +109,30 @@ class SettingsComponentsTest {
 
         compose.onNodeWithText("Intro copy").assertExists()
         compose.onNodeWithText("Termux:API is not installed.").assertExists()
+    }
+
+    @Test
+    fun `log level row matches shared row height and horizontal inset`() {
+        compose.setContent {
+            TermuxShellTheme {
+                SettingsGroup {
+                    LogLevelRow(
+                        value = LogLevels.DEFAULT,
+                        label = { "Default" },
+                        onClick = {},
+                        rowTestTag = "log_row",
+                    )
+                }
+            }
+        }
+
+        val row = compose.onNodeWithTag("log_row").assertHeightIsAtLeast(56.dp)
+            .getUnclippedBoundsInRoot()
+        val title = compose.onNodeWithText("Log level", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val chevron = compose.onNodeWithTag("log_row_chevron", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue("title left inset=${title.left - row.left}", title.left - row.left >= 12.dp)
+        assertTrue("chevron end inset=${row.right - chevron.right}", row.right - chevron.right >= 12.dp)
     }
 }
