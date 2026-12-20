@@ -13,7 +13,7 @@ import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.SessionAction
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Before
@@ -157,28 +157,63 @@ class AndroidCustomizationStoreTest {
     }
 
     @Test
-    fun `indicator settings roundtrip and absent key defaults`() {
-        assertEquals(IndicatorSettings(), store.load(AppearanceMode.DARK).indicator)
+    fun `status indicator settings roundtrip and absent key defaults`() {
+        assertEquals(StatusIndicatorSettings(), store.load(AppearanceMode.DARK).statusIndicator)
 
-        val indicator = IndicatorSettings(
+        val statusIndicator = StatusIndicatorSettings(
             enabled = false,
             template = "{title}",
-            anchor = com.termux.app.domain.customization.indicator.IndicatorAnchor.BOTTOM_START,
+            anchor = com.termux.app.domain.customization.statusindicator.StatusIndicatorAnchor.BOTTOM_START,
             offsetXdp = 8,
             offsetYdp = -8,
             backgroundArgb = 0xFF102030.toInt(),
             durationMs = 4000,
         )
-        store.saveIndicator(indicator)
-        assertEquals(indicator, store.load(AppearanceMode.DARK).indicator)
+        store.saveStatusIndicator(statusIndicator)
+        assertEquals(statusIndicator, store.load(AppearanceMode.DARK).statusIndicator)
     }
 
     @Test
-    fun `corrupt indicator preference uses defaults`() {
+    fun `corrupt status indicator preference uses defaults`() {
         context.getSharedPreferences(AppearancePreferenceKeys.PREFERENCES_FILE, Context.MODE_PRIVATE)
             .edit()
-            .putString("indicator", "{bad")
+            .putString("status_indicator", "{bad")
             .commit()
-        assertEquals(IndicatorSettings(), store.load(AppearanceMode.DARK).indicator)
+        assertEquals(StatusIndicatorSettings(), store.load(AppearanceMode.DARK).statusIndicator)
+    }
+
+    @Test
+    fun `legacy indicator preference loads and migrates on save`() {
+        val legacy = StatusIndicatorSettings(template = "{name}", durationMs = 3000)
+        val preferences = context.getSharedPreferences(
+            AppearancePreferenceKeys.PREFERENCES_FILE,
+            Context.MODE_PRIVATE,
+        )
+        preferences.edit()
+            .putString("indicator", StatusIndicatorCodec.encode(legacy))
+            .commit()
+
+        assertEquals(legacy, store.load(AppearanceMode.DARK).statusIndicator)
+
+        val migrated = legacy.copy(durationMs = 5000)
+        store.saveStatusIndicator(migrated)
+        assertFalse(preferences.contains("indicator"))
+        assertEquals(migrated, store.load(AppearanceMode.DARK).statusIndicator)
+        assertEquals(
+            StatusIndicatorCodec.encode(migrated),
+            preferences.getString("status_indicator", null),
+        )
+    }
+
+    @Test
+    fun `new status indicator preference wins over legacy indicator key`() {
+        val legacy = StatusIndicatorSettings(template = "legacy")
+        val current = StatusIndicatorSettings(template = "current")
+        context.getSharedPreferences(AppearancePreferenceKeys.PREFERENCES_FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putString("indicator", StatusIndicatorCodec.encode(legacy))
+            .putString("status_indicator", StatusIndicatorCodec.encode(current))
+            .commit()
+        assertEquals(current, store.load(AppearanceMode.DARK).statusIndicator)
     }
 }

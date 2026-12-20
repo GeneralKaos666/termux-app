@@ -1,6 +1,6 @@
 package com.termux.app.terminal
 
-import com.termux.app.domain.customization.indicator.IndicatorEvent
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorEvent
 import com.termux.terminal.TerminalSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,10 +8,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Client-side event routing shared by the terminal session activity client. */
-class SessionIndicatorRouterTest {
+class StatusIndicatorRouterTest {
 
-    private val emitted = mutableListOf<Pair<IndicatorEvent, TerminalSession?>>()
-    private val router = SessionIndicatorRouter { event, session -> emitted += event to session }
+    private val emitted = mutableListOf<Pair<StatusIndicatorEvent, TerminalSession?>>()
+    private val router = StatusIndicatorRouter { event, session -> emitted += event to session }
 
     private fun session(): TerminalSession =
         TerminalSession("/system/bin/sh", "/", null, null, null, null)
@@ -22,7 +22,7 @@ class SessionIndicatorRouterTest {
 
         router.onSwitch(current)
 
-        assertEquals(listOf(IndicatorEvent.SWITCH to current), emitted)
+        assertEquals(listOf(StatusIndicatorEvent.SWITCH to current), emitted)
     }
 
     @Test
@@ -34,7 +34,7 @@ class SessionIndicatorRouterTest {
         assertTrue(emitted.isEmpty())
 
         router.onTitleChanged(background, current)
-        assertEquals(listOf(IndicatorEvent.TITLE_CHANGED to background), emitted)
+        assertEquals(listOf(StatusIndicatorEvent.TITLE_CHANGED to background), emitted)
     }
 
     @Test
@@ -44,7 +44,7 @@ class SessionIndicatorRouterTest {
         val explicitlyClosed = router.onSessionFinished(background, index = 1, isCurrent = false)
 
         assertFalse(explicitlyClosed)
-        assertEquals(listOf(IndicatorEvent.EXITED to background), emitted)
+        assertEquals(listOf(StatusIndicatorEvent.EXITED to background), emitted)
     }
 
     @Test
@@ -52,12 +52,12 @@ class SessionIndicatorRouterTest {
         val closing = session()
 
         router.onClosed(closing, willExitLater = true)
-        assertEquals(listOf(IndicatorEvent.CLOSED to closing), emitted)
+        assertEquals(listOf(StatusIndicatorEvent.CLOSED to closing), emitted)
 
         val explicitlyClosed = router.onSessionFinished(closing, index = 0, isCurrent = false)
 
         assertTrue(explicitlyClosed)
-        assertEquals(listOf(IndicatorEvent.CLOSED to closing), emitted)
+        assertEquals(listOf(StatusIndicatorEvent.CLOSED to closing), emitted)
     }
 
     @Test
@@ -69,7 +69,7 @@ class SessionIndicatorRouterTest {
         assertTrue(emitted.isEmpty())
 
         router.onCreated(hadSessionsBefore = true, newSession = second)
-        assertEquals(listOf(IndicatorEvent.CREATED to second), emitted)
+        assertEquals(listOf(StatusIndicatorEvent.CREATED to second), emitted)
     }
 
     @Test
@@ -77,10 +77,10 @@ class SessionIndicatorRouterTest {
         val current = session()
 
         router.onBell(current)
-        assertEquals(listOf(IndicatorEvent.BELL to current), emitted)
+        assertEquals(listOf(StatusIndicatorEvent.BELL to current), emitted)
 
         emitted.clear()
         router.onBell(null)
-        assertEquals(listOf(IndicatorEvent.BELL to null), emitted)
+        assertEquals(listOf(StatusIndicatorEvent.BELL to null), emitted)
     }
 }

@@ -51,9 +51,9 @@ import com.termux.app.domain.customization.KeycapStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.SessionBarAction
-import com.termux.app.domain.customization.indicator.IndicatorEvent
-import com.termux.app.domain.customization.indicator.IndicatorPayload
-import com.termux.app.domain.customization.indicator.SessionIndicatorRules
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorEvent
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorPayload
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorRules
 import com.termux.app.domain.customization.keycapVisualsEnabled
 import com.termux.app.domain.customization.paletteShortcutEnabled
 import com.termux.app.domain.customization.resolveMargins
@@ -70,7 +70,7 @@ import com.termux.app.domain.sessions.tabSubtitle
 import com.termux.app.domain.terminal.canOpenLink
 import com.termux.app.terminal.FirstRunFlow
 import com.termux.app.terminal.SessionActions
-import com.termux.app.terminal.SessionIndicatorRouter
+import com.termux.app.terminal.StatusIndicatorRouter
 import com.termux.app.terminal.SessionBarDispatchResult
 import com.termux.app.terminal.ShellChromeController
 import com.termux.app.terminal.dispatchSessionBarWrite
@@ -89,7 +89,7 @@ import com.termux.app.ui.appearance.AppearanceActivity
 import com.termux.app.ui.background.TerminalBackgroundState
 import com.termux.app.ui.firstrun.BootstrapStage
 import com.termux.app.ui.firstrun.FirstRunState
-import com.termux.app.ui.indicator.SessionIndicatorState
+import com.termux.app.ui.statusindicator.StatusIndicatorState
 import com.termux.app.ui.installTerminalShellHost
 import com.termux.app.ui.keys.ExtraKeysState
 import com.termux.app.ui.palette.PaletteState
@@ -273,12 +273,12 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
      */
     private var mShellChromeState: ShellChromeState? = null
 
-    /** Compose-observable session indicator events shown by the shell overlay. */
-    private var mSessionIndicatorState: SessionIndicatorState? = null
+    /** Compose-observable session status indicator events shown by the shell overlay. */
+    private var mStatusIndicatorState: StatusIndicatorState? = null
 
-    /** Routes session indicator events into [showSessionIndicator]. */
-    private val mSessionIndicatorRouter = SessionIndicatorRouter { event, session ->
-        showSessionIndicator(event, session)
+    /** Routes session status indicator events into [showStatusIndicator]. */
+    private val mStatusIndicatorRouter = StatusIndicatorRouter { event, session ->
+        showStatusIndicator(event, session)
     }
 
     /**
@@ -949,8 +949,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val terminalBackgroundState = TerminalBackgroundState()
         val shellChromeState = ShellChromeState()
         mShellChromeState = shellChromeState
-        val sessionIndicatorState = SessionIndicatorState()
-        mSessionIndicatorState = sessionIndicatorState
+        val statusIndicatorState = StatusIndicatorState()
+        mStatusIndicatorState = statusIndicatorState
         mShellChromeController = ShellChromeController(shellChromeState) {
             if (this::mPreferences.isInitialized) mPreferences.getInterfaceTransparency() else 0
         }.apply {
@@ -1023,7 +1023,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             terminalShellHost, mTerminalView, sessionsState,
             extraKeysState, snackbarState, terminalBackgroundState, shellChromeState, firstRunState,
             paletteState, snippetChipsState, linkActionState, savedTextInput, mShellHostCallbacks,
-            mSearchSession, terminalActionsState, sessionIndicatorState,
+            mSearchSession, terminalActionsState, statusIndicatorState,
         )
 
         mTermuxTerminalViewClient?.onCreate()
@@ -1597,15 +1597,15 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     fun showBellFlash() {
         mShellChromeState?.flashBell()
         mSnackbarState?.showBell(getString(R.string.msg_bell))
-        mSessionIndicatorRouter.onBell(getCurrentSession())
+        mStatusIndicatorRouter.onBell(getCurrentSession())
     }
 
     /** Posts a session lifecycle [event] to the overlay when settings, visibility and rules allow. */
-    fun showSessionIndicator(event: IndicatorEvent, session: TerminalSession?) {
-        val indicator = (application as TermuxApplication).customizationRepository.state.value.indicator
-        if (!SessionIndicatorRules.shouldPostIndicator(
+    fun showStatusIndicator(event: StatusIndicatorEvent, session: TerminalSession?) {
+        val statusIndicator = (application as TermuxApplication).customizationRepository.state.value.statusIndicator
+        if (!StatusIndicatorRules.shouldPostStatusIndicator(
                 event = event,
-                settings = indicator,
+                settings = statusIndicator,
                 legacyDisabled = getProperties().areTerminalSessionChangeToastsDisabled(),
                 hasSession = session != null,
                 activityVisible = isVisible(),
@@ -1617,9 +1617,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val service = getTermuxService() ?: return
         val index = service.getIndexOfSession(activeSession)
         if (index < 0) return
-        val state = mSessionIndicatorState ?: return
+        val state = mStatusIndicatorState ?: return
         state.show(
-            IndicatorPayload(
+            StatusIndicatorPayload(
                 index = index + 1,
                 id = mSessionIds.idFor(activeSession),
                 count = service.getTermuxSessionsSize(),

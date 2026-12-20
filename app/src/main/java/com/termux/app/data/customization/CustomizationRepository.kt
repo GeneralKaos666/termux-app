@@ -8,9 +8,9 @@ import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.domain.customization.sanitized
-import com.termux.app.domain.customization.indicator.sanitized as sanitizedIndicator
+import com.termux.app.domain.customization.statusindicator.sanitized as sanitizedStatusIndicator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,10 +76,10 @@ class CustomizationRepository(
         _state.update { it.copy(layout = sanitized) }
     }
 
-    fun updateIndicator(settings: IndicatorSettings) {
-        val sanitized = settings.sanitizedIndicator()
-        store.saveIndicator(sanitized)
-        _state.update { it.copy(indicator = sanitized) }
+    fun updateStatusIndicator(settings: StatusIndicatorSettings) {
+        val sanitized = settings.sanitizedStatusIndicator()
+        store.saveStatusIndicator(sanitized)
+        _state.update { it.copy(statusIndicator = sanitized) }
     }
 
     /** Re-reads the user's colour schemes after the colors directory may have changed. */

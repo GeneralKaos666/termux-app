@@ -15,7 +15,7 @@ import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.app.domain.customization.component.ExtraKeySpec
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -429,63 +429,63 @@ class AppearanceStateTest {
     }
 
     @Test
-    fun `editing indicator marks dirty and discard restores applied`() {
-        val state = AppearanceState(snapshot().copy(indicator = IndicatorSettings(template = "A")))
+    fun `editing status indicator marks dirty and discard restores applied`() {
+        val state = AppearanceState(snapshot().copy(statusIndicator = StatusIndicatorSettings(template = "A")))
         assertFalse(state.isDirty)
 
-        state.indicator = state.indicator.copy(template = "B")
+        state.statusIndicator = state.statusIndicator.copy(template = "B")
         assertTrue(state.isDirty)
-        assertEquals("B", state.snapshot().indicator.template)
+        assertEquals("B", state.snapshot().statusIndicator.template)
 
         state.discard()
-        assertEquals("A", state.indicator.template)
+        assertEquals("A", state.statusIndicator.template)
         assertFalse(state.isDirty)
     }
 
     @Test
-    fun `resetLayout does not change indicator`() {
-        val state = AppearanceState(snapshot().copy(indicator = IndicatorSettings(template = "A")))
+    fun `resetLayout does not change status indicator`() {
+        val state = AppearanceState(snapshot().copy(statusIndicator = StatusIndicatorSettings(template = "A")))
         state.layout = state.layout.copy(cornerRadiusDp = 2)
-        state.indicator = state.indicator.copy(template = "B")
+        state.statusIndicator = state.statusIndicator.copy(template = "B")
 
         state.resetLayout()
 
-        assertEquals("B", state.indicator.template)
+        assertEquals("B", state.statusIndicator.template)
         assertEquals(LayoutSettings(), state.layout)
     }
 
     @Test
-    fun `resetIndicator resets only indicator`() {
+    fun `resetStatusIndicator resets only status indicator`() {
         val state = AppearanceState(
-            snapshot().copy(indicator = IndicatorSettings(template = "A", durationMs = 3000)),
+            snapshot().copy(statusIndicator = StatusIndicatorSettings(template = "A", durationMs = 3000)),
         )
         state.layout = state.layout.copy(cornerRadiusDp = 2)
         state.chrome = state.chrome.copy(accent = 1)
-        state.indicator = state.indicator.copy(template = "B")
+        state.statusIndicator = state.statusIndicator.copy(template = "B")
 
-        state.resetIndicator()
+        state.resetStatusIndicator()
 
-        assertEquals(IndicatorSettings(), state.indicator)
+        assertEquals(StatusIndicatorSettings(), state.statusIndicator)
         assertEquals(2, state.layout.cornerRadiusDp)
         assertEquals(1, state.chrome.accent)
         assertTrue(state.isDirty)
     }
 
     @Test
-    fun `publishApplied copies indicator only when keepDraft is false`() {
+    fun `publishApplied copies status indicator only when keepDraft is false`() {
         val state = AppearanceState(
-            snapshot().copy(indicator = IndicatorSettings(template = "APPLIED")),
+            snapshot().copy(statusIndicator = StatusIndicatorSettings(template = "APPLIED")),
         )
-        state.indicator = state.indicator.copy(template = "DRAFT")
-        val committed = state.snapshot().copy(indicator = IndicatorSettings(template = "COMMITTED"))
+        state.statusIndicator = state.statusIndicator.copy(template = "DRAFT")
+        val committed = state.snapshot().copy(statusIndicator = StatusIndicatorSettings(template = "COMMITTED"))
 
         state.publishApplied(committed, keepDraft = true)
-        assertEquals("DRAFT", state.indicator.template)
-        assertEquals("COMMITTED", state.applied.indicator.template)
+        assertEquals("DRAFT", state.statusIndicator.template)
+        assertEquals("COMMITTED", state.applied.statusIndicator.template)
         assertTrue(state.isDirty)
 
         state.publishApplied(committed, keepDraft = false)
-        assertEquals("COMMITTED", state.indicator.template)
+        assertEquals("COMMITTED", state.statusIndicator.template)
         assertFalse(state.isDirty)
     }
 

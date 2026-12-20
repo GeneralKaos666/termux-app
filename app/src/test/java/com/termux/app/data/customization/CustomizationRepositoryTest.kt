@@ -8,7 +8,7 @@ import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.domain.customization.LayoutSettings
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -37,14 +37,14 @@ class CustomizationRepositoryTest {
     }
 
     @Test
-    fun `update indicator sanitizes before persisting`() {
+    fun `update status indicator sanitizes before persisting`() {
         val store = FakeStore()
         val repository = CustomizationRepository(store, AppearanceMode.DARK) {
             ColorSchemes.NORD.colors
         }
-        repository.updateIndicator(IndicatorSettings(durationMs = 99999))
-        assertEquals(8000, repository.state.value.indicator.durationMs)
-        assertEquals(8000, store.savedIndicator?.durationMs)
+        repository.updateStatusIndicator(StatusIndicatorSettings(durationMs = 99999))
+        assertEquals(8000, repository.state.value.statusIndicator.durationMs)
+        assertEquals(8000, store.savedStatusIndicator?.durationMs)
     }
 
     @Test
@@ -129,7 +129,7 @@ class CustomizationRepositoryTest {
 private class FakeStore : CustomizationStore {
     var savedChrome: ChromeThemeSettings? = null
     var savedLayout: LayoutSettings? = null
-    var savedIndicator: IndicatorSettings? = null
+    var savedStatusIndicator: StatusIndicatorSettings? = null
 
     override fun load(defaultMode: AppearanceMode): AppCustomization =
         AppCustomization(chrome = ChromeThemeSettings(mode = defaultMode))
@@ -142,7 +142,7 @@ private class FakeStore : CustomizationStore {
         savedLayout = settings
     }
 
-    override fun saveIndicator(settings: IndicatorSettings) {
-        savedIndicator = settings
+    override fun saveStatusIndicator(settings: StatusIndicatorSettings) {
+        savedStatusIndicator = settings
     }
 }

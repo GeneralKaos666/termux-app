@@ -1,17 +1,17 @@
 package com.termux.app.data.customization
 
-import com.termux.app.domain.customization.indicator.IndicatorAnchor
-import com.termux.app.domain.customization.indicator.IndicatorSettings
-import com.termux.app.domain.customization.indicator.IndicatorTriggers
-import com.termux.app.domain.customization.indicator.sanitized
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorAnchor
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorTriggers
+import com.termux.app.domain.customization.statusindicator.sanitized
 import com.termux.shared.logger.Logger
 import org.json.JSONObject
 
-/** JSON codec for the session indicator preference. */
-object IndicatorCodec {
-    private const val LOG_TAG = "IndicatorCodec"
+/** JSON codec for the session status indicator preference. */
+object StatusIndicatorCodec {
+    private const val LOG_TAG = "StatusIndicatorCodec"
 
-    fun encode(settings: IndicatorSettings): String {
+    fun encode(settings: StatusIndicatorSettings): String {
         val value = settings.sanitized()
         val root = JSONObject()
         root.put("enabled", value.enabled)
@@ -39,16 +39,16 @@ object IndicatorCodec {
         return root.toString()
     }
 
-    fun decode(json: String?): IndicatorSettings {
-        if (json.isNullOrBlank()) return IndicatorSettings()
-        val defaults = IndicatorSettings()
+    fun decode(json: String?): StatusIndicatorSettings {
+        if (json.isNullOrBlank()) return StatusIndicatorSettings()
+        val defaults = StatusIndicatorSettings()
         return runCatching {
             val root = JSONObject(json)
-            IndicatorSettings(
+            StatusIndicatorSettings(
                 enabled = root.optBooleanOrDefault("enabled", defaults.enabled),
                 template = root.optStringOrNull("template") ?: defaults.template,
                 triggers = decodeTriggers(root.optJSONObject("triggers"), defaults.triggers),
-                anchor = parseEnum(root.optStringOrNull("anchor"), IndicatorAnchor.entries)
+                anchor = parseEnum(root.optStringOrNull("anchor"), StatusIndicatorAnchor.entries)
                     ?: defaults.anchor,
                 offsetXdp = root.optIntOrDefault("offset_x_dp", defaults.offsetXdp),
                 offsetYdp = root.optIntOrDefault("offset_y_dp", defaults.offsetYdp),
@@ -76,12 +76,12 @@ object IndicatorCodec {
                 multiline = root.optBooleanOrDefault("multiline", defaults.multiline),
             ).sanitized()
         }.getOrElse {
-            Logger.logDebug(LOG_TAG, "Ignoring unreadable indicator preferences; using defaults")
+            Logger.logDebug(LOG_TAG, "Ignoring unreadable status indicator preferences; using defaults")
             defaults
         }
     }
 
-    private fun encodeTriggers(triggers: IndicatorTriggers): JSONObject = JSONObject().apply {
+    private fun encodeTriggers(triggers: StatusIndicatorTriggers): JSONObject = JSONObject().apply {
         put("switch", triggers.switch)
         put("created", triggers.created)
         put("closed", triggers.closed)
@@ -90,9 +90,9 @@ object IndicatorCodec {
         put("bell", triggers.bell)
     }
 
-    private fun decodeTriggers(obj: JSONObject?, defaults: IndicatorTriggers): IndicatorTriggers {
+    private fun decodeTriggers(obj: JSONObject?, defaults: StatusIndicatorTriggers): StatusIndicatorTriggers {
         if (obj == null) return defaults
-        return IndicatorTriggers(
+        return StatusIndicatorTriggers(
             switch = obj.optBooleanOrDefault("switch", defaults.switch),
             created = obj.optBooleanOrDefault("created", defaults.created),
             closed = obj.optBooleanOrDefault("closed", defaults.closed),

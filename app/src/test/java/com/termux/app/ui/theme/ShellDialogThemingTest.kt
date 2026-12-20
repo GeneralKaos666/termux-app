@@ -15,7 +15,7 @@ import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.LayoutSettings
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.shared.theme.TermuxCornerDrawable
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -84,7 +84,7 @@ class ShellDialogThemingTest {
             )
             override fun saveChrome(settings: ChromeThemeSettings) = Unit
             override fun saveLayout(settings: LayoutSettings) = Unit
-            override fun saveIndicator(settings: IndicatorSettings) = Unit
+            override fun saveStatusIndicator(settings: StatusIndicatorSettings) = Unit
         }
         CustomizationProvider.repository = CustomizationRepository(
             store = store,

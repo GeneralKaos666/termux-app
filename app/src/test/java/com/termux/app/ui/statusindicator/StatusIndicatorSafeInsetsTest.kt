@@ -1,17 +1,17 @@
-package com.termux.app.ui.indicator
+package com.termux.app.ui.statusindicator
 
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.unit.Density
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class IndicatorSafeInsetsTest {
+class StatusIndicatorSafeInsetsTest {
 
     private val density = Density(1f)
 
     @Test
-    fun `ime inset is excluded from indicator safe drawing`() {
-        val safe = indicatorSafeDrawingInsets(
+    fun `ime inset is excluded from status indicator safe drawing`() {
+        val safe = statusIndicatorSafeDrawingInsets(
             safeDrawing = WindowInsets(left = 0, top = 60, right = 0, bottom = 1800),
             ime = WindowInsets(left = 0, top = 0, right = 0, bottom = 1800),
         )
@@ -22,7 +22,7 @@ class IndicatorSafeInsetsTest {
 
     @Test
     fun `navigation inset remains when keyboard is closed`() {
-        val safe = indicatorSafeDrawingInsets(
+        val safe = statusIndicatorSafeDrawingInsets(
             safeDrawing = WindowInsets(left = 0, top = 60, right = 0, bottom = 180),
             ime = WindowInsets(left = 0, top = 0, right = 0, bottom = 0),
         )

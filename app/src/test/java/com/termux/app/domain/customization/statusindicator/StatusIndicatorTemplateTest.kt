@@ -1,11 +1,11 @@
-package com.termux.app.domain.customization.indicator
+package com.termux.app.domain.customization.statusindicator
 
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class IndicatorTemplateTest {
+class StatusIndicatorTemplateTest {
     private val utc = ZoneOffset.UTC
 
     private fun payload(
@@ -15,9 +15,9 @@ class IndicatorTemplateTest {
         name: String? = "shell",
         title: String? = "title",
         cwd: String? = "/home",
-        event: IndicatorEvent = IndicatorEvent.SWITCH,
+        event: StatusIndicatorEvent = StatusIndicatorEvent.SWITCH,
         timestampMs: Long = 0L,
-    ) = IndicatorPayload(
+    ) = StatusIndicatorPayload(
         index = index,
         id = id,
         count = count,
@@ -30,7 +30,7 @@ class IndicatorTemplateTest {
 
     @Test
     fun `all tokens render`() {
-        val output = renderIndicatorTemplate(
+        val output = renderStatusIndicatorTemplate(
             template = "[{index}] {id} {name} {title} {cwd} {count} {event} {time}",
             payload = payload(),
             eventLabel = "switch",
@@ -41,7 +41,7 @@ class IndicatorTemplateTest {
 
     @Test
     fun `empty tokens collapse spacing and unknown tokens stay literal`() {
-        val output = renderIndicatorTemplate(
+        val output = renderStatusIndicatorTemplate(
             template = "[{index}] {name} {title} {bogus}",
             payload = payload(name = null, title = "shell"),
             eventLabel = "switch",
@@ -52,7 +52,7 @@ class IndicatorTemplateTest {
 
     @Test
     fun `multiline false joins lines and drops blank lines`() {
-        val output = renderIndicatorTemplate(
+        val output = renderStatusIndicatorTemplate(
             template = "[{index}]\n\n  {name}  ",
             payload = payload(),
             eventLabel = "switch",
@@ -64,29 +64,29 @@ class IndicatorTemplateTest {
 
     @Test
     fun `output clamps to four lines and 256 characters`() {
-        val output = renderIndicatorTemplate(
+        val output = renderStatusIndicatorTemplate(
             template = "x".repeat(300),
             payload = payload(),
             eventLabel = "switch",
             zone = utc,
         )
-        assertTrue(output.length <= IndicatorLimits.OUTPUT_MAX_CHARS)
-        assertEquals(IndicatorLimits.OUTPUT_MAX_CHARS, output.length)
-        assertTrue(output.lines().size <= IndicatorLimits.OUTPUT_MAX_LINES)
+        assertTrue(output.length <= StatusIndicatorLimits.OUTPUT_MAX_CHARS)
+        assertEquals(StatusIndicatorLimits.OUTPUT_MAX_CHARS, output.length)
+        assertTrue(output.lines().size <= StatusIndicatorLimits.OUTPUT_MAX_LINES)
 
-        val manyLines = renderIndicatorTemplate(
+        val manyLines = renderStatusIndicatorTemplate(
             template = (1..10).joinToString("\n") { "line$it" },
             payload = payload(),
             eventLabel = "switch",
             zone = utc,
         )
-        assertEquals(IndicatorLimits.OUTPUT_MAX_LINES, manyLines.lines().size)
-        assertTrue(manyLines.length <= IndicatorLimits.OUTPUT_MAX_CHARS)
+        assertEquals(StatusIndicatorLimits.OUTPUT_MAX_LINES, manyLines.lines().size)
+        assertTrue(manyLines.length <= StatusIndicatorLimits.OUTPUT_MAX_CHARS)
     }
 
     @Test
     fun `multiline true preserves one newline between content lines`() {
-        val output = renderIndicatorTemplate(
+        val output = renderStatusIndicatorTemplate(
             template = "[{index}]\n{name}",
             payload = payload(),
             eventLabel = "switch",
@@ -98,7 +98,7 @@ class IndicatorTemplateTest {
     @Test
     fun `time label formats timestamp in zone as hours and minutes`() {
         val timestamp = 3_723_000L
-        assertEquals("01:02", indicatorTimeLabel(timestamp, utc))
-        assertEquals("03:02", indicatorTimeLabel(timestamp, ZoneOffset.ofHours(2)))
+        assertEquals("01:02", statusIndicatorTimeLabel(timestamp, utc))
+        assertEquals("03:02", statusIndicatorTimeLabel(timestamp, ZoneOffset.ofHours(2)))
     }
 }

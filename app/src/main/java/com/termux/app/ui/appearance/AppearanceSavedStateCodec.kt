@@ -1,6 +1,6 @@
 package com.termux.app.ui.appearance
 
-import com.termux.app.data.customization.IndicatorCodec
+import com.termux.app.data.customization.StatusIndicatorCodec
 import com.termux.app.domain.appearance.CursorStyle
 import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.INDEXED_COLOR_COUNT
@@ -17,7 +17,7 @@ import com.termux.app.domain.customization.MarginMode
 import com.termux.app.domain.customization.SessionAction
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -28,7 +28,7 @@ internal data class SavedAppearanceDraft(
     val chrome: ChromeThemeSettings,
     val layout: LayoutSettings,
     val showExtraKeysHandle: Boolean,
-    val indicator: IndicatorSettings,
+    val statusIndicator: StatusIndicatorSettings,
     val pendingFontPath: String?,
     val removeInstalledFont: Boolean,
     val pendingBackgroundPath: String?,
@@ -49,7 +49,7 @@ internal object AppearanceSavedStateCodec {
         root.put("chrome", encodeChrome(chrome))
         root.put("layout", encodeLayout(layout))
         root.put("show_extra_keys_handle", state.showExtraKeysHandle)
-        root.put("indicator", IndicatorCodec.encode(state.indicator))
+        root.put("status_indicator", StatusIndicatorCodec.encode(state.statusIndicator))
         putNullable(root, "pending_font", state.pendingFontSource?.absolutePath)
         root.put("remove_installed_font", state.removeInstalledFont)
         putNullable(root, "pending_background", state.pendingBackgroundImage?.absolutePath)
@@ -67,7 +67,13 @@ internal object AppearanceSavedStateCodec {
                 chrome = decodeChrome(root.getJSONObject("chrome")),
                 layout = decodeLayout(root.getJSONObject("layout")),
                 showExtraKeysHandle = root.optBoolean("show_extra_keys_handle", true),
-                indicator = IndicatorCodec.decode(root.optString("indicator")),
+                statusIndicator = StatusIndicatorCodec.decode(
+                    if (root.has("status_indicator")) {
+                        root.optString("status_indicator")
+                    } else {
+                        root.optString("indicator")
+                    },
+                ),
                 pendingFontPath = optStringOrNull(root, "pending_font"),
                 removeInstalledFont = root.optBoolean("remove_installed_font", false),
                 pendingBackgroundPath = optStringOrNull(root, "pending_background"),

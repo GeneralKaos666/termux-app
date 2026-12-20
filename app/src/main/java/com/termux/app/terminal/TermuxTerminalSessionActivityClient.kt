@@ -51,9 +51,9 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
 
     private var mBellSoundId = 0
 
-    /** Routes session lifecycle events to the activity's indicator overlay. */
-    private val mSessionIndicatorRouter = SessionIndicatorRouter { event, session ->
-        mActivity.showSessionIndicator(event, session)
+    /** Routes session lifecycle events to the activity's status indicator overlay. */
+    private val mStatusIndicatorRouter = StatusIndicatorRouter { event, session ->
+        mActivity.showStatusIndicator(event, session)
     }
 
     init {
@@ -135,10 +135,10 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
         if (!mActivity.isVisible()) return
 
         if (updatedSession !== mActivity.getCurrentSession()) {
-            // Only show the indicator for other sessions than the current one, since the user
+            // Only show the status indicator for other sessions than the current one, since the user
             // probably consciously caused the title change to change in the current session
-            // and doesn't want an annoying indicator for that.
-            mSessionIndicatorRouter.onTitleChanged(updatedSession, mActivity.getCurrentSession())
+            // and doesn't want an annoying status indicator for that.
+            mStatusIndicatorRouter.onTitleChanged(updatedSession, mActivity.getCurrentSession())
         }
 
         termuxSessionListNotifyUpdated()
@@ -166,7 +166,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
                 Logger.logVerbose(LOG_TAG, "The \"" + finishedSession.mSessionName + "\" session will be force finished automatically since result in pending.")
         }
 
-        val explicitlyClosed = mSessionIndicatorRouter.onSessionFinished(
+        val explicitlyClosed = mStatusIndicatorRouter.onSessionFinished(
             finishedSession,
             index,
             finishedSession === mActivity.getCurrentSession(),
@@ -312,7 +312,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
     fun notifyOfSessionChange() {
         if (!mActivity.isVisible()) return
 
-        mSessionIndicatorRouter.onSwitch(mActivity.getCurrentSession())
+        mStatusIndicatorRouter.onSwitch(mActivity.getCurrentSession())
     }
 
     fun switchToSession(forward: Boolean) {
@@ -400,7 +400,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
 
             val newTerminalSession = newTermuxSession.terminalSession
             setCurrentSession(newTerminalSession)
-            mSessionIndicatorRouter.onCreated(hadSessions, newTerminalSession)
+            mStatusIndicatorRouter.onCreated(hadSessions, newTerminalSession)
             return newTerminalSession
         }
     }
@@ -450,7 +450,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
         if (session == null) return
 
         val willExitLater = session.isRunning()
-        mSessionIndicatorRouter.onClosed(session, willExitLater)
+        mStatusIndicatorRouter.onClosed(session, willExitLater)
         if (willExitLater) {
             session.finishIfRunning()
         } else {

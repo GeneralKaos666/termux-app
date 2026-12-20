@@ -233,7 +233,7 @@ internal fun appearanceStudioIntent(context: Context, tab: StudioTab): Intent =
 
 /** The Appearance tab a leaf search result belongs to. */
 internal fun appearanceTabFor(key: String): AppearanceTab = when {
-    key == "leaf.appearance.indicator" -> AppearanceTab.INDICATOR
+    key == "leaf.appearance.status_indicator" -> AppearanceTab.STATUS_INDICATOR
     key == "leaf.layout.margins" -> AppearanceTab.TERMINAL
     key.startsWith("leaf.chrome.") -> AppearanceTab.INTERFACE
     key.startsWith("leaf.layout.") -> AppearanceTab.LAYOUT

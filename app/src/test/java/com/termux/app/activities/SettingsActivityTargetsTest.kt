@@ -45,18 +45,18 @@ class SettingsActivityTargetsTest {
     }
 
     @Test
-    fun `indicator leaf key routes to indicator tab`() {
-        assertEquals(AppearanceTab.INDICATOR, appearanceTabFor("leaf.appearance.indicator"))
+    fun `status indicator leaf key routes to status indicator tab`() {
+        assertEquals(AppearanceTab.STATUS_INDICATOR, appearanceTabFor("leaf.appearance.status_indicator"))
 
         val context = RuntimeEnvironment.getApplication()
-        val intent = appearanceIntent(context, "leaf.appearance.indicator")
+        val intent = appearanceIntent(context, "leaf.appearance.status_indicator")
         assertEquals(AppearanceActivity::class.java.name, intent.component?.className)
         assertEquals(
-            AppearanceTab.INDICATOR.name,
+            AppearanceTab.STATUS_INDICATOR.name,
             intent.getStringExtra(AppearanceActivity.EXTRA_INITIAL_TAB),
         )
         assertEquals(
-            "leaf.appearance.indicator",
+            "leaf.appearance.status_indicator",
             intent.getStringExtra(AppearanceActivity.EXTRA_TARGET_KEY),
         )
     }

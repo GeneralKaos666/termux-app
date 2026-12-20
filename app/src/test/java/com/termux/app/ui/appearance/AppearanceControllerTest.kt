@@ -6,7 +6,7 @@ import com.termux.app.domain.appearance.CursorStyle
 import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.WallpaperFit
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -102,18 +102,18 @@ class AppearanceControllerTest {
     }
 
     @Test
-    fun `initial indicator and legacy master flag are exposed`() {
-        val indicator = IndicatorSettings(template = "custom", durationMs = 3000)
+    fun `initial status indicator and legacy master flag are exposed`() {
+        val statusIndicator = StatusIndicatorSettings(template = "custom", durationMs = 3000)
         val controller = AppearanceController(
             store(preferences = FakePreferences()),
-            initialIndicator = indicator,
-            legacyIndicatorMasterOff = true,
+            initialStatusIndicator = statusIndicator,
+            legacyStatusIndicatorMasterOff = true,
         )
 
-        assertEquals(indicator, controller.state.indicator)
-        assertEquals(indicator, controller.state.snapshot().indicator)
-        assertEquals(indicator, controller.state.applied.indicator)
-        assertTrue(controller.legacyIndicatorMasterOff)
+        assertEquals(statusIndicator, controller.state.statusIndicator)
+        assertEquals(statusIndicator, controller.state.snapshot().statusIndicator)
+        assertEquals(statusIndicator, controller.state.applied.statusIndicator)
+        assertTrue(controller.legacyStatusIndicatorMasterOff)
         assertFalse(controller.hasUnsavedChanges)
     }
 

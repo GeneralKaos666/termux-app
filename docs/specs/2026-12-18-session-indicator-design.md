@@ -1,4 +1,4 @@
-# Customizable session indicator design
+# Customizable status indicator design
 
 **Status:** proposed. **Decision owner:** maintainer. **Date:** 2026-12-18.
 
@@ -13,7 +13,7 @@ session exits.
 
 ## Goals
 
-- Replace session-specific toasts with an in-app Compose session indicator rendered inside
+- Replace session-specific toasts with an in-app Compose status indicator rendered inside
   the Termux shell.
 - Let users customize when it appears, what it shows, where it appears, and its visual style.
 - Edit it in Appearance with a live preview, staged through the existing Appearance
@@ -25,11 +25,11 @@ session exits.
 
 ## Non-goals
 
-- No tap/swipe actions or interactive controls on the indicator in this version.
+- No tap/swipe actions or interactive controls on the status indicator in this version.
 - No custom fonts, images, icon packs, or arbitrary external drawables.
 - No display outside `TermuxActivity` (no system-wide overlay or WindowManager permission).
 - No changes to unrelated system toasts (terminal reset, link errors, etc.).
-- No backup archive changes; indicator settings stay in app-private preferences like the
+- No backup archive changes; status indicator settings stay in app-private preferences like the
   existing layout/chrome settings.
 
 ## Current state
@@ -57,21 +57,21 @@ session exits.
 
 ### Domain model
 
-New pure package `com.termux.app.domain.customization.indicator` (no Android or Compose
+New pure package `com.termux.app.domain.customization.statusindicator` (no Android or Compose
 imports), matching `LayeringTest` rules:
 
 ```kotlin
-enum class IndicatorAnchor {
+enum class StatusIndicatorAnchor {
     TOP_START, TOP_CENTER, TOP_END,
     CENTER_START, CENTER, CENTER_END,
     BOTTOM_START, BOTTOM_CENTER, BOTTOM_END,
 }
 
-enum class IndicatorEvent {
+enum class StatusIndicatorEvent {
     SWITCH, CREATED, CLOSED, EXITED, TITLE_CHANGED, BELL,
 }
 
-data class IndicatorTriggers(
+data class StatusIndicatorTriggers(
     val switch: Boolean = true,
     val created: Boolean = false,
     val closed: Boolean = false,
@@ -80,11 +80,11 @@ data class IndicatorTriggers(
     val bell: Boolean = false,
 )
 
-data class IndicatorSettings(
+data class StatusIndicatorSettings(
     val enabled: Boolean = true,
     val template: String = "[{index}] {name}",
-    val triggers: IndicatorTriggers = IndicatorTriggers(),
-    val anchor: IndicatorAnchor = IndicatorAnchor.TOP_CENTER,
+    val triggers: StatusIndicatorTriggers = StatusIndicatorTriggers(),
+    val anchor: StatusIndicatorAnchor = StatusIndicatorAnchor.TOP_CENTER,
     val offsetXdp: Int = 0,
     val offsetYdp: Int = 0,
     val maxWidthPercent: Int = 90,
@@ -106,22 +106,22 @@ data class IndicatorSettings(
 )
 ```
 
-`IndicatorPayload` captures one event for rendering:
+`StatusIndicatorPayload` captures one event for rendering:
 
 ```kotlin
-data class IndicatorPayload(
+data class StatusIndicatorPayload(
     val index: Int,
     val id: Int,
     val count: Int,
     val name: String?,
     val title: String?,
     val cwd: String?,
-    val event: IndicatorEvent,
+    val event: StatusIndicatorEvent,
     val timestampMs: Long,
 )
 ```
 
-`AppCustomization` gains `val indicator: IndicatorSettings = IndicatorSettings()`.
+`AppCustomization` gains `val statusIndicator: StatusIndicatorSettings = StatusIndicatorSettings()`.
 `sanitized()` clamps every value on load and before save:
 
 | Field | Range / rule |
@@ -140,7 +140,7 @@ data class IndicatorPayload(
 
 ### Template rendering
 
-Pure function `renderIndicatorTemplate(template, payload, multiline)`:
+Pure function `renderStatusIndicatorTemplate(template, payload, multiline)`:
 
 - Supported tokens: `{index}`, `{id}`, `{name}`, `{title}`, `{cwd}`, `{count}`, `{event}`,
   `{time}`. `{event}` renders a localized event label. `{time}` renders local `HH:mm` from
@@ -152,34 +152,34 @@ Pure function `renderIndicatorTemplate(template, payload, multiline)`:
 - Final output is limited to 4 lines / 256 characters.
 
 `showIcon` controls a Termux/session glyph; `showEventGlyph` controls a small event glyph
-(closed set mapped per `IndicatorEvent`, falling back to the session glyph). Both are extra
+(closed set mapped per `StatusIndicatorEvent`, falling back to the session glyph). Both are extra
 content around the rendered text, not template tokens.
 
 ### Persistence
 
-- Extend `CustomizationStore` with `saveIndicator(settings)` and load `indicator` inside
+- Extend `CustomizationStore` with `saveStatusIndicator(settings)` and load `status_indicator` inside
   `load(defaultMode)`.
-- `AndroidCustomizationStore` stores the indicator settings in the existing app-private
-  `termux_appearance` preferences, encoded as one version-less JSON value under an
-  `indicator` key; malformed or missing JSON falls back to defaults, then sanitizes.
-- `CustomizationRepository` gains `updateIndicator(settings)`, writing first and then
+- `AndroidCustomizationStore` stores the status indicator settings in the existing app-private
+  `termux_appearance` preferences, encoded as one version-less JSON value under a
+  `status_indicator` key; malformed or missing JSON falls back to defaults, then sanitizes.
+- `CustomizationRepository` gains `updateStatusIndicator(settings)`, writing first and then
   emitting the sanitized state, matching `updateChrome`/`updateLayout`.
-- No migration is required because these are new keys. Existing installs default to the
-  model above.
+- Existing installs default to the model above. Settings saved under the legacy `indicator` key
+  are loaded as a fallback and migrated to `status_indicator` on the next save.
 
 ### Runtime flow
 
-- New `SessionIndicatorState` (Compose-observable, like `SnackbarState`) is owned by
+- New `StatusIndicatorState` (Compose-observable, like `SnackbarState`) is owned by
   `TermuxActivity` and passed into `installTerminalShellHost` / `TerminalShellHost`.
-  It holds the current `IndicatorPayload` and a monotonic `sequence`.
-- Activity helper `showSessionIndicator(event, session)` checks:
+  It holds the current `StatusIndicatorPayload` and a monotonic `sequence`.
+- Activity helper `showStatusIndicator(event, session)` checks:
   1. the legacy master switch `areTerminalSessionChangeToastsDisabled()`,
-  2. `IndicatorSettings.enabled`, and
-  3. the matching `IndicatorTriggers` flag.
+  2. `StatusIndicatorSettings.enabled`, and
+  3. the matching `StatusIndicatorTriggers` flag.
 
   It then captures `index`, `id`, `count`, `name`, `title`, `cwd` (guarded, empty on failure),
   `event`, and `timestampMs` into a payload and posts it to the state. Posting increments
-  `sequence`; a new event replaces a visible indicator and restarts its timer.
+  `sequence`; a new event replaces a visible status indicator and restarts its timer.
 - Emit sites:
   - `SWITCH`: `TermuxTerminalSessionActivityClient.notifyOfSessionChange()` replaces the
     session-change toast.
@@ -187,18 +187,18 @@ content around the rendered text, not template tokens.
   - `EXITED`: `onSessionFinished()` for non-current sessions replaces the current toast.
   - `CREATED`: user-created sessions after the initial/startup session only.
   - `CLOSED`: explicit user close/finish paths. An explicit user close suppresses the
-    follow-on `EXITED` for that session so only one indicator shows.
+    follow-on `EXITED` for that session so only one status indicator shows.
   - `BELL`: existing `showBellFlash()` path; the existing chrome flash and snackbar remain
-    unchanged and the indicator is an additional optional signal.
+    unchanged and the status indicator is an additional optional signal.
 - Generic `Toast` paths remain as they are. Session events arriving while the activity is not
   visible, or while the splash or first-run overlay is showing, are dropped. Rotation drops an
-  in-flight indicator because the transient state belongs to the activity instance.
+  in-flight status indicator because the transient state belongs to the activity instance.
 
 ### Rendering
 
-- `SessionIndicatorOverlay` is composed at the root of `TerminalShellHost` above the terminal
+- `StatusIndicatorOverlay` is composed at the root of `TerminalShellHost` above the terminal
   and shell bars, non-interactive (no pointer handling, does not block touches). It reads the
-  current indicator settings from `LocalAppCustomization.current.indicator` and renders only
+  current status indicator settings from `LocalAppCustomization.current.statusIndicator` and renders only
   when there is a payload and the shell is past splash/first-run.
 - Anchor geometry is a pure helper: a fixed `12 dp` resting inset from the chosen safe-area
   edge, then signed `offsetXdp`/`offsetYdp` with positive X = right and positive Y = down,
@@ -215,16 +215,16 @@ content around the rendered text, not template tokens.
 
 ### Settings UI
 
-- Add **Indicator** as a tab in Appearance, positioned after Layout. Routing and tab
-  restoration use `AppearanceTab.INDICATOR` through `AppearanceActivity`.
-- Add `indicator` to `AppearanceSnapshot`, `AppearanceState` (draft + dirty tracking) and
-  `AppearanceCommitter`; `AppearanceCustomizationWriter` gains `writeIndicator`, wired to
-  `CustomizationRepository.updateIndicator`. Layout reset stays layout-only; the Indicator
+- Add **Status indicator** as a tab in Appearance, positioned after Layout. Routing and tab
+  restoration use `AppearanceTab.STATUS_INDICATOR` through `AppearanceActivity`.
+- Add `statusIndicator` to `AppearanceSnapshot`, `AppearanceState` (draft + dirty tracking) and
+  `AppearanceCommitter`; `AppearanceCustomizationWriter` gains `writeStatusIndicator`, wired to
+  `CustomizationRepository.updateStatusIndicator`. Layout reset stays layout-only; the Status indicator
   tab has its own reset confirmation.
 - Tab layout:
   1. **Preview**: mock terminal strip using the real overlay renderer with a sample payload;
      updates immediately from the staged draft.
-  2. **When it appears**: `Show indicator` master switch and switches for `Tab switch`,
+  2. **When it appears**: `Show status indicator` master switch and switches for `Tab switch`,
      `New session`, `Closed session`, `Exited session`, `Title changed`, `Bell`. When
      `disable-terminal-session-change-toast=true` is present in `termux.properties`, show a
      notice and disable the controls because the legacy property is the master off.
@@ -236,8 +236,8 @@ content around the rendered text, not template tokens.
      radius, border width and duration; `Background` and `Text` color rows toggling between
      **Follow theme** and **Custom** using the existing color picker; border color; shadow and
      animate switches.
-- Add `leaf.appearance.indicator` to `LeafSettings` so Settings search opens Appearance on the
-  Indicator tab. Update navigation/catalog tests for the new tab and target.
+- Add `leaf.appearance.status_indicator` to `LeafSettings` so Settings search opens Appearance on the
+  Status indicator tab. Update navigation/catalog tests for the new tab and target.
 
 ## Compatibility and edge cases
 
@@ -259,12 +259,13 @@ content around the rendered text, not template tokens.
 - Domain: sanitization clamps/color alpha; template tokens, unknown tokens, empty values,
   multiline off, output limits; anchor/safe-inset/offset geometry and clamping; trigger
   mapping.
-- Data: store round-trip, malformed JSON fallback, repository emits sanitized state.
-- UI/state: `SessionIndicatorState` sequence/replacement; Robolectric Compose tests for
+- Data: store round-trip, malformed JSON fallback, legacy `indicator` key migration, repository
+  emits sanitized state.
+- UI/state: `StatusIndicatorState` sequence/replacement; Robolectric Compose tests for
   overlay visibility, anchors, follow-theme vs custom colors, opacity/shape/text, timer and
-  dismiss, reduced motion, and touch pass-through; `IndicatorTab` preview/controls/reset.
+  dismiss, reduced motion, and touch pass-through; `StatusIndicatorTab` preview/controls/reset.
 - Integration: Appearance staging, Apply/Discard persistence, Layout reset does not change
-  indicator; session-client event tests for trigger gating, initial-session suppression,
+  status indicator; session-client event tests for trigger gating, initial-session suppression,
   CLOSED suppressing EXITED, legacy property disabling controls/events; Settings search and
   target navigation tests.
 - Gates: `./gradlew test`, `./gradlew :app:lintDebug`.
@@ -278,10 +279,10 @@ rotation drop; reduced motion; TalkBack live-region announcement.
 
 ## Acceptance
 
-- Switching sessions shows the indicator at the configured anchor, style and position
+- Switching sessions shows the status indicator at the configured anchor, style and position
   instead of the fixed Android toast, with touch pass-through.
 - Template tokens, icon/event extras, all look/position controls and all trigger toggles work
-  from Appearance → Indicator and persist across restart after Apply.
+  from Appearance → Status indicator and persist across restart after Apply.
 - Defaults preserve existing session-switch/title/exit behavior, and
-  `disable-terminal-session-change-toast=true` still suppresses the indicator.
-- Settings search finds the Indicator tab; all unit/Compose tests and app lint pass.
+  `disable-terminal-session-change-toast=true` still suppresses the status indicator.
+- Settings search finds the Status indicator tab; all unit/Compose tests and app lint pass.

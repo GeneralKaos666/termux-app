@@ -1,6 +1,6 @@
 package com.termux.app.domain.customization
 
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -63,7 +63,7 @@ class CustomizationModelTest {
     }
 
     @Test
-    fun `sanitized customization keeps default indicator settings`() {
-        assertEquals(IndicatorSettings(), AppCustomization().sanitized().indicator)
+    fun `sanitized customization keeps default status indicator settings`() {
+        assertEquals(StatusIndicatorSettings(), AppCustomization().sanitized().statusIndicator)
     }
 }

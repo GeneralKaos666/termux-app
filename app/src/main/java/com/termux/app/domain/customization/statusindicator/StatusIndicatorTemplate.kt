@@ -1,4 +1,4 @@
-package com.termux.app.domain.customization.indicator
+package com.termux.app.domain.customization.statusindicator
 
 import java.time.Instant
 import java.time.ZoneId
@@ -10,13 +10,13 @@ private val TOKEN_PATTERN = Regex("\\{(index|id|name|title|cwd|count|event|time)
 private val SPACE_RUN = Regex("[ \\t]+")
 
 /** Formats the payload timestamp as local hours and minutes. */
-fun indicatorTimeLabel(timestampMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+fun statusIndicatorTimeLabel(timestampMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
     TIME_FORMATTER.format(Instant.ofEpochMilli(timestampMs).atZone(zone))
 
-/** Renders the indicator template with payload values, bounded to the output limits. */
-fun renderIndicatorTemplate(
+/** Renders the status indicator template with payload values, bounded to the output limits. */
+fun renderStatusIndicatorTemplate(
     template: String,
-    payload: IndicatorPayload,
+    payload: StatusIndicatorPayload,
     eventLabel: String,
     multiline: Boolean = true,
     zone: ZoneId = ZoneId.systemDefault(),
@@ -29,7 +29,7 @@ fun renderIndicatorTemplate(
         "cwd" to payload.cwd.orEmpty(),
         "count" to payload.count.toString(),
         "event" to eventLabel,
-        "time" to indicatorTimeLabel(payload.timestampMs, zone),
+        "time" to statusIndicatorTimeLabel(payload.timestampMs, zone),
     )
     val replaced = TOKEN_PATTERN.replace(template) { match -> values[match.groupValues[1]].orEmpty() }
     val unified = replaced.replace("\r\n", "\n").replace('\r', '\n')
@@ -38,7 +38,7 @@ fun renderIndicatorTemplate(
         .split('\n')
         .map { it.replace(SPACE_RUN, " ").trim() }
         .filter { it.isNotEmpty() }
-        .take(IndicatorLimits.OUTPUT_MAX_LINES)
+        .take(StatusIndicatorLimits.OUTPUT_MAX_LINES)
     val joined = lines.joinToString(if (multiline) "\n" else " ")
-    return joined.take(IndicatorLimits.OUTPUT_MAX_CHARS)
+    return joined.take(StatusIndicatorLimits.OUTPUT_MAX_CHARS)
 }

@@ -1,10 +1,10 @@
-package com.termux.app.ui.indicator
+package com.termux.app.ui.statusindicator
 
 import androidx.compose.ui.graphics.Color
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 
-/** Resolved fill, text and optional border colours for the indicator card. */
-data class IndicatorResolvedColors(
+/** Resolved fill, text and optional border colours for the status indicator card. */
+data class StatusIndicatorResolvedColors(
     val background: Color,
     val text: Color,
     val border: Color?,
@@ -16,19 +16,19 @@ data class IndicatorResolvedColors(
  * Opacity applies only to the fill and border; text stays fully opaque so custom or dimmed
  * backgrounds never reduce readability.
  */
-fun resolveIndicatorColors(
-    settings: IndicatorSettings,
+fun resolveStatusIndicatorColors(
+    settings: StatusIndicatorSettings,
     themeSurface: Color,
     themeOnSurface: Color,
     themeBorder: Color = themeOnSurface,
-): IndicatorResolvedColors {
+): StatusIndicatorResolvedColors {
     val opacity = settings.opacityPercent.coerceIn(0, 100) / 100f
     val baseBackground = settings.backgroundArgb?.let(::Color) ?: themeSurface
     val baseText = settings.textArgb?.let(::Color) ?: themeOnSurface
     val baseBorder = settings.borderArgb?.let(::Color)
     val border = baseBorder?.copy(alpha = opacity)
         ?: themeBorder.copy(alpha = opacity).takeIf { settings.borderWidthDp > 0 }
-    return IndicatorResolvedColors(
+    return StatusIndicatorResolvedColors(
         background = baseBackground.copy(alpha = opacity),
         text = baseText.copy(alpha = 1f),
         border = border,

@@ -11,7 +11,7 @@ import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.LayoutSettings
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.shared.theme.TermuxThemeProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +33,7 @@ class TermuxThemeBridgeTest {
         override fun load(defaultMode: AppearanceMode) = AppCustomization()
         override fun saveChrome(settings: ChromeThemeSettings) = Unit
         override fun saveLayout(settings: LayoutSettings) = Unit
-        override fun saveIndicator(settings: IndicatorSettings) = Unit
+        override fun saveStatusIndicator(settings: StatusIndicatorSettings) = Unit
     }
 
     @After

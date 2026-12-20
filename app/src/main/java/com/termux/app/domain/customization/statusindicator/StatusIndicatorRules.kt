@@ -1,7 +1,7 @@
-package com.termux.app.domain.customization.indicator
+package com.termux.app.domain.customization.statusindicator
 
 /** Eligibility rules for session lifecycle events that depend on session history. */
-object SessionIndicatorRules {
+object StatusIndicatorRules {
     /** A created event is meaningful only when another session already existed. */
     fun shouldEmitCreated(hadSessionsBefore: Boolean): Boolean = hadSessionsBefore
 
@@ -13,9 +13,9 @@ object SessionIndicatorRules {
      * Whether an activity may post [event] to the overlay. Visibility gates (session, activity,
      * splash, first-run overlay) are checked before the legacy property and settings trigger gate.
      */
-    fun shouldPostIndicator(
-        event: IndicatorEvent,
-        settings: IndicatorSettings,
+    fun shouldPostStatusIndicator(
+        event: StatusIndicatorEvent,
+        settings: StatusIndicatorSettings,
         legacyDisabled: Boolean,
         hasSession: Boolean,
         activityVisible: Boolean,
@@ -25,5 +25,5 @@ object SessionIndicatorRules {
         activityVisible &&
         !splashVisible &&
         !firstRunOverlayVisible &&
-        shouldShowIndicator(event, settings, legacyDisabled)
+        shouldShowStatusIndicator(event, settings, legacyDisabled)
 }

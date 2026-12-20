@@ -354,7 +354,7 @@ class AppearanceHubTest {
     }
 
     @Test
-    fun `indicator tab appears after layout and stages edits`() {
+    fun `status indicator tab appears after layout and stages edits`() {
         val controller = controller()
         setScreen(controller)
 
@@ -363,28 +363,28 @@ class AppearanceHubTest {
                 AppearanceTab.TERMINAL,
                 AppearanceTab.INTERFACE,
                 AppearanceTab.LAYOUT,
-                AppearanceTab.INDICATOR,
+                AppearanceTab.STATUS_INDICATOR,
                 AppearanceTab.BAR_KEYS,
             ),
             AppearanceTab.entries,
         )
-        compose.onNodeWithText("Indicator").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Status indicator").assertIsDisplayed().performClick()
 
-        compose.onNodeWithTag(IndicatorTags.SHOW).performScrollTo().performClick()
-        assertFalse(controller.state.indicator.enabled)
+        compose.onNodeWithTag(StatusIndicatorTags.SHOW).performScrollTo().performClick()
+        assertFalse(controller.state.statusIndicator.enabled)
         assertTrue(controller.hasUnsavedChanges)
         compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsEnabled()
 
-        compose.onNodeWithTag(IndicatorTags.TEMPLATE).performScrollTo().performTextReplacement("[{name}] staged")
+        compose.onNodeWithTag(StatusIndicatorTags.TEMPLATE).performScrollTo().performTextReplacement("[{name}] staged")
         compose.waitForIdle()
-        val stagedTemplate = controller.state.indicator.template
+        val stagedTemplate = controller.state.statusIndicator.template
         assertEquals("[{name}] staged", stagedTemplate)
 
         compose.onNodeWithText("Layout").performClick()
-        compose.onNodeWithText("Indicator").performClick()
+        compose.onNodeWithText("Status indicator").performClick()
         compose.waitForIdle()
-        assertEquals(stagedTemplate, controller.state.indicator.template)
-        compose.onNodeWithTag(IndicatorTags.TEMPLATE).assertExists()
+        assertEquals(stagedTemplate, controller.state.statusIndicator.template)
+        compose.onNodeWithTag(StatusIndicatorTags.TEMPLATE).assertExists()
     }
 
     @Test

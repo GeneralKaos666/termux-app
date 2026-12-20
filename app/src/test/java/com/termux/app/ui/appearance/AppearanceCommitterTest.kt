@@ -11,8 +11,8 @@ import com.termux.app.domain.appearance.WallpaperFit
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
-import com.termux.app.domain.customization.indicator.IndicatorLimits
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorLimits
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -93,7 +93,7 @@ class AppearanceCommitterTest {
         var transparency: Int? = null
         var components: ComponentCustomization? = null
         var showExtraKeysHandle: Boolean? = null
-        var indicator: IndicatorSettings? = null
+        var statusIndicator: StatusIndicatorSettings? = null
         override fun writeChrome(settings: ChromeThemeSettings) {
             if (fail) throw IOException("writer failed")
             chrome = settings
@@ -116,9 +116,9 @@ class AppearanceCommitterTest {
             if (fail) throw IOException("writer failed")
             showExtraKeysHandle = show
         }
-        override fun writeIndicator(settings: IndicatorSettings) {
+        override fun writeStatusIndicator(settings: StatusIndicatorSettings) {
             if (fail) throw IOException("writer failed")
-            indicator = settings
+            statusIndicator = settings
         }
     }
 
@@ -238,18 +238,18 @@ class AppearanceCommitterTest {
     }
 
     @Test
-    fun `commit writes sanitized indicator and returns sanitized snapshot`() {
+    fun `commit writes sanitized status indicator and returns sanitized snapshot`() {
         val store = AppearanceStore(
             File(temp.root, "colors.properties"),
             File(temp.root, "font.ttf"),
             FakeAppearancePreferences(),
         )
         val writer = FakeWriter()
-        val unsanitized = IndicatorSettings(durationMs = 99999)
+        val unsanitized = StatusIndicatorSettings(durationMs = 99999)
 
         val committed = committer(store, writer = writer).commit(
             AppearanceCommitter.Request(
-                snapshot = snapshot().copy(indicator = unsanitized),
+                snapshot = snapshot().copy(statusIndicator = unsanitized),
                 fontSource = null,
                 removeInstalledFont = false,
                 pendingBackgroundImage = null,
@@ -259,8 +259,8 @@ class AppearanceCommitterTest {
         )
 
         assertNotNull(committed)
-        assertEquals(IndicatorLimits.MAX_DURATION_MS, writer.indicator?.durationMs)
-        assertEquals(IndicatorLimits.MAX_DURATION_MS, committed!!.indicator.durationMs)
+        assertEquals(StatusIndicatorLimits.MAX_DURATION_MS, writer.statusIndicator?.durationMs)
+        assertEquals(StatusIndicatorLimits.MAX_DURATION_MS, committed!!.statusIndicator.durationMs)
     }
 
     @Test

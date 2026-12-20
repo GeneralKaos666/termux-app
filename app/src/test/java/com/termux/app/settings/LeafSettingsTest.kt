@@ -82,9 +82,9 @@ class LeafSettingsTest {
     }
 
     @Test
-    fun indicatorLeafEntryTargetsAppearance() {
-        val entry = LEAF_SETTINGS.single { it.key == "leaf.appearance.indicator" }
-        assertEquals(R.string.appearance_tab_indicator, entry.titleRes)
+    fun statusIndicatorLeafEntryTargetsAppearance() {
+        val entry = LEAF_SETTINGS.single { it.key == "leaf.appearance.status_indicator" }
+        assertEquals(R.string.appearance_tab_status_indicator, entry.titleRes)
         assertEquals(R.string.termux_display_preferences_title, entry.summaryRes)
         assertEquals(SettingsTarget.Activity(AppearanceActivity::class.java), entry.target)
     }

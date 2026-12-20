@@ -1,20 +1,20 @@
-package com.termux.app.domain.customization.indicator
+package com.termux.app.domain.customization.statusindicator
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class SessionIndicatorRulesTest {
+class StatusIndicatorRulesTest {
 
     private fun canPost(
-        event: IndicatorEvent = IndicatorEvent.SWITCH,
-        settings: IndicatorSettings = IndicatorSettings(),
+        event: StatusIndicatorEvent = StatusIndicatorEvent.SWITCH,
+        settings: StatusIndicatorSettings = StatusIndicatorSettings(),
         legacyDisabled: Boolean = false,
         hasSession: Boolean = true,
         activityVisible: Boolean = true,
         splashVisible: Boolean = false,
         firstRunOverlayVisible: Boolean = false,
-    ): Boolean = SessionIndicatorRules.shouldPostIndicator(
+    ): Boolean = StatusIndicatorRules.shouldPostStatusIndicator(
         event = event,
         settings = settings,
         legacyDisabled = legacyDisabled,
@@ -26,27 +26,27 @@ class SessionIndicatorRulesTest {
 
     @Test
     fun `initial session does not emit created`() {
-        assertFalse(SessionIndicatorRules.shouldEmitCreated(hadSessionsBefore = false))
+        assertFalse(StatusIndicatorRules.shouldEmitCreated(hadSessionsBefore = false))
     }
 
     @Test
     fun `later session emits created`() {
-        assertTrue(SessionIndicatorRules.shouldEmitCreated(hadSessionsBefore = true))
+        assertTrue(StatusIndicatorRules.shouldEmitCreated(hadSessionsBefore = true))
     }
 
     @Test
     fun `current session finish does not emit exited`() {
-        assertFalse(SessionIndicatorRules.shouldEmitExited(isCurrent = true, explicitlyClosed = false))
+        assertFalse(StatusIndicatorRules.shouldEmitExited(isCurrent = true, explicitlyClosed = false))
     }
 
     @Test
     fun `background natural exit emits exited`() {
-        assertTrue(SessionIndicatorRules.shouldEmitExited(isCurrent = false, explicitlyClosed = false))
+        assertTrue(StatusIndicatorRules.shouldEmitExited(isCurrent = false, explicitlyClosed = false))
     }
 
     @Test
     fun `explicit close suppresses exited`() {
-        assertFalse(SessionIndicatorRules.shouldEmitExited(isCurrent = false, explicitlyClosed = true))
+        assertFalse(StatusIndicatorRules.shouldEmitExited(isCurrent = false, explicitlyClosed = true))
     }
 
     @Test
@@ -77,6 +77,6 @@ class SessionIndicatorRulesTest {
     @Test
     fun `missing session and disabled settings drop events`() {
         assertFalse(canPost(hasSession = false))
-        assertFalse(canPost(settings = IndicatorSettings(enabled = false)))
+        assertFalse(canPost(settings = StatusIndicatorSettings(enabled = false)))
     }
 }

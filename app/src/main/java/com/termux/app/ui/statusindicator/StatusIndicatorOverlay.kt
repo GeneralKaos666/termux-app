@@ -1,4 +1,4 @@
-package com.termux.app.ui.indicator
+package com.termux.app.ui.statusindicator
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -28,8 +28,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.termux.app.domain.customization.indicator.IndicatorSettings
-import com.termux.app.domain.customization.indicator.placeIndicator
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
+import com.termux.app.domain.customization.statusindicator.placeStatusIndicator
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.ShellEaseOut
@@ -37,35 +37,35 @@ import com.termux.app.ui.theme.ShellMotion
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-/** Semantics test tags of the session indicator overlay and its parts. */
-object SessionIndicatorTags {
-    const val ROOT = "session_indicator_overlay"
-    const val CARD = "session_indicator_card"
-    const val ICON = "session_indicator_icon"
-    const val EVENT_GLYPH = "session_indicator_event_glyph"
+/** Semantics test tags of the session status indicator overlay and its parts. */
+object StatusIndicatorTags {
+    const val ROOT = "status_indicator_overlay"
+    const val CARD = "status_indicator_card"
+    const val ICON = "status_indicator_icon"
+    const val EVENT_GLYPH = "status_indicator_event_glyph"
 }
 
 /**
- * Safe bounds for the indicator, excluding the IME inset: the activity root already shrinks above
+ * Safe bounds for the status indicator, excluding the IME inset: the activity root already shrinks above
  * the keyboard, so keeping the IME bottom inset would subtract the keyboard twice and push a
  * bottom anchor up to the top.
  */
-internal fun indicatorSafeDrawingInsets(safeDrawing: WindowInsets, ime: WindowInsets): WindowInsets =
+internal fun statusIndicatorSafeDrawingInsets(safeDrawing: WindowInsets, ime: WindowInsets): WindowInsets =
     safeDrawing.exclude(ime)
 
 /**
- * Non-interactive session indicator overlay hosted at the root of the terminal shell.
+ * Non-interactive session status indicator overlay hosted at the root of the terminal shell.
  *
  * The card is positioned inside the safe drawing area from [settings] and dismissed locally after
- * [IndicatorSettings.durationMs] without clearing [SessionIndicatorState.payload], so a new event
+ * [StatusIndicatorSettings.durationMs] without clearing [StatusIndicatorState.payload], so a new event
  * always restarts the timer. When [autoDismiss] is false (settings preview), the card stays until
  * the payload changes or [suppressed] hides it.
  */
 @Composable
-internal fun SessionIndicatorOverlay(
-    state: SessionIndicatorState,
+internal fun StatusIndicatorOverlay(
+    state: StatusIndicatorState,
     modifier: Modifier = Modifier,
-    settings: IndicatorSettings = LocalAppCustomization.current.indicator,
+    settings: StatusIndicatorSettings = LocalAppCustomization.current.statusIndicator,
     animationsEnabled: Boolean = LocalShellAnimationsEnabled.current,
     suppressed: () -> Boolean = { false },
     autoDismiss: Boolean = true,
@@ -98,7 +98,7 @@ internal fun SessionIndicatorOverlay(
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val safePadding = if (useWindowInsets) {
-        indicatorSafeDrawingInsets(
+        statusIndicatorSafeDrawingInsets(
             safeDrawing = WindowInsets.safeDrawing,
             ime = WindowInsets.ime,
         ).asPaddingValues()
@@ -129,7 +129,7 @@ internal fun SessionIndicatorOverlay(
         Layout(
             modifier = Modifier
                 .fillMaxSize()
-                .testTag(SessionIndicatorTags.ROOT),
+                .testTag(StatusIndicatorTags.ROOT),
             content = {
                 AnimatedVisibility(
                     visible = visible,
@@ -148,7 +148,7 @@ internal fun SessionIndicatorOverlay(
                         ExitTransition.None
                     },
                 ) {
-                    SessionIndicatorCard(
+                    StatusIndicatorCard(
                         payload = payload,
                         settings = settings,
                         modifier = Modifier.widthIn(max = with(density) { maxWidthPx.toDp() }),
@@ -167,11 +167,11 @@ internal fun SessionIndicatorOverlay(
             }
             layout(layoutConstraints.maxWidth, layoutConstraints.maxHeight) {
                 val card = placeables.firstOrNull() ?: return@layout
-                val placement = placeIndicator(
+                val placement = placeStatusIndicator(
                     containerWidthPx = layoutConstraints.maxWidth,
                     containerHeightPx = layoutConstraints.maxHeight,
-                    indicatorWidthPx = card.width,
-                    indicatorHeightPx = card.height,
+                    statusIndicatorWidthPx = card.width,
+                    statusIndicatorHeightPx = card.height,
                     safeLeftPx = safeLeftPx,
                     safeTopPx = safeTopPx,
                     safeRightInsetPx = safeRightPx,

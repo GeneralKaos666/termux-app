@@ -8,8 +8,8 @@ import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.sanitized
-import com.termux.app.domain.customization.indicator.IndicatorSettings
-import com.termux.app.domain.customization.indicator.sanitized as sanitizedIndicator
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
+import com.termux.app.domain.customization.statusindicator.sanitized as sanitizedStatusIndicator
 import com.termux.app.domain.customization.sanitized
 import java.io.File
 
@@ -20,7 +20,7 @@ internal interface AppearanceCustomizationWriter {
     fun writeInterfaceTransparency(percent: Int)
     fun writeComponents(customization: ComponentCustomization): Boolean
     fun writeShowExtraKeysHandle(show: Boolean)
-    fun writeIndicator(settings: IndicatorSettings)
+    fun writeStatusIndicator(settings: StatusIndicatorSettings)
 }
 
 /**
@@ -66,7 +66,7 @@ internal class AppearanceCommitter(
             val chrome = request.snapshot.chrome.sanitized()
             val layout = request.snapshot.layout.sanitized()
             val components = request.snapshot.components.sanitized()
-            val indicator = request.snapshot.indicator.sanitizedIndicator()
+            val statusIndicator = request.snapshot.statusIndicator.sanitizedStatusIndicator()
             // Customization stores have no rollback API, so check the only replace call that can
             // reject first, and persist customizations before mutating files and preferences.
             if (!writer.writeComponents(components)) return null
@@ -74,7 +74,7 @@ internal class AppearanceCommitter(
             writer.writeLayout(layout)
             writer.writeInterfaceTransparency(request.snapshot.display.interfaceTransparency)
             writer.writeShowExtraKeysHandle(request.snapshot.showExtraKeysHandle)
-            writer.writeIndicator(indicator)
+            writer.writeStatusIndicator(statusIndicator)
 
             val writeResult = store.write(request.snapshot.terminal, request.fontSource)
             if (writeResult.fontError != null) return null
@@ -116,7 +116,7 @@ internal class AppearanceCommitter(
                 layout = layout,
                 components = components,
                 showExtraKeysHandle = request.snapshot.showExtraKeysHandle,
-                indicator = indicator,
+                statusIndicator = statusIndicator,
             )
         } catch (_: Throwable) {
             null

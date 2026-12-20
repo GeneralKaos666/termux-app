@@ -135,16 +135,16 @@ class AppearanceActivityTest {
     }
 
     @Test
-    fun `deep link extra opens indicator tab`() {
+    fun `deep link extra opens status indicator tab`() {
         val context = RuntimeEnvironment.getApplication()
         val intent = Intent(context, AppearanceActivity::class.java).apply {
-            putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, AppearanceTab.INDICATOR.name)
+            putExtra(AppearanceActivity.EXTRA_INITIAL_TAB, AppearanceTab.STATUS_INDICATOR.name)
         }
         val controller = Robolectric.buildActivity(AppearanceActivity::class.java, intent).setup()
         shadowOf(Looper.getMainLooper()).idle()
         val activity = controller.get()
 
-        assertEquals(AppearanceTab.INDICATOR, activity.parsedInitialTab)
+        assertEquals(AppearanceTab.STATUS_INDICATOR, activity.parsedInitialTab)
         assertFalse(activity.isFinishing)
     }
 
@@ -182,7 +182,7 @@ class AppearanceActivityTest {
         state.chrome = state.chrome.copy(accent = 0xFF654321.toInt())
         state.layout = state.layout.copy(cornerRadiusDp = 7)
         state.showExtraKeysHandle = false
-        state.indicator = com.termux.app.domain.customization.indicator.IndicatorSettings(
+        state.statusIndicator = com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings(
             template = "draft",
             durationMs = 1234,
         )
@@ -205,11 +205,26 @@ class AppearanceActivityTest {
         assertEquals(0xFF654321.toInt(), restored.chrome.accent)
         assertEquals(7, restored.layout.cornerRadiusDp)
         assertFalse(restored.showExtraKeysHandle)
-        assertEquals("draft", restored.indicator.template)
-        assertEquals(1234, restored.indicator.durationMs)
+        assertEquals("draft", restored.statusIndicator.template)
+        assertEquals(1234, restored.statusIndicator.durationMs)
         assertEquals(fontCandidate, restored.pendingFontSource)
         assertEquals(backgroundCandidate, restored.pendingBackgroundImage)
         assertTrue(restoredActivity.controller.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `saved draft codec uses status_indicator and accepts legacy indicator key`() {
+        val controller = Robolectric.buildActivity(AppearanceActivity::class.java).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val state = controller.get().controller.state
+        state.statusIndicator = state.statusIndicator.copy(template = "saved", durationMs = 2345)
+        val encoded = AppearanceSavedStateCodec.encode(state)
+        assertTrue(encoded.contains("\"status_indicator\":"))
+
+        val legacy = encoded.replace("\"status_indicator\":", "\"indicator\":")
+        val decoded = AppearanceSavedStateCodec.decode(legacy)
+        assertEquals("saved", decoded?.statusIndicator?.template)
+        assertEquals(2345, decoded?.statusIndicator?.durationMs)
     }
 
     @Test

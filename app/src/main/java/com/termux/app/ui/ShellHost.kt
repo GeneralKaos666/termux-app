@@ -34,8 +34,8 @@ import com.termux.app.domain.palette.PaletteLabels
 import com.termux.app.domain.palette.paletteEntries
 import com.termux.app.ui.background.TerminalBackgroundState
 import com.termux.app.ui.firstrun.FirstRunState
-import com.termux.app.ui.indicator.SessionIndicatorOverlay
-import com.termux.app.ui.indicator.SessionIndicatorState
+import com.termux.app.ui.statusindicator.StatusIndicatorOverlay
+import com.termux.app.ui.statusindicator.StatusIndicatorState
 import com.termux.app.ui.keys.ExtraKeysState
 import com.termux.app.ui.snippets.SnippetChipsState
 import com.termux.app.ui.terminal.LinkActionState
@@ -174,7 +174,7 @@ fun installTerminalShellHost(
     callbacks: ShellHostCallbacks,
     searchSession: SearchSession? = null,
     actionsState: TerminalActionsState,
-    indicatorState: SessionIndicatorState,
+    statusIndicatorState: StatusIndicatorState,
 ) {
     composeView.setContent {
         TerminalShellHost(
@@ -192,7 +192,7 @@ fun installTerminalShellHost(
             callbacks,
             searchSession,
             actionsState,
-            indicatorState,
+            statusIndicatorState,
         )
     }
 }
@@ -213,7 +213,7 @@ private fun TerminalShellHost(
     callbacks: ShellHostCallbacks,
     searchSession: SearchSession?,
     actionsState: TerminalActionsState,
-    indicatorState: SessionIndicatorState,
+    statusIndicatorState: StatusIndicatorState,
 ) {
     val hostView = LocalView.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -369,8 +369,8 @@ private fun TerminalShellHost(
                 callbacks = callbacks,
             )
 
-            SessionIndicatorOverlay(
-                state = indicatorState,
+            StatusIndicatorOverlay(
+                state = statusIndicatorState,
                 suppressed = { firstRunOverlayVisible() || shellChromeState.splashVisible },
                 modifier = Modifier.matchParentSize(),
             )

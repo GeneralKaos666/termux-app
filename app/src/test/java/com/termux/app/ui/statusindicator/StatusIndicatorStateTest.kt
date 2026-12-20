@@ -1,14 +1,14 @@
-package com.termux.app.ui.indicator
+package com.termux.app.ui.statusindicator
 
-import com.termux.app.domain.customization.indicator.IndicatorEvent
-import com.termux.app.domain.customization.indicator.IndicatorPayload
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorEvent
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorPayload
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class SessionIndicatorStateTest {
+class StatusIndicatorStateTest {
 
-    private fun payload(name: String, event: IndicatorEvent = IndicatorEvent.SWITCH) = IndicatorPayload(
+    private fun payload(name: String, event: StatusIndicatorEvent = StatusIndicatorEvent.SWITCH) = StatusIndicatorPayload(
         index = 1,
         id = 1,
         count = 1,
@@ -21,7 +21,7 @@ class SessionIndicatorStateTest {
 
     @Test
     fun `show replaces payload and bumps sequence`() {
-        val state = SessionIndicatorState()
+        val state = StatusIndicatorState()
         assertNull(state.payload)
         assertEquals(0, state.sequence)
 
@@ -30,7 +30,7 @@ class SessionIndicatorStateTest {
         assertEquals(1, state.sequence)
         assertEquals(first, state.payload)
 
-        val second = payload("second", IndicatorEvent.CLOSED)
+        val second = payload("second", StatusIndicatorEvent.CLOSED)
         state.show(second)
         assertEquals(2, state.sequence)
         assertEquals(second, state.payload)
@@ -38,7 +38,7 @@ class SessionIndicatorStateTest {
 
     @Test
     fun `clear removes payload without resetting sequence`() {
-        val state = SessionIndicatorState()
+        val state = StatusIndicatorState()
         state.show(payload("first"))
         state.show(payload("second"))
 

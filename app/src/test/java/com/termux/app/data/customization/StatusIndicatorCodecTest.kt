@@ -1,8 +1,8 @@
 package com.termux.app.data.customization
 
-import com.termux.app.domain.customization.indicator.IndicatorAnchor
-import com.termux.app.domain.customization.indicator.IndicatorSettings
-import com.termux.app.domain.customization.indicator.IndicatorTriggers
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorAnchor
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorTriggers
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,21 +11,21 @@ import org.robolectric.annotation.ConscryptMode
 
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
-class IndicatorCodecTest {
+class StatusIndicatorCodecTest {
 
     @Test
     fun `missing or malformed json falls back to defaults`() {
-        assertEquals(IndicatorSettings(), IndicatorCodec.decode(null))
-        assertEquals(IndicatorSettings(), IndicatorCodec.decode("not-json"))
-        assertEquals(IndicatorSettings(), IndicatorCodec.decode("{}"))
+        assertEquals(StatusIndicatorSettings(), StatusIndicatorCodec.decode(null))
+        assertEquals(StatusIndicatorSettings(), StatusIndicatorCodec.decode("not-json"))
+        assertEquals(StatusIndicatorSettings(), StatusIndicatorCodec.decode("{}"))
     }
 
     @Test
     fun `encode and decode roundtrip every field`() {
-        val settings = IndicatorSettings(
+        val settings = StatusIndicatorSettings(
             enabled = false,
             template = "{name}: {title}",
-            triggers = IndicatorTriggers(
+            triggers = StatusIndicatorTriggers(
                 switch = false,
                 created = true,
                 closed = true,
@@ -33,7 +33,7 @@ class IndicatorCodecTest {
                 titleChanged = false,
                 bell = true,
             ),
-            anchor = IndicatorAnchor.BOTTOM_END,
+            anchor = StatusIndicatorAnchor.BOTTOM_END,
             offsetXdp = -12,
             offsetYdp = 34,
             maxWidthPercent = 75,
@@ -53,17 +53,17 @@ class IndicatorCodecTest {
             showEventGlyph = false,
             multiline = false,
         )
-        assertEquals(settings, IndicatorCodec.decode(IndicatorCodec.encode(settings)))
+        assertEquals(settings, StatusIndicatorCodec.decode(StatusIndicatorCodec.encode(settings)))
     }
 
     @Test
     fun `decode clamps invalid ranges and forces opaque colors`() {
-        val decoded = IndicatorCodec.decode(
+        val decoded = StatusIndicatorCodec.decode(
             """{"opacity_percent":999,"duration_ms":1,"background_argb":255,"anchor":"nope"}""",
         )
         assertEquals(100, decoded.opacityPercent)
         assertEquals(500, decoded.durationMs)
         assertEquals(0xFF0000FF.toInt(), decoded.backgroundArgb)
-        assertEquals(IndicatorAnchor.TOP_CENTER, decoded.anchor)
+        assertEquals(StatusIndicatorAnchor.TOP_CENTER, decoded.anchor)
     }
 }

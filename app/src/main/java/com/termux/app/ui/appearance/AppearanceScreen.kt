@@ -58,7 +58,7 @@ import com.termux.app.domain.customization.LayoutLimits
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.MarginMode
 import com.termux.app.domain.customization.component.ComponentCustomization
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.ui.ScreenScaffold
@@ -74,7 +74,7 @@ internal enum class AppearanceTab {
     TERMINAL,
     INTERFACE,
     LAYOUT,
-    INDICATOR,
+    STATUS_INDICATOR,
     BAR_KEYS,
 }
 
@@ -93,8 +93,8 @@ class AppearanceController(
     initialLayout: LayoutSettings = LayoutSettings(),
     initialComponents: ComponentCustomization = ComponentCustomization(),
     initialShowExtraKeysHandle: Boolean = true,
-    initialIndicator: IndicatorSettings = IndicatorSettings(),
-    val legacyIndicatorMasterOff: Boolean = false,
+    initialStatusIndicator: StatusIndicatorSettings = StatusIndicatorSettings(),
+    val legacyStatusIndicatorMasterOff: Boolean = false,
 ) {
 
     val state: AppearanceState = AppearanceState(
@@ -105,7 +105,7 @@ class AppearanceController(
             layout = initialLayout,
             components = initialComponents,
             showExtraKeysHandle = initialShowExtraKeysHandle,
-            indicator = initialIndicator,
+            statusIndicator = initialStatusIndicator,
         ),
     )
 
@@ -247,7 +247,7 @@ internal const val BACKGROUND_MODE_WALLPAPER = TerminalBackgroundMode.WALLPAPER
 internal const val BACKGROUND_MODE_IMAGE = TerminalBackgroundMode.IMAGE
 
 /**
- * The full-screen appearance editor: Terminal, App theme, Layout, Indicator and Bar & keys tabs.
+ * The full-screen appearance editor: Terminal, App theme, Layout, Status indicator and Bar & keys tabs.
  *
  * Every tab edits one shared staged draft; nothing writes until the shared Apply bar commits,
  * and Discard restores every tab from the applied snapshot.
@@ -380,11 +380,11 @@ internal fun AppearanceScreen(
                 )
             }
 
-            AppearanceTab.INDICATOR -> AppearanceScrollableTab {
-                IndicatorTab(
-                    settings = state.indicator,
-                    onChange = { state.indicator = it },
-                    legacyMasterOff = controller.legacyIndicatorMasterOff,
+            AppearanceTab.STATUS_INDICATOR -> AppearanceScrollableTab {
+                StatusIndicatorTab(
+                    settings = state.statusIndicator,
+                    onChange = { state.statusIndicator = it },
+                    legacyMasterOff = controller.legacyStatusIndicatorMasterOff,
                 )
             }
 
@@ -866,7 +866,7 @@ private fun AppearanceTab.labelRes(): Int = when (this) {
     AppearanceTab.TERMINAL -> R.string.appearance_tab_terminal
     AppearanceTab.INTERFACE -> R.string.appearance_tab_chrome
     AppearanceTab.LAYOUT -> R.string.appearance_tab_layout
-    AppearanceTab.INDICATOR -> R.string.appearance_tab_indicator
+    AppearanceTab.STATUS_INDICATOR -> R.string.appearance_tab_status_indicator
     AppearanceTab.BAR_KEYS -> R.string.appearance_tab_bar_keys
 }
 

@@ -1,20 +1,20 @@
-package com.termux.app.ui.indicator
+package com.termux.app.ui.statusindicator
 
 import androidx.compose.ui.graphics.Color
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class IndicatorColorsTest {
+class StatusIndicatorColorsTest {
 
     @Test
     fun `theme colors follow surface and on surface with full text alpha`() {
         val surface = Color(0xFF102030)
         val onSurface = Color(0xFFE0F0A0)
 
-        val resolved = resolveIndicatorColors(
-            settings = IndicatorSettings(),
+        val resolved = resolveStatusIndicatorColors(
+            settings = StatusIndicatorSettings(),
             themeSurface = surface,
             themeOnSurface = onSurface,
         )
@@ -27,14 +27,14 @@ class IndicatorColorsTest {
 
     @Test
     fun `custom colors override theme and opacity applies only to fill and border`() {
-        val settings = IndicatorSettings(
+        val settings = StatusIndicatorSettings(
             backgroundArgb = 0xFF112233.toInt(),
             textArgb = 0xFF445566.toInt(),
             borderArgb = 0xFF778899.toInt(),
             opacityPercent = 50,
         )
 
-        val resolved = resolveIndicatorColors(
+        val resolved = resolveStatusIndicatorColors(
             settings = settings,
             themeSurface = Color.Red,
             themeOnSurface = Color.Blue,
@@ -51,8 +51,8 @@ class IndicatorColorsTest {
     @Test
     fun `theme border is used when border width is set without a custom border colour`() {
         val themeBorder = Color(0xFF778899)
-        val resolved = resolveIndicatorColors(
-            settings = IndicatorSettings(borderWidthDp = 2, opacityPercent = 50),
+        val resolved = resolveStatusIndicatorColors(
+            settings = StatusIndicatorSettings(borderWidthDp = 2, opacityPercent = 50),
             themeSurface = Color.Red,
             themeOnSurface = Color.Blue,
             themeBorder = themeBorder,
@@ -63,8 +63,8 @@ class IndicatorColorsTest {
 
     @Test
     fun `null border stays null`() {
-        val resolved = resolveIndicatorColors(
-            settings = IndicatorSettings(
+        val resolved = resolveStatusIndicatorColors(
+            settings = StatusIndicatorSettings(
                 backgroundArgb = 0xFF112233.toInt(),
                 borderArgb = null,
             ),

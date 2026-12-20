@@ -160,7 +160,7 @@ val LEAF_SETTINGS: List<LeafSetting> = listOf(
         R.string.termux_display_preferences_title, appearance(),
     ),
     LeafSetting(
-        "leaf.appearance.indicator", R.string.appearance_tab_indicator,
+        "leaf.appearance.status_indicator", R.string.appearance_tab_status_indicator,
         R.string.termux_display_preferences_title, appearance(),
     ),
 

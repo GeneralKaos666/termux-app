@@ -1,7 +1,7 @@
-package com.termux.app.domain.customization.indicator
+package com.termux.app.domain.customization.statusindicator
 
-/** Where the indicator card rests inside the safe area. */
-enum class IndicatorAnchor {
+/** Where the status indicator card rests inside the safe area. */
+enum class StatusIndicatorAnchor {
     TOP_START,
     TOP_CENTER,
     TOP_END,
@@ -13,8 +13,8 @@ enum class IndicatorAnchor {
     BOTTOM_END,
 }
 
-/** Terminal session life-cycle events that can show the indicator. */
-enum class IndicatorEvent {
+/** Terminal session life-cycle events that can show the status indicator. */
+enum class StatusIndicatorEvent {
     SWITCH,
     CREATED,
     CLOSED,
@@ -23,8 +23,8 @@ enum class IndicatorEvent {
     BELL,
 }
 
-/** Per-event switches for the indicator. */
-data class IndicatorTriggers(
+/** Per-event switches for the status indicator. */
+data class StatusIndicatorTriggers(
     val switch: Boolean = true,
     val created: Boolean = false,
     val closed: Boolean = false,
@@ -33,12 +33,12 @@ data class IndicatorTriggers(
     val bell: Boolean = false,
 )
 
-/** User-tunable appearance and behavior of the session indicator. */
-data class IndicatorSettings(
+/** User-tunable appearance and behavior of the session status indicator. */
+data class StatusIndicatorSettings(
     val enabled: Boolean = true,
     val template: String = "[{index}] {name}",
-    val triggers: IndicatorTriggers = IndicatorTriggers(),
-    val anchor: IndicatorAnchor = IndicatorAnchor.TOP_CENTER,
+    val triggers: StatusIndicatorTriggers = StatusIndicatorTriggers(),
+    val anchor: StatusIndicatorAnchor = StatusIndicatorAnchor.TOP_CENTER,
     val offsetXdp: Int = 0,
     val offsetYdp: Int = 0,
     val maxWidthPercent: Int = 90,
@@ -60,19 +60,19 @@ data class IndicatorSettings(
 )
 
 /** One session event captured for rendering. */
-data class IndicatorPayload(
+data class StatusIndicatorPayload(
     val index: Int,
     val id: Int,
     val count: Int,
     val name: String?,
     val title: String?,
     val cwd: String?,
-    val event: IndicatorEvent,
+    val event: StatusIndicatorEvent,
     val timestampMs: Long,
 )
 
-/** Bounds shared by the indicator settings UI, store, and overlay. */
-object IndicatorLimits {
+/** Bounds shared by the status indicator settings UI, store, and overlay. */
+object StatusIndicatorLimits {
     const val MAX_TEMPLATE_LENGTH = 256
     const val MIN_OFFSET_DP = -64
     const val MAX_OFFSET_DP = 64
@@ -95,55 +95,55 @@ object IndicatorLimits {
     const val RESTING_INSET_DP = 12
 }
 
-/** Whether the trigger flags allow [event] to show the indicator. */
-fun IndicatorTriggers.allows(event: IndicatorEvent): Boolean = when (event) {
-    IndicatorEvent.SWITCH -> switch
-    IndicatorEvent.CREATED -> created
-    IndicatorEvent.CLOSED -> closed
-    IndicatorEvent.EXITED -> exited
-    IndicatorEvent.TITLE_CHANGED -> titleChanged
-    IndicatorEvent.BELL -> bell
+/** Whether the trigger flags allow [event] to show the status indicator. */
+fun StatusIndicatorTriggers.allows(event: StatusIndicatorEvent): Boolean = when (event) {
+    StatusIndicatorEvent.SWITCH -> switch
+    StatusIndicatorEvent.CREATED -> created
+    StatusIndicatorEvent.CLOSED -> closed
+    StatusIndicatorEvent.EXITED -> exited
+    StatusIndicatorEvent.TITLE_CHANGED -> titleChanged
+    StatusIndicatorEvent.BELL -> bell
 }
 
-/** Clamps every indicator value to a range the store and overlay support. */
-fun IndicatorSettings.sanitized(): IndicatorSettings = copy(
-    template = template.take(IndicatorLimits.MAX_TEMPLATE_LENGTH),
-    offsetXdp = offsetXdp.coerceIn(IndicatorLimits.MIN_OFFSET_DP, IndicatorLimits.MAX_OFFSET_DP),
-    offsetYdp = offsetYdp.coerceIn(IndicatorLimits.MIN_OFFSET_DP, IndicatorLimits.MAX_OFFSET_DP),
+/** Clamps every status indicator value to a range the store and overlay support. */
+fun StatusIndicatorSettings.sanitized(): StatusIndicatorSettings = copy(
+    template = template.take(StatusIndicatorLimits.MAX_TEMPLATE_LENGTH),
+    offsetXdp = offsetXdp.coerceIn(StatusIndicatorLimits.MIN_OFFSET_DP, StatusIndicatorLimits.MAX_OFFSET_DP),
+    offsetYdp = offsetYdp.coerceIn(StatusIndicatorLimits.MIN_OFFSET_DP, StatusIndicatorLimits.MAX_OFFSET_DP),
     maxWidthPercent = maxWidthPercent.coerceIn(
-        IndicatorLimits.MIN_MAX_WIDTH_PERCENT,
-        IndicatorLimits.MAX_MAX_WIDTH_PERCENT,
+        StatusIndicatorLimits.MIN_MAX_WIDTH_PERCENT,
+        StatusIndicatorLimits.MAX_MAX_WIDTH_PERCENT,
     ),
     textSizeSp = textSizeSp.coerceIn(
-        IndicatorLimits.MIN_TEXT_SIZE_SP,
-        IndicatorLimits.MAX_TEXT_SIZE_SP,
+        StatusIndicatorLimits.MIN_TEXT_SIZE_SP,
+        StatusIndicatorLimits.MAX_TEXT_SIZE_SP,
     ),
     paddingHorizontalDp = paddingHorizontalDp.coerceIn(
-        IndicatorLimits.MIN_PADDING_DP,
-        IndicatorLimits.MAX_PADDING_DP,
+        StatusIndicatorLimits.MIN_PADDING_DP,
+        StatusIndicatorLimits.MAX_PADDING_DP,
     ),
     paddingVerticalDp = paddingVerticalDp.coerceIn(
-        IndicatorLimits.MIN_PADDING_DP,
-        IndicatorLimits.MAX_PADDING_DP,
+        StatusIndicatorLimits.MIN_PADDING_DP,
+        StatusIndicatorLimits.MAX_PADDING_DP,
     ),
     backgroundArgb = backgroundArgb?.let { it or 0xFF000000.toInt() },
     textArgb = textArgb?.let { it or 0xFF000000.toInt() },
     opacityPercent = opacityPercent.coerceIn(
-        IndicatorLimits.MIN_OPACITY_PERCENT,
-        IndicatorLimits.MAX_OPACITY_PERCENT,
+        StatusIndicatorLimits.MIN_OPACITY_PERCENT,
+        StatusIndicatorLimits.MAX_OPACITY_PERCENT,
     ),
     cornerRadiusDp = cornerRadiusDp.coerceIn(
-        IndicatorLimits.MIN_CORNER_RADIUS_DP,
-        IndicatorLimits.MAX_CORNER_RADIUS_DP,
+        StatusIndicatorLimits.MIN_CORNER_RADIUS_DP,
+        StatusIndicatorLimits.MAX_CORNER_RADIUS_DP,
     ),
     borderWidthDp = borderWidthDp.coerceIn(
-        IndicatorLimits.MIN_BORDER_WIDTH_DP,
-        IndicatorLimits.MAX_BORDER_WIDTH_DP,
+        StatusIndicatorLimits.MIN_BORDER_WIDTH_DP,
+        StatusIndicatorLimits.MAX_BORDER_WIDTH_DP,
     ),
     borderArgb = borderArgb?.let { it or 0xFF000000.toInt() },
-    durationMs = durationMs.coerceIn(IndicatorLimits.MIN_DURATION_MS, IndicatorLimits.MAX_DURATION_MS),
+    durationMs = durationMs.coerceIn(StatusIndicatorLimits.MIN_DURATION_MS, StatusIndicatorLimits.MAX_DURATION_MS),
 )
 
 /** Event gate: legacy master off, then settings enable, then the event trigger. */
-fun shouldShowIndicator(event: IndicatorEvent, settings: IndicatorSettings, legacyDisabled: Boolean): Boolean =
+fun shouldShowStatusIndicator(event: StatusIndicatorEvent, settings: StatusIndicatorSettings, legacyDisabled: Boolean): Boolean =
     !legacyDisabled && settings.enabled && settings.triggers.allows(event)

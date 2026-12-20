@@ -38,7 +38,7 @@ import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.validateComponentCustomization
-import com.termux.app.domain.customization.indicator.IndicatorSettings
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.TermuxShellTheme
@@ -227,8 +227,8 @@ class AppearanceActivity : ComponentActivity() {
             override fun writeShowExtraKeysHandle(show: Boolean) {
                 sharedPreferences?.setShowExtraKeysHandle(show)
             }
-            override fun writeIndicator(settings: IndicatorSettings) =
-                repository.updateIndicator(settings)
+            override fun writeStatusIndicator(settings: StatusIndicatorSettings) =
+                repository.updateStatusIndicator(settings)
         }
         val committer = AppearanceCommitter(
             store = store(),
@@ -351,7 +351,7 @@ class AppearanceActivity : ComponentActivity() {
         val repository = (application as TermuxApplication).customizationRepository
         val initialComponents = CustomizationProvider.componentRepository?.state?.value
             ?: ComponentCustomization()
-        val legacyIndicatorMasterOff = runCatching {
+        val legacyStatusIndicatorMasterOff = runCatching {
             TermuxAppSharedProperties.getProperties().areTerminalSessionChangeToastsDisabled()
         }.getOrDefault(false)
         controller = runCatching {
@@ -362,8 +362,8 @@ class AppearanceActivity : ComponentActivity() {
                 initialLayout = repository.state.value.layout,
                 initialComponents = initialComponents,
                 initialShowExtraKeysHandle = sharedPreferences?.shouldShowExtraKeysHandle() ?: true,
-                initialIndicator = repository.state.value.indicator,
-                legacyIndicatorMasterOff = legacyIndicatorMasterOff,
+                initialStatusIndicator = repository.state.value.statusIndicator,
+                legacyStatusIndicatorMasterOff = legacyStatusIndicatorMasterOff,
             )
         }.getOrElse {
             Toast.makeText(this, R.string.appearance_apply_error, Toast.LENGTH_LONG).show()
