@@ -698,6 +698,7 @@
         <!-- Advanced Preferences -->
         <string name="termux_advanced_preferences_title">Advanced</string>
         <string name="termux_advanced_preferences_summary">Logging and notifications</string>
+        <string name="settings_advanced_intro">Diagnostics, logging and notifications for the Termux app.</string>
 
             <!-- Notifications Category -->
             <string name="termux_notifications_header">Notifications</string>
@@ -709,23 +710,22 @@
             <string name="termux_logging_header">Logging</string>
 
                 <!-- Log Level -->
-                <string name="termux_log_level_title">Log Level</string>
+                <string name="termux_log_level_title">Log level</string>
 
                 <!-- Terminal View Key Logging -->
-                <string name="termux_terminal_view_key_logging_enabled_title">Terminal View Key Logging</string>
-                <string name="termux_terminal_view_key_logging_enabled_off">Logs will not have entries for terminal view keys. (Default)</string>
-                <string name="termux_terminal_view_key_logging_enabled_on">Logcat logs will have entries for terminal view keys.
-                    These are very verbose and should be disabled under normal circumstances or will cause performance issues.</string>
+                <string name="termux_terminal_view_key_logging_enabled_title">Terminal view key logging</string>
+                <string name="termux_terminal_view_key_logging_enabled_off">Do not log terminal view keys. (Default)</string>
+                <string name="termux_terminal_view_key_logging_enabled_on">Write every terminal key to logcat. Verbose; can slow the terminal.</string>
 
                 <!-- Plugin Error Notifications -->
-                <string name="termux_plugin_error_notifications_enabled_title">Plugin Error Notifications</string>
-                <string name="termux_plugin_error_notifications_enabled_off">Disable flashes and notifications for plugin errors.</string>
-                <string name="termux_plugin_error_notifications_enabled_on">Show flashes and notifications for plugin errors. (Default)</string>
+                <string name="termux_plugin_error_notifications_enabled_title">Plugin error notifications</string>
+                <string name="termux_plugin_error_notifications_enabled_off">Hide companion app error flashes and notifications.</string>
+                <string name="termux_plugin_error_notifications_enabled_on">Show flashes and notifications when a companion app reports an error. (Default)</string>
 
                 <!-- Crash Report Notifications -->
-                <string name="termux_crash_report_notifications_enabled_title">Crash Report Notifications</string>
-                <string name="termux_crash_report_notifications_enabled_off">Disable notifications for crash reports.</string>
-                <string name="termux_crash_report_notifications_enabled_on">Show notifications for crash reports. (Default)</string>
+                <string name="termux_crash_report_notifications_enabled_title">Crash report notifications</string>
+                <string name="termux_crash_report_notifications_enabled_off">Do not notify when a crash report is created.</string>
+                <string name="termux_crash_report_notifications_enabled_on">Notify when Termux or a companion app crashes. (Default)</string>
 
                 <!-- Backup Preferences -->
                 <string name="termux_backup_preferences_title">Backup &amp; restore</string>

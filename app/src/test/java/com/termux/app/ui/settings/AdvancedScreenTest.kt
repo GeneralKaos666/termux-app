@@ -126,4 +126,18 @@ class AdvancedScreenTest {
 
         compose.onNodeWithTag("${AdvancedTags.LOG_LEVEL}_chevron", useUnmergedTree = true).assertExists()
     }
+
+    @Test
+    fun `advanced screen shows clearer intro and toggle copy`() {
+        screen()
+
+        compose.onNodeWithText("Diagnostics, logging and notifications for the Termux app.").assertExists()
+        compose.onNodeWithText("Log level").assertExists()
+        compose.onNodeWithText("Terminal view key logging").assertExists()
+        compose.onNodeWithText("Do not log terminal view keys. (Default)").assertExists()
+        compose.onNodeWithText("Plugin error notifications").assertExists()
+        compose.onNodeWithText("Show flashes and notifications when a companion app reports an error. (Default)").assertExists()
+        compose.onNodeWithText("Crash report notifications").assertExists()
+        compose.onNodeWithText("Notify when Termux or a companion app crashes. (Default)").assertExists()
+    }
 }

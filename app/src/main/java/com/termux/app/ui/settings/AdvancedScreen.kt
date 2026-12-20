@@ -29,6 +29,7 @@ internal fun AdvancedScreen(
         backTestTag = AdvancedTags.BACK,
     ) { bodyModifier ->
         SettingsScrollColumn(bodyModifier) {
+            SettingsScreenIntro(stringResource(R.string.settings_advanced_intro))
             SettingsSectionHeader(R.string.termux_logging_header)
 
             SettingsGroup {
