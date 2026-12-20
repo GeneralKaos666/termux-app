@@ -114,6 +114,37 @@ class SessionTabTest {
     }
 
     @Test
+    fun `compact density makes a short-title tab narrower than regular`() {
+        compose.setContent {
+            Row {
+                listOf(SessionBarDensity.REGULAR, SessionBarDensity.COMPACT).forEach { density ->
+                    SessionTab(
+                        item = tab("bash", active = true),
+                        unseen = false,
+                        fromIndex = 0,
+                        sessionCount = 2,
+                        onSelect = {},
+                        onRename = {},
+                        onClose = {},
+                        onMove = { _, _ -> },
+                        onTabBoundsChanged = { _, _ -> },
+                        snapshotTabBounds = { emptyList() },
+                        animationsEnabled = false,
+                        onDragStateChanged = {},
+                        density = density,
+                    )
+                }
+            }
+        }
+
+        val regular = compose.onAllNodesWithContentDescription("bash")[0]
+            .getUnclippedBoundsInRoot().let { it.right - it.left }
+        val compact = compose.onAllNodesWithContentDescription("bash")[1]
+            .getUnclippedBoundsInRoot().let { it.right - it.left }
+        assertEquals(8f, (regular - compact).value, 0.01f)
+    }
+
+    @Test
     fun `tab size token changes horizontal padding and capsule width`() {
         val item = tab("bash", active = true)
         var padding by mutableStateOf(4f)

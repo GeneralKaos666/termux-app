@@ -132,7 +132,7 @@ internal fun SessionTab(
             density = localDensity,
         ).size.width.toDp()
     }
-    val horizontalPadding = tabStyle.size.dp
+    val horizontalPadding = sessionTabHorizontalPadding(tabStyle.size, density)
     val chromeWidth = horizontalPadding * 2f + SessionTabFixedChromeWidth
     val maxTextWidth = sessionTabMaxWidth(density) - chromeWidth
     val textWidth = measuredTitleWidth.coerceIn(0.dp, maxTextWidth)
@@ -309,6 +309,21 @@ internal fun SessionTab(
 
 /** Status dot (16dp) + its gap (6dp) + text gap (4dp) + menu (48dp); padding comes from style. */
 private val SessionTabFixedChromeWidth = 74.dp
+
+private const val COMPACT_PADDING_TRIM_DP = 4f
+private const val MIN_TAB_PADDING_DP = 4f
+
+/**
+ * Horizontal padding for the capsule. Compact density trims each side of the style padding so
+ * every tab narrows, not only titles long enough to hit the width cap.
+ */
+private fun sessionTabHorizontalPadding(stylePadding: Float, density: SessionBarDensity): Dp =
+    when (density) {
+        SessionBarDensity.REGULAR -> stylePadding.dp
+        SessionBarDensity.COMPACT -> (stylePadding - COMPACT_PADDING_TRIM_DP)
+            .coerceAtLeast(MIN_TAB_PADDING_DP)
+            .dp
+    }
 
 /** Maximum capsule width for each density, including the fixed chrome. */
 private fun sessionTabMaxWidth(density: SessionBarDensity): Dp = when (density) {
