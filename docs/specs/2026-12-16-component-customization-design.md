@@ -107,10 +107,10 @@ has non-null values and is produced by pure functions:
 - `resolveExtraKeysStyle(chrome, layout, extraKeysOverrides): ResolvedExtraKeysStyle`
 
 Inherited defaults come from the resolved chrome palette and global `LayoutSettings` (corner
-style/radius/outline/transparency, keycap style, scale). Extra-key modifier roles inherit the
-resolved normal key role, and the active modifier role inherits the resting modifier role, so an
-unset modifier token follows the normal keycap unless the modifier role overrides it. Explicit
-size token semantics:
+style/radius/outline/transparency, keycap style, scale). Extra-key modifier, pressed and popup
+roles inherit the resolved normal key role, and the active modifier role inherits the resting
+modifier role, so an unset role token follows the normal keycap unless the role overrides it.
+Explicit size token semantics:
 
 | Piece | Part | `size` meaning | Range |
 |---|---|---|---|

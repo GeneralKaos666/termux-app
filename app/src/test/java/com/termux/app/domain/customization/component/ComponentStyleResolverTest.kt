@@ -145,6 +145,9 @@ class ComponentStyleResolverTest {
         assertEquals(10, resolved.keyModifier.cornerRadiusDp)
         assertEquals(resolved.keyNormal.fill, resolved.keyModifier.fill)
         assertEquals(1, resolved.keyModifier.outlineWidthDp)
+        assertEquals(70, resolved.keyPressed.transparencyPercent)
+        assertEquals(10, resolved.keyPressed.cornerRadiusDp)
+        assertEquals(70, resolved.keyPopup.transparencyPercent)
 
         val overridden = resolveComponentStyles(
             palette,

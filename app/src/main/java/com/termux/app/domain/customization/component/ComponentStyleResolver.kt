@@ -167,13 +167,15 @@ fun resolveComponentStyles(
         keyModifier,
         extraStyle.keyModifierActive,
     )
+    val keyPressed = resolvePart(ComponentPart.EXTRA_KEY_PRESSED, keyNormal, extraStyle.keyPressed)
+    val keyPopup = resolvePart(ComponentPart.EXTRA_KEY_POPUP, keyNormal, extraStyle.keyPopup)
     val extraKeys = ResolvedExtraKeysStyle(
         bar = resolvePart(ComponentPart.EXTRA_BAR, extraBase(0f), extraStyle.bar),
         keyNormal = keyNormal,
         keyModifier = keyModifier,
         keyModifierActive = keyModifierActive,
-        keyPressed = resolvePart(ComponentPart.EXTRA_KEY_PRESSED, extraBase(14f), extraStyle.keyPressed),
-        keyPopup = resolvePart(ComponentPart.EXTRA_KEY_POPUP, extraBase(14f), extraStyle.keyPopup),
+        keyPressed = keyPressed,
+        keyPopup = keyPopup,
         writingField = resolvePart(ComponentPart.EXTRA_WRITING_FIELD, extraBase(56f), extraStyle.writingField),
         snippetChip = resolvePart(ComponentPart.EXTRA_SNIPPET_CHIP, extraBase(14f), extraStyle.snippetChip),
     )

@@ -1022,11 +1022,22 @@ public class ExtraKeysView extends GridLayout {
         int outline = active.outlineColor;
         float outlineWidth = active.outlineWidthDp;
         if (resting != null) {
-            if (active.fillColor == resting.fillColor) fill = mButtonActiveBackgroundColor;
-            if (active.contentColor == resting.contentColor) content = mButtonActiveTextColor;
-            if (outlineWidth <= 0f
+            boolean sameFill = active.fillColor == resting.fillColor;
+            boolean sameContent = active.contentColor == resting.contentColor;
+            boolean sameOutline = outlineWidth <= 0f
                 || (active.outlineColor == resting.outlineColor
-                    && outlineWidth <= resting.outlineWidthDp)) {
+                    && outlineWidth <= resting.outlineWidthDp);
+            if (sameFill && sameContent && sameOutline) {
+                return new ExtraKeysStyle.KeyStyle(
+                    mButtonActiveBackgroundColor,
+                    mButtonActiveTextColor,
+                    mButtonActiveTextColor,
+                    ACTIVE_RING_WIDTH_DP,
+                    active.cutCorners,
+                    active.cornerRadiusDp,
+                    active.textSizeSp);
+            }
+            if (sameOutline) {
                 outline = content;
                 outlineWidth = ACTIVE_RING_WIDTH_DP;
             }
@@ -1072,6 +1083,16 @@ public class ExtraKeysView extends GridLayout {
             button.setBackgroundTintList(null);
             button.setTextColor(pressed.contentColor);
             button.setTextSize(TypedValue.COMPLEX_UNIT_SP, pressed.textSizeSp);
+            return;
+        }
+        ExtraKeyButton info = mButtonInfos.get(button);
+        ExtraKeysStyle.KeyStyle resting = info != null && isSpecialButton(info)
+            ? modifierStyle() : normalStyle();
+        if (resting != null) {
+            button.setBackground(keycapBackground(resting));
+            button.setBackgroundTintList(null);
+            button.setTextColor(resting.contentColor);
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, resting.textSizeSp);
             return;
         }
         button.setBackground(pressedBackground());

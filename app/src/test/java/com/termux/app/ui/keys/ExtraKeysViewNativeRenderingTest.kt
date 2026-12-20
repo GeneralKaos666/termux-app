@@ -276,6 +276,30 @@ class ExtraKeysViewNativeRenderingTest {
     }
 
     @Test
+    fun `pressing styled key without pressed role keeps its keycap instead of legacy grey`() {
+        val normal = keyStyle(
+            fill = 0xFF112233.toInt(),
+            content = 0xFF445566.toInt(),
+            outline = 0xFF778899.toInt(),
+            cornerRadiusDp = 10f,
+            textSizeSp = 13f,
+        )
+        val view = viewFor(nativeStyle(normal = normal), """[["A"]]""")
+        val key = button(view, 0)
+        val restingBackground = key.background
+
+        touch(key, MotionEvent.ACTION_DOWN)
+        assertEquals(0xFF112233.toInt(), fillOf(key))
+        assertEquals(0xFF445566.toInt(), key.currentTextColor)
+        assertEquals(expectedPx(13f), key.textSize, 0.01f)
+        assertEquals(10f * density(), (key.background as GradientDrawable).cornerRadius, 0.01f)
+
+        touch(key, MotionEvent.ACTION_UP)
+        assertSame(restingBackground, key.background)
+        assertEquals(0xFF112233.toInt(), fillOf(key))
+    }
+
+    @Test
     fun `tapping each modifier lights a strong keycap and consuming clears it`() {
         val modifiers = listOf(
             SpecialButton.CTRL,
@@ -335,6 +359,43 @@ class ExtraKeysViewNativeRenderingTest {
         assertNotEquals(restingText, ctrl.currentTextColor)
         assertEquals(view.buttonActiveBackgroundColor, fillOf(ctrl))
         assertEquals(view.buttonActiveTextColor, ctrl.currentTextColor)
+        val activeBackground = ctrl.background as GradientDrawable
+        assertEquals("ChamferedKeycapDrawable", activeBackground.javaClass.simpleName)
+        assertTrue("active key needs an outline ring", gradientStrokeWidth(activeBackground) > 0)
+        assertSame(Typeface.DEFAULT_BOLD, ctrl.typeface)
+    }
+
+    @Test
+    fun `modifier active content override keeps resting fill and adds highlight ring`() {
+        val modifier = keyStyle(
+            fill = 0xFF202020.toInt(),
+            content = 0xFFE0E0E0.toInt(),
+            outline = 0xFF404040.toInt(),
+            outlineWidthDp = 1f,
+            cutCorners = true,
+            cornerRadiusDp = 10f,
+            textSizeSp = 14f,
+        )
+        val active = keyStyle(
+            fill = 0xFF202020.toInt(),
+            content = 0xFFFF0000.toInt(),
+            outline = 0xFF404040.toInt(),
+            outlineWidthDp = 1f,
+            cutCorners = true,
+            cornerRadiusDp = 10f,
+            textSizeSp = 14f,
+        )
+        val view = viewFor(
+            nativeStyle(modifier = modifier, modifierActive = active),
+            layout = """[["CTRL"]]""",
+        )
+        val ctrl = button(view, 0)
+
+        touch(ctrl, MotionEvent.ACTION_DOWN)
+        touch(ctrl, MotionEvent.ACTION_UP)
+
+        assertEquals(0xFF202020.toInt(), fillOf(ctrl))
+        assertEquals(0xFFFF0000.toInt(), ctrl.currentTextColor)
         val activeBackground = ctrl.background as GradientDrawable
         assertEquals("ChamferedKeycapDrawable", activeBackground.javaClass.simpleName)
         assertTrue("active key needs an outline ring", gradientStrokeWidth(activeBackground) > 0)

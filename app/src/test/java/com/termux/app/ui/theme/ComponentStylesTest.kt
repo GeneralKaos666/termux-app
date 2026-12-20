@@ -181,7 +181,7 @@ class ComponentStylesTest {
     }
 
     @Test
-    fun `native mapper returns null without role overrides and keeps unoverridden roles null`() {
+    fun `native mapper returns null without role overrides and maps every key role from one override`() {
         val style = resolved()
         assertNull(style.toNativeExtraKeysStyle(ExtraKeysStyle()))
         assertNull(style.toNativeExtraKeysStyle(ExtraKeysStyle(bar = PartStyle(fill = 0xFF010203.toInt()))))
@@ -190,10 +190,10 @@ class ComponentStylesTest {
             ExtraKeysStyle(keyNormal = PartStyle(content = 0xFF000000.toInt())),
         )
         assertNotNull(onlyNormal!!.normalKey)
-        assertNull(onlyNormal.modifierKey)
-        assertNull(onlyNormal.modifierActiveKey)
-        assertNull(onlyNormal.pressedKey)
-        assertNull(onlyNormal.popupKey)
+        assertNotNull(onlyNormal.modifierKey)
+        assertNotNull(onlyNormal.modifierActiveKey)
+        assertNotNull(onlyNormal.pressedKey)
+        assertNotNull(onlyNormal.popupKey)
         assertFalse(onlyNormal.normalKey!!.cutCorners)
         assertTrue(style.toNativeExtraKeysStyle(overrides = ExtraKeysStyle(keyPopup = PartStyle(fill = 1)))!!.popupKey!!.cutCorners)
     }

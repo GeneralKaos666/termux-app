@@ -42,8 +42,9 @@ private fun nativeKeyStyle(
     resolved: ResolvedPartStyle,
     override: PartStyle,
     part: ComponentPart,
+    force: Boolean = false,
 ): com.termux.shared.termux.extrakeys.ExtraKeysStyle.KeyStyle? {
-    if (!override.hasOverrideToken(part)) return null
+    if (!force && !override.hasOverrideToken(part)) return null
     return com.termux.shared.termux.extrakeys.ExtraKeysStyle.KeyStyle(
         resolved.backgroundArgb(),
         resolved.content or 0xFF000000.toInt(),
@@ -58,22 +59,29 @@ private fun nativeKeyStyle(
 /**
  * Converts the resolved extra-keys style into the native view DTO.
  *
- * Only roles whose component override has at least one explicit token are mapped; an unoverridden
- * role stays null so the native view keeps its legacy/default treatment for those keys. Returns
- * null when no native role is overridden.
+ * A key role is mapped once any key role carries an explicit override; the remaining roles then
+ * take their resolved inherited style instead of falling back to legacy Material colors. Bar,
+ * writing-field and snippet-only overrides keep the native keys legacy and return null when no
+ * key role is overridden.
  */
 fun ResolvedExtraKeysStyle.toNativeExtraKeysStyle(
     overrides: ExtraKeysStyle = ExtraKeysStyle(),
 ): com.termux.shared.termux.extrakeys.ExtraKeysStyle? {
-    val normal = nativeKeyStyle(keyNormal, overrides.keyNormal, ComponentPart.EXTRA_KEY_NORMAL)
-    val modifier = nativeKeyStyle(keyModifier, overrides.keyModifier, ComponentPart.EXTRA_KEY_MODIFIER)
+    val mapAllRoles = overrides.keyNormal.hasOverrideToken(ComponentPart.EXTRA_KEY_NORMAL) ||
+        overrides.keyModifier.hasOverrideToken(ComponentPart.EXTRA_KEY_MODIFIER) ||
+        overrides.keyModifierActive.hasOverrideToken(ComponentPart.EXTRA_KEY_MODIFIER_ACTIVE) ||
+        overrides.keyPressed.hasOverrideToken(ComponentPart.EXTRA_KEY_PRESSED) ||
+        overrides.keyPopup.hasOverrideToken(ComponentPart.EXTRA_KEY_POPUP)
+    val normal = nativeKeyStyle(keyNormal, overrides.keyNormal, ComponentPart.EXTRA_KEY_NORMAL, mapAllRoles)
+    val modifier = nativeKeyStyle(keyModifier, overrides.keyModifier, ComponentPart.EXTRA_KEY_MODIFIER, mapAllRoles)
     val modifierActive = nativeKeyStyle(
         keyModifierActive,
         overrides.keyModifierActive,
         ComponentPart.EXTRA_KEY_MODIFIER_ACTIVE,
+        mapAllRoles,
     )
-    val pressed = nativeKeyStyle(keyPressed, overrides.keyPressed, ComponentPart.EXTRA_KEY_PRESSED)
-    val popup = nativeKeyStyle(keyPopup, overrides.keyPopup, ComponentPart.EXTRA_KEY_POPUP)
+    val pressed = nativeKeyStyle(keyPressed, overrides.keyPressed, ComponentPart.EXTRA_KEY_PRESSED, mapAllRoles)
+    val popup = nativeKeyStyle(keyPopup, overrides.keyPopup, ComponentPart.EXTRA_KEY_POPUP, mapAllRoles)
     if (normal == null && modifier == null && modifierActive == null &&
         pressed == null && popup == null
     ) {
