@@ -76,6 +76,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-61 | Single Compose Settings, plugin screens, search, and chrome-painted Report/FileReceiver surfaces | **pending**; run §50 after installing the 2026-12-12 debug APK | §50 below |
 | D-62 | Package progress strip follows an apt/dpkg run and never resizes the terminal | **passed 2026-12-13** on NX769J / API 36, one item open | §59 below |
 | D-63 | Settings IA reorganization: main groups, pinned global search, Terminal/Interface/Layout, deduplicated Advanced/Keyboard | **pending**; run §60 on the next debug build | §60 below |
+| D-64 | Core settings polish: search clear/count/no-results, live Keyboard/Advanced hub summaries, Floating terminal Toggle cue, plugin notice | **pending**; run §64 on the next debug build | §64 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -2012,3 +2013,18 @@ with gesture and 3-button navigation where available.
       when Show status indicator and triggers are enabled, and Appearance → Status indicator shows the
       disabled notice and disables its controls. Removing the property restores the overlay
       and controls.
+
+## 64. Core settings polish (2026-12-20) — pending
+
+- [ ] **Search feedback.** From Settings search `font`: a result count shows, the clear button
+      appears and restores the full grouped list; search `zzzzz` shows `No settings match` and
+      `Try a setting, screen or feature name.`; clearing keeps the field focused.
+- [ ] **Live hub summaries.** Change soft keyboard settings and log level, then return to
+      Settings: Keyboard shows `On-screen keyboard off` (or the applicable on/only-without-hardware
+      wording) and Advanced shows `Log level: <current label>`. Kill and reopen Settings: summaries
+      still match stored values.
+- [ ] **Floating terminal action.** The Floating terminal row shows `Toggle` instead of a chevron
+      in the hub and in search results; tapping it still toggles the floating terminal exactly once.
+- [ ] **Missing companion notice.** With a companion app unavailable (or its preferences absent),
+      the plugin screen shows the install notice, dims the log-level row, shows
+      `Companion app not installed`, and tapping the row opens no picker.
