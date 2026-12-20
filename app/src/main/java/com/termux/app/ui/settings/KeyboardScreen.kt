@@ -23,6 +23,7 @@ internal fun KeyboardScreen(
         backTestTag = KeyboardTags.BACK,
     ) { bodyModifier ->
         SettingsScrollColumn(bodyModifier) {
+            SettingsScreenIntro(stringResource(R.string.settings_keyboard_intro))
             SettingsSectionHeader(R.string.termux_keyboard_soft_keyboard_header)
 
             SettingsGroup {

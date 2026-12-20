@@ -750,7 +750,8 @@
         <string name="settings_advanced_summary_log_level">Log level: %1$s</string>
 
             <!-- Soft Keyboard Category -->
-            <string name="termux_keyboard_soft_keyboard_header">Soft keyboard</string>
+            <string name="termux_keyboard_soft_keyboard_header">On-screen keyboard</string>
+            <string name="settings_keyboard_intro">Choose when the on-screen keyboard appears in terminal sessions.</string>
 
 
         <!-- Terminal IO Preferences -->
@@ -758,16 +759,14 @@
             <!-- Keyboard Category -->
 
                 <!-- Soft Keyboard -->
-                <string name="termux_soft_keyboard_enabled_title">Soft Keyboard Enabled</string>
-                <string name="termux_soft_keyboard_enabled_off">Soft keyboard will be disabled.</string>
-                <string name="termux_soft_keyboard_enabled_on">Soft keyboard will be enabled. (Default)</string>
+                <string name="termux_soft_keyboard_enabled_title">Soft keyboard</string>
+                <string name="termux_soft_keyboard_enabled_off">Keep the on-screen keyboard hidden.</string>
+                <string name="termux_soft_keyboard_enabled_on">Show the on-screen keyboard. (Default)</string>
 
                 <!-- Soft Keyboard Only If No Hardware-->
-                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_title">Soft Keyboard Only If No Hardware</string>
-                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_off">Soft keyboard will be enabled even if
-                    hardware keyboard is connected. (Default)</string>
-                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_on">Soft keyboard will be enabled only if
-                    no hardware keyboard is connected.</string>
+                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_title">Only without a hardware keyboard</string>
+                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_off">Show it even when a physical keyboard is connected. (Default)</string>
+                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_on">Show it only when no physical keyboard is connected.</string>
 
 
         <!-- Terminal View Preferences -->

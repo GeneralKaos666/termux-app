@@ -71,4 +71,18 @@ class KeyboardScreenTest {
         compose.onNodeWithText("Preset").assertDoesNotExist()
         compose.onNodeWithText("Show extra-keys chevron").assertDoesNotExist()
     }
+
+    @Test
+    fun `keyboard screen shows clearer intro and toggle copy`() {
+        compose.setContent {
+            KeyboardScreen(state = KeyboardState(ScreenKeyboardPreferences()), onBack = {})
+        }
+
+        compose.onNodeWithText("Choose when the on-screen keyboard appears in terminal sessions.").assertExists()
+        compose.onNodeWithText("On-screen keyboard").assertExists()
+        compose.onNodeWithText("Soft keyboard").assertExists()
+        compose.onNodeWithText("Only without a hardware keyboard").assertExists()
+        compose.onNodeWithText("Keep the on-screen keyboard hidden.").assertExists()
+        compose.onNodeWithText("Show it even when a physical keyboard is connected. (Default)").assertExists()
+    }
 }
