@@ -735,7 +735,7 @@
 
         <!-- Display Preferences -->
         <string name="termux_display_preferences_title">Appearance</string>
-        <string name="termux_display_preferences_summary">Colours, font, background, interface and layout</string>
+        <string name="termux_display_preferences_summary">Terminal colours, font, background, app theme and layout</string>
 
             <string name="termux_display_interface_transparency_title">Interface transparency</string>
             <string name="termux_display_interface_transparency_summary" formatted="false">Fade the session tabs and extra-keys bar over the terminal background. 0% is fully opaque; 100% makes the backgrounds transparent while labels stay solid.</string>
@@ -893,7 +893,14 @@
     <string name="termux_terminal_view_link_action_sheet_summary">Show Open, Copy and Share when a link is tapped</string>
     <string name="msg_bell">Bell</string>
     <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear search</string>
     <string name="settings_search_no_results">No settings match</string>
+    <string name="settings_search_no_results_hint">Try a setting, screen or feature name.</string>
+    <string name="settings_action_toggle">Toggle</string>
+    <plurals name="settings_search_results">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
 
     <string name="backup_directory_label">Backup directory</string>
     <string name="backup_writable_label">Writable</string>

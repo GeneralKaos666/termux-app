@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -13,20 +15,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.domain.settings.SettingsDestination
 import com.termux.app.domain.settings.SettingsTarget
 import com.termux.app.ui.ScreenScaffold
+import com.termux.app.ui.ShellIcons
 
 /** Test tags for the single Settings screen. */
 object SettingsTags {
     const val SEARCH = "settings_search"
+    const val SEARCH_CLEAR = "settings_search_clear"
+    const val SEARCH_RESULT_COUNT = "settings_search_result_count"
+    const val SEARCH_NO_RESULTS_HINT = "settings_search_no_results_hint"
     const val BACK = "settings_back"
     const val SEARCH_RESULTS_GROUP = "settings_group_search"
 
@@ -49,7 +60,9 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
     val scrollState = rememberScrollState()
+    val matches = if (query.isNotBlank()) state.matches(query) else emptyList()
     LaunchedEffect(query) { scrollState.scrollTo(0) }
 
     ScreenScaffold(
@@ -63,24 +76,74 @@ internal fun SettingsScreen(
                 onValueChange = { query = it },
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.settings_search_hint)) },
-                shape = MaterialTheme.shapes.small,
+                leadingIcon = {
+                    Icon(
+                        imageVector = ShellIcons.Search,
+                        contentDescription = null,
+                    )
+                },
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(
+                            onClick = {
+                                query = ""
+                                focusRequester.requestFocus()
+                            },
+                            modifier = Modifier.testTag(SettingsTags.SEARCH_CLEAR),
+                        ) {
+                            Icon(
+                                imageVector = ShellIcons.Close,
+                                contentDescription = stringResource(R.string.settings_search_clear),
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
+                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)
+                    .focusRequester(focusRequester)
                     .testTag(SettingsTags.SEARCH),
             )
+            if (query.isNotBlank()) {
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.settings_search_results,
+                        matches.size,
+                        matches.size,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(start = 20.dp, end = 12.dp, bottom = 4.dp)
+                        .testTag(SettingsTags.SEARCH_RESULT_COUNT),
+                )
+            }
 
             SettingsScrollColumn(
                 modifier = Modifier.weight(1f),
                 scrollState = scrollState,
             ) {
                 if (query.isNotBlank()) {
-                    val matches = state.matches(query)
                     if (matches.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.settings_search_no_results),
-                            modifier = Modifier.padding(vertical = 16.dp),
-                        )
+                        SettingsGroup(modifier = Modifier.testTag(SettingsTags.SEARCH_RESULTS_GROUP)) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = stringResource(R.string.settings_search_no_results),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_search_no_results_hint),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .padding(top = 4.dp)
+                                        .testTag(SettingsTags.SEARCH_NO_RESULTS_HINT),
+                                )
+                            }
+                        }
                     } else {
                         SettingsGroup(modifier = Modifier.testTag(SettingsTags.SEARCH_RESULTS_GROUP)) {
                             matches.forEachIndexed { index, entry ->
@@ -88,7 +151,7 @@ internal fun SettingsScreen(
                                 SettingsRow(
                                     key = entry.key,
                                     title = entry.title,
-                                    summary = entry.summary,
+                                    summary = state.displaySummary(entry.key, entry.summary),
                                     target = entry.target,
                                     onNavigate = onNavigate,
                                 )
@@ -106,7 +169,10 @@ internal fun SettingsScreen(
                                 SettingsRow(
                                     key = row.key,
                                     title = stringResource(row.titleRes),
-                                    summary = stringResource(row.summaryRes),
+                                    summary = state.displaySummary(
+                                        row.key,
+                                        stringResource(row.summaryRes),
+                                    ),
                                     target = row.target,
                                     onNavigate = onNavigate,
                                 )
@@ -128,18 +194,27 @@ private fun SettingsRow(
     onNavigate: (SettingsTarget, String) -> Unit,
 ) {
     if (target != null) {
+        val trailingAction = if (
+            target is SettingsTarget.Destination &&
+            target.kind == SettingsDestination.FLOAT
+        ) {
+            stringResource(R.string.settings_action_toggle)
+        } else {
+            null
+        }
         SettingsLinkRow(
             title = title,
             onClick = { onNavigate(target, key) },
             summary = summary,
             testTag = SettingsTags.row(key),
+            trailingAction = trailingAction,
         )
     } else {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .padding(vertical = 12.dp)
+                .padding(horizontal = 12.dp, vertical = 12.dp)
                 .testTag(SettingsTags.row(key)),
             verticalAlignment = Alignment.CenterVertically,
         ) {

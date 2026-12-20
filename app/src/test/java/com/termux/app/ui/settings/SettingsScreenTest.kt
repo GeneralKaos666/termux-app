@@ -3,6 +3,8 @@ package com.termux.app.ui.settings
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -234,5 +236,78 @@ class SettingsScreenTest {
         screen(state(showDonate = false))
 
         compose.onNodeWithText("Donate").assertDoesNotExist()
+    }
+
+    @Test
+    fun `clear button empties search and restores the grouped list`() {
+        screen(state())
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("font")
+        compose.onNodeWithTag(SettingsTags.SEARCH_CLEAR).performClick()
+
+        compose.onNodeWithTag(SettingsTags.SEARCH_CLEAR).assertDoesNotExist()
+        compose.onNodeWithTag(SettingsTags.SEARCH).assertIsFocused()
+        compose.onNodeWithTag(SettingsTags.row("display")).assertExists()
+        compose.onNodeWithText("Input").assertExists()
+    }
+
+    @Test
+    fun `result count and no results hint update`() {
+        screen(state())
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("font")
+        compose.onNodeWithTag(SettingsTags.SEARCH_RESULT_COUNT)
+            .assertIsDisplayed()
+            .assertTextEquals("2 results")
+
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextClearance()
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("zzzzz")
+        compose.onNodeWithTag(SettingsTags.SEARCH_RESULT_COUNT).assertTextEquals("0 results")
+        compose.onNodeWithText("No settings match").assertExists()
+        compose.onNodeWithText("Try a setting, screen or feature name.").assertExists()
+    }
+
+    @Test
+    fun `whitespace query keeps the grouped list and clear button`() {
+        screen(state())
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("   ")
+
+        compose.onNodeWithTag(SettingsTags.SEARCH_CLEAR).assertExists()
+        compose.onNodeWithTag(SettingsTags.row("display")).assertExists()
+        compose.onNodeWithTag(SettingsTags.SEARCH_RESULT_COUNT).assertDoesNotExist()
+    }
+
+    @Test
+    fun `live summaries override hub and search rows`() {
+        val state = state()
+        state.updateSummaries(SettingsSummaries("On-screen keyboard off", "Log level: Debug"))
+        screen(state)
+
+        compose.onNodeWithText("On-screen keyboard off").assertExists()
+        compose.onNodeWithText("Log level: Debug").assertExists()
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("keyboard")
+        compose.onNodeWithText("On-screen keyboard off").assertIsDisplayed()
+    }
+
+    @Test
+    fun `floating terminal row is a toggle action`() {
+        var navigated: SettingsTarget? = null
+        screen(state(), onNavigate = { target, _ -> navigated = target })
+
+        compose.onNodeWithTag(SettingsTags.row("termux_float")).performScrollTo()
+        compose.onNodeWithTag("settings_row_termux_float_action", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("settings_row_termux_float_chevron", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(SettingsTags.row("termux_float")).performClick()
+        assertEquals(SettingsTarget.Destination(SettingsDestination.FLOAT), navigated)
+    }
+
+    @Test
+    fun `floating terminal keeps its toggle cue in search results`() {
+        var navigated: SettingsTarget? = null
+        screen(state(), onNavigate = { target, _ -> navigated = target })
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("floating")
+
+        compose.onNodeWithTag("settings_row_termux_float_action", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("settings_row_termux_float_chevron", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(SettingsTags.row("termux_float")).performClick()
+        assertEquals(SettingsTarget.Destination(SettingsDestination.FLOAT), navigated)
     }
 }
