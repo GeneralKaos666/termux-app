@@ -110,7 +110,10 @@ internal class SelectionToolbar(
         popup = PopupWindow(anchor.context).apply {
             width = ViewGroup.LayoutParams.WRAP_CONTENT
             height = ViewGroup.LayoutParams.WRAP_CONTENT
-            isFocusable = true
+            // A focusable popup becomes a second IME client window in the same process. On
+            // Android 16 that can hit an InputMethodManager focus-race NPE and kill the app
+            // when the selection toolbar opens; touches still reach the buttons unfocused.
+            isFocusable = false
             isTouchable = true
             isOutsideTouchable = true
             isClippingEnabled = false
