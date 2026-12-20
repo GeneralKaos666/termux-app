@@ -79,6 +79,20 @@ class AppearanceStateTest {
     }
 
     @Test
+    fun `changed section count follows distinct edits and clears on discard`() {
+        val state = state()
+        state.setForeground(0xff112233.toInt())
+        state.chrome = state.chrome.copy(accent = 0xff00ff00.toInt())
+        state.layout = state.layout.copy(cornerRadiusDp = 4)
+        state.display = state.display.copy(dim = 10)
+        state.statusIndicator = state.statusIndicator.copy(enabled = false)
+
+        assertEquals(5, state.changedSectionCount())
+        state.discard()
+        assertEquals(0, state.changedSectionCount())
+    }
+
+    @Test
     fun `edits in every section mark one shared draft dirty`() {
         val state = state()
         state.setForeground(0xff112233.toInt())

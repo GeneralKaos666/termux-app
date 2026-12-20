@@ -19,12 +19,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -240,6 +240,14 @@ object AppearanceTags {
     const val CANCEL_DISCARD = "appearance_cancel_discard"
     const val DISPLAY_LINK_ACTION_SHEET = "display_link_action_sheet"
     const val DISPLAY_INTERFACE_TRANSPARENCY = "display_interface_transparency"
+    const val PREVIEW_TERMINAL = "appearance_preview_terminal"
+    const val PREVIEW_CHROME = "appearance_preview_chrome"
+    const val PREVIEW_LAYOUT = "appearance_preview_layout"
+    const val PALETTE_OPEN = "appearance_palette_open"
+    const val PALETTE_DIALOG = "appearance_palette_dialog"
+    const val VALUE_EDIT_FIELD = "appearance_value_edit_field"
+    const val VALUE_EDIT_CONFIRM = "appearance_value_edit_confirm"
+    const val VALUE_EDIT_CANCEL = "appearance_value_edit_cancel"
 }
 
 internal const val BACKGROUND_MODE_SOLID = TerminalBackgroundMode.SOLID
@@ -247,7 +255,7 @@ internal const val BACKGROUND_MODE_WALLPAPER = TerminalBackgroundMode.WALLPAPER
 internal const val BACKGROUND_MODE_IMAGE = TerminalBackgroundMode.IMAGE
 
 /**
- * The full-screen appearance editor: Terminal, App theme, Layout, Status indicator and Bar & keys tabs.
+ * The full-screen appearance editor: Terminal, App theme, Layout, Status indicator and Controls tabs.
  *
  * Every tab edits one shared staged draft; nothing writes until the shared Apply bar commits,
  * and Discard restores every tab from the applied snapshot.
@@ -300,7 +308,12 @@ internal fun AppearanceScreen(
         backTestTag = AppearanceTags.BACK,
     ) { bodyModifier ->
     Column(modifier = bodyModifier) {
-        SecondaryTabRow(selectedTabIndex = tab.ordinal) {
+        val tabScrollState = rememberScrollState()
+        SecondaryScrollableTabRow(
+            selectedTabIndex = tab.ordinal,
+            scrollState = tabScrollState,
+            edgePadding = 12.dp,
+        ) {
             AppearanceTab.entries.forEach { entry ->
                 Tab(
                     selected = entry == tab,
@@ -356,37 +369,57 @@ internal fun AppearanceScreen(
                 targetKey = initialTargetKey,
             )
 
-            AppearanceTab.INTERFACE -> AppearanceScrollableTab {
-                ChromeSection(
+            AppearanceTab.INTERFACE -> Column(modifier = Modifier.fillMaxSize()) {
+                AppThemePreview(
                     chrome = state.chrome,
                     display = state.display,
                     terminalColors = state.draft.colors,
                     customPresets = customPresets,
-                    onChange = { state.chrome = it },
-                    onDisplayChanged = { state.display = it },
-                    onReset = state::resetAppTheme,
-                    targetKey = initialTargetKey,
                 )
+                AppearanceScrollableTab {
+                    AppearanceTabIntro(R.string.appearance_tab_chrome_intro)
+                    ChromeSection(
+                        chrome = state.chrome,
+                        display = state.display,
+                        terminalColors = state.draft.colors,
+                        customPresets = customPresets,
+                        onChange = { state.chrome = it },
+                        onDisplayChanged = { state.display = it },
+                        onReset = state::resetAppTheme,
+                        targetKey = initialTargetKey,
+                        appliedChrome = state.applied.chrome,
+                        appliedTransparency = state.applied.display.interfaceTransparency,
+                    )
+                }
             }
 
-            AppearanceTab.LAYOUT -> AppearanceScrollableTab {
-                LayoutSection(
+            AppearanceTab.LAYOUT -> Column(modifier = Modifier.fillMaxSize()) {
+                LayoutPreview(
                     layout = state.layout,
-                    onChange = { state.layout = it },
-                    targetKey = initialTargetKey,
-                    onReset = state::resetLayout,
                     showExtraKeysHandle = state.showExtraKeysHandle,
-                    onShowExtraKeysHandleChange = { state.showExtraKeysHandle = it },
                 )
+                AppearanceScrollableTab {
+                    AppearanceTabIntro(R.string.appearance_tab_layout_intro)
+                    LayoutSection(
+                        layout = state.layout,
+                        onChange = { state.layout = it },
+                        targetKey = initialTargetKey,
+                        onReset = state::resetLayout,
+                        showExtraKeysHandle = state.showExtraKeysHandle,
+                        onShowExtraKeysHandleChange = { state.showExtraKeysHandle = it },
+                        applied = state.applied.layout,
+                        appliedShowExtraKeysHandle = state.applied.showExtraKeysHandle,
+                    )
+                }
             }
 
-            AppearanceTab.STATUS_INDICATOR -> AppearanceScrollableTab {
-                StatusIndicatorTab(
-                    settings = state.statusIndicator,
-                    onChange = { state.statusIndicator = it },
-                    legacyMasterOff = controller.legacyStatusIndicatorMasterOff,
-                )
-            }
+            AppearanceTab.STATUS_INDICATOR -> StatusIndicatorTab(
+                settings = state.statusIndicator,
+                onChange = { state.statusIndicator = it },
+                legacyMasterOff = controller.legacyStatusIndicatorMasterOff,
+                applied = state.applied.statusIndicator,
+                modifier = Modifier.fillMaxSize(),
+            )
 
             AppearanceTab.BAR_KEYS -> BarKeysTab(
                 state = state,
@@ -400,6 +433,7 @@ internal fun AppearanceScreen(
         }
         AppearanceApplyBar(
             hasChanges = controller.hasUnsavedChanges,
+            changedSections = state.changedSectionCount(),
             busy = state.busy,
             onDiscard = controller::discard,
             onApply = onApply,
@@ -476,8 +510,8 @@ private fun TerminalTab(
         mutableStateOf(initialCategory == TerminalCategory.BACKGROUND)
     }
     var spacingExpanded by rememberSaveable { mutableStateOf(initialCategory == TerminalCategory.SPACING) }
-    var extendedExpanded by rememberSaveable { mutableStateOf(targetKey == "leaf.display.palette") }
     var selectedColorIndex by remember { mutableStateOf<Int?>(null) }
+    var paletteDialog by remember { mutableStateOf(false) }
     var tintPicker by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
     val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
@@ -550,27 +584,59 @@ private fun TerminalTab(
         },
         paddingLabel,
     )
+    val applied = state.applied
+    val appliedDisplay = applied.display
+    val schemeChanged = draft.colors != applied.terminal.colors
+    val colorsChanged = draft.colors != applied.terminal.colors
+    val textChanged = draft.fontPath != applied.terminal.fontPath ||
+        draft.fontSize != applied.terminal.fontSize ||
+        draft.fontWeight != applied.terminal.fontWeight ||
+        draft.ligatures != applied.terminal.ligatures ||
+        state.pendingFontSource != null ||
+        state.removeInstalledFont
+    val cursorChanged = draft.cursorStyle != applied.terminal.cursorStyle ||
+        draft.cursorBlinkRate != applied.terminal.cursorBlinkRate
+    val backgroundChanged = display.mode != appliedDisplay.mode ||
+        display.imagePath != appliedDisplay.imagePath ||
+        display.imagePresent != appliedDisplay.imagePresent ||
+        display.fit != appliedDisplay.fit ||
+        display.tintColor != appliedDisplay.tintColor ||
+        display.tintAlpha != appliedDisplay.tintAlpha ||
+        display.dim != appliedDisplay.dim ||
+        display.blur != appliedDisplay.blur ||
+        display.opacity != appliedDisplay.opacity ||
+        state.pendingBackgroundImage != null ||
+        state.removeBackgroundImagePending
+    val spacingChanged = display.marginEnabled != appliedDisplay.marginEnabled ||
+        layout.marginMode != applied.layout.marginMode ||
+        layout.marginHorizontalDp != applied.layout.marginHorizontalDp ||
+        layout.marginVerticalDp != applied.layout.marginVerticalDp
 
     Column(modifier = modifier.fillMaxWidth()) {
         PreviewPane(
-            draft,
-            controller.previewCursorStyle,
-            previewFontFamily(controller.previewFontFile),
-            previewLines,
+            appearance = draft,
+            cursorStyle = controller.previewCursorStyle,
+            fontFamily = previewFontFamily(controller.previewFontFile),
+            previewLines = previewLines,
+            display = display,
+            layout = layout,
+            backgroundPreviewDecoder = backgroundPreviewDecoder,
         )
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
+            AppearanceTabIntro(R.string.appearance_tab_terminal_intro)
             CollapsibleSection(
                 title = stringResource(R.string.appearance_section_scheme),
                 summary = schemeSummary,
                 expanded = schemeExpanded,
                 onToggle = { schemeExpanded = !schemeExpanded },
                 swatches = draft.colors.ansi.take(8),
+                changed = schemeChanged,
             ) {
                 TargetAnchor(targetKey, "leaf.display.scheme")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -594,6 +660,7 @@ private fun TerminalTab(
                 summary = coloursSummary,
                 expanded = coloursExpanded,
                 onToggle = { coloursExpanded = !coloursExpanded },
+                changed = colorsChanged,
             ) {
                 TargetAnchor(targetKey, "leaf.display.colors")
                 ColorRow(
@@ -622,16 +689,7 @@ private fun TerminalTab(
                     onColorTarget(AnsiTarget(index))
                 }
                 TargetAnchor(targetKey, "leaf.display.palette")
-                ExtendedPalette(
-                    colors = draft.colors,
-                    expanded = extendedExpanded,
-                    selectedIndex = selectedColorIndex,
-                    onToggle = { extendedExpanded = !extendedExpanded },
-                    onSelect = { index ->
-                        selectedColorIndex = index
-                        onColorTarget(AnsiTarget(index))
-                    },
-                )
+                PaletteEntryRow(onClick = { paletteDialog = true })
             }
 
             CollapsibleSection(
@@ -639,6 +697,7 @@ private fun TerminalTab(
                 summary = textSummary,
                 expanded = textExpanded,
                 onToggle = { textExpanded = !textExpanded },
+                changed = textChanged,
             ) {
                 TargetAnchor(targetKey, "leaf.display.font")
                 FontRow(
@@ -659,6 +718,7 @@ private fun TerminalTab(
                 summary = cursorSummary,
                 expanded = cursorExpanded,
                 onToggle = { cursorExpanded = !cursorExpanded },
+                changed = cursorChanged,
             ) {
                 TargetAnchor(targetKey, "leaf.display.cursor")
                 CursorStyleRow(draft.cursorStyle) { state.setCursorStyle(it) }
@@ -670,6 +730,7 @@ private fun TerminalTab(
                 summary = backgroundSummary,
                 expanded = backgroundExpanded,
                 onToggle = { backgroundExpanded = !backgroundExpanded },
+                changed = backgroundChanged,
             ) {
                 BackgroundModeRow(backgroundMode, enabled = !state.busy) { mode ->
                     if (mode == BACKGROUND_MODE_IMAGE && !display.imagePresent) {
@@ -771,6 +832,7 @@ private fun TerminalTab(
                 summary = spacingSummary,
                 expanded = spacingExpanded,
                 onToggle = { spacingExpanded = !spacingExpanded },
+                changed = spacingChanged,
             ) {
                 TargetAnchor(targetKey, "leaf.display.margin")
                 TargetAnchor(targetKey, "leaf.layout.margins")
@@ -822,6 +884,19 @@ private fun TerminalTab(
             AppearanceResetButton(R.string.appearance_reset_terminal_button) { confirmReset = true }
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (paletteDialog) {
+        Palette256Dialog(
+            colors = draft.colors,
+            selectedIndex = selectedColorIndex,
+            onDismiss = { paletteDialog = false },
+            onSelect = { index ->
+                paletteDialog = false
+                selectedColorIndex = index
+                onColorTarget(AnsiTarget(index))
+            },
+        )
     }
 
     if (tintPicker) {

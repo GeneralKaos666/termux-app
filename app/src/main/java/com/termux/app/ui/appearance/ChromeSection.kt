@@ -1,9 +1,21 @@
 package com.termux.app.ui.appearance
 
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,8 +24,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.appearance.ColorSchemePreset
@@ -50,6 +70,8 @@ internal fun ChromeSection(
     onDisplayChanged: (DisplaySettings) -> Unit,
     onReset: () -> Unit,
     targetKey: String? = null,
+    appliedChrome: ChromeThemeSettings? = null,
+    appliedTransparency: Int? = null,
 ) {
     val initialCategory = remember { chromeCategoryFor(targetKey) }
     var sourceExpanded by rememberSaveable { mutableStateOf(initialCategory == ChromeCategory.SOURCE) }
@@ -68,17 +90,26 @@ internal fun ChromeSection(
         ChromeThemeSource.BUNDLED -> preset.colors
         ChromeThemeSource.SYSTEM_DYNAMIC -> preset.colors
     }
+    val sourceChanged = appliedChrome?.let { chrome.source != it.source } == true
+    val modeChanged = appliedChrome?.let { chrome.mode != it.mode } == true
+    val schemeChanged = appliedChrome?.let {
+        chrome.presetName != it.presetName || chrome.accent != it.accent
+    } == true
+    val transparencyChanged = appliedTransparency?.let {
+        display.interfaceTransparency != it
+    } == true
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         CollapsibleSection(
             title = stringResource(R.string.appearance_chrome_source),
             summary = stringResource(sourceLabelRes(chrome.source)),
             expanded = sourceExpanded,
             onToggle = { sourceExpanded = !sourceExpanded },
+            changed = sourceChanged,
         ) {
             TargetAnchor(targetKey, "leaf.chrome.source")
             ChipRow {
@@ -114,6 +145,7 @@ internal fun ChromeSection(
             summary = stringResource(modeLabelRes(chrome.mode)),
             expanded = modeExpanded,
             onToggle = { modeExpanded = !modeExpanded },
+            changed = modeChanged,
         ) {
             TargetAnchor(targetKey, "leaf.chrome.mode")
             EnumChipRow(
@@ -131,6 +163,7 @@ internal fun ChromeSection(
                 expanded = schemeExpanded,
                 onToggle = { schemeExpanded = !schemeExpanded },
                 swatches = previewColors.ansi.take(8),
+                changed = schemeChanged,
             ) {
                 TargetAnchor(targetKey, "leaf.chrome.theme")
                 ThemeGallery(
@@ -180,6 +213,7 @@ internal fun ChromeSection(
             ),
             expanded = transparencyExpanded,
             onToggle = { transparencyExpanded = !transparencyExpanded },
+            changed = transparencyChanged,
         ) {
             TargetAnchor(targetKey, "leaf.chrome.transparency")
             LabeledSlider(
@@ -218,6 +252,164 @@ internal fun ChromeSection(
             },
         )
     }
+}
+
+/** A small chrome sample using the staged source, brightness, scheme, accent and transparency. */
+@Composable
+internal fun AppThemePreview(
+    chrome: ChromeThemeSettings,
+    display: DisplaySettings,
+    terminalColors: TerminalColorSet,
+    customPresets: List<ColorSchemePreset> = emptyList(),
+    modifier: Modifier = Modifier,
+) {
+    val preset = ColorSchemes.byName(chrome.presetName)
+        ?: customPresets.firstOrNull { it.name == chrome.presetName }
+        ?: ColorSchemes.TERMUX_DEFAULT
+    val previewColors = when (chrome.source) {
+        ChromeThemeSource.FOLLOW_TERMINAL -> terminalColors
+        ChromeThemeSource.BUNDLED -> preset.colors
+        ChromeThemeSource.SYSTEM_DYNAMIC -> preset.colors
+    }
+    val accent = Color(chrome.accent ?: previewColors.ansi[4])
+    val terminalBackground = Color(previewColors.background)
+    val schemeBackground = Color(previewColors.background)
+    val schemeIsLight = relativeLuminance(schemeBackground.toArgb()) > 0.5
+    val backdrop = when (chrome.mode) {
+        AppearanceMode.LIGHT -> if (schemeIsLight) {
+            schemeBackground
+        } else {
+            lerp(schemeBackground, Color(0xFFF5F2F8), 0.82f)
+        }
+
+        AppearanceMode.DARK -> if (!schemeIsLight) {
+            schemeBackground
+        } else {
+            lerp(schemeBackground, Color(0xFF111318), 0.82f)
+        }
+
+        AppearanceMode.SYSTEM -> schemeBackground
+    }
+    val onBackdrop = if (relativeLuminance(backdrop.toArgb()) > 0.5) {
+        Color(0xFF1B1B1F)
+    } else {
+        Color(0xFFE7E1E5)
+    }
+    val alpha = (1f - display.interfaceTransparency / 100f).coerceIn(0.15f, 1f)
+    val shape = RoundedCornerShape(14.dp)
+    val description = stringResource(R.string.appearance_preview_chrome_label)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .height(156.dp)
+            .clip(shape)
+            .background(terminalBackground)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .testTag(AppearanceTags.PREVIEW_CHROME)
+            .semantics { contentDescription = description }
+            .padding(10.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(10.dp))
+                .background(backdrop.copy(alpha = alpha))
+                .border(1.dp, onBackdrop.copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+                    .background(accent.copy(alpha = 0.16f))
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+                )
+                Box(
+                    modifier = Modifier
+                        .width(72.dp)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(onBackdrop.copy(alpha = 0.72f)),
+                )
+                Spacer(Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(onBackdrop.copy(alpha = 0.4f)),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    PreviewChromeLine(0.9f, onBackdrop.copy(alpha = 0.7f))
+                    PreviewChromeLine(0.7f, onBackdrop.copy(alpha = 0.45f))
+                    PreviewChromeLine(0.82f, onBackdrop.copy(alpha = 0.45f))
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .width(48.dp)
+                                .height(16.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(accent),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(36.dp)
+                                .height(16.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(onBackdrop.copy(alpha = 0.16f)),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(0.62f)
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(backdrop.copy(alpha = (alpha + 0.08f).coerceAtMost(1f)))
+                        .border(1.dp, onBackdrop.copy(alpha = 0.2f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = 0.82f)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewChromeLine(fraction: Float, color: Color) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(fraction)
+            .height(5.dp)
+            .clip(RoundedCornerShape(50))
+            .background(color),
+    )
 }
 
 private fun sourceLabelRes(source: ChromeThemeSource): Int = when (source) {

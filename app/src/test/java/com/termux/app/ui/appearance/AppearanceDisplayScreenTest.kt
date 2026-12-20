@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import com.termux.app.data.appearance.AppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.domain.appearance.DisplayPreferences
@@ -86,7 +87,7 @@ class AppearanceDisplayScreenTest {
 
     private fun showScreen(
         display: ScreenDisplayPreferences,
-        expandedSections: List<String> = listOf("Terminal background", "Terminal spacing"),
+        expandedSections: List<String> = listOf("Terminal background", "Margins & padding"),
         onPickBackgroundImage: () -> Unit = {},
     ): AppearanceController {
         val store = AppearanceStore(
@@ -246,9 +247,25 @@ class AppearanceDisplayScreenTest {
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_OPACITY)
             .assertRangeInfoEquals(ProgressBarRangeInfo(100f, 10f..100f))
         compose.onNodeWithText("App theme").performClick()
-        compose.onNodeWithText("Interface transparency").performScrollTo().performClick()
+        compose.onNodeWithText("App transparency").performScrollTo().performClick()
         compose.onNodeWithTag(AppearanceTags.DISPLAY_INTERFACE_TRANSPARENCY)
             .assertRangeInfoEquals(ProgressBarRangeInfo(30f, 0f..100f))
+    }
+
+    @Test
+    fun `tapping a slider value opens exact entry and stages the typed value`() {
+        val controller = showScreen(ScreenDisplayPreferences())
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_DIM)
+            .performScrollTo()
+            .assertExists()
+        compose.onNodeWithTag("${AppearanceTags.BACKGROUND_DIM}_value").performScrollTo().performClick()
+        compose.onNodeWithTag(AppearanceTags.VALUE_EDIT_FIELD).assertExists()
+        compose.onNodeWithTag(AppearanceTags.VALUE_EDIT_FIELD).performTextReplacement("25")
+        compose.onNodeWithTag(AppearanceTags.VALUE_EDIT_CONFIRM).performClick()
+        compose.waitForIdle()
+
+        assertEquals(25, controller.state.display.dim)
+        assertTrue(controller.hasUnsavedChanges)
     }
 
     @Test

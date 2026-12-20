@@ -119,12 +119,12 @@ class BarKeysTabTest {
         val state = appearanceState(saved)
         setTab(state)
 
-        compose.onNodeWithTag(StudioTags.RESET).performClick()
-        compose.onNodeWithText("Reset session bar?").assertExists()
+        compose.onNodeWithTag(StudioTags.RESET).performScrollTo().performClick()
+        compose.onNodeWithText("Restore session bar defaults?").assertExists()
         compose.onNodeWithTag(StudioTags.RESET_CANCEL).performClick()
         assertEquals(emptyList<SessionBarControl>(), state.studio.draft.sessionBar.controls)
 
-        compose.onNodeWithTag(StudioTags.RESET).performClick()
+        compose.onNodeWithTag(StudioTags.RESET).performScrollTo().performClick()
         compose.onNodeWithTag(StudioTags.RESET_CONFIRM).performClick()
         assertNotNull(state.studio.draft.sessionBar.controls)
         assertTrue(state.studio.isDirty)
@@ -136,8 +136,8 @@ class BarKeysTabTest {
         val state = appearanceState()
         setTab(state, tab = StudioTab.EXTRA_KEYS)
 
-        compose.onNodeWithTag(StudioTags.RESET).performClick()
-        compose.onNodeWithText("Reset extra keys?").assertExists()
+        compose.onNodeWithTag(StudioTags.RESET).performScrollTo().performClick()
+        compose.onNodeWithText("Restore extra keys defaults?").assertExists()
         compose.onNodeWithTag(StudioTags.RESET_CONFIRM).performClick()
 
         assertEquals(setOf(1, 2), state.studio.explicitlyClearedExtraKeysPages)

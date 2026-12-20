@@ -1,13 +1,25 @@
 package com.termux.app.ui.appearance
 
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -24,31 +37,38 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.ui.keys.QuickActionIcons
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.ShellConfirmDialog
+import com.termux.app.ui.theme.ShellEaseOut
+import com.termux.app.ui.theme.ShellMotion
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChipRow(content: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         content()
     }
@@ -90,6 +110,16 @@ internal fun <T> EnumChipRow(
 }
 
 @Composable
+internal fun AppearanceTabIntro(@StringRes textRes: Int) {
+    Text(
+        text = stringResource(textRes),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
 internal fun AppearanceConfirmDialog(
     title: Int,
     message: Int,
@@ -119,54 +149,83 @@ internal fun AppearanceResetButton(
     onClick: () -> Unit,
 ) {
     Spacer(Modifier.height(16.dp))
-    OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    ) {
         Text(stringResource(label))
     }
     Spacer(Modifier.height(16.dp))
 }
 
-/** The shared Discard/Apply bar pinned below every Appearance tab. */
+/** The shared Discard/Apply bar pinned below every Appearance tab while edits are staged. */
 @Composable
 internal fun AppearanceApplyBar(
     hasChanges: Boolean,
+    changedSections: Int,
     busy: Boolean,
     onDiscard: () -> Unit,
     onApply: () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        HorizontalDivider()
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val animationsEnabled = LocalShellAnimationsEnabled.current
+    AnimatedVisibility(
+        visible = hasChanges,
+        enter = if (animationsEnabled) {
+            slideInVertically(tween(ShellMotion.MEDIUM_MS, easing = ShellEaseOut)) { it } +
+                fadeIn(tween(ShellMotion.SHORT_MS))
+        } else {
+            EnterTransition.None
+        },
+        exit = if (animationsEnabled) {
+            slideOutVertically(tween(ShellMotion.SHORT_MS, easing = ShellEaseOut)) { it } +
+                fadeOut(tween(ShellMotion.SHORT_MS))
+        } else {
+            ExitTransition.None
+        },
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 3.dp,
+            shadowElevation = 6.dp,
         ) {
-            if (hasChanges) {
-                Text(
-                    text = stringResource(R.string.appearance_unsaved_changes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider()
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 8.dp)
-                        .testTag(AppearanceTags.UNSAVED_CHANGES),
-                )
-            } else {
-                Spacer(modifier = Modifier.weight(1f))
-            }
-            TextButton(
-                onClick = onDiscard,
-                enabled = hasChanges && !busy,
-                modifier = Modifier.testTag(AppearanceTags.ACTION_DISCARD),
-            ) {
-                Text(stringResource(R.string.appearance_action_discard))
-            }
-            Button(
-                onClick = onApply,
-                enabled = hasChanges && !busy,
-                modifier = Modifier.testTag(AppearanceTags.ACTION_APPLY),
-            ) {
-                Text(stringResource(R.string.appearance_action_apply))
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.appearance_unsaved_sections,
+                            changedSections.coerceAtLeast(1),
+                            changedSections.coerceAtLeast(1),
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 8.dp)
+                            .testTag(AppearanceTags.UNSAVED_CHANGES),
+                    )
+                    TextButton(
+                        onClick = onDiscard,
+                        enabled = !busy,
+                        modifier = Modifier.testTag(AppearanceTags.ACTION_DISCARD),
+                    ) {
+                        Text(stringResource(R.string.appearance_action_discard))
+                    }
+                    Button(
+                        onClick = onApply,
+                        enabled = !busy,
+                        modifier = Modifier.testTag(AppearanceTags.ACTION_APPLY),
+                    ) {
+                        Text(stringResource(R.string.appearance_action_apply))
+                    }
+                }
             }
         }
     }
@@ -184,7 +243,8 @@ internal fun AppearanceScrollableTab(content: @Composable ColumnScope.() -> Unit
 
 /**
  * An expandable Appearance category: title and current-value summary in the header, controls in
- * the body. Swatches, when supplied, preview the active colour scheme next to the summary.
+ * the body. Swatches, when supplied, preview the active colour scheme next to the summary. The
+ * [changed] badge marks a section whose draft differs from the applied snapshot.
  */
 @Composable
 internal fun CollapsibleSection(
@@ -194,60 +254,92 @@ internal fun CollapsibleSection(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     swatches: List<Int> = emptyList(),
+    changed: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val stateText = stringResource(
         if (expanded) R.string.appearance_section_expanded else R.string.appearance_section_collapsed,
     )
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable(onClick = onToggle)
-                .semantics {
-                    role = Role.Button
-                    stateDescription = stateText
-                }
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (swatches.isNotEmpty()) {
-                        Row(modifier = Modifier.padding(end = 8.dp)) {
-                            swatches.take(8).forEach { color ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .background(Color(color)),
-                                )
-                            }
+    val shape = MaterialTheme.shapes.medium
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clickable(onClick = onToggle)
+                    .semantics {
+                        role = Role.Button
+                        stateDescription = stateText
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (changed) {
+                            Text(
+                                text = stringResource(R.string.appearance_section_changed),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier
+                                    .padding(start = 8.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.tertiaryContainer)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
                         }
                     }
-                    Text(
-                        text = summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (swatches.isNotEmpty()) {
+                            Row(modifier = Modifier.padding(end = 8.dp)) {
+                                swatches.take(8).forEach { color ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .background(Color(color)),
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
+                Icon(
+                    imageVector = if (expanded) QuickActionIcons.ChevronDown else QuickActionIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Icon(
-                imageVector = if (expanded) QuickActionIcons.ChevronDown else QuickActionIcons.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (expanded) {
-            Column(
-                modifier = Modifier.padding(bottom = 8.dp),
-                content = content,
-            )
+            if (expanded) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
+                    content = content,
+                )
+            }
         }
     }
 }

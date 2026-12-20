@@ -93,7 +93,7 @@ class AppearanceState(
     /** Staged session status indicator settings shared with the Status indicator tab. */
     var statusIndicator: StatusIndicatorSettings by mutableStateOf(initial.statusIndicator)
 
-    /** Staged session-bar and extra-keys component customization shared with the Bar & keys tab. */
+    /** Staged session-bar and extra-keys component customization shared with the Controls tab. */
     val studio: StudioState = studioState
 
     var pendingFontSource: File? by mutableStateOf(null)
@@ -350,5 +350,76 @@ class AppearanceState(
 
     fun setFontWeight(weight: Int) {
         draft = draft.copy(fontWeight = sanitizeFontWeight(weight))
+    }
+
+    /** Number of Appearance sections whose draft differs from the applied snapshot. */
+    fun changedSectionCount(): Int {
+        val appliedDisplay = applied.display
+        val terminal = applied.terminal
+        val count = listOf(
+            draft.colors != terminal.colors,
+            draft.fontPath != terminal.fontPath ||
+                draft.fontSize != terminal.fontSize ||
+                draft.fontWeight != terminal.fontWeight ||
+                draft.ligatures != terminal.ligatures ||
+                pendingFontSource != null || removeInstalledFont,
+            draft.cursorStyle != terminal.cursorStyle || draft.cursorBlinkRate != terminal.cursorBlinkRate,
+            display.mode != appliedDisplay.mode ||
+                display.imagePath != appliedDisplay.imagePath ||
+                display.imagePresent != appliedDisplay.imagePresent ||
+                display.fit != appliedDisplay.fit ||
+                display.tintColor != appliedDisplay.tintColor ||
+                display.tintAlpha != appliedDisplay.tintAlpha ||
+                display.dim != appliedDisplay.dim ||
+                display.blur != appliedDisplay.blur ||
+                display.opacity != appliedDisplay.opacity ||
+                pendingBackgroundImage != null || removeBackgroundImagePending,
+            display.marginEnabled != appliedDisplay.marginEnabled ||
+                layout.marginMode != applied.layout.marginMode ||
+                layout.marginHorizontalDp != applied.layout.marginHorizontalDp ||
+                layout.marginVerticalDp != applied.layout.marginVerticalDp,
+            display.linkActionSheet != appliedDisplay.linkActionSheet,
+            chrome.source != applied.chrome.source,
+            chrome.mode != applied.chrome.mode,
+            chrome.presetName != applied.chrome.presetName || chrome.accent != applied.chrome.accent,
+            display.interfaceTransparency != appliedDisplay.interfaceTransparency,
+            layout.sessionBarPlacement != applied.layout.sessionBarPlacement ||
+                layout.sessionBarDensity != applied.layout.sessionBarDensity,
+            layout.extraKeysScalePercent != applied.layout.extraKeysScalePercent ||
+                layout.keycapStyle != applied.layout.keycapStyle ||
+                layout.extraKeysPages != applied.layout.extraKeysPages ||
+                showExtraKeysHandle != applied.showExtraKeysHandle,
+            layout.paletteTrigger != applied.layout.paletteTrigger,
+            layout.bubbleSize != applied.layout.bubbleSize,
+            layout.cornerStyle != applied.layout.cornerStyle ||
+                layout.cornerRadiusDp != applied.layout.cornerRadiusDp ||
+                layout.outlineColor != applied.layout.outlineColor ||
+                layout.cornerTransparencyPercent != applied.layout.cornerTransparencyPercent,
+            statusIndicator.enabled != applied.statusIndicator.enabled ||
+                statusIndicator.triggers != applied.statusIndicator.triggers,
+            statusIndicator.template != applied.statusIndicator.template ||
+                statusIndicator.showIcon != applied.statusIndicator.showIcon ||
+                statusIndicator.showEventGlyph != applied.statusIndicator.showEventGlyph ||
+                statusIndicator.multiline != applied.statusIndicator.multiline,
+            statusIndicator.anchor != applied.statusIndicator.anchor ||
+                statusIndicator.offsetXdp != applied.statusIndicator.offsetXdp ||
+                statusIndicator.offsetYdp != applied.statusIndicator.offsetYdp,
+            statusIndicator.maxWidthPercent != applied.statusIndicator.maxWidthPercent ||
+                statusIndicator.textSizeSp != applied.statusIndicator.textSizeSp ||
+                statusIndicator.paddingHorizontalDp != applied.statusIndicator.paddingHorizontalDp ||
+                statusIndicator.paddingVerticalDp != applied.statusIndicator.paddingVerticalDp ||
+                statusIndicator.opacityPercent != applied.statusIndicator.opacityPercent ||
+                statusIndicator.cornerRadiusDp != applied.statusIndicator.cornerRadiusDp ||
+                statusIndicator.borderWidthDp != applied.statusIndicator.borderWidthDp ||
+                statusIndicator.durationMs != applied.statusIndicator.durationMs ||
+                statusIndicator.backgroundArgb != applied.statusIndicator.backgroundArgb ||
+                statusIndicator.textArgb != applied.statusIndicator.textArgb ||
+                statusIndicator.borderArgb != applied.statusIndicator.borderArgb ||
+                statusIndicator.shadow != applied.statusIndicator.shadow ||
+                statusIndicator.animate != applied.statusIndicator.animate,
+            studio.draft.sessionBar != applied.components.sessionBar,
+            studio.draft.extraKeys != applied.components.extraKeys,
+        ).count { it }
+        return count.coerceAtLeast(if (isDirty) 1 else 0)
     }
 }

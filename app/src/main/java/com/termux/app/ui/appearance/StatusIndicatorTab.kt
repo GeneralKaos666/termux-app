@@ -1,7 +1,9 @@
 package com.termux.app.ui.appearance
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,19 +13,38 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -83,18 +104,24 @@ private val STATUS_INDICATOR_TOKENS = listOf(
 )
 
 /**
- * The Status indicator tab: live preview, trigger switches, template content, anchor/offsets and look
- * controls, all staged through [onChange]. When [legacyMasterOff] the property has already turned
- * the status indicator off, so a notice explains why every control is disabled.
+ * The Status indicator tab: a fixed live preview over collapsible trigger, content, position and
+ * look sections. Every edit is staged through [onChange]. When [legacyMasterOff] the property has
+ * already turned the status indicator off, so a notice explains why every control is disabled.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StatusIndicatorTab(
     settings: StatusIndicatorSettings,
     onChange: (StatusIndicatorSettings) -> Unit,
     legacyMasterOff: Boolean = false,
+    applied: StatusIndicatorSettings? = null,
     modifier: Modifier = Modifier,
 ) {
     val controlsEnabled = !legacyMasterOff
+    var triggersExpanded by rememberSaveable { mutableStateOf(false) }
+    var contentExpanded by rememberSaveable { mutableStateOf(false) }
+    var positionExpanded by rememberSaveable { mutableStateOf(false) }
+    var lookExpanded by rememberSaveable { mutableStateOf(false) }
     var backgroundPicker by remember { mutableStateOf(false) }
     var textPicker by remember { mutableStateOf(false) }
     var borderPicker by remember { mutableStateOf(false) }
@@ -125,346 +152,482 @@ internal fun StatusIndicatorTab(
     val spUnit = stringResource(R.string.studio_unit_sp)
     val percentUnit = stringResource(R.string.studio_unit_percent)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        SectionTitle(stringResource(R.string.appearance_status_indicator_section_preview))
-        Box(
+    val triggerCount = listOf(
+        settings.triggers.switch,
+        settings.triggers.created,
+        settings.triggers.closed,
+        settings.triggers.exited,
+        settings.triggers.titleChanged,
+        settings.triggers.bell,
+    ).count { it }
+    val triggersSummary = if (!settings.enabled) {
+        stringResource(R.string.appearance_status_indicator_summary_off)
+    } else {
+        pluralStringResource(R.plurals.appearance_status_indicator_events, triggerCount, triggerCount)
+    }
+    val contentSummary = settings.template.ifBlank {
+        stringResource(R.string.appearance_status_indicator_summary_default)
+    }
+    val anchorLabel = stringResource(anchorLabelRes(settings.anchor))
+    val positionSummary = stringResource(
+        R.string.appearance_status_indicator_summary_position,
+        anchorLabel,
+        settings.offsetXdp,
+        settings.offsetYdp,
+    )
+    val lookSummary = stringResource(
+        R.string.appearance_status_indicator_summary_look,
+        settings.textSizeSp,
+        settings.opacityPercent,
+        settings.cornerRadiusDp,
+    )
+    val triggersChanged = applied?.let {
+        settings.enabled != it.enabled || settings.triggers != it.triggers
+    } == true
+    val contentChanged = applied?.let {
+        settings.template != it.template ||
+            settings.showIcon != it.showIcon ||
+            settings.showEventGlyph != it.showEventGlyph ||
+            settings.multiline != it.multiline
+    } == true
+    val positionChanged = applied?.let {
+        settings.anchor != it.anchor ||
+            settings.offsetXdp != it.offsetXdp ||
+            settings.offsetYdp != it.offsetYdp
+    } == true
+    val lookChanged = applied?.let {
+        settings.maxWidthPercent != it.maxWidthPercent ||
+            settings.textSizeSp != it.textSizeSp ||
+            settings.paddingHorizontalDp != it.paddingHorizontalDp ||
+            settings.paddingVerticalDp != it.paddingVerticalDp ||
+            settings.opacityPercent != it.opacityPercent ||
+            settings.cornerRadiusDp != it.cornerRadiusDp ||
+            settings.borderWidthDp != it.borderWidthDp ||
+            settings.durationMs != it.durationMs ||
+            settings.backgroundArgb != it.backgroundArgb ||
+            settings.textArgb != it.textArgb ||
+            settings.borderArgb != it.borderArgb ||
+            settings.shadow != it.shadow ||
+            settings.animate != it.animate
+    } == true
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(160.dp)
-                .background(MaterialTheme.colorScheme.background)
-                .testTag(StatusIndicatorTags.PREVIEW),
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            StatusIndicatorOverlay(
-                state = previewState,
-                modifier = Modifier.fillMaxSize(),
-                settings = settings,
-                animationsEnabled = false,
-                autoDismiss = false,
-                useWindowInsets = false,
-            )
-        }
-
-        SectionTitle(stringResource(R.string.appearance_status_indicator_section_triggers))
-        if (legacyMasterOff) {
             Text(
-                text = stringResource(R.string.appearance_status_indicator_legacy_off),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-                    .testTag(StatusIndicatorTags.LEGACY_OFF),
+                text = stringResource(R.string.appearance_status_indicator_section_preview),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-        ToggleRow(
-            title = R.string.appearance_status_indicator_show,
-            summary = R.string.appearance_status_indicator_show_summary,
-            checked = settings.enabled,
-            tag = StatusIndicatorTags.SHOW,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(enabled = it)) }
-        ToggleRow(
-            title = R.string.appearance_status_indicator_trigger_switch,
-            summary = R.string.appearance_status_indicator_trigger_switch_summary,
-            checked = settings.triggers.switch,
-            tag = StatusIndicatorTags.TRIGGER_PREFIX + "switch",
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(triggers = settings.triggers.copy(switch = it))) }
-        ToggleRow(
-            title = R.string.appearance_status_indicator_trigger_created,
-            summary = R.string.appearance_status_indicator_trigger_created_summary,
-            checked = settings.triggers.created,
-            tag = StatusIndicatorTags.TRIGGER_PREFIX + "created",
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(triggers = settings.triggers.copy(created = it))) }
-        ToggleRow(
-            title = R.string.appearance_status_indicator_trigger_closed,
-            summary = R.string.appearance_status_indicator_trigger_closed_summary,
-            checked = settings.triggers.closed,
-            tag = StatusIndicatorTags.TRIGGER_PREFIX + "closed",
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(triggers = settings.triggers.copy(closed = it))) }
-        ToggleRow(
-            title = R.string.appearance_status_indicator_trigger_exited,
-            summary = R.string.appearance_status_indicator_trigger_exited_summary,
-            checked = settings.triggers.exited,
-            tag = StatusIndicatorTags.TRIGGER_PREFIX + "exited",
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(triggers = settings.triggers.copy(exited = it))) }
-        ToggleRow(
-            title = R.string.appearance_status_indicator_trigger_title_changed,
-            summary = R.string.appearance_status_indicator_trigger_title_changed_summary,
-            checked = settings.triggers.titleChanged,
-            tag = StatusIndicatorTags.TRIGGER_PREFIX + "title_changed",
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(triggers = settings.triggers.copy(titleChanged = it))) }
-        ToggleRow(
-            title = R.string.appearance_status_indicator_trigger_bell,
-            summary = R.string.appearance_status_indicator_trigger_bell_summary,
-            checked = settings.triggers.bell,
-            tag = StatusIndicatorTags.TRIGGER_PREFIX + "bell",
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(triggers = settings.triggers.copy(bell = it))) }
-
-        SectionTitle(stringResource(R.string.appearance_status_indicator_section_content))
-        OutlinedTextField(
-            value = settings.template,
-            onValueChange = {
-                onChange(settings.copy(template = it.take(StatusIndicatorLimits.MAX_TEMPLATE_LENGTH)))
-            },
-            label = { Text(stringResource(R.string.appearance_status_indicator_template)) },
-            supportingText = { Text(stringResource(R.string.appearance_status_indicator_template_summary)) },
-            enabled = controlsEnabled,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(StatusIndicatorTags.TEMPLATE),
-        )
-        Spacer(Modifier.height(8.dp))
-        ChipRow {
-            STATUS_INDICATOR_TOKENS.forEach { token ->
-                ChoiceChip(
-                    label = token.labelRes,
-                    selected = false,
-                    enabled = controlsEnabled,
-                    modifier = Modifier.testTag(StatusIndicatorTags.TOKEN_PREFIX + token.name),
-                ) {
-                    onChange(settings.copy(template = appendStatusIndicatorToken(settings.template, token.token)))
-                }
-            }
-        }
-        ToggleRow(
-            title = R.string.appearance_status_indicator_show_icon,
-            summary = R.string.appearance_status_indicator_show_icon_summary,
-            checked = settings.showIcon,
-            tag = "status_indicator_show_icon",
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(showIcon = it)) }
-        ToggleRow(
-            title = R.string.appearance_status_indicator_show_event_glyph,
-            summary = R.string.appearance_status_indicator_show_event_glyph_summary,
-            checked = settings.showEventGlyph,
-            tag = "status_indicator_show_event_glyph",
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(showEventGlyph = it)) }
-        ToggleRow(
-            title = R.string.appearance_status_indicator_multiline,
-            summary = R.string.appearance_status_indicator_multiline_summary,
-            checked = settings.multiline,
-            tag = "status_indicator_multiline",
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(multiline = it)) }
-
-        SectionTitle(stringResource(R.string.appearance_status_indicator_section_position))
-        Text(
-            text = stringResource(R.string.appearance_status_indicator_anchor),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        StatusIndicatorAnchor.entries.chunked(3).forEach { row ->
-            Row(
+            Spacer(Modifier.height(6.dp))
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                row.forEach { anchor ->
-                    val label = stringResource(anchorLabelRes(anchor))
-                    val description = stringResource(
-                        R.string.appearance_status_indicator_anchor_description,
-                        label,
+                    .height(132.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.background)
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        RoundedCornerShape(12.dp),
                     )
-                    ChoiceChip(
-                        label = anchorLabelRes(anchor),
-                        selected = settings.anchor == anchor,
-                        enabled = controlsEnabled,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag(StatusIndicatorTags.ANCHOR_PREFIX + anchor.name.lowercase())
-                            .semantics { contentDescription = description },
-                    ) { onChange(settings.copy(anchor = anchor)) }
-                }
+                    .testTag(StatusIndicatorTags.PREVIEW),
+            ) {
+                StatusIndicatorOverlay(
+                    state = previewState,
+                    modifier = Modifier.fillMaxSize(),
+                    settings = settings,
+                    animationsEnabled = false,
+                    autoDismiss = false,
+                    useWindowInsets = false,
+                )
             }
         }
-        LabeledSlider(
-            tag = StatusIndicatorTags.OFFSET_X,
-            title = R.string.appearance_status_indicator_offset_x,
-            summary = R.string.appearance_status_indicator_offset_x_summary,
-            value = settings.offsetXdp,
-            range = StatusIndicatorLimits.MIN_OFFSET_DP..StatusIndicatorLimits.MAX_OFFSET_DP,
-            unit = dpUnit,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(offsetXdp = it)) }
-        LabeledSlider(
-            tag = StatusIndicatorTags.OFFSET_Y,
-            title = R.string.appearance_status_indicator_offset_y,
-            summary = R.string.appearance_status_indicator_offset_y_summary,
-            value = settings.offsetYdp,
-            range = StatusIndicatorLimits.MIN_OFFSET_DP..StatusIndicatorLimits.MAX_OFFSET_DP,
-            unit = dpUnit,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(offsetYdp = it)) }
+        HorizontalDivider()
 
-        SectionTitle(stringResource(R.string.appearance_status_indicator_section_look))
-        LabeledSlider(
-            tag = StatusIndicatorTags.MAX_WIDTH,
-            title = R.string.appearance_status_indicator_max_width,
-            summary = R.string.appearance_status_indicator_max_width_summary,
-            value = settings.maxWidthPercent,
-            range = StatusIndicatorLimits.MIN_MAX_WIDTH_PERCENT..StatusIndicatorLimits.MAX_MAX_WIDTH_PERCENT,
-            unit = percentUnit,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(maxWidthPercent = it)) }
-        LabeledSlider(
-            tag = StatusIndicatorTags.TEXT_SIZE,
-            title = R.string.appearance_status_indicator_text_size,
-            summary = R.string.appearance_status_indicator_text_size_summary,
-            value = settings.textSizeSp,
-            range = StatusIndicatorLimits.MIN_TEXT_SIZE_SP..StatusIndicatorLimits.MAX_TEXT_SIZE_SP,
-            unit = spUnit,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(textSizeSp = it)) }
-        LabeledSlider(
-            tag = StatusIndicatorTags.PADDING_H,
-            title = R.string.appearance_status_indicator_padding_h,
-            summary = R.string.appearance_status_indicator_padding_h_summary,
-            value = settings.paddingHorizontalDp,
-            range = StatusIndicatorLimits.MIN_PADDING_DP..StatusIndicatorLimits.MAX_PADDING_DP,
-            unit = dpUnit,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(paddingHorizontalDp = it)) }
-        LabeledSlider(
-            tag = StatusIndicatorTags.PADDING_V,
-            title = R.string.appearance_status_indicator_padding_v,
-            summary = R.string.appearance_status_indicator_padding_v_summary,
-            value = settings.paddingVerticalDp,
-            range = StatusIndicatorLimits.MIN_PADDING_DP..StatusIndicatorLimits.MAX_PADDING_DP,
-            unit = dpUnit,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(paddingVerticalDp = it)) }
-        LabeledSlider(
-            tag = StatusIndicatorTags.OPACITY,
-            title = R.string.appearance_status_indicator_opacity,
-            summary = R.string.appearance_status_indicator_opacity_summary,
-            value = settings.opacityPercent,
-            range = StatusIndicatorLimits.MIN_OPACITY_PERCENT..StatusIndicatorLimits.MAX_OPACITY_PERCENT,
-            unit = percentUnit,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(opacityPercent = it)) }
-        LabeledSlider(
-            tag = StatusIndicatorTags.CORNER_RADIUS,
-            title = R.string.appearance_status_indicator_corner_radius,
-            summary = R.string.appearance_status_indicator_corner_radius_summary,
-            value = settings.cornerRadiusDp,
-            range = StatusIndicatorLimits.MIN_CORNER_RADIUS_DP..StatusIndicatorLimits.MAX_CORNER_RADIUS_DP,
-            unit = dpUnit,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(cornerRadiusDp = it)) }
-        LabeledSlider(
-            tag = StatusIndicatorTags.BORDER_WIDTH,
-            title = R.string.appearance_status_indicator_border_width,
-            summary = R.string.appearance_status_indicator_border_width_summary,
-            value = settings.borderWidthDp,
-            range = StatusIndicatorLimits.MIN_BORDER_WIDTH_DP..StatusIndicatorLimits.MAX_BORDER_WIDTH_DP,
-            unit = dpUnit,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(borderWidthDp = it)) }
-        LabeledSlider(
-            tag = StatusIndicatorTags.DURATION,
-            title = R.string.appearance_status_indicator_duration,
-            summary = R.string.appearance_status_indicator_duration_summary,
-            value = settings.durationMs,
-            range = StatusIndicatorLimits.MIN_DURATION_MS..StatusIndicatorLimits.MAX_DURATION_MS,
-            unit = msUnit,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(durationMs = it)) }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            AppearanceTabIntro(R.string.appearance_tab_status_indicator_intro)
 
-        ColorRow(
-            label = stringResource(R.string.appearance_status_indicator_background),
-            color = settings.backgroundArgb ?: themeBackground,
-            chevronTag = "status_indicator_background_chevron",
-            modifier = Modifier.testTag("status_indicator_background_row"),
-            enabled = controlsEnabled,
-        ) { backgroundPicker = true }
-        ChipRow {
-            ChoiceChip(
-                label = R.string.appearance_status_indicator_follow_theme,
-                selected = settings.backgroundArgb == null,
-                enabled = controlsEnabled,
-                modifier = Modifier.testTag(StatusIndicatorTags.BACKGROUND_FOLLOW),
-            ) { onChange(settings.copy(backgroundArgb = null)) }
-            ChoiceChip(
-                label = R.string.appearance_status_indicator_custom,
-                selected = settings.backgroundArgb != null,
-                enabled = controlsEnabled,
-                modifier = Modifier.testTag(StatusIndicatorTags.BACKGROUND_CUSTOM),
-            ) { backgroundPicker = true }
-        }
-        ColorRow(
-            label = stringResource(R.string.appearance_status_indicator_text),
-            color = settings.textArgb ?: themeText,
-            chevronTag = "status_indicator_text_chevron",
-            modifier = Modifier.testTag("status_indicator_text_row"),
-            enabled = controlsEnabled,
-        ) { textPicker = true }
-        ChipRow {
-            ChoiceChip(
-                label = R.string.appearance_status_indicator_follow_theme,
-                selected = settings.textArgb == null,
-                enabled = controlsEnabled,
-                modifier = Modifier.testTag(StatusIndicatorTags.TEXT_FOLLOW),
-            ) { onChange(settings.copy(textArgb = null)) }
-            ChoiceChip(
-                label = R.string.appearance_status_indicator_custom,
-                selected = settings.textArgb != null,
-                enabled = controlsEnabled,
-                modifier = Modifier.testTag(StatusIndicatorTags.TEXT_CUSTOM),
-            ) { textPicker = true }
-        }
-        ColorRow(
-            label = stringResource(R.string.appearance_status_indicator_border_color),
-            color = settings.borderArgb ?: themeBorder,
-            chevronTag = "status_indicator_border_chevron",
-            modifier = Modifier.testTag(StatusIndicatorTags.BORDER_COLOR),
-            enabled = controlsEnabled,
-        ) { borderPicker = true }
-        ChipRow {
-            ChoiceChip(
-                label = R.string.appearance_status_indicator_follow_theme,
-                selected = settings.borderArgb == null,
-                enabled = controlsEnabled,
-                modifier = Modifier.testTag(StatusIndicatorTags.BORDER_FOLLOW),
-            ) { onChange(settings.copy(borderArgb = null)) }
-            ChoiceChip(
-                label = R.string.appearance_status_indicator_custom,
-                selected = settings.borderArgb != null,
-                enabled = controlsEnabled,
-                modifier = Modifier.testTag(StatusIndicatorTags.BORDER_CUSTOM),
-            ) { borderPicker = true }
-        }
-        ToggleRow(
-            title = R.string.appearance_status_indicator_shadow,
-            summary = R.string.appearance_status_indicator_shadow_summary,
-            checked = settings.shadow,
-            tag = StatusIndicatorTags.SHADOW,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(shadow = it)) }
-        ToggleRow(
-            title = R.string.appearance_status_indicator_animate,
-            summary = R.string.appearance_status_indicator_animate_summary,
-            checked = settings.animate,
-            tag = StatusIndicatorTags.ANIMATE,
-            enabled = controlsEnabled,
-        ) { onChange(settings.copy(animate = it)) }
+            if (legacyMasterOff) {
+                Text(
+                    text = stringResource(R.string.appearance_status_indicator_legacy_off),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                        .testTag(StatusIndicatorTags.LEGACY_OFF),
+                )
+            }
 
-        AppearanceResetButton(
-            label = R.string.appearance_reset_status_indicator_button,
-            enabled = controlsEnabled,
-            modifier = Modifier.testTag(StatusIndicatorTags.RESET),
-        ) { confirmReset = true }
+            CollapsibleSection(
+                title = stringResource(R.string.appearance_status_indicator_section_triggers),
+                summary = triggersSummary,
+                expanded = triggersExpanded,
+                onToggle = { triggersExpanded = !triggersExpanded },
+                changed = triggersChanged,
+            ) {
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_show,
+                    summary = R.string.appearance_status_indicator_show_summary,
+                    checked = settings.enabled,
+                    tag = StatusIndicatorTags.SHOW,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(enabled = it)) }
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_trigger_switch,
+                    summary = R.string.appearance_status_indicator_trigger_switch_summary,
+                    checked = settings.triggers.switch,
+                    tag = StatusIndicatorTags.TRIGGER_PREFIX + "switch",
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(triggers = settings.triggers.copy(switch = it))) }
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_trigger_created,
+                    summary = R.string.appearance_status_indicator_trigger_created_summary,
+                    checked = settings.triggers.created,
+                    tag = StatusIndicatorTags.TRIGGER_PREFIX + "created",
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(triggers = settings.triggers.copy(created = it))) }
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_trigger_closed,
+                    summary = R.string.appearance_status_indicator_trigger_closed_summary,
+                    checked = settings.triggers.closed,
+                    tag = StatusIndicatorTags.TRIGGER_PREFIX + "closed",
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(triggers = settings.triggers.copy(closed = it))) }
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_trigger_exited,
+                    summary = R.string.appearance_status_indicator_trigger_exited_summary,
+                    checked = settings.triggers.exited,
+                    tag = StatusIndicatorTags.TRIGGER_PREFIX + "exited",
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(triggers = settings.triggers.copy(exited = it))) }
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_trigger_title_changed,
+                    summary = R.string.appearance_status_indicator_trigger_title_changed_summary,
+                    checked = settings.triggers.titleChanged,
+                    tag = StatusIndicatorTags.TRIGGER_PREFIX + "title_changed",
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(triggers = settings.triggers.copy(titleChanged = it))) }
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_trigger_bell,
+                    summary = R.string.appearance_status_indicator_trigger_bell_summary,
+                    checked = settings.triggers.bell,
+                    tag = StatusIndicatorTags.TRIGGER_PREFIX + "bell",
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(triggers = settings.triggers.copy(bell = it))) }
+            }
+
+            CollapsibleSection(
+                title = stringResource(R.string.appearance_status_indicator_section_content),
+                summary = contentSummary,
+                expanded = contentExpanded,
+                onToggle = { contentExpanded = !contentExpanded },
+                changed = contentChanged,
+            ) {
+                OutlinedTextField(
+                    value = settings.template,
+                    onValueChange = {
+                        onChange(settings.copy(template = it.take(StatusIndicatorLimits.MAX_TEMPLATE_LENGTH)))
+                    },
+                    label = { Text(stringResource(R.string.appearance_status_indicator_template)) },
+                    supportingText = { Text(stringResource(R.string.appearance_status_indicator_template_summary)) },
+                    enabled = controlsEnabled,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(StatusIndicatorTags.TEMPLATE),
+                )
+                Spacer(Modifier.height(8.dp))
+                ChipRow {
+                    STATUS_INDICATOR_TOKENS.forEach { token ->
+                        ChoiceChip(
+                            label = token.labelRes,
+                            selected = false,
+                            enabled = controlsEnabled,
+                            modifier = Modifier.testTag(StatusIndicatorTags.TOKEN_PREFIX + token.name),
+                        ) {
+                            onChange(settings.copy(template = appendStatusIndicatorToken(settings.template, token.token)))
+                        }
+                    }
+                }
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_show_icon,
+                    summary = R.string.appearance_status_indicator_show_icon_summary,
+                    checked = settings.showIcon,
+                    tag = "status_indicator_show_icon",
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(showIcon = it)) }
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_show_event_glyph,
+                    summary = R.string.appearance_status_indicator_show_event_glyph_summary,
+                    checked = settings.showEventGlyph,
+                    tag = "status_indicator_show_event_glyph",
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(showEventGlyph = it)) }
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_multiline,
+                    summary = R.string.appearance_status_indicator_multiline_summary,
+                    checked = settings.multiline,
+                    tag = "status_indicator_multiline",
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(multiline = it)) }
+            }
+
+            CollapsibleSection(
+                title = stringResource(R.string.appearance_status_indicator_section_position),
+                summary = positionSummary,
+                expanded = positionExpanded,
+                onToggle = { positionExpanded = !positionExpanded },
+                changed = positionChanged,
+            ) {
+                Text(
+                    text = stringResource(R.string.appearance_status_indicator_anchor),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                StatusIndicatorAnchor.entries.chunked(3).forEach { row ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        row.forEach { anchor ->
+                            val label = stringResource(anchorLabelRes(anchor))
+                            val description = stringResource(
+                                R.string.appearance_status_indicator_anchor_description,
+                                label,
+                            )
+                            val selected = settings.anchor == anchor
+                            val shape = RoundedCornerShape(10.dp)
+                            Surface(
+                                onClick = {
+                                    if (controlsEnabled) onChange(settings.copy(anchor = anchor))
+                                },
+                                enabled = controlsEnabled,
+                                shape = shape,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                                border = BorderStroke(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                                    .testTag(StatusIndicatorTags.ANCHOR_PREFIX + anchor.name.lowercase())
+                                    .semantics {
+                                        contentDescription = description
+                                        role = Role.RadioButton
+                                        this.selected = selected
+                                    },
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 30.dp, height = 22.dp)
+                                            .border(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.onSurfaceVariant,
+                                                RoundedCornerShape(3.dp),
+                                            )
+                                            .padding(3.dp),
+                                        contentAlignment = anchorAlignment(anchor),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (selected) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                LabeledSlider(
+                    tag = StatusIndicatorTags.OFFSET_X,
+                    title = R.string.appearance_status_indicator_offset_x,
+                    summary = R.string.appearance_status_indicator_offset_x_summary,
+                    value = settings.offsetXdp,
+                    range = StatusIndicatorLimits.MIN_OFFSET_DP..StatusIndicatorLimits.MAX_OFFSET_DP,
+                    unit = dpUnit,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(offsetXdp = it)) }
+                LabeledSlider(
+                    tag = StatusIndicatorTags.OFFSET_Y,
+                    title = R.string.appearance_status_indicator_offset_y,
+                    summary = R.string.appearance_status_indicator_offset_y_summary,
+                    value = settings.offsetYdp,
+                    range = StatusIndicatorLimits.MIN_OFFSET_DP..StatusIndicatorLimits.MAX_OFFSET_DP,
+                    unit = dpUnit,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(offsetYdp = it)) }
+            }
+
+            CollapsibleSection(
+                title = stringResource(R.string.appearance_status_indicator_section_look),
+                summary = lookSummary,
+                expanded = lookExpanded,
+                onToggle = { lookExpanded = !lookExpanded },
+                changed = lookChanged,
+            ) {
+                LabeledSlider(
+                    tag = StatusIndicatorTags.MAX_WIDTH,
+                    title = R.string.appearance_status_indicator_max_width,
+                    value = settings.maxWidthPercent,
+                    range = StatusIndicatorLimits.MIN_MAX_WIDTH_PERCENT..StatusIndicatorLimits.MAX_MAX_WIDTH_PERCENT,
+                    unit = percentUnit,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(maxWidthPercent = it)) }
+                LabeledSlider(
+                    tag = StatusIndicatorTags.TEXT_SIZE,
+                    title = R.string.appearance_status_indicator_text_size,
+                    value = settings.textSizeSp,
+                    range = StatusIndicatorLimits.MIN_TEXT_SIZE_SP..StatusIndicatorLimits.MAX_TEXT_SIZE_SP,
+                    unit = spUnit,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(textSizeSp = it)) }
+                LabeledSlider(
+                    tag = StatusIndicatorTags.PADDING_H,
+                    title = R.string.appearance_status_indicator_padding_h,
+                    value = settings.paddingHorizontalDp,
+                    range = StatusIndicatorLimits.MIN_PADDING_DP..StatusIndicatorLimits.MAX_PADDING_DP,
+                    unit = dpUnit,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(paddingHorizontalDp = it)) }
+                LabeledSlider(
+                    tag = StatusIndicatorTags.PADDING_V,
+                    title = R.string.appearance_status_indicator_padding_v,
+                    value = settings.paddingVerticalDp,
+                    range = StatusIndicatorLimits.MIN_PADDING_DP..StatusIndicatorLimits.MAX_PADDING_DP,
+                    unit = dpUnit,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(paddingVerticalDp = it)) }
+                LabeledSlider(
+                    tag = StatusIndicatorTags.OPACITY,
+                    title = R.string.appearance_status_indicator_opacity,
+                    value = settings.opacityPercent,
+                    range = StatusIndicatorLimits.MIN_OPACITY_PERCENT..StatusIndicatorLimits.MAX_OPACITY_PERCENT,
+                    unit = percentUnit,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(opacityPercent = it)) }
+                LabeledSlider(
+                    tag = StatusIndicatorTags.CORNER_RADIUS,
+                    title = R.string.appearance_status_indicator_corner_radius,
+                    value = settings.cornerRadiusDp,
+                    range = StatusIndicatorLimits.MIN_CORNER_RADIUS_DP..StatusIndicatorLimits.MAX_CORNER_RADIUS_DP,
+                    unit = dpUnit,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(cornerRadiusDp = it)) }
+                LabeledSlider(
+                    tag = StatusIndicatorTags.BORDER_WIDTH,
+                    title = R.string.appearance_status_indicator_border_width,
+                    value = settings.borderWidthDp,
+                    range = StatusIndicatorLimits.MIN_BORDER_WIDTH_DP..StatusIndicatorLimits.MAX_BORDER_WIDTH_DP,
+                    unit = dpUnit,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(borderWidthDp = it)) }
+                LabeledSlider(
+                    tag = StatusIndicatorTags.DURATION,
+                    title = R.string.appearance_status_indicator_duration,
+                    summary = R.string.appearance_status_indicator_duration_summary,
+                    value = settings.durationMs,
+                    range = StatusIndicatorLimits.MIN_DURATION_MS..StatusIndicatorLimits.MAX_DURATION_MS,
+                    unit = msUnit,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(durationMs = it)) }
+
+                ColorChoiceField(
+                    label = stringResource(R.string.appearance_status_indicator_background),
+                    color = settings.backgroundArgb ?: themeBackground,
+                    custom = settings.backgroundArgb != null,
+                    enabled = controlsEnabled,
+                    rowTag = "status_indicator_background_row",
+                    chevronTag = "status_indicator_background_chevron",
+                    followTag = StatusIndicatorTags.BACKGROUND_FOLLOW,
+                    customTag = StatusIndicatorTags.BACKGROUND_CUSTOM,
+                    onPick = { backgroundPicker = true },
+                    onUseTheme = { onChange(settings.copy(backgroundArgb = null)) },
+                    onCustom = { backgroundPicker = true },
+                )
+                ColorChoiceField(
+                    label = stringResource(R.string.appearance_status_indicator_text),
+                    color = settings.textArgb ?: themeText,
+                    custom = settings.textArgb != null,
+                    enabled = controlsEnabled,
+                    rowTag = "status_indicator_text_row",
+                    chevronTag = "status_indicator_text_chevron",
+                    followTag = StatusIndicatorTags.TEXT_FOLLOW,
+                    customTag = StatusIndicatorTags.TEXT_CUSTOM,
+                    onPick = { textPicker = true },
+                    onUseTheme = { onChange(settings.copy(textArgb = null)) },
+                    onCustom = { textPicker = true },
+                )
+                ColorChoiceField(
+                    label = stringResource(R.string.appearance_status_indicator_border_color),
+                    color = settings.borderArgb ?: themeBorder,
+                    custom = settings.borderArgb != null,
+                    enabled = controlsEnabled,
+                    rowTag = StatusIndicatorTags.BORDER_COLOR,
+                    chevronTag = "status_indicator_border_chevron",
+                    followTag = StatusIndicatorTags.BORDER_FOLLOW,
+                    customTag = StatusIndicatorTags.BORDER_CUSTOM,
+                    onPick = { borderPicker = true },
+                    onUseTheme = { onChange(settings.copy(borderArgb = null)) },
+                    onCustom = { borderPicker = true },
+                )
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_shadow,
+                    summary = R.string.appearance_status_indicator_shadow_summary,
+                    checked = settings.shadow,
+                    tag = StatusIndicatorTags.SHADOW,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(shadow = it)) }
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_animate,
+                    summary = R.string.appearance_status_indicator_animate_summary,
+                    checked = settings.animate,
+                    tag = StatusIndicatorTags.ANIMATE,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(animate = it)) }
+            }
+
+            AppearanceResetButton(
+                label = R.string.appearance_reset_status_indicator_button,
+                enabled = controlsEnabled,
+                modifier = Modifier.testTag(StatusIndicatorTags.RESET),
+            ) { confirmReset = true }
+        }
     }
 
     if (backgroundPicker) {
@@ -512,6 +675,70 @@ internal fun StatusIndicatorTab(
             onDismiss = { confirmReset = false },
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ColorChoiceField(
+    label: String,
+    color: Int,
+    custom: Boolean,
+    enabled: Boolean,
+    rowTag: String,
+    chevronTag: String,
+    followTag: String,
+    customTag: String,
+    onPick: () -> Unit,
+    onUseTheme: () -> Unit,
+    onCustom: () -> Unit,
+) {
+    Column(modifier = Modifier.padding(top = 8.dp)) {
+        ColorRow(
+            label = label,
+            color = color,
+            chevronTag = chevronTag,
+            enabled = enabled,
+            modifier = Modifier.testTag(rowTag),
+            onClick = onPick,
+        )
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SegmentedButton(
+                selected = !custom,
+                onClick = onUseTheme,
+                enabled = enabled,
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag(followTag),
+            ) {
+                Text(stringResource(R.string.appearance_status_indicator_follow_theme))
+            }
+            SegmentedButton(
+                selected = custom,
+                onClick = onCustom,
+                enabled = enabled,
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag(customTag),
+            ) {
+                Text(stringResource(R.string.appearance_status_indicator_custom))
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+private fun anchorAlignment(anchor: StatusIndicatorAnchor): Alignment = when (anchor) {
+    StatusIndicatorAnchor.TOP_START -> Alignment.TopStart
+    StatusIndicatorAnchor.TOP_CENTER -> Alignment.TopCenter
+    StatusIndicatorAnchor.TOP_END -> Alignment.TopEnd
+    StatusIndicatorAnchor.CENTER_START -> Alignment.CenterStart
+    StatusIndicatorAnchor.CENTER -> Alignment.Center
+    StatusIndicatorAnchor.CENTER_END -> Alignment.CenterEnd
+    StatusIndicatorAnchor.BOTTOM_START -> Alignment.BottomStart
+    StatusIndicatorAnchor.BOTTOM_CENTER -> Alignment.BottomCenter
+    StatusIndicatorAnchor.BOTTOM_END -> Alignment.BottomEnd
 }
 
 private fun appendStatusIndicatorToken(template: String, token: String): String {

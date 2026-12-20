@@ -18,6 +18,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import com.termux.app.domain.appearance.ColorSchemes
+import com.termux.app.domain.appearance.colorLabel
+import com.termux.app.domain.appearance.colorToHex
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -62,6 +65,40 @@ class ColorSectionTest {
         }
 
         compose.onNodeWithText("Tap a swatch to edit it").assertExists()
+    }
+
+    @Test
+    fun `ansi palette groups normal and bright with selected colour details`() {
+        val colors = ColorSchemes.TERMUX_DEFAULT.colors
+        compose.setContent {
+            AnsiSwatches(
+                colors = colors,
+                selectedIndex = 1,
+                onSelect = {},
+            )
+        }
+
+        compose.onNodeWithText("Normal").assertExists()
+        compose.onNodeWithText("Bright").assertExists()
+        compose.onNodeWithText("${colorLabel(1)} · ${colorToHex(colors.ansi[1])}").assertExists()
+    }
+
+    @Test
+    fun `palette dialog inspects a swatch and returns the chosen colour`() {
+        var picked: Int? = null
+        compose.setContent {
+            Palette256Dialog(
+                colors = ColorSchemes.TERMUX_DEFAULT.colors,
+                selectedIndex = null,
+                onDismiss = {},
+                onSelect = { picked = it },
+            )
+        }
+
+        compose.onNodeWithTag("palette_swatch_17").performClick()
+        compose.onNodeWithText(colorLabel(17)).assertExists()
+        compose.onNodeWithText("Edit colour").performClick()
+        assertEquals(17, picked)
     }
 
     @Test

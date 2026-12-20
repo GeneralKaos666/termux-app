@@ -1,12 +1,25 @@
 package com.termux.app.ui.appearance
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,10 +27,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.customization.BubbleSize
@@ -53,6 +71,8 @@ internal fun LayoutSection(
     onReset: () -> Unit = { onChange(LayoutSettings()) },
     showExtraKeysHandle: Boolean = true,
     onShowExtraKeysHandleChange: (Boolean) -> Unit = {},
+    applied: LayoutSettings? = null,
+    appliedShowExtraKeysHandle: Boolean? = null,
 ) {
     val initialCategory = remember { layoutCategoryFor(targetKey) }
     var sessionBarExpanded by rememberSaveable {
@@ -105,11 +125,28 @@ internal fun LayoutSection(
         layout.cornerRadiusDp,
         stringResource(R.string.appearance_unit_dp),
     )
+    val sessionBarChanged = applied?.let {
+        layout.sessionBarPlacement != it.sessionBarPlacement ||
+            layout.sessionBarDensity != it.sessionBarDensity
+    } == true
+    val extraKeysChanged = applied?.let {
+        layout.extraKeysScalePercent != it.extraKeysScalePercent ||
+            layout.keycapStyle != it.keycapStyle ||
+            layout.extraKeysPages != it.extraKeysPages
+    } == true || (appliedShowExtraKeysHandle?.let { it != showExtraKeysHandle } == true)
+    val paletteChanged = applied?.let { layout.paletteTrigger != it.paletteTrigger } == true
+    val bubbleChanged = applied?.let { layout.bubbleSize != it.bubbleSize } == true
+    val cornersChanged = applied?.let {
+        layout.cornerStyle != it.cornerStyle ||
+            layout.cornerRadiusDp != it.cornerRadiusDp ||
+            layout.outlineColor != it.outlineColor ||
+            layout.cornerTransparencyPercent != it.cornerTransparencyPercent
+    } == true
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         TargetAnchor(targetKey, "leaf.layout.actions")
         CollapsibleSection(
@@ -117,6 +154,7 @@ internal fun LayoutSection(
             summary = sessionBarSummary,
             expanded = sessionBarExpanded,
             onToggle = { sessionBarExpanded = !sessionBarExpanded },
+            changed = sessionBarChanged,
         ) {
             TargetAnchor(targetKey, "leaf.layout.placement")
             TargetAnchor(targetKey, "leaf.layout.density")
@@ -149,6 +187,7 @@ internal fun LayoutSection(
             summary = extraKeysSummary,
             expanded = extraKeysExpanded,
             onToggle = { extraKeysExpanded = !extraKeysExpanded },
+            changed = extraKeysChanged,
         ) {
             TargetAnchor(targetKey, "leaf.layout.extra_keys_scale")
             TargetAnchor(targetKey, "leaf.layout.keycap_style")
@@ -157,9 +196,9 @@ internal fun LayoutSection(
             LabeledSlider(
                 tag = "layout_extra_keys_scale",
                 title = R.string.appearance_layout_scale,
-                summary = R.string.appearance_layout_scale_summary,
                 value = layout.extraKeysScalePercent,
                 range = LayoutLimits.MIN_EXTRA_KEYS_SCALE..LayoutLimits.MAX_EXTRA_KEYS_SCALE,
+                unit = stringResource(R.string.studio_unit_percent),
             ) { onChange(layout.copy(extraKeysScalePercent = it)) }
             Text(
                 text = stringResource(R.string.appearance_layout_keycap_style),
@@ -206,6 +245,7 @@ internal fun LayoutSection(
             summary = paletteSummary,
             expanded = paletteExpanded,
             onToggle = { paletteExpanded = !paletteExpanded },
+            changed = paletteChanged,
         ) {
             TargetAnchor(targetKey, "leaf.layout.palette_trigger")
             Text(
@@ -226,6 +266,7 @@ internal fun LayoutSection(
             summary = bubbleSummary,
             expanded = bubbleExpanded,
             onToggle = { bubbleExpanded = !bubbleExpanded },
+            changed = bubbleChanged,
         ) {
             TargetAnchor(targetKey, "leaf.layout.bubble_size")
             Text(
@@ -246,6 +287,7 @@ internal fun LayoutSection(
             summary = cornersSummary,
             expanded = cornersExpanded,
             onToggle = { cornersExpanded = !cornersExpanded },
+            changed = cornersChanged,
         ) {
             TargetAnchor(targetKey, "leaf.layout.handles")
             Text(
@@ -262,7 +304,6 @@ internal fun LayoutSection(
             LabeledSlider(
                 tag = "layout_corner_radius",
                 title = R.string.appearance_layout_corner_radius,
-                summary = R.string.appearance_layout_corner_radius_summary,
                 value = layout.cornerRadiusDp,
                 range = 0..LayoutLimits.MAX_CORNER_RADIUS_DP,
                 unit = stringResource(R.string.appearance_unit_dp),
@@ -334,6 +375,220 @@ internal fun LayoutSection(
     }
 }
 
+
+/** A fixed schematic preview reflecting the staged session bar, keys, bubble and corner styles. */
+@Composable
+internal fun LayoutPreview(
+    layout: LayoutSettings,
+    showExtraKeysHandle: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val previewShape = if (layout.cornerStyle == CornerStyle.CUT) {
+        CutCornerShape((layout.cornerRadiusDp * 0.6f).dp)
+    } else {
+        RoundedCornerShape(layout.cornerRadiusDp.coerceAtMost(24).dp)
+    }
+    val innerShape = RoundedCornerShape(10.dp)
+    val alpha = (1f - layout.cornerTransparencyPercent / 100f).coerceIn(0.18f, 0.92f)
+    val outline = layout.outlineColor?.let(::Color) ?: MaterialTheme.colorScheme.outline
+    val barColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = alpha)
+    val barShape = if (layout.cornerStyle == CornerStyle.CUT) {
+        CutCornerShape(minOf(layout.cornerRadiusDp, 12).dp)
+    } else {
+        RoundedCornerShape(minOf(layout.cornerRadiusDp, 12).dp)
+    }
+    val keyHeight = (10 + layout.extraKeysScalePercent / 10f).dp
+    val bubbleSize = when (layout.bubbleSize) {
+        BubbleSize.SMALL -> 14.dp
+        BubbleSize.MEDIUM -> 22.dp
+        BubbleSize.LARGE -> 30.dp
+    }
+    val description = stringResource(R.string.appearance_preview_layout_label)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .height(164.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+            .testTag(AppearanceTags.PREVIEW_LAYOUT)
+            .semantics {
+                contentDescription = description
+            }
+            .padding(10.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(innerShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, outline.copy(alpha = 0.8f), innerShape),
+        ) {
+            if (layout.sessionBarPlacement == SessionBarPlacement.TOP) {
+                PreviewSessionBar(layout, barColor, barShape, outline)
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    PreviewTextLine(0.78f)
+                    PreviewTextLine(0.54f)
+                    PreviewTextLine(0.66f)
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (showExtraKeysHandle) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .size(width = 34.dp, height = 5.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)),
+                    )
+                }
+                repeat(if (layout.extraKeysPages >= 2) 2 else 1) { rowIndex ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        repeat(if (rowIndex == 0) 5 else 4) {
+                            PreviewKeycap(
+                                modifier = Modifier.weight(1f),
+                                style = layout.keycapStyle,
+                                height = keyHeight,
+                                shape = shapeForCorner(layout, barShape),
+                                outline = outline,
+                            )
+                        }
+                    }
+                }
+            }
+            if (layout.sessionBarPlacement != SessionBarPlacement.TOP) {
+                PreviewSessionBar(layout, barColor, barShape, outline)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 4.dp)
+                .size(bubbleSize)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.85f))
+                .border(1.dp, outline, CircleShape),
+        )
+    }
+}
+
+private fun shapeForCorner(layout: LayoutSettings, fallback: androidx.compose.ui.graphics.Shape) =
+    if (layout.cornerStyle == CornerStyle.CUT) {
+        CutCornerShape(minOf(layout.cornerRadiusDp, 8).dp)
+    } else {
+        RoundedCornerShape(minOf(layout.cornerRadiusDp, 10).dp)
+    }.takeIf { layout.cornerRadiusDp > 0 } ?: fallback
+
+@Composable
+private fun PreviewSessionBar(
+    layout: LayoutSettings,
+    color: Color,
+    shape: androidx.compose.ui.graphics.Shape,
+    outline: Color,
+) {
+    val height = if (layout.sessionBarDensity == SessionBarDensity.COMPACT) 24.dp else 32.dp
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 5.dp)
+            .height(height)
+            .clip(shape)
+            .background(color)
+            .border(1.dp, outline.copy(alpha = 0.7f), shape)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        repeat(3) { index ->
+            Box(
+                modifier = Modifier
+                    .width(if (index == 0) 26.dp else 16.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(
+                            alpha = if (index == 0) 0.9f else 0.45f,
+                        ),
+                    ),
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+        )
+    }
+}
+
+@Composable
+private fun PreviewKeycap(
+    modifier: Modifier,
+    style: KeycapStyle,
+    height: androidx.compose.ui.unit.Dp,
+    shape: androidx.compose.ui.graphics.Shape,
+    outline: Color,
+) {
+    val border = when (style) {
+        KeycapStyle.OUTLINED -> BorderStroke(1.dp, outline)
+        KeycapStyle.DIVIDED -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+        else -> null
+    }
+    Surface(
+        modifier = modifier.height(height),
+        shape = shape,
+        color = when (style) {
+            KeycapStyle.FLAT -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+            KeycapStyle.OUTLINED -> Color.Transparent
+            KeycapStyle.ELEVATED -> MaterialTheme.colorScheme.surfaceContainerHighest
+            KeycapStyle.DIVIDED -> MaterialTheme.colorScheme.surfaceVariant
+        },
+        border = border,
+        tonalElevation = if (style == KeycapStyle.ELEVATED) 2.dp else 0.dp,
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(10.dp)
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreviewTextLine(fraction: Float) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(fraction)
+            .height(5.dp)
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)),
+    )
+}
 
 private fun sessionBarPlacementLabelRes(placement: SessionBarPlacement): Int =
     if (placement == SessionBarPlacement.TOP) {

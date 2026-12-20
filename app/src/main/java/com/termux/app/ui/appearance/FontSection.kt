@@ -1,12 +1,16 @@
 package com.termux.app.ui.appearance
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -26,7 +31,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -42,8 +52,13 @@ import com.termux.R
 import com.termux.app.domain.appearance.ANSI_COLOR_COUNT
 import com.termux.app.domain.appearance.CursorBlink
 import com.termux.app.domain.appearance.CursorStyle
+import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.FontValidator
 import com.termux.app.domain.appearance.TerminalAppearance
+import com.termux.app.domain.appearance.TerminalBackgroundMode
+import com.termux.app.domain.appearance.WallpaperFit
+import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.MarginMode
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -76,75 +91,212 @@ internal fun previewFontFamily(file: File?): FontFamily {
     return family
 }
 
-/** Sample terminal output rendered with the staged colours, cursor and typeface. */
+/**
+ * Sample terminal output rendered with the staged colours, cursor, typeface, background and
+ * margin settings.
+ */
 @Composable
 internal fun PreviewPane(
     appearance: TerminalAppearance,
     cursorStyle: CursorStyle,
     fontFamily: FontFamily,
     previewLines: List<String>,
+    display: DisplaySettings? = null,
+    layout: LayoutSettings? = null,
+    backgroundPreviewDecoder: BackgroundPreviewDecoder = DefaultBackgroundPreviewDecoder,
 ) {
     val colors = appearance.colors
     val density = LocalDensity.current
     // The engine's font size is in physical pixels; convert so the preview matches the terminal.
     val textSize = with(density) { appearance.fontSize.toFloat().toSp() }
     val weight = FontWeight(appearance.fontWeight)
-    Column(
+    val mode = display?.mode ?: TerminalBackgroundMode.SOLID
+    val imagePath = display?.imagePath?.takeIf { display.imagePresent }
+    val surfaceAlpha = ((display?.opacity ?: 100) / 100f).coerceIn(0.1f, 1f)
+    val horizontalPad = if (display?.marginEnabled == true) {
+        12 + ((if (layout?.marginMode == MarginMode.OVERRIDE) layout.marginHorizontalDp ?: 0 else 8) / 2)
+    } else {
+        12
+    }
+    val verticalPad = if (display?.marginEnabled == true) {
+        10 + ((if (layout?.marginMode == MarginMode.OVERRIDE) layout.marginVerticalDp ?: 0 else 6) / 2)
+    } else {
+        10
+    }
+    val description = stringResource(R.string.appearance_preview_terminal_label)
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(colors.background))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .testTag(AppearanceTags.PREVIEW_TERMINAL)
+            .semantics { contentDescription = description },
     ) {
-        if (previewLines.isEmpty()) {
-            // No session handed us output (the screen was opened outside the terminal): keep the
-            // fixed sample, which also exercises the ANSI accents.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.appearance_preview_command),
-                    color = Color(colors.foreground),
-                    fontFamily = fontFamily,
-                    fontSize = textSize,
-                    fontWeight = weight,
-                )
-                Cursor(style = cursorStyle, color = Color(colors.cursor), fontSize = appearance.fontSize)
-            }
-            Text(
-                text = stringResource(R.string.appearance_preview_output),
-                color = Color(colors.ansi[4]),
-                fontFamily = fontFamily,
-                fontSize = textSize,
-                fontWeight = weight,
-            )
-            Text(
-                text = stringResource(R.string.appearance_preview_error),
-                color = Color(colors.ansi[1]),
-                fontFamily = fontFamily,
-                fontSize = textSize,
-                fontWeight = weight,
-            )
-        } else {
-            previewLines.forEach { line ->
-                Text(
-                    text = line,
-                    color = Color(colors.foreground),
-                    fontFamily = fontFamily,
-                    fontSize = textSize,
-                    fontWeight = weight,
-                    maxLines = 1,
-                    // A single line is all the pane has room for, so mark the truncation instead
-                    // of silently hiding the rest of the session output.
-                    overflow = TextOverflow.Ellipsis,
-                )
+        val targetWidthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
+        val targetHeightPx = with(density) { 96.dp.toPx() }.toInt().coerceAtLeast(1)
+        val bitmap by produceState<ImageBitmap?>(
+            null,
+            imagePath,
+            imagePath?.let { File(it).let { f -> f.lastModified() to f.length() } },
+            targetWidthPx,
+            targetHeightPx,
+            mode,
+        ) {
+            value = if (imagePath != null && mode == TerminalBackgroundMode.IMAGE) {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        backgroundPreviewDecoder.decode(imagePath, targetWidthPx, targetHeightPx)
+                    }.getOrNull()
+                }
+            } else {
+                null
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            colors.ansi.take(ANSI_COLOR_COUNT).forEach { ansi ->
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(colors.background)),
+        ) {
+            when (mode) {
+                TerminalBackgroundMode.WALLPAPER -> Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(colors.ansi[4]).copy(alpha = 0.42f),
+                                    Color(colors.ansi[5]).copy(alpha = 0.42f),
+                                    Color(colors.ansi[2]).copy(alpha = 0.36f),
+                                ),
+                            ),
+                        ),
+                )
+
+                TerminalBackgroundMode.IMAGE -> {
+                    val fit = display?.fit ?: WallpaperFit.CROP
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap!!,
+                            contentDescription = null,
+                            contentScale = when (fit) {
+                                WallpaperFit.CROP -> ContentScale.Crop
+                                WallpaperFit.FIT -> ContentScale.Fit
+                                WallpaperFit.FILL -> ContentScale.FillBounds
+                            },
+                            modifier = Modifier
+                                .matchParentSize()
+                                .then(
+                                    if ((display?.blur ?: 0) > 0) {
+                                        Modifier.blur(((display?.blur ?: 0) / 2f).dp)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(colors.ansi[6]).copy(alpha = 0.5f),
+                                            Color(colors.ansi[4]).copy(alpha = 0.45f),
+                                            Color(colors.ansi[1]).copy(alpha = 0.35f),
+                                        ),
+                                    ),
+                                ),
+                        )
+                    }
+                    if ((display?.tintAlpha ?: 0) > 0) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Color(display?.tintColor ?: 0)
+                                        .copy(alpha = (display?.tintAlpha ?: 0) / 100f),
+                                ),
+                        )
+                    }
+                }
+
+                else -> Unit
+            }
+            if (mode != TerminalBackgroundMode.SOLID && (display?.dim ?: 0) > 0) {
                 Box(
                     modifier = Modifier
-                        .size(16.dp)
-                        .background(Color(ansi)),
+                        .matchParentSize()
+                        .background(Color.Black.copy(alpha = (display?.dim ?: 0) / 100f)),
                 )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Color(colors.background).copy(
+                            alpha = if (mode == TerminalBackgroundMode.SOLID) 1f else surfaceAlpha,
+                        ),
+                    )
+                    .padding(horizontal = horizontalPad.dp, vertical = verticalPad.dp),
+            ) {
+                Column {
+                    if (previewLines.isEmpty()) {
+                        // No session handed us output (the screen was opened outside the terminal):
+                        // keep the fixed sample, which also exercises the ANSI accents.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(R.string.appearance_preview_command),
+                                color = Color(colors.foreground),
+                                fontFamily = fontFamily,
+                                fontSize = textSize,
+                                fontWeight = weight,
+                            )
+                            Cursor(
+                                style = cursorStyle,
+                                color = Color(colors.cursor),
+                                fontSize = appearance.fontSize,
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.appearance_preview_output),
+                            color = Color(colors.ansi[4]),
+                            fontFamily = fontFamily,
+                            fontSize = textSize,
+                            fontWeight = weight,
+                        )
+                        Text(
+                            text = stringResource(R.string.appearance_preview_error),
+                            color = Color(colors.ansi[1]),
+                            fontFamily = fontFamily,
+                            fontSize = textSize,
+                            fontWeight = weight,
+                        )
+                    } else {
+                        previewLines.forEach { line ->
+                            Text(
+                                text = line,
+                                color = Color(colors.foreground),
+                                fontFamily = fontFamily,
+                                fontSize = textSize,
+                                fontWeight = weight,
+                                maxLines = 1,
+                                // A single line is all the pane has room for, so mark the truncation
+                                // instead of silently hiding the rest of the session output.
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        colors.ansi.take(ANSI_COLOR_COUNT).forEach { ansi ->
+                            Box(
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .background(Color(ansi)),
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -4,12 +4,12 @@ import android.os.Looper
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -52,16 +52,16 @@ class AppearanceHubTest {
     val folder = TemporaryFolder()
 
     @Test
-    fun `shared apply bar is on every tab and disabled while clean`() {
+    fun `shared apply bar is hidden while clean on every tab`() {
         setScreen(controller())
-        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsNotEnabled()
-        compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).assertIsNotEnabled()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertDoesNotExist()
+        compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).assertDoesNotExist()
         compose.onNodeWithText("App theme").performClick()
-        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertExists().assertIsNotEnabled()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertDoesNotExist()
         compose.onNodeWithText("Layout").performClick()
-        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertExists().assertIsNotEnabled()
-        compose.onNodeWithText("Bar & keys").performClick()
-        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertExists().assertIsNotEnabled()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertDoesNotExist()
+        compose.onNodeWithText("Controls").performClick()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertDoesNotExist()
     }
 
     @Test
@@ -92,7 +92,8 @@ class AppearanceHubTest {
         assertEquals(ChromeThemeSettings(), controller.state.chrome)
         assertEquals(LayoutSettings(), controller.state.layout)
         assertEquals(60, controller.state.display.dim)
-        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsNotEnabled()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertDoesNotExist()
+        compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).assertDoesNotExist()
     }
 
     @Test
@@ -100,7 +101,7 @@ class AppearanceHubTest {
         var applies = 0
         val controller = controller()
         setScreen(controller, onApply = { applies++ })
-        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsNotEnabled()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertDoesNotExist()
         controller.state.setForeground(0xFF123456.toInt())
         compose.waitForIdle()
         compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).performClick()
@@ -112,8 +113,8 @@ class AppearanceHubTest {
         val controller = controller()
         setScreen(controller)
         compose.onNodeWithText("App theme").performClick()
-        compose.onNodeWithText("App colour source").performClick()
-        compose.onNodeWithText("Bundled").performClick()
+        compose.onNodeWithText("Theme source").performClick()
+        compose.onNodeWithText("Built-in palettes").performClick()
         assertEquals(ChromeThemeSource.BUNDLED, controller.state.chrome.source)
         assertTrue(controller.hasUnsavedChanges)
     }
@@ -138,7 +139,7 @@ class AppearanceHubTest {
         compose.onNodeWithText("App theme").performClick()
         compose.onNodeWithText(
             "This preset is below WCAG AA before adjustment; the app palette will correct it.",
-        ).assertIsDisplayed()
+        ).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -148,16 +149,16 @@ class AppearanceHubTest {
         compose.onNodeWithText("Colour scheme").assertIsDisplayed()
         compose.onNodeWithText("Termux Default").assertIsDisplayed()
         compose.onNodeWithText("Custom colours").assertExists()
-        compose.onNodeWithText("Text").assertExists()
+        compose.onNodeWithText("Font & text").assertExists()
         compose.onNodeWithText("Cursor").assertExists()
         compose.onNodeWithText("Terminal background").assertExists()
-        compose.onNodeWithText("Terminal spacing").assertExists()
+        compose.onNodeWithText("Margins & padding").assertExists()
         compose.onNodeWithText("Link handling").assertExists()
         compose.onNodeWithText("Background #000000 · foreground #ffffff").assertExists()
         compose.onNodeWithText("14 · Regular · Monospace (default)").assertExists()
         compose.onNodeWithText("Style: Default · blink: Default").assertExists()
         compose.onNodeWithText("Solid colour · opacity 100%").assertExists()
-        compose.onNodeWithText("Keyboard margin: off · padding: Follow properties").assertExists()
+        compose.onNodeWithText("Keyboard margin: off · padding: Use termux.properties").assertExists()
         compose.onNodeWithText("Import").assertDoesNotExist()
         compose.onNodeWithText("Choose font").assertDoesNotExist()
     }
@@ -179,12 +180,12 @@ class AppearanceHubTest {
     fun `app theme categories are descriptive and start collapsed`() {
         setScreen(controller(), initialTab = AppearanceTab.INTERFACE)
 
-        compose.onNodeWithText("App colour source").assertIsDisplayed()
-        compose.onNodeWithText("Light or dark").assertIsDisplayed()
-        compose.onNodeWithText("Interface transparency").assertExists()
-        compose.onNodeWithText("Follow terminal").assertIsDisplayed()
+        compose.onNodeWithText("Theme source").assertIsDisplayed()
+        compose.onNodeWithText("Brightness").assertIsDisplayed()
+        compose.onNodeWithText("App transparency").assertExists()
+        compose.onNodeWithText("Match terminal").assertIsDisplayed()
         compose.onNodeWithText("Dark").assertIsDisplayed()
-        compose.onNodeWithText("Bundled").assertDoesNotExist()
+        compose.onNodeWithText("Built-in palettes").assertDoesNotExist()
     }
 
     @Test
@@ -208,7 +209,7 @@ class AppearanceHubTest {
     fun `terminal tab owns spacing and links controls`() {
         setScreen(controller(), initialTab = AppearanceTab.TERMINAL)
         compose.onNodeWithText("Ask before opening links").performScrollTo().assertExists()
-        compose.onNodeWithText("Terminal spacing").performScrollTo().performClick()
+        compose.onNodeWithText("Margins & padding").performScrollTo().performClick()
         compose.onNodeWithText("Keyboard margin adjustment").assertExists()
         compose.onNodeWithText("Terminal padding").assertExists()
     }
@@ -217,7 +218,7 @@ class AppearanceHubTest {
     fun `layout tab no longer owns terminal margins`() {
         setScreen(controller(), initialTab = AppearanceTab.LAYOUT)
         compose.onNodeWithText("Terminal padding").assertDoesNotExist()
-        compose.onNodeWithText("Follow properties").assertDoesNotExist()
+        compose.onNodeWithText("Use termux.properties").assertDoesNotExist()
     }
 
     @Test
@@ -252,7 +253,7 @@ class AppearanceHubTest {
             initialTab = AppearanceTab.INTERFACE,
             initialTargetKey = "leaf.chrome.source",
         )
-        compose.onNodeWithText("Bundled").assertExists()
+        compose.onNodeWithText("Built-in palettes").assertExists()
     }
 
     @Test
@@ -261,18 +262,22 @@ class AppearanceHubTest {
         val initialMargin = controller.state.display.marginEnabled
         setScreen(controller, initialTab = AppearanceTab.TERMINAL)
 
-        compose.onNodeWithText("Terminal spacing").performScrollTo().performClick()
+        compose.onNodeWithText("Margins & padding").performScrollTo().performClick()
         compose.onNodeWithTag(AppearanceTags.DISPLAY_MARGIN).performScrollTo().performClick()
         assertEquals(!initialMargin, controller.state.display.marginEnabled)
         compose.onNodeWithText("Ask before opening links").performScrollTo()
-        compose.onNode(hasText("Override") and hasClickAction()).assertIsDisplayed().performClick()
+        compose.onNode(hasText("Custom padding") and hasClickAction())
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         assertEquals(MarginMode.OVERRIDE, controller.state.layout.marginMode)
         assertTrue(controller.hasUnsavedChanges)
 
         compose.onNodeWithText("App theme").performClick()
         compose.onNodeWithText("Terminal").performClick()
-        compose.onNodeWithText("Ask before opening links").performScrollTo()
-        compose.onNode(hasText("Override") and hasClickAction()).assertIsSelected()
+        compose.onNode(hasText("Custom padding") and hasClickAction())
+            .performScrollTo()
+            .assertIsSelected()
     }
 
     @Test
@@ -295,14 +300,14 @@ class AppearanceHubTest {
         }
         compose.onNodeWithText("App theme").performClick()
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("App colour source").assertIsDisplayed()
+        compose.onNodeWithText("Theme source").assertIsDisplayed()
     }
 
     @Test
     fun `settings search target opens the requested tab`() {
         val controller = controller()
         setScreen(controller, initialTab = AppearanceTab.INTERFACE)
-        compose.onNodeWithText("App colour source").assertIsDisplayed()
+        compose.onNodeWithText("Theme source").assertIsDisplayed()
     }
 
     @Test
@@ -329,25 +334,25 @@ class AppearanceHubTest {
         controller.state.setForeground(0xFF000000.toInt())
         setScreen(controller)
 
-        compose.onNodeWithText("Reset colours and cursor").performScrollTo().performClick()
-        compose.onNodeWithText("Reset colours and cursor?").assertExists()
-        compose.onNodeWithText("Reset").performClick()
+        compose.onNodeWithText("Restore colours and cursor defaults").performScrollTo().performClick()
+        compose.onNodeWithText("Restore colours and cursor defaults?").assertExists()
+        compose.onNodeWithText("Restore").performClick()
         assertEquals(ColorSchemes.TERMUX_DEFAULT.colors, controller.state.draft.colors)
         assertEquals(20, controller.state.display.dim)
         assertTrue(controller.hasUnsavedChanges)
 
         compose.onNodeWithText("App theme").performClick()
-        compose.onNodeWithText("Reset app theme").performScrollTo().performClick()
-        compose.onNodeWithText("Reset app theme?").assertExists()
-        compose.onNodeWithText("Reset").performClick()
+        compose.onNodeWithText("Restore app theme defaults").performScrollTo().performClick()
+        compose.onNodeWithText("Restore app theme defaults?").assertExists()
+        compose.onNodeWithText("Restore").performClick()
         assertEquals(ChromeThemeSettings(), controller.state.chrome)
         assertEquals(30, controller.state.display.interfaceTransparency)
         assertEquals(20, controller.state.display.dim)
 
         compose.onNodeWithText("Layout").performClick()
-        compose.onNodeWithText("Reset layout").performScrollTo().performClick()
-        compose.onNodeWithText("Reset layout?").assertExists()
-        compose.onNodeWithText("Reset").performClick()
+        compose.onNodeWithText("Restore layout defaults").performScrollTo().performClick()
+        compose.onNodeWithText("Restore layout defaults?").assertExists()
+        compose.onNodeWithText("Restore").performClick()
         assertEquals(100, controller.state.layout.extraKeysScalePercent)
         assertTrue(controller.hasUnsavedChanges)
         assertFalse(File(folder.root, "colors.properties").exists())
@@ -370,11 +375,13 @@ class AppearanceHubTest {
         )
         compose.onNodeWithText("Status indicator").assertIsDisplayed().performClick()
 
+        compose.onNodeWithText("When it appears").performScrollTo().performClick()
         compose.onNodeWithTag(StatusIndicatorTags.SHOW).performScrollTo().performClick()
         assertFalse(controller.state.statusIndicator.enabled)
         assertTrue(controller.hasUnsavedChanges)
         compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsEnabled()
 
+        compose.onNodeWithText("Content").performScrollTo().performClick()
         compose.onNodeWithTag(StatusIndicatorTags.TEMPLATE).performScrollTo().performTextReplacement("[{name}] staged")
         compose.waitForIdle()
         val stagedTemplate = controller.state.statusIndicator.template
@@ -396,7 +403,7 @@ class AppearanceHubTest {
         compose.onNodeWithText("Extra keys").assertIsDisplayed()
         compose.onNodeWithTag("studio_tab_session_bar").assertExists()
         compose.onNodeWithTag("studio_reset").assertExists()
-        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsNotEnabled()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertDoesNotExist()
 
         compose.onNodeWithTag("studio_tab_extra_keys").performClick()
         compose.onNodeWithTag("studio_reset").assertExists()
@@ -422,7 +429,7 @@ class AppearanceHubTest {
         compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).performClick()
         compose.waitForIdle()
         assertFalse(controller.hasUnsavedChanges)
-        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsNotEnabled()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertDoesNotExist()
     }
 
     @Test
@@ -457,6 +464,47 @@ class AppearanceHubTest {
         assertEquals(0, backs)
         compose.onNodeWithText("Discard changes?").assertDoesNotExist()
         assertTrue(controller.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `dirty bar counts changed sections and section headers carry changed badges`() {
+        val controller = controller()
+        setScreen(controller, initialTab = AppearanceTab.TERMINAL)
+        controller.state.setForeground(0xFF123456.toInt())
+        controller.state.layout = controller.state.layout.copy(cornerRadiusDp = 3)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("2 sections changed").assertExists()
+        assertTrue(compose.onAllNodesWithText("Changed").fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithText("Layout").performClick()
+        assertTrue(compose.onAllNodesWithText("Changed").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun `each preview is visible on its tab`() {
+        setScreen(controller(), initialTab = AppearanceTab.TERMINAL)
+        compose.onNodeWithTag(AppearanceTags.PREVIEW_TERMINAL).assertExists()
+
+        compose.onNodeWithText("App theme").performClick()
+        compose.onNodeWithTag(AppearanceTags.PREVIEW_CHROME).assertExists()
+
+        compose.onNodeWithText("Layout").performClick()
+        compose.onNodeWithTag(AppearanceTags.PREVIEW_LAYOUT).assertExists()
+
+        compose.onNodeWithText("Status indicator").performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.PREVIEW).assertExists()
+    }
+
+    @Test
+    fun `terminal palette entry opens the palette dialog and then the colour picker`() {
+        setScreen(controller(), initialTab = AppearanceTab.TERMINAL)
+        compose.onNodeWithText("Custom colours").performScrollTo().performClick()
+        compose.onNodeWithTag(AppearanceTags.PALETTE_OPEN).performScrollTo().performClick()
+        compose.onNodeWithTag(AppearanceTags.PALETTE_DIALOG).assertExists()
+        compose.onNodeWithTag("palette_swatch_17").performScrollTo().performClick()
+        compose.onNodeWithText("Edit colour").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Hex").assertExists()
     }
 
     @Test

@@ -1,19 +1,19 @@
 package com.termux.app.ui.appearance
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -22,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -54,9 +53,10 @@ private data class BarKeysColorRequest(
 )
 
 /**
- * The Bar & keys tab: the former Studio editors hosted inline inside Appearance with one shared
+ * The Controls tab: the former Studio editors hosted inline inside Appearance with one shared
  * draft. Edits stage into [AppearanceState] and persist only through Appearance's Apply bar.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BarKeysTab(
     state: AppearanceState,
@@ -88,36 +88,25 @@ internal fun BarKeysTab(
         LocalAppCustomization provides baseCustomization.copy(layout = layout),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            SecondaryTabRow(selectedTabIndex = tab.ordinal) {
-                StudioTab.entries.forEach { entry ->
-                    Tab(
-                        selected = entry == tab,
-                        onClick = { onTabChange(entry) },
-                        text = { Text(stringResource(entry.labelRes())) },
-                        modifier = Modifier.testTag(entry.tag()),
-                    )
-                }
-            }
-            Row(
+            SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                TextButton(
-                    onClick = { confirmReset = true },
-                    modifier = Modifier.testTag(StudioTags.RESET),
-                ) {
-                    Text(
-                        stringResource(
-                            if (tab == StudioTab.SESSION_BAR) {
-                                R.string.appearance_reset_session_bar_button
-                            } else {
-                                R.string.appearance_reset_extra_keys_button
-                            },
+                StudioTab.entries.forEachIndexed { index, entry ->
+                    SegmentedButton(
+                        selected = entry == tab,
+                        onClick = { onTabChange(entry) },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = StudioTab.entries.size,
                         ),
-                    )
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(entry.tag()),
+                    ) {
+                        Text(stringResource(entry.labelRes()))
+                    }
                 }
             }
             StudioPreview(
@@ -136,8 +125,9 @@ internal fun BarKeysTab(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .imePadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
+                AppearanceTabIntro(R.string.appearance_tab_bar_keys_intro)
                 if (issues.isNotEmpty()) {
                     Text(
                         text = stringResource(R.string.studio_validation_heading),
@@ -174,6 +164,14 @@ internal fun BarKeysTab(
                         onPageSelected = { extraKeysEditorPage = it },
                     )
                 }
+                AppearanceResetButton(
+                    label = if (tab == StudioTab.SESSION_BAR) {
+                        R.string.appearance_reset_session_bar_button
+                    } else {
+                        R.string.appearance_reset_extra_keys_button
+                    },
+                    modifier = Modifier.testTag(StudioTags.RESET),
+                ) { confirmReset = true }
             }
         }
     }

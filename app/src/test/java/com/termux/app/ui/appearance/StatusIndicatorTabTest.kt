@@ -1,8 +1,6 @@
 package com.termux.app.ui.appearance
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,16 +40,15 @@ class StatusIndicatorTabTest {
         var settings by mutableStateOf(initial)
         compose.setContent {
             TermuxShellTheme {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    StatusIndicatorTab(
-                        settings = settings,
-                        onChange = {
-                            settings = it
-                            onSettings(it)
-                        },
-                        legacyMasterOff = legacyMasterOff,
-                    )
-                }
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = {
+                        settings = it
+                        onSettings(it)
+                    },
+                    legacyMasterOff = legacyMasterOff,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }
@@ -61,9 +58,11 @@ class StatusIndicatorTabTest {
         var settings by mutableStateOf(StatusIndicatorSettings(template = "[{index}]"))
         compose.setContent {
             TermuxShellTheme {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    StatusIndicatorTab(settings = settings, onChange = { settings = it })
-                }
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = { settings = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
 
@@ -77,18 +76,53 @@ class StatusIndicatorTabTest {
     }
 
     @Test
+    fun `sections start collapsed with summaries and mark changed sections`() {
+        setTab(initial = StatusIndicatorSettings(offsetXdp = 4))
+        compose.onNodeWithText("When it appears").assertIsDisplayed()
+        compose.onNodeWithText("3 events enabled").assertExists()
+        compose.onNodeWithText("Content").assertExists()
+        compose.onNodeWithText("[{index}] {name}").assertExists()
+        compose.onNodeWithText("Position").assertExists()
+        compose.onNodeWithText("Top centre · X 4 · Y 0 dp").assertExists()
+        compose.onNodeWithText("Look").assertExists()
+        compose.onNodeWithText("14 sp · 100% opacity · radius 24 dp").assertExists()
+        compose.onNodeWithTag(StatusIndicatorTags.TEMPLATE).assertDoesNotExist()
+    }
+
+    @Test
+    fun `changed section shows a changed badge when it differs from applied`() {
+        var settings by mutableStateOf(StatusIndicatorSettings(offsetXdp = 4))
+        compose.setContent {
+            TermuxShellTheme {
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = { settings = it },
+                    applied = StatusIndicatorSettings(),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        compose.onNodeWithText("Changed").assertExists()
+    }
+
+    @Test
     fun `token chip appends token to template`() {
         var settings by mutableStateOf(StatusIndicatorSettings(template = "[{index}] "))
         compose.setContent {
             TermuxShellTheme {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    StatusIndicatorTab(settings = settings, onChange = { settings = it })
-                }
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = { settings = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
 
-        compose.onNodeWithTag("status_indicator_show_icon").performScrollTo()
-        compose.onNodeWithTag(StatusIndicatorTags.TOKEN_PREFIX + "cwd").performScrollTo().performClick()
+        compose.onNodeWithText("Content").performScrollTo().performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.TOKEN_PREFIX + "cwd")
+            .performScrollTo()
+            .performClick()
 
         assertEquals("[{index}] {cwd}", settings.template)
     }
@@ -98,14 +132,19 @@ class StatusIndicatorTabTest {
         var settings by mutableStateOf(StatusIndicatorSettings())
         compose.setContent {
             TermuxShellTheme {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    StatusIndicatorTab(settings = settings, onChange = { settings = it })
-                }
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = { settings = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
 
         assertFalse(settings.triggers.bell)
-        compose.onNodeWithTag(StatusIndicatorTags.TRIGGER_PREFIX + "bell").performScrollTo().performClick()
+        compose.onNodeWithText("When it appears").performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.TRIGGER_PREFIX + "bell")
+            .performScrollTo()
+            .performClick()
 
         assertTrue(settings.triggers.bell)
     }
@@ -115,7 +154,8 @@ class StatusIndicatorTabTest {
         setTab(legacyMasterOff = true)
 
         compose.onNodeWithTag(StatusIndicatorTags.LEGACY_OFF).assertIsDisplayed()
-        compose.onNodeWithTag(StatusIndicatorTags.SHOW).assertIsNotEnabled()
+        compose.onNodeWithText("When it appears").performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.SHOW).performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag(StatusIndicatorTags.TRIGGER_PREFIX + "bell").assertIsNotEnabled()
     }
 
@@ -124,12 +164,15 @@ class StatusIndicatorTabTest {
         var settings by mutableStateOf(StatusIndicatorSettings())
         compose.setContent {
             TermuxShellTheme {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    StatusIndicatorTab(settings = settings, onChange = { settings = it })
-                }
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = { settings = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
 
+        compose.onNodeWithText("Position").performClick()
         compose.onNodeWithTag(StatusIndicatorTags.ANCHOR_PREFIX + "bottom_end")
             .performScrollTo()
             .performClick()
@@ -142,13 +185,16 @@ class StatusIndicatorTabTest {
         var settings by mutableStateOf(StatusIndicatorSettings(enabled = false))
         compose.setContent {
             TermuxShellTheme {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    StatusIndicatorTab(settings = settings, onChange = { settings = it })
-                }
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = { settings = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
 
         compose.onNodeWithText("[1] shell").assertDoesNotExist()
+        compose.onNodeWithText("When it appears").performClick()
         compose.onNodeWithTag(StatusIndicatorTags.SHOW).performScrollTo().performClick()
         compose.waitForIdle()
 
@@ -160,14 +206,18 @@ class StatusIndicatorTabTest {
         var settings by mutableStateOf(StatusIndicatorSettings(borderArgb = 0xFF112233.toInt()))
         compose.setContent {
             TermuxShellTheme {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    StatusIndicatorTab(settings = settings, onChange = { settings = it })
-                }
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = { settings = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
 
-        compose.onNodeWithTag(StatusIndicatorTags.ANIMATE).performScrollTo()
-        compose.onNodeWithTag(StatusIndicatorTags.BORDER_FOLLOW).performClick()
+        compose.onNodeWithText("Look").performScrollTo().performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.BORDER_FOLLOW)
+            .performScrollTo()
+            .performClick()
 
         assertEquals(null, settings.borderArgb)
     }
@@ -179,16 +229,18 @@ class StatusIndicatorTabTest {
         )
         compose.setContent {
             TermuxShellTheme {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    StatusIndicatorTab(settings = settings, onChange = { settings = it })
-                }
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = { settings = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
 
         compose.onNodeWithTag(StatusIndicatorTags.RESET).performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Reset status indicator?").assertExists()
-        compose.onNodeWithText("Reset").performClick()
+        compose.onNodeWithText("Restore status indicator defaults?").assertExists()
+        compose.onNodeWithText("Restore").performClick()
         compose.waitForIdle()
 
         assertEquals(StatusIndicatorSettings(), settings)
@@ -199,14 +251,18 @@ class StatusIndicatorTabTest {
         var settings by mutableStateOf(StatusIndicatorSettings())
         compose.setContent {
             TermuxShellTheme {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    StatusIndicatorTab(settings = settings, onChange = { settings = it })
-                }
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = { settings = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
 
-        compose.onNodeWithTag(StatusIndicatorTags.BORDER_COLOR).performScrollTo()
-        compose.onNodeWithTag(StatusIndicatorTags.BACKGROUND_CUSTOM).performClick()
+        compose.onNodeWithText("Look").performScrollTo().performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.BACKGROUND_CUSTOM)
+            .performScrollTo()
+            .performClick()
         compose.waitForIdle()
         compose.onNodeWithText("OK").assertExists().performClick()
         compose.waitForIdle()

@@ -98,11 +98,6 @@ class ExtraKeysEditorTest {
         compose.waitForIdle()
     }
 
-    private fun clickDirectTag(tag: String) {
-        compose.onNodeWithTag(tag).performClick()
-        compose.waitForIdle()
-    }
-
     @Test
     fun `source helper resolves all four sources per page`() {
         val empty = ExtraKeysCustomization()
@@ -278,7 +273,7 @@ class ExtraKeysEditorTest {
         show(state, snapshot)
         compose.onNodeWithTag(ExtraKeysEditorTags.key(0, 0)).assertTextContains("APP")
 
-        clickDirectTag(StudioTags.RESET)
+        clickTag(StudioTags.RESET)
         clickDialogTag(StudioTags.RESET_CONFIRM)
 
         assertNull(state.draft.extraKeys.page1)
