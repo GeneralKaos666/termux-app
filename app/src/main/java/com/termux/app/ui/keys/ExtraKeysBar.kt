@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -184,7 +185,14 @@ fun ExtraKeysBar(
     // recreated (rotation, process death — the draft text is restored separately through
     // initialText), so a pager that saved its own position would disagree with the state on the
     // first frame and animate back. Both sides always start on the keys page.
-    val pagerState = rememberPagerState(initialPage = pagerPage(state.page), pageCount = { writingPage + 1 })
+    //
+    // Recreate the pager when the page count changes: with one key page, pager index 1 is the
+    // writing page, while with two key pages the same index is the second grid. Keeping the old
+    // settled index after 2 -> 1 would otherwise make the collector treat the second grid as the
+    // writing page and focus the field / show the IME.
+    val pagerState = key(keyPages) {
+        rememberPagerState(initialPage = pagerPage(state.page), pageCount = { writingPage + 1 })
+    }
 
     // Removing the second grid while it is showing moves the state back to the first grid.
     LaunchedEffect(keyPages) {

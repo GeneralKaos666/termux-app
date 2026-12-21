@@ -11,11 +11,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.termux.app.domain.customization.AppCustomization
+import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.palette.PaletteAction
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.domain.terminal.LinkAction
 import com.termux.app.ui.KeysChevronGap
 import com.termux.app.ui.ShellHostCallbacks
+import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo
@@ -110,6 +113,52 @@ class ExtraKeysBarCollapseTest {
 
         assertTrue("expected focus hand-back when collapsing", leftWritingPage >= 1)
         assertEquals(ExtraKeysState.PAGE_KEYS, state.page)
+    }
+
+    @Test
+    fun `reducing from two key pages while page two is showing returns to the first grid`() {
+        val state = ExtraKeysState().apply {
+            gridHeightPx = 208
+            page = ExtraKeysState.PAGE_KEYS_2
+        }
+        var customization by mutableStateOf(
+            AppCustomization(layout = LayoutSettings(extraKeysPages = 2)),
+        )
+        var leftWriting = 0
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    CompositionLocalProvider(LocalAppCustomization provides customization) {
+                        ExtraKeysBar(
+                            state = state,
+                            keysVisible = true,
+                            initialText = null,
+                            animationsEnabled = false,
+                            callbacks = callbacks,
+                            onLeaveWritingPage = { leftWriting++ },
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(ExtraKeysState.PAGE_KEYS_2, state.page)
+
+        customization = customization.copy(
+            layout = customization.layout.copy(extraKeysPages = 1),
+        )
+        compose.waitForIdle()
+
+        assertEquals(ExtraKeysState.PAGE_KEYS, state.page)
+        assertEquals(0, leftWriting)
     }
 
     @Test

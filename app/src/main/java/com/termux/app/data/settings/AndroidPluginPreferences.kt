@@ -3,7 +3,11 @@ package com.termux.app.data.settings
 import android.content.Context
 import com.termux.app.domain.settings.PluginKind
 import com.termux.app.domain.settings.PluginPreferences
+import com.termux.shared.logger.Logger
+import com.termux.shared.settings.preferences.AppSharedPreferences
+import com.termux.shared.settings.preferences.SharedPreferenceUtils
 import com.termux.shared.termux.settings.preferences.TermuxAPIAppSharedPreferences
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
 import com.termux.shared.termux.settings.preferences.TermuxTaskerAppSharedPreferences
 import com.termux.shared.termux.settings.preferences.TermuxWidgetAppSharedPreferences
 
@@ -39,7 +43,11 @@ class AndroidPluginPreferences(context: Context) {
         private val preferences: TermuxAPIAppSharedPreferences,
     ) : PluginPreferences {
         override fun getLogLevel(): Int = preferences.getLogLevel(true)
-        override fun setLogLevel(level: Int) = preferences.setLogLevel(context, level, true)
+        override fun setLogLevel(level: Int) = persistPluginLogLevel(
+            preferences,
+            TermuxPreferenceConstants.TERMUX_API_APP.KEY_LOG_LEVEL,
+            level,
+        )
     }
 
     private class TaskerPreferences(
@@ -47,7 +55,11 @@ class AndroidPluginPreferences(context: Context) {
         private val preferences: TermuxTaskerAppSharedPreferences,
     ) : PluginPreferences {
         override fun getLogLevel(): Int = preferences.getLogLevel(true)
-        override fun setLogLevel(level: Int) = preferences.setLogLevel(context, level, true)
+        override fun setLogLevel(level: Int) = persistPluginLogLevel(
+            preferences,
+            TermuxPreferenceConstants.TERMUX_TASKER_APP.KEY_LOG_LEVEL,
+            level,
+        )
     }
 
     private class WidgetPreferences(
@@ -55,6 +67,22 @@ class AndroidPluginPreferences(context: Context) {
         private val preferences: TermuxWidgetAppSharedPreferences,
     ) : PluginPreferences {
         override fun getLogLevel(): Int = preferences.getLogLevel(true)
-        override fun setLogLevel(level: Int) = preferences.setLogLevel(context, level, true)
+        override fun setLogLevel(level: Int) = persistPluginLogLevel(
+            preferences,
+            TermuxPreferenceConstants.TERMUX_WIDGET_APP.KEY_LOG_LEVEL,
+            level,
+        )
+    }
+
+    private companion object {
+        /**
+         * Writes the companion's preference without going through the wrapper's `setLogLevel`,
+         * whose `Logger.setLogLevel` mutates this host process's static log level and shows a
+         * main-app toast. The companion process reads the committed file on its own.
+         */
+        fun persistPluginLogLevel(preferences: AppSharedPreferences, key: String, level: Int) {
+            val normalized = if (Logger.isLogLevelValid(level)) level else Logger.DEFAULT_LOG_LEVEL
+            SharedPreferenceUtils.setInt(preferences.sharedPreferences, key, normalized, true)
+        }
     }
 }

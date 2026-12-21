@@ -5,7 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -311,6 +314,21 @@ class AppearanceHubTest {
     }
 
     @Test
+    fun `appearance previews scroll with their controls`() {
+        setScreen(controller(), initialTab = AppearanceTab.INTERFACE)
+        compose.onNodeWithTag(AppearanceTags.PREVIEW_CHROME)
+            .assert(hasAnyAncestor(hasScrollAction()))
+
+        compose.onNodeWithText("Layout").performClick()
+        compose.onNodeWithTag(AppearanceTags.PREVIEW_LAYOUT)
+            .assert(hasAnyAncestor(hasScrollAction()))
+
+        compose.onNodeWithText("Status indicator").performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.PREVIEW)
+            .assert(hasAnyAncestor(hasScrollAction()))
+    }
+
+    @Test
     fun `chrome gallery offers a user scheme and stages its name`() {
         val custom = ColorSchemePreset(
             "gruvbox/mine",
@@ -474,7 +492,7 @@ class AppearanceHubTest {
         controller.state.layout = controller.state.layout.copy(cornerRadiusDp = 3)
         compose.waitForIdle()
 
-        compose.onNodeWithText("2 sections changed").assertExists()
+        compose.onNodeWithText("3 sections changed").assertExists()
         assertTrue(compose.onAllNodesWithText("Changed").fetchSemanticsNodes().isNotEmpty())
         compose.onNodeWithText("Layout").performClick()
         assertTrue(compose.onAllNodesWithText("Changed").fetchSemanticsNodes().isNotEmpty())

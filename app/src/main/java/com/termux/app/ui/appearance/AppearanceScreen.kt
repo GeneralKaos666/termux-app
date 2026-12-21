@@ -48,6 +48,7 @@ import com.termux.app.data.decodeSampledBitmap
 import com.termux.app.domain.appearance.ColorSchemePreset
 import com.termux.app.domain.appearance.CursorStyle
 import com.termux.app.domain.appearance.DisplayPreferences
+import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.TerminalBackgroundMode
 import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.appearance.WallpaperFit
@@ -60,6 +61,7 @@ import com.termux.app.domain.customization.MarginMode
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.domain.snippets.Snippet
+import com.termux.app.data.WallpaperSource
 import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.ui.ScreenScaffold
 import com.termux.app.ui.studio.DefaultExtraKeysSourceSnapshot
@@ -255,6 +257,17 @@ internal const val BACKGROUND_MODE_WALLPAPER = TerminalBackgroundMode.WALLPAPER
 internal const val BACKGROUND_MODE_IMAGE = TerminalBackgroundMode.IMAGE
 
 /**
+ * The background mode the shell actually renders. A stored image mode with no image falls back to
+ * solid; tapping Image before an image is picked keeps the requested image controls visible.
+ */
+internal fun effectiveBackgroundMode(display: DisplaySettings, imageModeRequested: Boolean): String = when {
+    imageModeRequested -> BACKGROUND_MODE_IMAGE
+    display.mode == BACKGROUND_MODE_IMAGE && display.imagePresent -> BACKGROUND_MODE_IMAGE
+    display.mode == BACKGROUND_MODE_IMAGE -> BACKGROUND_MODE_SOLID
+    else -> display.mode
+}
+
+/**
  * The full-screen appearance editor: Terminal, App theme, Layout, Status indicator and Controls tabs.
  *
  * Every tab edits one shared staged draft; nothing writes until the shared Apply bar commits,
@@ -282,6 +295,8 @@ internal fun AppearanceScreen(
     studioSnippets: List<Snippet> = emptyList(),
     extraKeysSourceSnapshot: ExtraKeysSourceSnapshot = DefaultExtraKeysSourceSnapshot,
     backgroundPreviewDecoder: BackgroundPreviewDecoder = DefaultBackgroundPreviewDecoder,
+    wallpaperSource: WallpaperSource? = null,
+    extraKeysToolbarHeightScale: Float = 1f,
 ) {
     val state = controller.state
     var tabIndex by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
@@ -364,53 +379,50 @@ internal fun AppearanceScreen(
                 customPresets = customPresets,
                 onColorTarget = { colorTarget = it },
                 backgroundPreviewDecoder = backgroundPreviewDecoder,
+                wallpaperSource = wallpaperSource,
                 imageModeRequested = imageModeRequested,
                 onImageModeRequestedChange = { imageModeRequested = it },
                 targetKey = initialTargetKey,
             )
 
-            AppearanceTab.INTERFACE -> Column(modifier = Modifier.fillMaxSize()) {
+            AppearanceTab.INTERFACE -> AppearanceScrollableTab {
                 AppThemePreview(
                     chrome = state.chrome,
                     display = state.display,
                     terminalColors = state.draft.colors,
                     customPresets = customPresets,
                 )
-                AppearanceScrollableTab {
-                    AppearanceTabIntro(R.string.appearance_tab_chrome_intro)
-                    ChromeSection(
-                        chrome = state.chrome,
-                        display = state.display,
-                        terminalColors = state.draft.colors,
-                        customPresets = customPresets,
-                        onChange = { state.chrome = it },
-                        onDisplayChanged = { state.display = it },
-                        onReset = state::resetAppTheme,
-                        targetKey = initialTargetKey,
-                        appliedChrome = state.applied.chrome,
-                        appliedTransparency = state.applied.display.interfaceTransparency,
-                    )
-                }
+                AppearanceTabIntro(R.string.appearance_tab_chrome_intro)
+                ChromeSection(
+                    chrome = state.chrome,
+                    display = state.display,
+                    terminalColors = state.draft.colors,
+                    customPresets = customPresets,
+                    onChange = { state.chrome = it },
+                    onDisplayChanged = { state.display = it },
+                    onReset = state::resetAppTheme,
+                    targetKey = initialTargetKey,
+                    appliedChrome = state.applied.chrome,
+                    appliedTransparency = state.applied.display.interfaceTransparency,
+                )
             }
 
-            AppearanceTab.LAYOUT -> Column(modifier = Modifier.fillMaxSize()) {
+            AppearanceTab.LAYOUT -> AppearanceScrollableTab {
                 LayoutPreview(
                     layout = state.layout,
                     showExtraKeysHandle = state.showExtraKeysHandle,
                 )
-                AppearanceScrollableTab {
-                    AppearanceTabIntro(R.string.appearance_tab_layout_intro)
-                    LayoutSection(
-                        layout = state.layout,
-                        onChange = { state.layout = it },
-                        targetKey = initialTargetKey,
-                        onReset = state::resetLayout,
-                        showExtraKeysHandle = state.showExtraKeysHandle,
-                        onShowExtraKeysHandleChange = { state.showExtraKeysHandle = it },
-                        applied = state.applied.layout,
-                        appliedShowExtraKeysHandle = state.applied.showExtraKeysHandle,
-                    )
-                }
+                AppearanceTabIntro(R.string.appearance_tab_layout_intro)
+                LayoutSection(
+                    layout = state.layout,
+                    onChange = { state.layout = it },
+                    targetKey = initialTargetKey,
+                    onReset = state::resetLayout,
+                    showExtraKeysHandle = state.showExtraKeysHandle,
+                    onShowExtraKeysHandleChange = { state.showExtraKeysHandle = it },
+                    applied = state.applied.layout,
+                    appliedShowExtraKeysHandle = state.applied.showExtraKeysHandle,
+                )
             }
 
             AppearanceTab.STATUS_INDICATOR -> StatusIndicatorTab(
@@ -427,6 +439,7 @@ internal fun AppearanceScreen(
                 onTabChange = { studioTabIndex = it.ordinal },
                 snippets = studioSnippets,
                 sourceSnapshot = extraKeysSourceSnapshot,
+                extraKeysToolbarHeightScale = extraKeysToolbarHeightScale,
             )
         }
         }
@@ -495,6 +508,7 @@ private fun TerminalTab(
     customPresets: List<ColorSchemePreset> = emptyList(),
     onColorTarget: (ColorTarget?) -> Unit,
     backgroundPreviewDecoder: BackgroundPreviewDecoder,
+    wallpaperSource: WallpaperSource? = null,
     imageModeRequested: Boolean,
     onImageModeRequestedChange: (Boolean) -> Unit,
     targetKey: String? = null,
@@ -524,12 +538,7 @@ private fun TerminalTab(
             onImageModeRequestedChange(false)
         }
     }
-    val backgroundMode = when {
-        imageModeRequested -> BACKGROUND_MODE_IMAGE
-        display.mode == BACKGROUND_MODE_IMAGE && display.imagePresent -> BACKGROUND_MODE_IMAGE
-        display.mode == BACKGROUND_MODE_IMAGE -> BACKGROUND_MODE_SOLID
-        else -> display.mode
-    }
+    val backgroundMode = effectiveBackgroundMode(display, imageModeRequested)
     val activePreset = galleryGroups(customPresets)
         .asSequence()
         .flatMap { it.presets.asSequence() }
@@ -621,6 +630,8 @@ private fun TerminalTab(
             display = display,
             layout = layout,
             backgroundPreviewDecoder = backgroundPreviewDecoder,
+            backgroundMode = backgroundMode,
+            wallpaperSource = wallpaperSource,
         )
 
         Column(

@@ -58,6 +58,41 @@ internal fun SessionBarControlButton(
     val defaultLabel = stringResource(defaultLabelRes(control.action))
     val label = control.label ?: defaultLabel
     val icon = SessionBarIcons.forControl(control)
+    SessionBarIconButton(
+        icon = icon,
+        label = label,
+        style = style,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = Modifier.testTag(SessionsBarTags.control(control.id)),
+    )
+}
+
+/** The menu button holding session-bar controls that do not fit beside a usable tab strip. */
+@Composable
+internal fun SessionBarOverflowButton(
+    style: ResolvedPartStyle,
+    label: String,
+    onClick: () -> Unit,
+) {
+    SessionBarIconButton(
+        icon = SessionIcons.MoreVert,
+        label = label,
+        style = style,
+        onClick = onClick,
+        modifier = Modifier.testTag(SessionsBarTags.OVERFLOW),
+    )
+}
+
+@Composable
+private fun SessionBarIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    style: ResolvedPartStyle,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    onLongClick: (() -> Unit)? = null,
+) {
     val shape = style.partShape()
     val clickModifier = if (onLongClick != null) {
         Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -70,7 +105,7 @@ internal fun SessionBarControlButton(
             .clip(shape)
             .partBackground(style, shape, style.fillColor())
             .then(clickModifier)
-            .testTag(SessionsBarTags.control(control.id))
+            .then(modifier)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

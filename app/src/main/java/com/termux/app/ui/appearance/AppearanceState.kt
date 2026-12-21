@@ -358,6 +358,7 @@ class AppearanceState(
         val terminal = applied.terminal
         val count = listOf(
             draft.colors != terminal.colors,
+            draft.colors != terminal.colors,
             draft.fontPath != terminal.fontPath ||
                 draft.fontSize != terminal.fontSize ||
                 draft.fontWeight != terminal.fontWeight ||

@@ -50,6 +50,23 @@ class AndroidPluginPreferencesTest {
     }
 
     @Test
+    fun `changing a plugin log level does not change the main app logger`() {
+        Logger.setLogLevel(null, LogLevels.NORMAL)
+        val stores = packages.associate { (_, packageName, _) ->
+            packageName to (RecordingSharedPreferences() to RecordingSharedPreferences())
+        }
+        val plugins = AndroidPluginPreferences(RecordingPackageContext(stores))
+
+        plugins.preferences(PluginKind.API)!!.setLogLevel(LogLevels.DEBUG)
+
+        assertEquals(
+            "the plugin preference must not mutate the host process logger",
+            LogLevels.NORMAL,
+            Logger.getLogLevel(),
+        )
+    }
+
+    @Test
     fun `plugin log level writes commit to the preference file`() {
         val stores = packages.associate { (_, packageName, _) ->
             packageName to (RecordingSharedPreferences() to RecordingSharedPreferences())

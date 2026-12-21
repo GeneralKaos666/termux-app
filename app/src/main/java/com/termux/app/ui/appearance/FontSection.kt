@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,11 +32,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -49,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.data.WallpaperSource
 import com.termux.app.domain.appearance.ANSI_COLOR_COUNT
 import com.termux.app.domain.appearance.CursorBlink
 import com.termux.app.domain.appearance.CursorStyle
@@ -92,6 +96,36 @@ internal fun previewFontFamily(file: File?): FontFamily {
 }
 
 /**
+ * The picture layer of the terminal preview, independent of whether the picture came from a
+ * wallpaper or a custom file. Opacity is the picture's own alpha over the terminal colour, matching
+ * `ShellBackground`; tint and dim follow as separate overlays.
+ */
+internal data class PreviewBackdrop(
+    val mode: String,
+    val pictureAlpha: Float,
+    val fit: WallpaperFit,
+    val blurDp: Int,
+    val tintColor: Int,
+    val tintAlpha: Float,
+    val dimAlpha: Float,
+)
+
+internal fun previewBackdrop(display: DisplaySettings?, backgroundMode: String): PreviewBackdrop =
+    PreviewBackdrop(
+        mode = backgroundMode,
+        pictureAlpha = ((display?.opacity ?: 100) / 100f).coerceIn(0.1f, 1f),
+        fit = display?.fit ?: WallpaperFit.CROP,
+        blurDp = (display?.blur ?: 0).coerceIn(0, 25),
+        tintColor = display?.tintColor ?: 0xFF000000.toInt(),
+        tintAlpha = ((display?.tintAlpha ?: 0) / 100f).coerceIn(0f, 1f),
+        dimAlpha = if (backgroundMode == TerminalBackgroundMode.SOLID) {
+            0f
+        } else {
+            ((display?.dim ?: 0) / 100f).coerceIn(0f, 1f)
+        },
+    )
+
+/**
  * Sample terminal output rendered with the staged colours, cursor, typeface, background and
  * margin settings.
  */
@@ -104,15 +138,19 @@ internal fun PreviewPane(
     display: DisplaySettings? = null,
     layout: LayoutSettings? = null,
     backgroundPreviewDecoder: BackgroundPreviewDecoder = DefaultBackgroundPreviewDecoder,
+    backgroundMode: String? = null,
+    wallpaperSource: WallpaperSource? = null,
 ) {
     val colors = appearance.colors
     val density = LocalDensity.current
     // The engine's font size is in physical pixels; convert so the preview matches the terminal.
     val textSize = with(density) { appearance.fontSize.toFloat().toSp() }
     val weight = FontWeight(appearance.fontWeight)
-    val mode = display?.mode ?: TerminalBackgroundMode.SOLID
-    val imagePath = display?.imagePath?.takeIf { display.imagePresent }
-    val surfaceAlpha = ((display?.opacity ?: 100) / 100f).coerceIn(0.1f, 1f)
+    val mode = backgroundMode ?: display?.mode ?: TerminalBackgroundMode.SOLID
+    val backdrop = previewBackdrop(display, mode)
+    val imagePath = display?.imagePath?.takeIf {
+        display.imagePresent && mode == TerminalBackgroundMode.IMAGE
+    }
     val horizontalPad = if (display?.marginEnabled == true) {
         12 + ((if (layout?.marginMode == MarginMode.OVERRIDE) layout.marginHorizontalDp ?: 0 else 8) / 2)
     } else {
@@ -151,6 +189,23 @@ internal fun PreviewPane(
                 null
             }
         }
+        val wallpaper by produceState<ImageBitmap?>(
+            null,
+            mode,
+            wallpaperSource,
+            targetWidthPx,
+            targetHeightPx,
+        ) {
+            value = if (mode == TerminalBackgroundMode.WALLPAPER && wallpaperSource != null) {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        wallpaperSource.systemWallpaper()?.asImageBitmap()
+                    }.getOrNull()
+                }
+            } else {
+                null
+            }
+        }
 
         Box(
             modifier = Modifier
@@ -158,85 +213,43 @@ internal fun PreviewPane(
                 .background(Color(colors.background)),
         ) {
             when (mode) {
-                TerminalBackgroundMode.WALLPAPER -> Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    Color(colors.ansi[4]).copy(alpha = 0.42f),
-                                    Color(colors.ansi[5]).copy(alpha = 0.42f),
-                                    Color(colors.ansi[2]).copy(alpha = 0.36f),
-                                ),
-                            ),
-                        ),
-                )
+                TerminalBackgroundMode.WALLPAPER -> {
+                    val picture = wallpaper
+                    if (picture != null) {
+                        PreviewPicture(picture, backdrop)
+                    } else {
+                        PreviewGradient(colors, wallpaper = true, backdrop)
+                    }
+                }
 
                 TerminalBackgroundMode.IMAGE -> {
-                    val fit = display?.fit ?: WallpaperFit.CROP
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap!!,
-                            contentDescription = null,
-                            contentScale = when (fit) {
-                                WallpaperFit.CROP -> ContentScale.Crop
-                                WallpaperFit.FIT -> ContentScale.Fit
-                                WallpaperFit.FILL -> ContentScale.FillBounds
-                            },
-                            modifier = Modifier
-                                .matchParentSize()
-                                .then(
-                                    if ((display?.blur ?: 0) > 0) {
-                                        Modifier.blur(((display?.blur ?: 0) / 2f).dp)
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
-                        )
+                    val picture = bitmap
+                    if (picture != null) {
+                        PreviewPicture(picture, backdrop)
                     } else {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            Color(colors.ansi[6]).copy(alpha = 0.5f),
-                                            Color(colors.ansi[4]).copy(alpha = 0.45f),
-                                            Color(colors.ansi[1]).copy(alpha = 0.35f),
-                                        ),
-                                    ),
-                                ),
-                        )
-                    }
-                    if ((display?.tintAlpha ?: 0) > 0) {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .background(
-                                    Color(display?.tintColor ?: 0)
-                                        .copy(alpha = (display?.tintAlpha ?: 0) / 100f),
-                                ),
-                        )
+                        PreviewGradient(colors, wallpaper = false, backdrop)
                     }
                 }
 
                 else -> Unit
             }
-            if (mode != TerminalBackgroundMode.SOLID && (display?.dim ?: 0) > 0) {
+            if (mode != TerminalBackgroundMode.SOLID && backdrop.tintAlpha > 0f) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(Color.Black.copy(alpha = (display?.dim ?: 0) / 100f)),
+                        .background(Color(backdrop.tintColor).copy(alpha = backdrop.tintAlpha)),
+                )
+            }
+            if (backdrop.dimAlpha > 0f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(Color.Black.copy(alpha = backdrop.dimAlpha)),
                 )
             }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Color(colors.background).copy(
-                            alpha = if (mode == TerminalBackgroundMode.SOLID) 1f else surfaceAlpha,
-                        ),
-                    )
                     .padding(horizontal = horizontalPad.dp, vertical = verticalPad.dp),
             ) {
                 Column {
@@ -300,6 +313,70 @@ internal fun PreviewPane(
             }
         }
     }
+}
+
+/** A decoded background picture drawn with the preview's opacity, fit and blur. */
+@Composable
+private fun BoxScope.PreviewPicture(
+    bitmap: ImageBitmap,
+    backdrop: PreviewBackdrop,
+    modifier: Modifier = Modifier,
+) {
+    Image(
+        bitmap = bitmap,
+        contentDescription = null,
+        contentScale = when (backdrop.fit) {
+            WallpaperFit.CROP -> ContentScale.Crop
+            WallpaperFit.FIT -> ContentScale.Fit
+            WallpaperFit.FILL -> ContentScale.FillBounds
+        },
+        modifier = modifier
+            .matchParentSize()
+            .alpha(backdrop.pictureAlpha)
+            .then(
+                if (backdrop.blurDp > 0) {
+                    Modifier.blur((backdrop.blurDp / 2f).dp)
+                } else {
+                    Modifier
+                },
+            ),
+    )
+}
+
+/** Stand-in picture while no wallpaper or image is decoded, using the same opacity/blur layer. */
+@Composable
+private fun BoxScope.PreviewGradient(
+    colors: com.termux.app.domain.appearance.TerminalColorSet,
+    wallpaper: Boolean,
+    backdrop: PreviewBackdrop,
+    modifier: Modifier = Modifier,
+) {
+    val stops = if (wallpaper) {
+        listOf(
+            Color(colors.ansi[4]).copy(alpha = 0.42f),
+            Color(colors.ansi[5]).copy(alpha = 0.42f),
+            Color(colors.ansi[2]).copy(alpha = 0.36f),
+        )
+    } else {
+        listOf(
+            Color(colors.ansi[6]).copy(alpha = 0.5f),
+            Color(colors.ansi[4]).copy(alpha = 0.45f),
+            Color(colors.ansi[1]).copy(alpha = 0.35f),
+        )
+    }
+    Box(
+        modifier = modifier
+            .matchParentSize()
+            .alpha(backdrop.pictureAlpha)
+            .then(
+                if (backdrop.blurDp > 0) {
+                    Modifier.blur((backdrop.blurDp / 2f).dp)
+                } else {
+                    Modifier
+                },
+            )
+            .background(Brush.linearGradient(stops)),
+    )
 }
 
 /** A cursor glyph matching the staged shape, sized in dp from the engine's pixel font size. */

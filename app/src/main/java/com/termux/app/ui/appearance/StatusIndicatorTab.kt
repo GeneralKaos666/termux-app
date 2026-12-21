@@ -211,7 +211,11 @@ internal fun StatusIndicatorTab(
             settings.animate != it.animate
     } == true
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -251,9 +255,7 @@ internal fun StatusIndicatorTab(
 
         Column(
             modifier = Modifier
-                .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             AppearanceTabIntro(R.string.appearance_tab_status_indicator_intro)

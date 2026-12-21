@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -275,6 +276,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
     /** Compose-observable session status indicator events shown by the shell overlay. */
     private var mStatusIndicatorState: StatusIndicatorState? = null
+    private var mLastOrientation: Int = Configuration.ORIENTATION_UNDEFINED
 
     /** Routes session status indicator events into [showStatusIndicator]. */
     private val mStatusIndicatorRouter = StatusIndicatorRouter { event, session ->
@@ -629,6 +631,16 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         TermuxUtils.sendTermuxOpenedBroadcast(this)
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (newConfig.orientation != mLastOrientation) {
+            mLastOrientation = newConfig.orientation
+            // A transient indicator belongs to the orientation it was raised in; its timer and card
+            // must not survive a rotation or follow the old anchor into the new geometry.
+            mStatusIndicatorState?.clear()
+        }
+    }
+
     override fun onStart() {
         super.onStart()
 
@@ -951,6 +963,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         mShellChromeState = shellChromeState
         val statusIndicatorState = StatusIndicatorState()
         mStatusIndicatorState = statusIndicatorState
+        mLastOrientation = resources.configuration.orientation
         mShellChromeController = ShellChromeController(shellChromeState) {
             if (this::mPreferences.isInitialized) mPreferences.getInterfaceTransparency() else 0
         }.apply {

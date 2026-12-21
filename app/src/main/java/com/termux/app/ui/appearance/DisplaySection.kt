@@ -103,16 +103,19 @@ private fun SliderBlock(
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
     ) {
         Text(titleText, modifier = Modifier.weight(1f))
+        val valueText = "${sliderValue.toInt()}$unit"
         Surface(
             onClick = onEditValue,
             enabled = enabled,
             shape = RoundedCornerShape(50),
             color = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.testTag("${tag}_value"),
+            modifier = Modifier
+                .testTag("${tag}_value")
+                .semantics { contentDescription = "$titleText: $valueText" },
         ) {
             Text(
-                text = "${sliderValue.toInt()}$unit",
+                text = valueText,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )

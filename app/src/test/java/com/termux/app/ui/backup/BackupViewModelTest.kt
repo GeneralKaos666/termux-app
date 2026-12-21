@@ -66,6 +66,19 @@ class BackupViewModelTest {
 
     private val entry = BackupEntry(ENTRY_NAME, BackupKind.BACKUP, "2026-01-01T00:00:00Z", 10, 2)
 
+    private var snapshotReads = 0
+
+    private inner class CountingSnapshotReader(
+        root: java.io.File,
+        configFile: java.io.File,
+        freeSpace: (java.io.File) -> Long,
+    ) : BackupSnapshotReader(root, configFile, freeSpace) {
+        override fun status(): BackupStatus {
+            snapshotReads++
+            return super.status()
+        }
+    }
+
     @Test
     fun `open provisions then loads status and list`() {
         val provisioner = FakeProvisioner(ProvisionResult.Installed("1.1.0"))
@@ -408,6 +421,62 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `an attached partial restore is reported as partial with its safety archive`() {
+        val safety = "safety_pre_restore_20260101_000000"
+        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+        viewModel.open()
+
+        viewModel.onProgress(
+            BackupProgress(BackupRunState.Finished("restore", 3, false), emptyList(), null, safety),
+        )
+
+        val result = viewModel.state.value.result
+        assertTrue("exit 3 must be partial, got $result", result is RunResult.Partial)
+        assertEquals("MARKER restored", (result as RunResult.Partial).summary)
+        assertEquals(safety, viewModel.state.value.undoSafety)
+        assertTrue(viewModel.state.value.partialSuccess)
+        assertTrue(viewModel.state.value.restartRequired)
+    }
+
+    @Test
+    fun `an attached failed restore is reported as failure and not success`() {
+        val safety = "safety_pre_restore_20260101_000000"
+        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+        viewModel.open()
+
+        viewModel.onProgress(
+            BackupProgress(BackupRunState.Finished("restore", 2, false), emptyList(), null, safety),
+        )
+
+        val result = viewModel.state.value.result
+        assertTrue("exit 2 must fail, got $result", result is RunResult.Failure)
+        assertEquals(2, (result as RunResult.Failure).exitCode)
+        assertEquals(safety, viewModel.state.value.undoSafety)
+        assertFalse(viewModel.state.value.partialSuccess)
+        assertFalse(viewModel.state.value.restartRequired)
+    }
+
+    @Test
+    fun `an attached finished restore reloads status and list even with a result`() {
+        val safety = "safety_pre_restore_20260101_000000"
+        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+        viewModel.open()
+        val readsBefore = snapshotReads
+
+        viewModel.onProgress(
+            BackupProgress(BackupRunState.Finished("restore", 0, true), emptyList(), null, safety),
+        )
+
+        assertTrue(
+            "attached restore must reload status and list after publishing its result",
+            snapshotReads > readsBefore,
+        )
+    }
+
+    @Test
     fun `a terminal snapshot does not clear busy while the command is in flight`() {
         val runner = FakeRunner(mapOf("backup" to createdJson))
         val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
@@ -515,6 +584,30 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `cancel publishes cancelled before the runner tears down and clears errors`() {
+        val safety = "safety_pre_restore_20260101_000000"
+        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
+        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
+        viewModel.open()
+        viewModel.onProgress(
+            BackupProgress(BackupRunState.Finished("restore", 2, false), emptyList(), null, safety),
+        )
+        var resultDuringCancel: RunResult? = null
+        var messageDuringCancel: String? = null
+        runner.onCancel = {
+            resultDuringCancel = viewModel.state.value.result
+            messageDuringCancel = viewModel.state.value.message
+        }
+
+        viewModel.cancel()
+
+        assertEquals(RunResult.Cancelled, resultDuringCancel)
+        assertNull(messageDuringCancel)
+        assertEquals(RunResult.Cancelled, viewModel.state.value.result)
+        assertNull(viewModel.state.value.message)
+    }
+
+    @Test
     fun `a cancelled run is not reported as a command failure`() {
         // The screen was destroyed and the scope cancelled while the command was starting.
         val runner = FakeRunner(startError = CancellationException("screen destroyed"))
@@ -538,7 +631,7 @@ class BackupViewModelTest {
     ) =
         BackupViewModel(
             provisioner = provisioner,
-            snapshot = BackupSnapshotReader(root, java.io.File(root, "../config")) { 4096L },
+            snapshot = CountingSnapshotReader(root, java.io.File(root, "../config")) { 4096L },
             runner = runner,
             startSession = { _, _ -> null },
             async = { block -> runBlocking { block() } },
@@ -585,6 +678,7 @@ class BackupViewModelTest {
 
         /** Runs inside `awaitResult`, so a test can act while the command is in flight. */
         var duringRun: (() -> Unit)? = null
+        var onCancel: (() -> Unit)? = null
 
         var startCount = 0
         var listCount = 0
@@ -627,6 +721,7 @@ class BackupViewModelTest {
         }
 
         override fun cancel() {
+            onCancel?.invoke()
             mutableState.value = mutableState.value.copy(state = BackupRunState.Interrupted)
         }
 

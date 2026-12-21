@@ -93,7 +93,7 @@ fun BackupScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         state.message?.let { message ->
-            item {
+            item(key = "flow_message") {
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
@@ -109,17 +109,17 @@ fun BackupScreen(
         }
 
         state.result?.let { result ->
-            item {
+            item(key = "flow_result") {
                 ResultCard(result, undoAvailable = state.undoSafety != null, onUndo = actions.onUndoRestore)
             }
         }
 
         state.transfer?.let { transfer ->
-            item { TransferCard(transfer, onCancel = actions.onCancelTransfer) }
+            item(key = "flow_transfer") { TransferCard(transfer, onCancel = actions.onCancelTransfer) }
         }
 
         if (state.loading) {
-            item {
+            item(key = "flow_loading") {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                     horizontalArrangement = Arrangement.Center,
@@ -130,7 +130,7 @@ fun BackupScreen(
             return@LazyColumn
         }
 
-        item {
+        item(key = "flow_status") {
             StatusCard(
                 state.status,
                 onGrantStorage = actions.onGrantStorage,
@@ -141,7 +141,7 @@ fun BackupScreen(
 
         state.run?.state?.let { run ->
             if (run is BackupRunState.Running) {
-                item {
+                item(key = "flow_running") {
                     val resources = LocalResources.current
                     val strings = remember(resources) { AndroidBackupStrings(resources) }
                     RunningCard(
@@ -153,11 +153,11 @@ fun BackupScreen(
             }
         }
 
-        item {
+        item(key = "flow_create") {
             CreateCard(state = state, enabled = enabled, onCreate = actions.onCreate)
         }
 
-        item {
+        item(key = "flow_list_header") {
             var overflowExpanded by remember { mutableStateOf(false) }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -199,7 +199,7 @@ fun BackupScreen(
         }
 
         if (state.entries.isEmpty()) {
-            item {
+            item(key = "flow_empty") {
                 Text(
                     text = stringResource(R.string.backup_empty),
                     style = MaterialTheme.typography.bodyMedium,
@@ -218,7 +218,7 @@ fun BackupScreen(
             }
         }
 
-        item {
+        item(key = "flow_reinstall") {
             Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
                 TextButton(onClick = actions.onReinstallScript, enabled = reinstallEnabled) {
                     Text(stringResource(R.string.backup_reinstall_action))

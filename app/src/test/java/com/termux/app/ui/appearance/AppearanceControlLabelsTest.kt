@@ -1,8 +1,11 @@
 package com.termux.app.ui.appearance
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import com.termux.R
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,5 +39,24 @@ class AppearanceControlLabelsTest {
         compose.onNodeWithContentDescription("Saturation").assertExists()
         compose.onNodeWithContentDescription("Brightness").assertExists()
         compose.onNodeWithContentDescription("Hue").assertExists()
+    }
+
+    @Test
+    fun `slider value button announces its setting name and value`() {
+        compose.setContent {
+            Column {
+                LabeledSlider(
+                    tag = "dim_slider",
+                    title = R.string.termux_terminal_view_terminal_background_dim_title,
+                    value = 60,
+                    range = 0..100,
+                    unit = "%",
+                    onChange = {},
+                )
+            }
+        }
+
+        compose.onNodeWithTag("dim_slider_value")
+            .assertContentDescriptionEquals("Background dim: 60%")
     }
 }

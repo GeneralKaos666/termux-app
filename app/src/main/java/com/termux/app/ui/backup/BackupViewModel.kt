@@ -148,12 +148,25 @@ class BackupViewModel(
     /** Stops the running command, including one attached from another screen. */
     fun cancel() {
         if (!runner.canCancel()) return
+        // Publish the cancellation before blocking on process teardown: the poller can wake the
+        // command's awaitResult while the runner is still killing the child, and it must see this
+        // result rather than reporting a missing exit code as a command failure.
+        mutableState.update {
+            it.copy(result = RunResult.Cancelled, message = null, messageIsError = false)
+        }
         async {
             runner.cancel()
             // The runner published the cancelled outcome; re-reading the progress file would
             // report the abandoned run again.
             mutableState.update {
-                it.copy(run = runner.state.value, result = RunResult.Cancelled, busy = false, canCancelRun = false)
+                it.copy(
+                    run = runner.state.value,
+                    result = RunResult.Cancelled,
+                    message = null,
+                    messageIsError = false,
+                    busy = false,
+                    canCancelRun = false,
+                )
             }
         }
     }
@@ -197,13 +210,14 @@ class BackupViewModel(
         val attachedFinish = terminal && idle && state.value.result == null
         val finished = progress.state as? BackupRunState.Finished
         val attachedUndo = if (attachedFinish && finished?.command == "restore") progress.safety else null
-        val attachedResult = attachedUndo?.let { RunResult.Success(strings.restoredSafety(it)) }
+        val attachedResult = if (attachedFinish) attachedRestoreResult(finished, attachedUndo) else null
         mutableState.update {
             it.copy(
                 run = progress,
                 busy = if (terminal && idle) false else it.busy,
                 canCancelRun = if (terminal) false else runner.canCancel(),
                 result = attachedResult ?: it.result,
+                partialSuccess = if (attachedFinish) attachedResult is RunResult.Partial else it.partialSuccess,
                 undoSafety = attachedUndo ?: it.undoSafety,
                 restartRequired = if (attachedFinish && finished?.command == "restore" &&
                     (finished.ok || finished.exitCode == 3)
@@ -225,8 +239,29 @@ class BackupViewModel(
         }
         // A run attached from another activity has no command coroutine to reload the screen, so
         // publish its final disk state here. Skipped while our own command is still unwinding.
-        if (terminal && idle && state.value.result == null) {
+        if (attachedFinish) {
             async { reloadAll() }
+        }
+    }
+
+    /**
+     * Classifies an attached restore from the terminal snapshot. A safety archive names the
+     * restore's undo, but its presence does not turn a failed run into a success: exit 3 stays
+     * partial and any other non-zero exit stays a failure.
+     */
+    private fun attachedRestoreResult(
+        finished: BackupRunState.Finished?,
+        safety: String?,
+    ): RunResult? {
+        if (finished?.command != "restore") return null
+        return when {
+            finished.exitCode == 0 && safety != null ->
+                RunResult.Success(strings.restoredSafety(safety))
+            finished.exitCode == 3 -> RunResult.Partial(
+                if (safety != null) strings.restoredSafety(safety) else strings.restored(null, null),
+            )
+            finished.exitCode != 0 -> RunResult.Failure(finished.exitCode, strings.commandFailed())
+            else -> null
         }
     }
 

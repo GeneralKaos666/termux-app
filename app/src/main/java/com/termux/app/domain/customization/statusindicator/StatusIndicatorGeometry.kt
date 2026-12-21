@@ -74,6 +74,8 @@ fun placeStatusIndicator(
     offsetXDp: Int,
     offsetYDp: Int,
     density: Float,
+    topObstructionPx: Int = 0,
+    bottomObstructionPx: Int = 0,
 ): StatusIndicatorPlacement {
     val restingInsetPx = (StatusIndicatorLimits.RESTING_INSET_DP * density).roundToInt()
     val offsetXPx = (offsetXDp * density).roundToInt()
@@ -98,8 +100,8 @@ fun placeStatusIndicator(
     )
     val top = placeAxis(
         slot = verticalSlot,
-        safeStart = safeTopPx,
-        safeEnd = containerHeightPx - safeBottomInsetPx,
+        safeStart = safeTopPx + topObstructionPx.coerceAtLeast(0),
+        safeEnd = containerHeightPx - safeBottomInsetPx - bottomObstructionPx.coerceAtLeast(0),
         size = statusIndicatorHeightPx,
         offsetPx = offsetYPx,
         restingInsetPx = restingInsetPx,

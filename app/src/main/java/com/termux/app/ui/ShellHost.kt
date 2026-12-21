@@ -24,7 +24,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.viewinterop.AndroidView
@@ -369,10 +371,25 @@ private fun TerminalShellHost(
                 callbacks = callbacks,
             )
 
+            val statusTopObstructionPx = if (sessionsAbove && sessionsBarExpanded) sessionsBarHeightPx else 0
+            val snackbarObstructionPx = if (snackbarHostState.currentSnackbarData != null) {
+                with(LocalDensity.current) { 64.dp.roundToPx() }
+            } else {
+                0
+            }
+            val statusBottomObstructionPx = bottomObstructionPx(
+                extraKeysVisible = extraKeysState.visible,
+                extraKeysBarHeightPx = extraKeysBarHeightPx,
+                sessionsExpanded = sessionsBarExpanded,
+                sessionsAtTop = sessionsAbove,
+                sessionsBarHeightPx = sessionsBarHeightPx,
+            ) + snackbarObstructionPx
             StatusIndicatorOverlay(
                 state = statusIndicatorState,
                 suppressed = { firstRunOverlayVisible() || shellChromeState.splashVisible },
                 modifier = Modifier.matchParentSize(),
+                topObstructionPx = statusTopObstructionPx,
+                bottomObstructionPx = statusBottomObstructionPx,
             )
         }
     }

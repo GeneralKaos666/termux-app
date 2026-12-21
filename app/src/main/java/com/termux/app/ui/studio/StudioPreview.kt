@@ -76,6 +76,7 @@ internal fun StudioPreview(
     extraKeysEditorPage: Int,
     extraKeysPageCount: Int,
     modifier: Modifier = Modifier,
+    extraKeysToolbarHeightScale: Float = 1f,
 ) {
     Box(
         modifier = modifier
@@ -93,6 +94,7 @@ internal fun StudioPreview(
                 sourceSnapshot = sourceSnapshot,
                 selectedPage = extraKeysEditorPage,
                 pageCount = extraKeysPageCount,
+                toolbarHeightScale = extraKeysToolbarHeightScale,
             )
         }
     }
@@ -105,6 +107,7 @@ private fun ExtraKeysPreview(
     sourceSnapshot: ExtraKeysSourceSnapshot,
     selectedPage: Int,
     pageCount: Int,
+    toolbarHeightScale: Float,
 ) {
     val baseContext = LocalContext.current
     val themedContext = remember(baseContext) {
@@ -114,10 +117,11 @@ private fun ExtraKeysPreview(
     val layout = appCustomization.layout
     val animationsEnabled = LocalShellAnimationsEnabled.current
     val resources = LocalResources.current
-    val rowHeightPx = remember(resources, layout.extraKeysScalePercent) {
+    val rowHeightPx = remember(resources, layout.extraKeysScalePercent, toolbarHeightScale) {
         scaledExtraKeysHeight(
             resources.getDimensionPixelSize(R.dimen.terminal_toolbar_extra_keys_row_height),
             layout.extraKeysScalePercent,
+            toolbarHeightScale,
         )
     }
     val previewExtraKeys = remember(draft.extraKeys, sourceSnapshot) {

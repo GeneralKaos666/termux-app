@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.termux.R
 import com.termux.app.TermuxApplication
+import com.termux.app.data.AndroidWallpaperSource
 import com.termux.app.data.appearance.AndroidAppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.appearance.AppearanceStyling
@@ -91,6 +92,9 @@ class AppearanceActivity : ComponentActivity() {
         private set
     internal var parsedInitialStudioTab: StudioTab = StudioTab.SESSION_BAR
         private set
+
+    /** Loads the system wallpaper for the preview only; the real shell keeps its own background. */
+    private val wallpaperPreviewSource by lazy { AndroidWallpaperSource(this) }
 
     /**
      * Copies the picked document into a cache candidate; the active background file and stored
@@ -354,6 +358,9 @@ class AppearanceActivity : ComponentActivity() {
         val legacyStatusIndicatorMasterOff = runCatching {
             TermuxAppSharedProperties.getProperties().areTerminalSessionChangeToastsDisabled()
         }.getOrDefault(false)
+        val toolbarHeightScale = runCatching {
+            TermuxAppSharedProperties.getProperties().getTerminalToolbarHeightScaleFactor()
+        }.getOrDefault(1f)
         controller = runCatching {
             AppearanceController(
                 store = store(),
@@ -396,6 +403,8 @@ class AppearanceActivity : ComponentActivity() {
                     initialStudioTab = initialStudioTab,
                     studioSnippets = snippets,
                     extraKeysSourceSnapshot = sourceSnapshot,
+                    wallpaperSource = wallpaperPreviewSource,
+                    extraKeysToolbarHeightScale = toolbarHeightScale,
                 )
             }
         }

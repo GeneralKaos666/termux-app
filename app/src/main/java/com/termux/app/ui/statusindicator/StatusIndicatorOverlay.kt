@@ -70,6 +70,8 @@ internal fun StatusIndicatorOverlay(
     suppressed: () -> Boolean = { false },
     autoDismiss: Boolean = true,
     useWindowInsets: Boolean = true,
+    topObstructionPx: Int = 0,
+    bottomObstructionPx: Int = 0,
 ) {
     val payload = state.payload
     var visible by remember { mutableStateOf(false) }
@@ -180,6 +182,8 @@ internal fun StatusIndicatorOverlay(
                     offsetXDp = settings.offsetXdp,
                     offsetYDp = settings.offsetYdp,
                     density = density.density,
+                    topObstructionPx = topObstructionPx,
+                    bottomObstructionPx = bottomObstructionPx,
                 )
                 card.placeRelative(placement.leftPx, placement.topPx)
             }

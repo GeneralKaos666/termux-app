@@ -185,6 +185,7 @@ private fun FloatingWindowHeader(
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragEnd = { onDragEnd() },
+                    onDragCancel = { onDragEnd() },
                 ) { change, dragAmount ->
                     change.consume()
                     onDrag(IntOffset(dragAmount.x.roundToInt(), dragAmount.y.roundToInt()))
@@ -273,6 +274,7 @@ private fun ResizeHandle(
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragEnd = { onResizeEnd() },
+                    onDragCancel = { onResizeEnd() },
                 ) { change, dragAmount ->
                     change.consume()
                     onResize(IntSize(dragAmount.x.roundToInt(), dragAmount.y.roundToInt()))

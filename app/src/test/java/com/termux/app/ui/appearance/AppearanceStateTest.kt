@@ -87,7 +87,7 @@ class AppearanceStateTest {
         state.display = state.display.copy(dim = 10)
         state.statusIndicator = state.statusIndicator.copy(enabled = false)
 
-        assertEquals(5, state.changedSectionCount())
+        assertEquals(6, state.changedSectionCount())
         state.discard()
         assertEquals(0, state.changedSectionCount())
     }

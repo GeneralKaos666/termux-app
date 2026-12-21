@@ -14,6 +14,14 @@ class ExtraKeysLayoutTest {
     }
 
     @Test
+    fun `toolbar height scale joins the base and app scale`() {
+        assertEquals(240, scaledExtraKeysHeight(100, 120, 2f))
+        assertEquals(60, scaledExtraKeysHeight(100, 120, 0.5f))
+        assertEquals(100, scaledExtraKeysHeight(100, 100, 1f))
+        assertEquals(120, scaledExtraKeysHeight(100, 120, Float.NaN))
+    }
+
+    @Test
     fun `page count exposes one or two key grids`() {
         assertEquals(1, extraKeysPageCount(LayoutSettings(extraKeysPages = 1)))
         assertEquals(2, extraKeysPageCount(LayoutSettings(extraKeysPages = 2)))

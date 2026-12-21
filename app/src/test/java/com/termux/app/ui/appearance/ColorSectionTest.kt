@@ -95,7 +95,12 @@ class ColorSectionTest {
             )
         }
 
-        compose.onNodeWithTag("palette_swatch_17").performClick()
+        val swatch = compose.onNodeWithTag("palette_swatch_17")
+        assertTrue(
+            "256-colour palette swatch must keep a 48dp touch target",
+            swatch.getUnclippedBoundsInRoot().width >= 48.dp,
+        )
+        swatch.performClick()
         compose.onNodeWithText(colorLabel(17)).assertExists()
         compose.onNodeWithText("Edit colour").performClick()
         assertEquals(17, picked)

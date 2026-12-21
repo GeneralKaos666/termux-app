@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -249,6 +252,50 @@ class StatusIndicatorOverlayTest {
         assertTrue("card escaped top edge: $clamped in $root", clamped.top >= root.top - 0.5f)
         assertEquals(root.left, clamped.left, 0.5f)
         assertEquals(root.top, clamped.top, 0.5f)
+    }
+
+    @Test
+    fun `chrome obstructions keep the card clear of bars`() {
+        val state = StatusIndicatorState().apply { show(samplePayload) }
+        var anchor by mutableStateOf(StatusIndicatorAnchor.TOP_CENTER)
+        var topObstruction by mutableIntStateOf(0)
+        var bottomObstruction by mutableIntStateOf(0)
+        compose.setContent {
+            TermuxShellTheme {
+                Box(Modifier.size(320.dp, 240.dp)) {
+                    StatusIndicatorOverlay(
+                        state = state,
+                        modifier = Modifier.fillMaxSize(),
+                        settings = StatusIndicatorSettings(anchor = anchor),
+                        animationsEnabled = false,
+                        autoDismiss = false,
+                        topObstructionPx = topObstruction,
+                        bottomObstructionPx = bottomObstruction,
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        val root = compose.onNodeWithTag(StatusIndicatorTags.ROOT).fetchSemanticsNode().boundsInRoot
+        val withTop = topObstruction
+        topObstruction = with(compose.density) { 48.dp.roundToPx() }
+        compose.waitForIdle()
+        val topCard = compose.onNodeWithTag(StatusIndicatorTags.CARD).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "top-anchored card must stay below the chrome: $topCard in $root",
+            topCard.top - root.top >= with(compose.density) { 48.dp.toPx() } - 0.5f,
+        )
+        assertTrue(withTop == 0)
+
+        anchor = StatusIndicatorAnchor.BOTTOM_CENTER
+        topObstruction = 0
+        bottomObstruction = with(compose.density) { 48.dp.roundToPx() }
+        compose.waitForIdle()
+        val bottomCard = compose.onNodeWithTag(StatusIndicatorTags.CARD).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "bottom-anchored card must stay above the bars: $bottomCard in $root",
+            root.bottom - bottomCard.bottom >= with(compose.density) { 48.dp.toPx() } - 0.5f,
+        )
     }
 
     @Test

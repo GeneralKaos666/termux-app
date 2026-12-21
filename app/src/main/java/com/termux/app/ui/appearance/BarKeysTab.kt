@@ -64,6 +64,7 @@ internal fun BarKeysTab(
     onTabChange: (StudioTab) -> Unit,
     snippets: List<Snippet> = emptyList(),
     sourceSnapshot: ExtraKeysSourceSnapshot = DefaultExtraKeysSourceSnapshot,
+    extraKeysToolbarHeightScale: Float = 1f,
 ) {
     val studio = state.studio
     val draft = studio.draft
@@ -117,6 +118,7 @@ internal fun BarKeysTab(
                 extraKeysEditorPage = extraKeysEditorPage,
                 extraKeysPageCount = extraKeysPages,
                 modifier = Modifier.fillMaxWidth(),
+                extraKeysToolbarHeightScale = extraKeysToolbarHeightScale,
             )
             HorizontalDivider()
             Column(

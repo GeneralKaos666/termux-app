@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +36,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,6 +81,7 @@ object SessionsBarTags {
     const val TABS = "sessions_tabs"
     const val EMPTY_STATE = "sessions_empty_state"
     const val INDICATOR = "sessions_indicator"
+    const val OVERFLOW = "sessions_overflow_controls"
 
     /** Tag for a configurable session-bar control. */
     fun control(id: String): String = CONTROL_PREFIX + id
@@ -216,6 +221,7 @@ fun SessionsBar(
     // Which tab is being dragged, so its own graphicsLayer translation is the only thing that moves
     // it: an item placement animation on top of the drag would fight it.
     var draggingSessionId by remember { mutableStateOf<Int?>(null) }
+    var overflowExpanded by remember { mutableStateOf(false) }
 
     // The active tab's extent, kept in its own state instead of reading tabBounds during
     // composition: that map is written from layout, so reading it there would schedule another
@@ -240,7 +246,7 @@ fun SessionsBar(
         }
     }
 
-    Row(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             // Only the bar's own background fades; tab labels, chips and indicators stay opaque.
@@ -256,7 +262,14 @@ fun SessionsBar(
                 } else {
                     Modifier.background(barBackground)
                 },
-            )
+            ),
+    ) {
+    val controlLayout = remember(plan, maxWidth) {
+        layoutSessionBarControls(plan.leading, plan.trailing, maxWidth.value)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
             // The bar is exactly one 48dp touch target tall: the controls carry the minimum size
             // themselves, so no extra vertical padding is needed.
             .padding(horizontal = 4.dp),
@@ -266,7 +279,7 @@ fun SessionsBar(
             horizontalArrangement = Arrangement.spacedBy(SESSION_CONTROL_GAP),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            plan.leading.forEach { control ->
+            controlLayout.leading.forEach { control ->
                 SessionBarControlSlot(
                     control = control,
                     resolvedStyles = resolvedStyles,
@@ -287,7 +300,7 @@ fun SessionsBar(
         } else {
             val fadeColor = barBackground
             val fadeWidth = 16.dp
-            if (plan.leading.isNotEmpty()) {
+            if (controlLayout.leading.isNotEmpty()) {
                 Spacer(Modifier.width(SESSION_CONTROL_GAP))
             }
             Box(
@@ -406,13 +419,13 @@ fun SessionsBar(
             }
         }
 
-        if (plan.trailing.isNotEmpty()) {
+        if (controlLayout.trailing.isNotEmpty() || controlLayout.overflow.isNotEmpty()) {
             Spacer(Modifier.width(SESSION_CONTROL_GAP))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(SESSION_CONTROL_GAP),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                plan.trailing.forEach { control ->
+                controlLayout.trailing.forEach { control ->
                     SessionBarControlSlot(
                         control = control,
                         resolvedStyles = resolvedStyles,
@@ -420,8 +433,37 @@ fun SessionsBar(
                         onOpenPalette = onOpenPalette,
                     )
                 }
+                if (controlLayout.overflow.isNotEmpty()) {
+                    Box {
+                        SessionBarOverflowButton(
+                            style = resolvedStyles.actionButton,
+                            label = stringResource(R.string.session_bar_more_controls),
+                            onClick = { overflowExpanded = true },
+                        )
+                        DropdownMenu(
+                            expanded = overflowExpanded,
+                            onDismissRequest = { overflowExpanded = false },
+                        ) {
+                            controlLayout.overflow.forEach { control ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            control.label
+                                                ?: stringResource(defaultLabelRes(control.action)),
+                                        )
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        runControl(control)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
     }
 }
 

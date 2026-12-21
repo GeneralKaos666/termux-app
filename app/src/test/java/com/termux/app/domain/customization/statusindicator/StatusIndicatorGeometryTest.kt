@@ -98,6 +98,43 @@ class StatusIndicatorGeometryTest {
     }
 
     @Test
+    fun `top and bottom chrome obstructions keep the card clear`() {
+        val top = placeStatusIndicator(
+            containerWidthPx = 1000,
+            containerHeightPx = 2000,
+            statusIndicatorWidthPx = 200,
+            statusIndicatorHeightPx = 100,
+            safeLeftPx = 0,
+            safeTopPx = 60,
+            safeRightInsetPx = 0,
+            safeBottomInsetPx = 0,
+            anchor = StatusIndicatorAnchor.TOP_CENTER,
+            offsetXDp = 0,
+            offsetYDp = 0,
+            density = 1f,
+            topObstructionPx = 96,
+        )
+        assertEquals(168, top.topPx)
+
+        val bottom = placeStatusIndicator(
+            containerWidthPx = 1000,
+            containerHeightPx = 2000,
+            statusIndicatorWidthPx = 200,
+            statusIndicatorHeightPx = 100,
+            safeLeftPx = 0,
+            safeTopPx = 0,
+            safeRightInsetPx = 0,
+            safeBottomInsetPx = 40,
+            anchor = StatusIndicatorAnchor.BOTTOM_CENTER,
+            offsetXDp = 0,
+            offsetYDp = 0,
+            density = 1f,
+            bottomObstructionPx = 200,
+        )
+        assertEquals(1648, bottom.topPx)
+    }
+
+    @Test
     fun `start and bottom edges include resting inset`() {
         val start = placeStatusIndicator(
             containerWidthPx = 1000,

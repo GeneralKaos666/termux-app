@@ -270,7 +270,6 @@ internal fun Palette256Dialog(
                                 color = swatchColor,
                                 description = "${colorLabel(index)} · ${colorToHex(swatchColor)}",
                                 tag = "palette_swatch_$index",
-                                size = 32.dp,
                                 isSelected = index == inspected,
                                 onClick = { inspected = index },
                             )

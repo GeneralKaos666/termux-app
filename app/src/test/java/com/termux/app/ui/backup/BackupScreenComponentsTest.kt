@@ -1,8 +1,14 @@
 package com.termux.app.ui.backup
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import com.termux.app.data.backup.ProvisionResult
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -17,6 +23,28 @@ class BackupScreenComponentsTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    private fun actions(): BackupActions = BackupActions(
+        onCreate = {},
+        onVerify = {},
+        onDelete = {},
+        onPrune = {},
+        onUndoRestore = {},
+        onRestore = {},
+        onExport = {},
+        onShare = {},
+        onConfirmRestore = { _, _, _ -> },
+        onConfirmDelete = {},
+        onDismissDialog = {},
+        onCancelTransfer = {},
+        onImport = {},
+        onCancel = {},
+        onRetry = {},
+        onReinstallScript = {},
+        onGrantStorage = {},
+        onRestart = {},
+        onRestartHandled = {},
+    )
 
     @Test
     fun `tapping the backup switch label toggles the row`() {
@@ -37,27 +65,6 @@ class BackupScreenComponentsTest {
 
     @Test
     fun `partial restore result still offers undo`() {
-        val actions = BackupActions(
-            onCreate = {},
-            onVerify = {},
-            onDelete = {},
-            onPrune = {},
-            onUndoRestore = {},
-            onRestore = {},
-            onExport = {},
-            onShare = {},
-            onConfirmRestore = { _, _, _ -> },
-            onConfirmDelete = {},
-            onDismissDialog = {},
-            onCancelTransfer = {},
-            onImport = {},
-            onCancel = {},
-            onRetry = {},
-            onReinstallScript = {},
-            onGrantStorage = {},
-            onRestart = {},
-            onRestartHandled = {},
-        )
         compose.setContent {
             BackupScreen(
                 state = BackupUiState(
@@ -66,11 +73,35 @@ class BackupScreenComponentsTest {
                     result = RunResult.Partial("packages failed"),
                     undoSafety = "safety_pre_restore",
                 ),
-                actions = actions,
+                actions = actions(),
                 onBack = {},
             )
         }
 
         compose.onNodeWithText("Undo restore").assertExists()
+    }
+
+    @Test
+    fun `create label survives a status message appearing above it`() {
+        var state by mutableStateOf(
+            BackupUiState(
+                loading = false,
+                provision = ProvisionResult.UpToDate,
+            ),
+        )
+        compose.setContent {
+            BackupScreen(
+                state = state,
+                actions = actions(),
+                onBack = {},
+            )
+        }
+        compose.onNodeWithTag("backup_label_field").performTextInput("keep-me")
+        compose.waitForIdle()
+
+        state = state.copy(message = "Refresh failed", messageIsError = true)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("backup_label_field").assertTextContains("keep-me")
     }
 }

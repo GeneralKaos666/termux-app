@@ -935,6 +935,7 @@
     <string name="backup_grant_storage_action">Grant storage access</string>
     <string name="backup_refresh_action">Refresh</string>
     <string name="backup_more_actions">More backup actions</string>
+    <string name="session_bar_more_controls">More session bar controls</string>
     <string name="backup_entry_actions">More actions for %1$s</string>
     <string name="backup_kind_safety">Safety</string>
     <string name="backup_kind_backup">Backup</string>

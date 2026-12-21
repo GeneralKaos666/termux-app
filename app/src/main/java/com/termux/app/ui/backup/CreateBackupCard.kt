@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -61,7 +62,7 @@ internal fun CreateCard(
             label = { Text(stringResource(R.string.backup_label_hint)) },
             singleLine = true,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().testTag("backup_label_field"),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("gz", "bz2", "xz").forEach { option ->
