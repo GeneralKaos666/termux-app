@@ -150,10 +150,6 @@ the problem and its workarounds in
 
 ## What's coming
 
-- **Session restore** (recorded only, needs a spec). A running shell cannot outlive the app process.
-  Realistic durability means snapshotting sessions and respawning them opt-in on the next launch.
-  Assessed as more work than value right now, so it stays deferred in
-  `docs/ledger/outstanding-work.md` §1.1 / §5.1.
 - **Engine colour-reset API.** `reloadColorScheme()` still has to inject OSC resets into the engine
   parser, which can lose the reset if output is mid-escape-sequence. The preferred fix is an
   engine reset API; the fallback is in
