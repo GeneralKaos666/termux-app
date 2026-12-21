@@ -4,10 +4,8 @@ Termux is a terminal emulator and Linux environment for Android. This repository
 itself: the interface you tap and the terminal emulation behind it. The packages you install
 inside Termux live in [termux/termux-packages](https://github.com/termux/termux-packages).
 
-The app began as [GeneralKaos666's fork](https://github.com/GeneralKaos666/termux-app) of
-[upstream termux/termux-app](https://github.com/termux/termux-app) and now stands on its own. The
-interface is rebuilt on Kotlin and Jetpack Compose, and the codebase diverges deliberately, with
-no plan to merge back. Release history is in [CHANGELOG.md](CHANGELOG.md).
+The interface is built with Kotlin and Jetpack Compose. Release history is in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Screenshots
 
@@ -28,17 +26,18 @@ Plain device captures on Android 16; capture details are in
 
 ## What this app adds
 
-- **Sessions bar** across the top, one 48dp touch target tall: tap a tab to switch, long-press and
-  drag to reorder, and rename, close or move a session from its own tab menu (⋮). A chevron
-  collapses the bar to a small restore handle; drag it anywhere over the terminal or tap it to
-  bring the bar back.
-- **Three-page extra-keys bar** below the terminal, swiped left and right:
+- **Sessions bar** across the top by default, one 48dp touch target tall: tap a tab to switch;
+  touch and hold a tab and drag to reorder it; use the tab menu (⋮) to rename, close or move the
+  session left or right. A chevron collapses the bar to a small restore handle; drag the handle
+  anywhere over the terminal or tap it to bring the bar back.
+- **Extra-keys bar** below the terminal with one or two key grids plus a text-send field, swiped
+  left and right:
   1. a key grid (the classic Termux extra keys),
-  2. a **second key grid with its own layout**, and
+  2. an optional **second key grid with its own layout**, and
   3. a **text-send field** with a back arrow that returns to the first grid.
   A draggable chevron floating on the bar collapses the keys; while collapsed the same chevron
-  becomes the restore handle. Both grids are the standard `ExtraKeysView` engine, so custom
-  layouts, modifier keys, swipe-up popups and long-press repeat behave exactly as upstream.
+  becomes the restore handle. Both grids use the shared `ExtraKeysView` engine, so custom layouts,
+  modifier keys, swipe-up popups and long-press repeat keep working unchanged.
 - **Controls editor** in Settings → Appearance → Controls: edit both extra-key pages row by row
   (keys, labels, popups and macros); add session-bar buttons for collapsing the bar, new sessions,
   the floating terminal, the command palette, sending text, running commands or inserting snippets;
@@ -56,9 +55,10 @@ Plain device captures on Android 16; capture details are in
   - **Layout**: session-bar placement and density; extra-key height, keycap style, page count and
     chevron switch; command-palette trigger; floating-bubble size; and corner style, radius,
     outline colour and transparency.
-  - **Status indicator**: a customizable temporary card replacing session-change toasts, shown
-    when background sessions switch, open, close, exit, change title or ring the bell, with
-    template tokens, icon and event glyphs, placement, size, colours, shadow and animation controls.
+  - **Status indicator**: a customizable temporary card replacing session-change toasts, with
+    per-event triggers for tab switch, new session, closed session, exited session, title change
+    and bell, plus template tokens, icon and event glyphs, placement, size, colours, shadow and
+    animation controls.
   - **Controls**: the session-bar and extra-key editor described above.
   Both cursor settings can be left at their Default, which follows `termux.properties`. Appearance
   replaces the separate Termux:Styling app.
@@ -66,27 +66,33 @@ Plain device captures on Android 16; capture details are in
   image is read, so a live wallpaper will not work.
 - **Floating terminal** (Termux:Float folded into the app, no separate APK): a draggable bubble that
   expands into a movable, resizable window over `TerminalView`, running its own session.
-  Enter it from the sessions-bar "+" menu ("New floating session") or Settings → System → Floating
-  terminal, or toggle it from the foreground notification's "Float" action.
-- **First-run walkthrough** on a fresh install, leading into the bootstrap package install. It
-  shows only while there are no sessions, and does not return once the bootstrap is installed.
+  Enter it from the command palette ("New floating session"), a session-bar button configured in
+  Appearance → Controls, Settings → System → Floating terminal, or the foreground notification's
+  "Float" action.
+- **First-run walkthrough** on a fresh install before the bootstrap is installed: it leads into
+  the bootstrap package install, shows only while there are no sessions, and does not return once
+  the bootstrap is installed.
 - **Snippets** stored in Settings → Input → Snippets, shown as quick-insert chips above the
   extra-keys chevron and handle.
 - **Settings search** pinned at the top of main Settings across every row and leaf setting, with a
-  clear button, result count and no-match hint; each result opens its screen, tab or section. The
-  Keyboard and Advanced rows show live summaries that refresh after returning from those screens.
+  clear button, result count and no-match hint; each result opens its screen, tab or section.
+- **Keyboard and Advanced settings**: choose when the on-screen keyboard appears in Settings →
+  Input → Keyboard, and set the log level, terminal-view key logging, plugin-error and crash-report
+  notifications in Settings → System → Advanced. Installed companion apps get their own log-level
+  screens. Main Settings shows live Keyboard and Advanced summaries that refresh after returning
+  from those screens.
 - **Command palette** for starting a session or floating session, opening Appearance or Settings,
   toggling extra keys, pasting the clipboard, finding in the terminal, jumping to a session and
-  running a saved snippet. Open it from the session bar or with `Ctrl+Shift+K` when enabled; choose
-  the trigger in Appearance → Layout.
+  running a saved snippet. Open it from the session bar (or its overflow menu) or with
+  `Ctrl+Shift+K` when enabled; choose the trigger in Appearance → Layout.
 - **Find in terminal** with case, regular-expression and whole-word toggles, match highlighting and
   previous/next navigation. Escape closes the find bar.
 - **Backup and restore screen** under Settings → Data → Backup & restore for create, verify,
-  restore with undo, prune, share, export and import. See [Backup and restore](#backup-and-restore)
-  below.
+  restore with undo, delete, prune, share, export and import. See
+  [Backup and restore](#backup-and-restore) below.
 - **Engine upgrades** in the terminal itself: tap-to-open `OSC 8` hyperlinks, per-cell coloured
-  underlines (`SGR 58`), richer underline styles, ligatures and grapheme shaping (on by default,
-  toggle in Appearance), kitty graphics with static images, animations and Unicode placeholders,
+  underlines (`SGR 58`), richer underline styles, ligatures (toggle in Appearance) and grapheme
+  shaping, sixel images, kitty graphics with static images, animations and Unicode placeholders,
   and a renderer that redraws only what changed.
 
 Most work lands in `:app`, but the engine upgrades also change `:terminal-emulator` and
@@ -105,7 +111,7 @@ where the tip of `master` is always built:
    `arm64-v8a` only. Release assets carry no bootstrap-variant label.
 3. Uninstall every Termux app and plugin already on the device before installing. The app
    keeps the `com.termux` shared user ID, so its APKs must carry the same signature as
-   everything else that runs under that ID. F-Droid, Play and upstream GitHub builds use
+   everything else that runs under that ID. F-Droid, Play and other Termux builds use
    different keys, and plugins installed from another source will refuse to work alongside
    this one.
 4. Allow your browser or file manager to install unknown apps, then open the APK.
@@ -138,8 +144,8 @@ afterwards.
 ## Android 12 and above
 
 Android kills background and CPU-hungry processes aggressively, so a shell can die with
-`[Process completed (signal 9) - press Enter]` without you exiting it. Upstream tracks the
-problem and its workarounds in
+`[Process completed (signal 9) - press Enter]` without you exiting it. The Termux project tracks
+the problem and its workarounds in
 [termux-app#2366](https://github.com/termux/termux-app/issues/2366).
 
 ## What's coming
@@ -150,7 +156,7 @@ problem and its workarounds in
   `docs/ledger/outstanding-work.md` §1.1 / §5.1.
 - **Engine colour-reset API.** `reloadColorScheme()` still has to inject OSC resets into the engine
   parser, which can lose the reset if output is mid-escape-sequence. The preferred fix is an
-  upstream reset call; the fallback is in
+  engine reset API; the fallback is in
   [`docs/specs/2026-12-09-engine-colour-reset-design.md`](docs/specs/2026-12-09-engine-colour-reset-design.md).
 
 ## License and security
