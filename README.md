@@ -13,7 +13,7 @@ no plan to merge back. Release history is in [CHANGELOG.md](CHANGELOG.md).
 
 | Terminal | Settings |
 |---|---|
-| ![Terminal with the sessions bar and extra keys](docs/screenshots/terminal.png) | ![Settings hub](docs/screenshots/settings-termux.png) |
+| ![Terminal with the sessions bar and extra keys](docs/screenshots/terminal.png) | ![Main Settings](docs/screenshots/settings-termux.png) |
 
 Full-page device captures: [Appearance](docs/screenshots/appearance-full.png),
 [Backup & restore](docs/screenshots/backup-full.png),
@@ -33,31 +33,47 @@ Full-page device captures: [Appearance](docs/screenshots/appearance-full.png),
   A chevron floating on the bar collapses the keys; while collapsed the same chevron becomes the
   restore handle. Both grids are the standard `ExtraKeysView` engine, so custom layouts, modifier
   keys, swipe-up popups and long-press repeat behave exactly as upstream.
-- **Extra-keys presets** in Settings → Termux → Keyboard, independent for each grid: a **Preset**
-  picker for the first page (Default, Compact, Vim, Emacs) and a **Second page preset** picker for
-  the second (Default, Function). A custom `extra-keys` or `extra-keys-page2` property in
-  `~/.termux/termux.properties` always overrides the preset.
-- **Appearance screen** from Settings → Termux → Display: eleven colour presets, an editor for the
-  background, foreground, cursor and all 256 indexed colours (the sixteen ANSI colours plus a
-  collapsible 256-colour palette), font and size, background image, dim, blur, opacity, terminal
-  margin and interface transparency, and cursor style and blink, all with a live preview. Both
-  cursor settings can be left at their Default, which follows `termux.properties`. It replaces the
-  separate Termux:Styling app.
+- **Controls editor** in Settings → Appearance → Controls: edit both extra-key pages row by row
+  (keys, labels, popups and macros); add session-bar buttons for collapsing the bar, new sessions,
+  the floating terminal, the command palette, sending text, running commands or inserting snippets;
+  and style every part of the session bar and extra keys with live previews. A saved app layout
+  takes precedence over `extra-keys` and `extra-keys-page2` in `~/.termux/termux.properties`, which
+  take precedence over presets and defaults.
+- **Appearance screen** from Settings → Appearance: one staged editor across five tabs with a
+  shared Apply/Discard bar, collapsible sections and a live terminal preview:
+  - **Terminal**: fifteen bundled colour schemes plus import/export and user schemes from
+    `~/.termux/colors`; background, foreground, cursor and 256-colour palette editors; font, size,
+    weight and ligatures; cursor style and blink; solid, system-wallpaper or image backgrounds with
+    fit, tint, dim, blur and opacity; terminal margins and link handling.
+  - **App theme**: theme source (follow terminal, bundled or system dynamic), light/dark/system
+    brightness, app colour scheme gallery, accent colour, and interface transparency up to 100%.
+  - **Layout**: session-bar placement and density; extra-key height, keycap style, page count and
+    chevron switch; command-palette trigger; floating-bubble size; and corner style, radius,
+    outline colour and transparency.
+  - **Status indicator**: a customizable temporary card replacing session-change toasts, shown
+    when background sessions switch, open, close, exit, change title or ring the bell, with
+    template tokens, icon and event glyphs, placement, size, colours, shadow and animation controls.
+  - **Controls**: the session-bar and extra-key editor described above.
+  Both cursor settings can be left at their Default, which follows `termux.properties`. Appearance
+  replaces the separate Termux:Styling app.
 - **Wallpaper backgrounds**: follow the system wallpaper or an image of your own. Only a static
   image is read, so a live wallpaper will not work.
 - **Floating terminal** (Termux:Float folded into the app, no separate APK): a draggable bubble that
   expands into a movable, resizable window over `TerminalView`, running its own session.
-  Enter it from the sessions-bar "+" menu ("New floating session"), or toggle it from the foreground
-  notification's "Float" action.
+  Enter it from the sessions-bar "+" menu ("New floating session") or Settings → System → Floating
+  terminal, or toggle it from the foreground notification's "Float" action.
 - **First-run walkthrough** on a fresh install, leading into the bootstrap package install. It
   shows only while there are no sessions, and does not return once the bootstrap is installed.
-- **Snippets** stored in Settings → Termux → Snippets, shown as quick-insert chips above the extra
-  keys.
-- **Settings search** across every leaf setting; each result opens its screen.
+- **Snippets** stored in Settings → Input → Snippets, shown as quick-insert chips above the
+  extra-keys chevron and handle.
+- **Settings search** pinned at the top of main Settings across every row and leaf setting, with a
+  clear button, result count and no-match hint; each result opens its screen, tab or section. The
+  Keyboard and Advanced rows show live summaries that refresh after returning from those screens.
 - **Find in terminal** with case, regular-expression and whole-word toggles, match highlighting and
   previous/next navigation. Escape closes the find bar.
-- **Backup and restore screen** for create, verify, restore with undo, prune, share, export and
-  import. See [Backup and restore](#backup-and-restore) below.
+- **Backup and restore screen** under Settings → Data → Backup & restore for create, verify,
+  restore with undo, prune, share, export and import. See [Backup and restore](#backup-and-restore)
+  below.
 - **Engine upgrades** in the terminal itself: tap-to-open `OSC 8` hyperlinks, per-cell coloured
   underlines (`SGR 58`), richer underline styles, ligatures and grapheme shaping (on by default,
   toggle in Appearance), kitty graphics with static images, animations and Unicode placeholders,
@@ -103,7 +119,7 @@ current environment before every restore, and reinstalls missing packages afterw
 [`scripts/termux-backup/README.md`](scripts/termux-backup/README.md) for install, commands and the
 new-device walkthrough.
 
-The same tool is in the app: **Settings → Termux → Backup & restore** provisions the script into
+The same tool is in the app: **Settings → Data → Backup & restore** provisions the script into
 `$PREFIX/lib/termux-backup` on first open, creates, verifies, restores, deletes and prunes backups,
 and exports or imports a backup directory through the system file picker. Restores show a
 confirmation, keep a safety archive by default, offer an undo, and ask for an app restart
