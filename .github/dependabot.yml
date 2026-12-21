@@ -7,12 +7,35 @@ updates:
   commit-message:
     # Prefix all commit messages with "Changed: "
     prefix: "Changed"
+  groups:
+    actions:
+      patterns:
+        - "actions/*"
+    gradle-actions:
+      patterns:
+        - "gradle/actions/*"
 - package-ecosystem: gradle
   directory: /
   schedule:
     interval: daily
   commit-message:
     prefix: "Changed"
+  groups:
+    # These families release in lockstep or are forced to the same version, so one PR keeps
+    # their update and test run together.
+    kotlin:
+      patterns:
+        - "org.jetbrains.kotlin:*"
+        - "org.jetbrains.kotlin.plugin.compose:*"
+    opentelemetry:
+      patterns:
+        - "io.opentelemetry:*"
+    protobuf:
+      patterns:
+        - "com.google.protobuf:*"
+    androidxtest:
+      patterns:
+        - "androidx.test*"
   ignore:
     # CodeQL 2.27 supports Kotlin below 2.4.30, so 2.5.0 is held back in
     # build.gradle. Drop these entries once CodeQL supports Kotlin 2.5.
