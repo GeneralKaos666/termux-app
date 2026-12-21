@@ -11,28 +11,34 @@ no plan to merge back. Release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Screenshots
 
+Plain device captures on Android 16; capture details are in
+[`docs/screenshots/README.md`](docs/screenshots/README.md).
+
 | Terminal | Settings |
 |---|---|
 | ![Terminal with the sessions bar and extra keys](docs/screenshots/terminal.png) | ![Main Settings](docs/screenshots/settings-termux.png) |
 
-Full-page device captures: [Appearance](docs/screenshots/appearance-full.png),
-[Backup & restore](docs/screenshots/backup-full.png),
-[Keyboard](docs/screenshots/keyboard-full.png),
-[Advanced](docs/screenshots/advanced-full.png),
-[Snippets](docs/screenshots/snippets.png).
+| Appearance | Backup & restore |
+|---|---|
+| ![Appearance, Terminal tab](docs/screenshots/appearance-full.png) | ![Backup and restore](docs/screenshots/backup-full.png) |
+
+| Keyboard | Advanced | Snippets |
+|---|---|---|
+| ![Keyboard settings](docs/screenshots/keyboard-full.png) | ![Advanced settings](docs/screenshots/advanced-full.png) | ![Snippets, empty state](docs/screenshots/snippets.png) |
 
 ## What this app adds
 
 - **Sessions bar** across the top, one 48dp touch target tall: tap a tab to switch, long-press and
   drag to reorder, and rename, close or move a session from its own tab menu (⋮). A chevron
-  collapses the bar to a small restore handle; tap that to bring it back.
+  collapses the bar to a small restore handle; drag it anywhere over the terminal or tap it to
+  bring the bar back.
 - **Three-page extra-keys bar** below the terminal, swiped left and right:
   1. a key grid (the classic Termux extra keys),
   2. a **second key grid with its own layout**, and
   3. a **text-send field** with a back arrow that returns to the first grid.
-  A chevron floating on the bar collapses the keys; while collapsed the same chevron becomes the
-  restore handle. Both grids are the standard `ExtraKeysView` engine, so custom layouts, modifier
-  keys, swipe-up popups and long-press repeat behave exactly as upstream.
+  A draggable chevron floating on the bar collapses the keys; while collapsed the same chevron
+  becomes the restore handle. Both grids are the standard `ExtraKeysView` engine, so custom
+  layouts, modifier keys, swipe-up popups and long-press repeat behave exactly as upstream.
 - **Controls editor** in Settings → Appearance → Controls: edit both extra-key pages row by row
   (keys, labels, popups and macros); add session-bar buttons for collapsing the bar, new sessions,
   the floating terminal, the command palette, sending text, running commands or inserting snippets;
@@ -69,6 +75,10 @@ Full-page device captures: [Appearance](docs/screenshots/appearance-full.png),
 - **Settings search** pinned at the top of main Settings across every row and leaf setting, with a
   clear button, result count and no-match hint; each result opens its screen, tab or section. The
   Keyboard and Advanced rows show live summaries that refresh after returning from those screens.
+- **Command palette** for starting a session or floating session, opening Appearance or Settings,
+  toggling extra keys, pasting the clipboard, finding in the terminal, jumping to a session and
+  running a saved snippet. Open it from the session bar or with `Ctrl+Shift+K` when enabled; choose
+  the trigger in Appearance → Layout.
 - **Find in terminal** with case, regular-expression and whole-word toggles, match highlighting and
   previous/next navigation. Escape closes the find bar.
 - **Backup and restore screen** under Settings → Data → Backup & restore for create, verify,
