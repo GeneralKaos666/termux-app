@@ -19,6 +19,9 @@ class SessionsState {
     /** Start-here chips for the empty bar; empty once a session exists or before bootstrap. */
     var starterCommands: List<StarterCommand> by mutableStateOf(emptyList())
 
+    /** Whether the bootstrap prefix is installed; false shows the persistent install banner. */
+    var bootstrapInstalled: Boolean by mutableStateOf(true)
+
     /**
      * Marks [id] as having unseen output on its [SessionItem]; the caller skips the call when the
      * flag is already set. The item is the single source of the flag.

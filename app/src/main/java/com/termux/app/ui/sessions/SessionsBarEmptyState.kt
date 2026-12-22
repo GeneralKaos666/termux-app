@@ -62,7 +62,10 @@ internal fun SessionsBarEmptyState(
                     .heightIn(min = 48.dp)
                     .clickable(onClick = onNewSession)
                     .padding(horizontal = 8.dp)
-                    .semantics { contentDescription = startSessionLabel },
+                    .semantics {
+                        contentDescription = startSessionLabel
+                        role = Role.Button
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

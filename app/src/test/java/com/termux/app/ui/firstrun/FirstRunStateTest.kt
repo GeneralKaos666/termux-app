@@ -16,6 +16,7 @@ class FirstRunStateTest {
         assertFalse(state.installing)
         assertFalse(state.failed)
         assertNull(state.stage)
+        assertNull(state.failureReason)
     }
 
     @Test
@@ -67,11 +68,30 @@ class FirstRunStateTest {
     }
 
     @Test
-    fun `retrying clears a previous failure`() {
+    fun `a failure keeps the installer reason`() {
         val state = FirstRunState()
-        state.installFailed()
+        state.beginInstall()
+        state.installFailed("Not enough free space")
+
+        assertTrue(state.failed)
+        assertEquals("Not enough free space", state.failureReason)
+    }
+
+    @Test
+    fun `a blank failure reason is not shown`() {
+        val state = FirstRunState()
+        state.installFailed("   ")
+        assertTrue(state.failed)
+        assertNull(state.failureReason)
+    }
+
+    @Test
+    fun `retrying clears a previous failure and its reason`() {
+        val state = FirstRunState()
+        state.installFailed("Disk full")
         state.beginInstall()
         assertFalse(state.failed)
+        assertNull(state.failureReason)
         assertTrue(state.installing)
     }
 }

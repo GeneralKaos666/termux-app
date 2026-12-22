@@ -37,8 +37,11 @@
     <string name="first_run_install_body">&TERMUX_APP_NAME; needs to download and install its base packages before you can start a session. This is a one-time download of about 180 MB and requires an internet connection.</string>
     <string name="first_run_install_action">Install packages</string>
     <string name="first_run_install_retry">Try again</string>
-    <string name="first_run_install_skip">Skip for now</string>
-    <string name="first_run_install_failed">The packages could not be installed. Check your connection and try again, or skip to open a failsafe session.</string>
+    <string name="first_run_install_skip">Skip install and open a terminal</string>
+    <string name="first_run_install_close">Close</string>
+    <string name="first_run_install_failed">The packages could not be installed. Retry, or open the terminal and use the install bar later.</string>
+    <string name="bootstrap_missing_title">Base packages are missing</string>
+    <string name="bootstrap_missing_action">Install packages</string>
     <string name="first_run_installing">Installing packages…</string>
     <string name="first_run_log_fetching">fetching bootstrap packages…</string>
     <string name="first_run_log_unpacking">unpacking bootstrap packages…</string>
@@ -75,6 +78,10 @@
     <string name="settings_back">Back</string>
     <string name="action_hide_keys">Hide keys</string>
     <string name="action_show_keys">Show keys</string>
+    <string name="extra_keys_page_state">%1$s, page %2$d of %3$d</string>
+    <string name="extra_keys_page_keys">Keys</string>
+    <string name="extra_keys_page_keys_2">Second keys</string>
+    <string name="extra_keys_page_writing">Text input</string>
     <string name="action_hide_sessions_bar">Hide sessions bar</string>
     <string name="action_open_command_palette">Open command palette</string>
     <string name="action_show_sessions_bar">Show sessions bar</string>
@@ -114,10 +121,11 @@
     <string name="msg_terminal_reset">Terminal reset</string>
 
     <string name="action_kill_process">Kill process (%d)</string>
-    <string name="title_confirm_kill_process">Really kill this session?</string>
-    <string name="title_confirm_close_session">Really close this session?</string>
-    <string name="dialog_yes">Yes</string>
-    <string name="dialog_no">No</string>
+    <string name="title_confirm_kill_process">Kill the process running in “%1$s”? Anything running there stops.</string>
+    <string name="title_confirm_close_session">Close “%1$s”? Its shell stops and the tab is removed.</string>
+    <string name="dialog_kill">Kill</string>
+    <string name="dialog_close">Close</string>
+    <string name="dialog_cancel">Cancel</string>
 
     <string name="action_style_terminal">Style</string>
     <string name="action_toggle_keep_screen_on">Keep screen on</string>
@@ -844,8 +852,8 @@
     <string name="starter_command_run">Run %1$s</string>
     <string name="starter_command_pkg_install_neofetch">Install neofetch</string>
     <string name="starter_command_ls">List files</string>
-    <string name="palette_hint">Type a command or session</string>
-    <string name="palette_no_match">No matching command</string>
+    <string name="palette_hint">Search actions and sessions</string>
+    <string name="palette_no_match">No matching action or session</string>
     <string name="palette_action_new_session">New session</string>
     <string name="palette_action_new_float_session">New floating session</string>
     <string name="palette_action_appearance">Appearance</string>

@@ -35,6 +35,7 @@ import com.termux.app.ui.theme.FullscreenShellDialogProperties
 @Composable
 internal fun ShellOverlays(
     firstRunOverlayVisible: () -> Boolean,
+    firstRunHasSessions: () -> Boolean,
     firstRunState: FirstRunState,
     shellChromeState: ShellChromeState,
     searchSession: SearchSession?,
@@ -47,16 +48,20 @@ internal fun ShellOverlays(
     LaunchedEffect(firstRunVisible) {
         if (firstRunVisible) shellChromeState.dismissSplash()
     }
-    // First-run onboarding covers the whole shell until the first session exists.
+    // First-run onboarding covers the whole shell; the missing-bootstrap banner can open it again
+    // while a session already exists.
     AnimatedShellDialog(
         visible = firstRunVisible,
-        onDismissRequest = {},
+        // Back and outside dismissal follow the same explicit exit as the Skip/Close button.
+        onDismissRequest = callbacks::onFirstRunSkip,
         properties = FullscreenShellDialogProperties,
     ) {
         FirstRunOverlay(
             installing = firstRunState.installing,
             stage = firstRunState.stage,
             failed = firstRunState.failed,
+            failureReason = firstRunState.failureReason,
+            hasSession = firstRunHasSessions(),
             onInstall = callbacks::onFirstRunInstall,
             onSkip = callbacks::onFirstRunSkip,
         )

@@ -11,6 +11,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -25,10 +26,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -50,6 +55,10 @@ private const val TYPING_MS = 420
 fun IntroSplash(visible: Boolean, onDone: () -> Unit) {
     val animationsEnabled = LocalShellAnimationsEnabled.current
     val duration = splashDurationMs(animationsEnabled)
+    val currentOnDone by rememberUpdatedState(onDone)
+
+    // Back during the intro leaves it the same way the timer does instead of closing the app.
+    BackHandler(enabled = visible) { currentOnDone() }
 
     AnimatedVisibility(
         visible = visible,
@@ -75,12 +84,20 @@ fun IntroSplash(visible: Boolean, onDone: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
-                // The intro is painted over the shell, so it must also consume touches or a tap
-                // during the animation reaches the Install/Skip buttons or the terminal below.
+                // The intro is painted over the shell, so it must consume touches or a tap during
+                // the animation reaches the Install/Skip buttons or the terminal below. A
+                // completed tap still finishes the intro at once instead of waiting out the timer.
                 .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
+                        down.consume()
+                        val up = waitForUpOrCancellation(PointerEventPass.Initial)
+                        if (up != null) {
+                            up.consume()
+                            currentOnDone()
                         }
                     }
                 },

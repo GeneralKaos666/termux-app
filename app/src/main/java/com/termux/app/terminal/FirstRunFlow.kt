@@ -13,7 +13,11 @@ import com.termux.app.ui.firstrun.FirstRunState
  */
 class FirstRunFlow(
     private val state: FirstRunState,
-    private val install: (onStage: (BootstrapStage) -> Unit, onDone: () -> Unit, onFailed: () -> Unit) -> Unit,
+    private val install: (
+        onStage: (BootstrapStage) -> Unit,
+        onDone: () -> Unit,
+        onFailed: (String?) -> Unit,
+    ) -> Unit,
     private val onInstalled: () -> Unit = {},
 ) {
 
@@ -29,6 +33,7 @@ class FirstRunFlow(
 
     /** Starts the install once; a stage or error left over from a previous attempt is cleared. */
     fun beginInstall() {
+        if (state.installing) return
         state.beginInstall()
         install(::stage, ::done, ::fail)
     }
@@ -44,8 +49,8 @@ class FirstRunFlow(
         onInstalled()
     }
 
-    /** The install failed; the overlay returns to its install button and offers a retry. */
-    fun fail() {
-        state.installFailed()
+    /** The install failed; the overlay returns to its install button and explains why. */
+    fun fail(reason: String? = null) {
+        state.installFailed(reason)
     }
 }

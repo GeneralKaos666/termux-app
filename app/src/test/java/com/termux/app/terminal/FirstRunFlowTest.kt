@@ -23,7 +23,7 @@ class FirstRunFlowTest {
 
     private var installs = 0
     private var reportStage: ((BootstrapStage) -> Unit)? = null
-    private var reportFailed: (() -> Unit)? = null
+    private var reportFailed: ((String?) -> Unit)? = null
 
     private fun flow(state: FirstRunState): FirstRunFlow = FirstRunFlow(
         state,
@@ -69,12 +69,35 @@ class FirstRunFlowTest {
         flow.show()
         flow.beginInstall()
 
-        reportFailed!!.invoke()
+        reportFailed!!.invoke(null)
 
         assertFalse(state.installing)
         assertTrue(state.failed)
         assertNull(state.stage)
         assertTrue("a failed install must leave the overlay visible for retry", state.visible)
+    }
+
+    @Test
+    fun failureKeepsTheInstallerReason() {
+        val state = FirstRunState()
+        val flow = flow(state)
+        flow.beginInstall()
+
+        reportFailed!!.invoke("Could not reach the package server")
+
+        assertEquals("Could not reach the package server", state.failureReason)
+    }
+
+    @Test
+    fun beginInstallIsIgnoredWhileAnInstallIsRunning() {
+        val state = FirstRunState()
+        val flow = flow(state)
+
+        flow.beginInstall()
+        flow.beginInstall()
+
+        assertEquals("a second tap must not start a second install", 1, installs)
+        assertTrue(state.installing)
     }
 
     @Test

@@ -6,17 +6,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.palette.PaletteAction
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.domain.terminal.LinkAction
-import com.termux.app.ui.KeysChevronGap
 import com.termux.app.ui.ShellHostCallbacks
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.TermuxShellTheme
@@ -162,11 +165,9 @@ class ExtraKeysBarCollapseTest {
     }
 
     @Test
-    fun `snippet chips leave the chevron gap above the keys`() {
+    fun `the docked header hides the keys and reports the current page`() {
         val state = ExtraKeysState().apply { gridHeightPx = 208 }
-        var reserveGap by mutableStateOf(false)
-        var barHeight = 0
-        var gapPx = 0
+        var hidden = 0
 
         compose.setContent {
             val base = LocalContext.current
@@ -176,7 +177,6 @@ class ExtraKeysBarCollapseTest {
                     com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
                 )
             }
-            gapPx = with(LocalDensity.current) { KeysChevronGap.roundToPx() }
             CompositionLocalProvider(LocalContext provides themed) {
                 TermuxShellTheme {
                     ExtraKeysBar(
@@ -186,20 +186,61 @@ class ExtraKeysBarCollapseTest {
                         animationsEnabled = false,
                         callbacks = callbacks,
                         onLeaveWritingPage = {},
-                        snippets = listOf(Snippet("1", "git status", "git status")),
-                        reserveChevronGap = reserveGap,
-                        modifier = Modifier.onSizeChanged { barHeight = it.height },
+                        showKeysHeader = true,
+                        onHideKeys = { hidden++ },
                     )
                 }
             }
         }
         compose.waitForIdle()
-        val heightWithoutGap = barHeight
 
-        reserveGap = true
+        compose.onNodeWithTag(ExtraKeysBarTags.HEADER).assertExists()
+        compose.onNodeWithTag(ExtraKeysBarTags.PAGER).assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                "Keys, page 1 of 3",
+            ),
+        )
+        compose.onNodeWithContentDescription("Hide keys").performClick()
+
+        assertEquals(1, hidden)
+    }
+
+    @Test
+    fun `collapsing the keys hides the snippet strip with them`() {
+        val state = ExtraKeysState().apply { gridHeightPx = 208 }
+        var keysVisible by mutableStateOf(true)
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    ExtraKeysBar(
+                        state = state,
+                        keysVisible = keysVisible,
+                        initialText = null,
+                        animationsEnabled = false,
+                        callbacks = callbacks,
+                        onLeaveWritingPage = {},
+                        snippets = listOf(Snippet("1", "git status", "git status")),
+                        showKeysHeader = true,
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("git status").assertExists()
+
+        keysVisible = false
         compose.waitForIdle()
 
-        assertEquals(heightWithoutGap + gapPx, barHeight)
+        compose.onNodeWithText("git status").assertDoesNotExist()
     }
 
     @Test

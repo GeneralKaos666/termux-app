@@ -483,11 +483,13 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         override fun startFirstRunInstall() = startFirstRunBootstrapInstall()
         override fun skipFirstRun() {
             // The explicit escape from the forced install: a failsafe session is the same recovery
-            // path the launcher shortcut uses. Clear the overlay flag as well, so closing that
-            // session later does not bring onboarding back.
+            // path the launcher shortcut uses. A reopened overlay already has a session, so closing
+            // it must not add a second one. The missing-bootstrap banner remains the way back in.
             mFirstRunFlow?.hide()
-            mLaunchFailsafe = true
-            addSessionAfterBootstrap()
+            if (mTermuxService?.isTermuxSessionsEmpty() != false) {
+                mLaunchFailsafe = true
+                addSessionAfterBootstrap()
+            }
         }
     })
 
@@ -834,6 +836,18 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     }
 
     /**
+     * Adds the first session only when the shell is still empty. A reopened install can finish
+     * after the user skipped into a failsafe session; that session must not gain a duplicate, but
+     * the missing-bootstrap banner must clear as soon as the install succeeds.
+     */
+    private fun addSessionAfterBootstrapIfEmpty() {
+        mBootstrapInstalled = true
+        mSessionsState?.bootstrapInstalled = true
+        if (mTermuxService?.isTermuxSessionsEmpty() == false) return
+        addSessionAfterBootstrap()
+    }
+
+    /**
      * `singleTask` delivers a second launcher-shortcut launch here, not to
      * [onServiceConnected]. Consume it instead of dropping the request.
      */
@@ -848,8 +862,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         setIntent(intent)
     }
 
-    /** Starts the bootstrap install from the first-run overlay; the first session appears when done. */
+    /** Starts the bootstrap install from the first-run overlay or the missing-bootstrap banner. */
     fun startFirstRunBootstrapInstall() {
+        mFirstRunFlow?.show()
         mFirstRunFlow?.beginInstall()
     }
 
@@ -1003,15 +1018,17 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                             runOnUiThread { onStage(stage) }
                         }
 
-                        override fun onFailure() {
+                        override fun onFailure(reason: String?) {
                             // Without this the overlay would keep showing progress after the installer gave up.
-                            runOnUiThread { onFailed() }
+                            runOnUiThread { onFailed(reason) }
                         }
                     },
                     Runnable { onDone() },
+                    // The Compose overlay owns progress and error UI on this path.
+                    false,
                 )
             },
-            ::addSessionAfterBootstrap,
+            ::addSessionAfterBootstrapIfEmpty,
         )
         // Only a cold start shows the intro; rotation and process restore go straight to the shell.
         shellChromeState.splashVisible = savedInstanceState == null
@@ -1059,6 +1076,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     fun refreshSessionsBar() {
         refreshBootstrapInstalled()
         val sessionsState = mSessionsState ?: return
+        sessionsState.bootstrapInstalled = mBootstrapInstalled
 
         val sessions = mTermuxService?.getTermuxSessions()
         val currentSession = getCurrentSession()
@@ -1567,12 +1585,12 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
         val b = MaterialAlertDialogBuilder(this)
         b.setIcon(android.R.drawable.ic_dialog_alert)
-        b.setMessage(R.string.title_confirm_kill_process)
-        b.setPositiveButton(R.string.dialog_yes) { dialog, id ->
+        b.setMessage(getString(R.string.title_confirm_kill_process, session.mSessionName))
+        b.setPositiveButton(R.string.dialog_kill) { dialog, id ->
             dialog.dismiss()
             session.finishIfRunning()
         }
-        b.setNegativeButton(R.string.dialog_no, null)
+        b.setNegativeButton(R.string.dialog_cancel, null)
         val dialog = b.show()
         ShellDialogTheming.apply(dialog, shellColors(this), flatBackground = true)
     }
@@ -1582,13 +1600,13 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
         val b = MaterialAlertDialogBuilder(this)
         b.setIcon(android.R.drawable.ic_dialog_alert)
-        b.setMessage(R.string.title_confirm_close_session)
-        b.setPositiveButton(R.string.dialog_yes) { dialog, id ->
+        b.setMessage(getString(R.string.title_confirm_close_session, session.mSessionName))
+        b.setPositiveButton(R.string.dialog_close) { dialog, id ->
             dialog.dismiss()
             mTermuxTerminalSessionActivityClient!!.closeSession(session)
             mSnackbarState?.post(getString(R.string.msg_session_closed))
         }
-        b.setNegativeButton(R.string.dialog_no, null)
+        b.setNegativeButton(R.string.dialog_cancel, null)
         val dialog = b.show()
         ShellDialogTheming.apply(dialog, shellColors(this), flatBackground = true)
     }

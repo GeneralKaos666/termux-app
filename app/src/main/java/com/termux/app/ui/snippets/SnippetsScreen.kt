@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -195,14 +196,16 @@ fun SnippetChipsRow(
     LazyRow(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(items, key = { it.id.ifEmpty { it.label } }) { snippet ->
             if (style == null) {
                 AssistChip(
                     onClick = { onInsert(snippet.command) },
                     label = { Text(snippet.label) },
+                    // A chip is only 32dp tall by default; the touch cell must reach 48dp.
+                    modifier = Modifier.heightIn(min = 48.dp),
                 )
             } else {
                 StyledSnippetChip(
@@ -242,6 +245,7 @@ private fun StyledSnippetChip(
     label: String,
     onClick: () -> Unit,
     style: ResolvedPartStyle,
+    modifier: Modifier = Modifier,
 ) {
     val visual = snippetChipVisual(style)
     AssistChip(
@@ -253,5 +257,6 @@ private fun StyledSnippetChip(
             labelColor = visual.labelColor,
         ),
         border = visual.border,
+        modifier = modifier.heightIn(min = 48.dp),
     )
 }

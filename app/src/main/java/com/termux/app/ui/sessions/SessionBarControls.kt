@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -54,10 +55,11 @@ internal fun SessionBarControlButton(
     style: ResolvedPartStyle,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    collapseIcon: ImageVector = SessionIcons.ChevronUp,
 ) {
     val defaultLabel = stringResource(defaultLabelRes(control.action))
     val label = control.label ?: defaultLabel
-    val icon = SessionBarIcons.forControl(control)
+    val icon = SessionBarIcons.forControl(control, collapseIcon)
     SessionBarIconButton(
         icon = icon,
         label = label,

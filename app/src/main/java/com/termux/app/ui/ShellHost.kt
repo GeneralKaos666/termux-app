@@ -35,6 +35,7 @@ import com.termux.app.domain.customization.component.SessionBarAction
 import com.termux.app.domain.palette.PaletteLabels
 import com.termux.app.domain.palette.paletteEntries
 import com.termux.app.ui.background.TerminalBackgroundState
+import com.termux.app.ui.firstrun.BootstrapInstallBanner
 import com.termux.app.ui.firstrun.FirstRunState
 import com.termux.app.ui.statusindicator.StatusIndicatorOverlay
 import com.termux.app.ui.statusindicator.StatusIndicatorState
@@ -137,6 +138,9 @@ interface ShellHostCallbacks {
     /** The user skipped the first-run install; open the failsafe session instead. */
     fun onFirstRunSkip()
 
+    /** Reopen the install flow from the persistent missing-bootstrap banner. */
+    fun onInstallBasePackages() {}
+
     /** The user chose [action] for [url] in the link action sheet. */
     fun onLinkAction(action: com.termux.app.domain.terminal.LinkAction, url: String)
 }
@@ -224,7 +228,11 @@ private fun TerminalShellHost(
     // Deferred, so this composition never reads the session list: the list is reassigned on every
     // title, active and unseen-output change, and reading it here would recompose the terminal and
     // both bars with it. Each consumer reads it inside its own scope instead.
-    val firstRunOverlayVisible = { firstRunState.visible && sessionsState.sessions.isEmpty() }
+    //
+    // Visibility is the state flag alone: the overlay can be reopened from the missing-bootstrap
+    // banner while a failsafe session already exists, so an empty session list is not a condition.
+    val firstRunOverlayVisible = { firstRunState.visible }
+    val firstRunHasSessions = { sessionsState.sessions.isNotEmpty() }
 
     // Rows are rebuilt from localized labels; snippets join this list once their store exists.
     val paletteLabels = PaletteLabels(
@@ -266,10 +274,6 @@ private fun TerminalShellHost(
     // `onSizeChanged` never reports the collapsed zero once the content is disposed. Visibility is
     // applied when the obstruction is computed (see `bottomObstructionPx`), not here.
     var extraKeysBarHeightPx by remember { mutableIntStateOf(0) }
-
-    // The key-grid portion alone, so the keys chevron rests in the snippet gap above the keys
-    // rather than above the snippet chips.
-    var extraKeysKeysHeightPx by remember { mutableIntStateOf(0) }
 
     // Same for a sessions bar placed below the terminal.
     var sessionsBarHeightPx by remember { mutableIntStateOf(0) }
@@ -317,6 +321,10 @@ private fun TerminalShellHost(
                     sessionsBar(Modifier.onSizeChanged { sessionsBarHeightPx = it.height })
                 }
 
+                if (!sessionsState.bootstrapInstalled) {
+                    BootstrapInstallBanner(onInstall = callbacks::onInstallBasePackages)
+                }
+
                 ShellExtraKeys(
                     extraKeysState = extraKeysState,
                     extraKeysExpanded = keysExpanded,
@@ -326,22 +334,19 @@ private fun TerminalShellHost(
                     callbacks = callbacks,
                     terminalView = terminalView,
                     modifier = Modifier.onSizeChanged { extraKeysBarHeightPx = it.height },
-                    onKeysHeightChanged = { extraKeysKeysHeightPx = it },
+                    onToggleKeys = { extraKeysExpanded = false },
                 )
             }
 
-            val snippetsStripVisible = extraKeysState.visible &&
-                snippetChipsState.items.isNotEmpty() &&
-                extraKeysState.handleVisible
-            val keysHandleObstructionPx = when {
-                !extraKeysState.visible -> 0
-                snippetsStripVisible -> extraKeysKeysHeightPx
-                else -> extraKeysKeysHeightPx +
-                    if (!sessionsAbove && sessionsBarExpanded) sessionsBarHeightPx else 0
-            }
+            // The keys handle is the restore affordance only: while the grid is expanded the bar's
+            // docked header owns the hide-keys control, so nothing floats over the terminal.
+            val keysHandleObstructionPx =
+                if (!sessionsAbove && sessionsBarExpanded) sessionsBarHeightPx else 0
             ShellHandleLayer(
                 sessionsVisible = { !firstRunOverlayVisible() && !sessionsBarExpanded },
-                keysVisible = { extraKeysState.visible && extraKeysState.handleVisible },
+                keysVisible = {
+                    extraKeysState.visible && extraKeysState.handleVisible && !keysExpanded
+                },
                 sessionsAtTop = sessionsAbove,
                 extraKeysExpanded = keysExpanded,
                 bottomObstructionPx = bottomObstructionPx(
@@ -362,6 +367,7 @@ private fun TerminalShellHost(
 
             ShellOverlays(
                 firstRunOverlayVisible = firstRunOverlayVisible,
+                firstRunHasSessions = firstRunHasSessions,
                 firstRunState = firstRunState,
                 shellChromeState = shellChromeState,
                 searchSession = searchSession,

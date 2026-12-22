@@ -134,7 +134,7 @@ fun resolveComponentStyles(
         ),
         indicator = resolvePart(
             ComponentPart.SESSION_INDICATOR,
-            sessionBase(chrome.onSurfaceVariant, chrome.onSurfaceVariant, 2f),
+            sessionBase(chrome.onSurfaceVariant, chrome.onSurfaceVariant, 1f),
             sessionStyle.indicator,
         ),
         collapse = resolvePart(

@@ -1,5 +1,7 @@
 package com.termux.app.ui.firstrun
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,8 +22,18 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -33,15 +45,21 @@ import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.liveRegionPolite
 import com.termux.app.ui.theme.TermuxShellTheme
 
+/** Test tags of the first-run onboarding overlay. */
+internal object FirstRunOverlayTags {
+    const val ROOT = "first_run_overlay"
+}
+
 /**
  * The first-run onboarding overlay: a terminal-styled boot panel with the typed welcome, the
  * install log lines for the current [BootstrapStage], and the install action for the ~180 MB
- * bootstrap. Rendered full-screen over the shell only while the sessions bar is empty (see
- * [FirstRunState]).
+ * bootstrap. Rendered full-screen over the shell while [FirstRunState.visible] is true, including
+ * when the user reopens it from the missing-bootstrap banner.
  *
  * The panel scrolls, so a large font or a short landscape viewport cannot hide the Install button.
- * A failed install shows an error and a retry; Skip leaves the onboarding for the failsafe session
- * instead of trapping the user in the flow.
+ * A failed install shows the installer's own reason and a retry. Back and Escape close the overlay
+ * instead of dead-ending; Skip opens a failsafe session on a first run and simply closes the panel
+ * once a session already exists.
  *
  * The commands that are worth running afterwards are listed as the boot script's next steps; the
  * same commands are the actionable chips on the empty sessions bar once a session exists.
@@ -53,15 +71,34 @@ fun FirstRunOverlay(
     failed: Boolean,
     onInstall: () -> Unit,
     onSkip: () -> Unit,
+    failureReason: String? = null,
+    hasSession: Boolean = false,
 ) {
     val animationsEnabled = LocalShellAnimationsEnabled.current
     val promptColor = MaterialTheme.colorScheme.primary
     val logStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+    val focusRequester = remember { FocusRequester() }
+
+    BackHandler { onSkip() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag(FirstRunOverlayTags.ROOT)
+            .focusRequester(focusRequester)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                    onSkip()
+                    true
+                } else {
+                    false
+                }
+            },
         color = MaterialTheme.colorScheme.background,
-    ) {        Column(
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
@@ -97,6 +134,7 @@ fun FirstRunOverlay(
                             text = stringResource(line),
                             style = logStyle,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.liveRegionPolite(),
                         )
                     }
                 }
@@ -109,6 +147,14 @@ fun FirstRunOverlay(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.liveRegionPolite(),
                     )
+                    if (failureReason != null) {
+                        Text(
+                            text = failureReason,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.liveRegionPolite(),
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -130,7 +176,15 @@ fun FirstRunOverlay(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(onClick = onSkip) {
-                        Text(text = stringResource(R.string.first_run_install_skip))
+                        Text(
+                            text = stringResource(
+                                if (hasSession) {
+                                    R.string.first_run_install_close
+                                } else {
+                                    R.string.first_run_install_skip
+                                },
+                            ),
+                        )
                     }
                     Spacer(modifier = Modifier.height(20.dp))
                     Text(
@@ -177,6 +231,13 @@ private fun FirstRunInstallingPreview() {
 @Composable
 private fun FirstRunFailedPreview() {
     TermuxShellTheme {
-        FirstRunOverlay(installing = false, stage = null, failed = true, onInstall = {}, onSkip = {})
+        FirstRunOverlay(
+            installing = false,
+            stage = null,
+            failed = true,
+            failureReason = "Could not reach the package server",
+            onInstall = {},
+            onSkip = {},
+        )
     }
 }

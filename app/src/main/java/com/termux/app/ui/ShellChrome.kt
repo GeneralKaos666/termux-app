@@ -85,6 +85,7 @@ internal fun ShellExtraKeys(
     callbacks: ShellHostCallbacks,
     terminalView: View,
     modifier: Modifier = Modifier,
+    onToggleKeys: () -> Unit = {},
     onKeysHeightChanged: (Int) -> Unit = {},
 ) {
     ChromeVisibility(
@@ -104,7 +105,8 @@ internal fun ShellExtraKeys(
             // mirroring setExtraKeysTextInputVisible(false) in TermuxActivity): the keyboard should
             // now follow the terminal again.
             onLeaveWritingPage = { terminalView.requestFocus() },
-            reserveChevronGap = extraKeysState.handleVisible,
+            showKeysHeader = extraKeysState.handleVisible,
+            onHideKeys = onToggleKeys,
             onKeysHeightChanged = onKeysHeightChanged,
         )
     }

@@ -1,11 +1,15 @@
 package com.termux.app.ui.terminal
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,6 +62,20 @@ class TerminalActionsMenuTest {
         compose.setContent { TermuxShellTheme { TerminalActionsMenu(state) } }
 
         compose.onNodeWithText("Keep screen on").assertIsOn()
+    }
+
+    @Test
+    fun `escape dismisses the menu from its root`() {
+        val state = TerminalActionsState()
+        state.show(listOf(TerminalAction("share", "Share") {}))
+
+        compose.setContent { TermuxShellTheme { TerminalActionsMenu(state) } }
+        compose.waitForIdle()
+        compose.onNodeWithTag(TerminalActionsMenuTags.ROOT)
+            .performKeyInput { pressKey(Key.Escape) }
+        compose.waitForIdle()
+
+        assertFalse("Escape must close the menu", state.expanded)
     }
 
     @Test

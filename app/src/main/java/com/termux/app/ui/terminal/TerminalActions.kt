@@ -4,16 +4,27 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.focusable
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -21,6 +32,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.termux.app.ui.ShellIcons
 import com.termux.app.ui.theme.AnimatedShellDialog
+
+/** Test tags of the terminal actions menu. */
+internal object TerminalActionsMenuTags {
+    const val ROOT = "terminal_actions_menu"
+}
 
 /** One row in the terminal's More menu. */
 data class TerminalAction(
@@ -66,7 +82,22 @@ internal fun TerminalActionsMenu(state: TerminalActionsState) {
         onDismissRequest = state::dismiss,
         properties = DialogProperties(dismissOnClickOutside = true),
     ) {
+        val focusRequester = remember { FocusRequester() }
+        // The dialog owns Escape from its root so it still closes when a row is not focused.
+        LaunchedEffect(Unit) { focusRequester.requestFocus() }
         Surface(
+            modifier = Modifier
+                .testTag(TerminalActionsMenuTags.ROOT)
+                .focusRequester(focusRequester)
+                .focusable()
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                        state.dismiss()
+                        true
+                    } else {
+                        false
+                    }
+                },
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,

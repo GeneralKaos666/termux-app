@@ -80,7 +80,7 @@ class ComponentStyleResolverTest {
         assertEquals(24f, bar.collapse.size)
         assertEquals(12f, bar.tabActive.size)
         assertEquals(12f, bar.tabInactive.size)
-        assertEquals(2f, bar.indicator.size)
+        assertEquals(1f, bar.indicator.size)
     }
 
     @Test fun `extra keys inherit theme roles keycap radius and scale defaults`() {

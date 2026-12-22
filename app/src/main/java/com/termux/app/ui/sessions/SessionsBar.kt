@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.lazy.LazyRow
@@ -145,9 +146,7 @@ fun SessionsBar(
         legacyFill = MaterialTheme.colorScheme.surface,
     )
     val runControl: (SessionBarControl) -> Unit = { control ->
-        if (control.action != SessionBarAction.NewSession) {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        }
+        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         when (val action = control.action) {
             SessionBarAction.Collapse -> onCollapse()
             SessionBarAction.NewSession -> onNewSession()
@@ -158,6 +157,13 @@ fun SessionsBar(
     }
     val listState = rememberLazyListState()
     val activeIndex = sessions.indexOfFirst { it.active }
+    // The collapse chevron points the way the bar leaves: up when the bar sits above the terminal,
+    // down when it sits below it. A user-chosen icon still wins in SessionBarIcons.forControl.
+    val collapseIcon = if (sessionsBarAboveTerminal(layout.sessionBarPlacement)) {
+        SessionIcons.ChevronUp
+    } else {
+        SessionIcons.ChevronDown
+    }
 
     val startSessionLabel = stringResource(R.string.action_start_session)
 
@@ -283,6 +289,7 @@ fun SessionsBar(
                 SessionBarControlSlot(
                     control = control,
                     resolvedStyles = resolvedStyles,
+                    collapseIcon = collapseIcon,
                     onClick = { runControl(control) },
                     onOpenPalette = onOpenPalette,
                 )
@@ -429,6 +436,7 @@ fun SessionsBar(
                     SessionBarControlSlot(
                         control = control,
                         resolvedStyles = resolvedStyles,
+                        collapseIcon = collapseIcon,
                         onClick = { runControl(control) },
                         onOpenPalette = onOpenPalette,
                     )
@@ -477,6 +485,7 @@ private fun SessionBarControlSlot(
     resolvedStyles: ResolvedSessionBarStyle,
     onClick: () -> Unit,
     onOpenPalette: () -> Unit,
+    collapseIcon: ImageVector = SessionIcons.ChevronUp,
 ) {
     val view = LocalView.current
     SessionBarControlButton(
@@ -485,6 +494,7 @@ private fun SessionBarControlSlot(
             baseControlStyle(control.action, resolvedStyles),
             control.style,
         ),
+        collapseIcon = collapseIcon,
         onClick = onClick,
         onLongClick = if (control.action == SessionBarAction.NewSession) {
             {

@@ -124,6 +124,8 @@ class ShellHostActions(private val host: Host) : ShellHostCallbacks {
 
     override fun onFirstRunSkip() = host.skipFirstRun()
 
+    override fun onInstallBasePackages() = host.startFirstRunInstall()
+
     private companion object {
         /** 20 × 100 ms gives a cold shell two seconds to report that it is running. */
         const val STARTER_COMMAND_ATTEMPTS = 20

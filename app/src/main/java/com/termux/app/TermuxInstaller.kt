@@ -63,10 +63,11 @@ class TermuxInstaller private constructor() {
 
         /**
          * Called when the install ends without a usable prefix, so a caller showing progress can
-         * leave that state. A failure is reported on the main thread; the default is a no-op for
-         * callers that do not show progress.
+         * leave that state. [reason] is a short, plain-language cause when one is available. A
+         * failure is reported on the main thread; the default is a no-op for callers that do not
+         * show progress.
          */
-        fun onFailure() {}
+        fun onFailure(reason: String? = null) {}
     }
 
     companion object {
@@ -81,6 +82,10 @@ class TermuxInstaller private constructor() {
         /** The most recent progress listener; a failure must reach the caller still on screen. */
         private var sFailureListener: BootstrapProgressListener? = null
 
+        /** Plain-language cause of the running install's failure, read when it finishes. */
+        @Volatile
+        private var sFailureReason: String? = null
+
         /** A listener that ignores every stage, used by callers that do not show progress. */
         private val NO_STAGE_LISTENER = BootstrapProgressListener { }
 
@@ -91,15 +96,17 @@ class TermuxInstaller private constructor() {
                 !TermuxFileUtils.isTermuxPrefixDirectoryEmpty()
         }
 
-        /** Clears the install guard and returns the completion callback and failure listener. */
-        private fun takeCompletionAndMarkFinished(): kotlin.Pair<Runnable?, BootstrapProgressListener?> {
+        /** Clears the install guard and returns the completion callback, failure listener and cause. */
+        private fun takeCompletionAndMarkFinished(): Triple<Runnable?, BootstrapProgressListener?, String?> {
             synchronized(TermuxInstaller::class.java) {
                 mIsBootstrapInstalling = false
                 val done = sWhenDone
                 val listener = sFailureListener
+                val reason = sFailureReason
                 sWhenDone = null
                 sFailureListener = null
-                return kotlin.Pair(done, listener)
+                sFailureReason = null
+                return Triple(done, listener, reason)
             }
         }
 
@@ -117,6 +124,24 @@ class TermuxInstaller private constructor() {
             activity: Activity,
             listener: BootstrapProgressListener,
             whenDone: Runnable,
+        ) {
+            setupBootstrapIfNeeded(activity, listener, whenDone, showDialogs = true)
+        }
+
+        /**
+         * Performs bootstrap setup if necessary.
+         *
+         * With [showDialogs] false the caller owns progress and error UI: the installer never opens
+         * its legacy progress or error dialogs and reports a short failure [BootstrapProgressListener.onFailure]
+         * reason instead. The first-run Compose overlay uses this path so the two never stack.
+         */
+        @Suppress("DEPRECATION")
+        @JvmStatic
+        fun setupBootstrapIfNeeded(
+            activity: Activity,
+            listener: BootstrapProgressListener,
+            whenDone: Runnable,
+            showDialogs: Boolean,
         ) {
             val bootstrapErrorMessage: String
             val filesDirectoryAccessibleError: Error?
@@ -136,12 +161,14 @@ class TermuxInstaller private constructor() {
                 Logger.logError(LOG_TAG, "isFilesDirectoryAccessible: $isFilesDirectoryAccessible")
                 Logger.logError(LOG_TAG, bootstrapErrorMessage)
                 sendBootstrapCrashReportNotification(activity, bootstrapErrorMessage)
-                MessageDialogUtils.exitAppWithErrorMessage(
-                    activity,
-                    activity.getString(R.string.bootstrap_error_title),
-                    bootstrapErrorMessage,
-                )
-                listener.onFailure()
+                if (showDialogs) {
+                    MessageDialogUtils.exitAppWithErrorMessage(
+                        activity,
+                        activity.getString(R.string.bootstrap_error_title),
+                        bootstrapErrorMessage,
+                    )
+                }
+                listener.onFailure(bootstrapFailureReason(bootstrapErrorMessage))
                 return
             }
 
@@ -159,12 +186,14 @@ class TermuxInstaller private constructor() {
 
                 Logger.logError(LOG_TAG, message)
                 sendBootstrapCrashReportNotification(activity, message)
-                MessageDialogUtils.showMessage(
-                    activity,
-                    activity.getString(R.string.bootstrap_error_title),
-                    message, null,
-                )
-                listener.onFailure()
+                if (showDialogs) {
+                    MessageDialogUtils.showMessage(
+                        activity,
+                        activity.getString(R.string.bootstrap_error_title),
+                        message, null,
+                    )
+                }
+                listener.onFailure(bootstrapFailureReason(message))
                 return
             }
 
@@ -198,11 +227,17 @@ class TermuxInstaller private constructor() {
                 mIsBootstrapInstalling = true
                 sWhenDone = whenDone
                 sFailureListener = listener
+                sFailureReason = null
             }
 
-            val progress = ProgressDialog.show(
-                activity, null, activity.getString(R.string.bootstrap_installer_body), true, false,
-            )
+            // The first-run overlay owns progress UI; the legacy path keeps the blocking dialog.
+            val progress = if (showDialogs) {
+                ProgressDialog.show(
+                    activity, null, activity.getString(R.string.bootstrap_installer_body), true, false,
+                )
+            } else {
+                null
+            }
             object : Thread() {
                 override fun run() {
                     var installSucceeded = false
@@ -214,28 +249,28 @@ class TermuxInstaller private constructor() {
                         // Delete prefix staging directory or any file at its destination
                         error = FileUtils.deleteFile("termux prefix staging directory", TERMUX_STAGING_PREFIX_DIR_PATH, true)
                         if (error != null) {
-                            showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(error))
+                            reportBootstrapFailure(activity, listener, whenDone, Error.getErrorMarkdownString(error), showDialogs)
                             return
                         }
 
                         // Delete prefix directory or any file at its destination
                         error = FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true)
                         if (error != null) {
-                            showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(error))
+                            reportBootstrapFailure(activity, listener, whenDone, Error.getErrorMarkdownString(error), showDialogs)
                             return
                         }
 
                         // Create prefix staging directory if it does not already exist and set required permissions
                         error = TermuxFileUtils.isTermuxPrefixStagingDirectoryAccessible(true, true)
                         if (error != null) {
-                            showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(error))
+                            reportBootstrapFailure(activity, listener, whenDone, Error.getErrorMarkdownString(error), showDialogs)
                             return
                         }
 
                         // Create prefix directory if it does not already exist and set required permissions
                         error = TermuxFileUtils.isTermuxPrefixDirectoryAccessible(true, true)
                         if (error != null) {
-                            showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(error))
+                            reportBootstrapFailure(activity, listener, whenDone, Error.getErrorMarkdownString(error), showDialogs)
                             return
                         }
 
@@ -266,7 +301,7 @@ class TermuxInstaller private constructor() {
 
                                         val symlinkDirectoryError = ensureDirectoryExists(File(newPath).parentFile!!)
                                         if (symlinkDirectoryError != null) {
-                                            showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(symlinkDirectoryError))
+                                            reportBootstrapFailure(activity, listener, whenDone, Error.getErrorMarkdownString(symlinkDirectoryError), showDialogs)
                                             return
                                         }
                                     }
@@ -277,7 +312,7 @@ class TermuxInstaller private constructor() {
 
                                     val entryDirectoryError = ensureDirectoryExists(if (isDirectory) targetFile else targetFile.getParentFile())
                                     if (entryDirectoryError != null) {
-                                        showBootstrapErrorDialog(activity, listener, whenDone, Error.getErrorMarkdownString(entryDirectoryError))
+                                        reportBootstrapFailure(activity, listener, whenDone, Error.getErrorMarkdownString(entryDirectoryError), showDialogs)
                                         return
                                     }
 
@@ -322,16 +357,17 @@ class TermuxInstaller private constructor() {
                     } catch (t: Throwable) {
                         // loadZipBytes() can throw an Error (UnsatisfiedLinkError, OutOfMemoryError),
                         // which would otherwise leave the overlay with no explanation at all.
-                        showBootstrapErrorDialog(
+                        reportBootstrapFailure(
                             activity, listener, whenDone,
                             Logger.getStackTracesMarkdownString(null, Logger.getStackTracesStringArray(t)),
+                            showDialogs,
                         )
                     } finally {
                         val success = installSucceeded
                         activity.runOnUiThread {
-                            val (done, failureListener) = takeCompletionAndMarkFinished()
+                            val (done, failureListener, reason) = takeCompletionAndMarkFinished()
                             try {
-                                progress.dismiss()
+                                progress?.dismiss()
                             } catch (e: RuntimeException) {
                                 // Activity already dismissed - ignore.
                             }
@@ -340,12 +376,57 @@ class TermuxInstaller private constructor() {
                             } else {
                                 // The listener captured by this thread may belong to a destroyed
                                 // activity; the latest caller owns the visible overlay.
-                                failureListener?.onFailure()
+                                failureListener?.onFailure(reason)
                             }
                         }
                     }
                 }
             }.start()
+        }
+
+        /**
+         * Records and reports a failed install. The legacy path opens its error dialog; the
+         * listener-only path leaves the caller's UI in charge and passes the reason to its
+         * listener when the install thread finishes.
+         */
+        private fun reportBootstrapFailure(
+            activity: Activity,
+            listener: BootstrapProgressListener,
+            whenDone: Runnable,
+            message: String,
+            showDialogs: Boolean,
+        ) {
+            sFailureReason = bootstrapFailureReason(message)
+            if (showDialogs) {
+                showBootstrapErrorDialog(activity, listener, whenDone, message)
+            } else {
+                Logger.logErrorExtended(LOG_TAG, "Bootstrap Error:\n$message")
+                sendBootstrapCrashReportNotification(activity, message)
+            }
+        }
+
+        /**
+         * Reduces installer markdown/stack traces to one short line suitable for the overlay: the
+         * first heading plus the first non-stack line's message. Returns null for blank input.
+         */
+        @JvmStatic
+        internal fun bootstrapFailureReason(message: String): String? {
+            val lines = message.lineSequence()
+                .map { it.trim().removePrefix("##").trim().replace("`", "") }
+                .filter { it.isNotEmpty() }
+                .toList()
+            if (lines.isEmpty()) return null
+            val title = lines.first()
+            val detail = lines.drop(1).firstOrNull {
+                !it.startsWith("at ") && !it.startsWith("Caused by:")
+            }
+            val concise = if (detail == null) {
+                title
+            } else {
+                val cause = detail.substringAfter(": ", detail).ifBlank { detail }
+                if (cause == title) title else "$title: $cause"
+            }
+            return concise.take(240)
         }
 
         @JvmStatic

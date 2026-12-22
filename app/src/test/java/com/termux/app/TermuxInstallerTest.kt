@@ -43,4 +43,21 @@ class TermuxInstallerTest {
     fun `empty zip entry is rejected`() {
         TermuxInstaller.getZipEntryTarget(temporaryFolder.newFolder("usr-staging"), "")
     }
+
+    @Test
+    fun `a markdown failure becomes one plain line`() {
+        val message = "## Bootstrap Error\n\n" +
+            "`java.io.IOException`: Could not download bootstrap\n" +
+            "at TermuxInstaller.loadZipBytes(TermuxInstaller.kt:42)"
+
+        assertEquals(
+            "Bootstrap Error: Could not download bootstrap",
+            TermuxInstaller.bootstrapFailureReason(message),
+        )
+    }
+
+    @Test
+    fun `a blank failure message has no reason`() {
+        assertEquals(null, TermuxInstaller.bootstrapFailureReason("  \n  "))
+    }
 }

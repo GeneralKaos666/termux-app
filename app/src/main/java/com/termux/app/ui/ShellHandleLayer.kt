@@ -16,6 +16,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,14 +47,23 @@ internal object ShellHandleTags {
 /** Distance a screen-reader move action shifts a handle. */
 private val HandleMoveStep = 24.dp
 
+/** Saves a dropped handle corner across rotation; a null position means the default corner. */
+private val HandlePositionSaver = listSaver<HandlePosition?, Float>(
+    save = { position ->
+        if (position == null) emptyList() else listOf(position.x, position.y)
+    },
+    restore = { saved ->
+        if (saved.size == 2) HandlePosition(saved[0], saved[1]) else null
+    },
+)
+
 /**
  * Both floating chevron handles (sessions restore and extra-keys restore) in one full-shell
  * overlay, so either can be dragged anywhere over the terminal and the bars.
  *
- * The dropped positions are plain `remember` state in this layer, never persisted: they survive
- * the bars' expand/collapse for the life of the process and start again in their corners on the
- * next launch. A drag reports an already clamped position, and the accessibility reset action
- * returns the handle to its corner.
+ * The dropped positions are saved across rotation and survive the bars' expand/collapse for the
+ * life of the process; a fresh launch starts them in their corners again. A drag reports an
+ * already clamped position, and the accessibility reset action returns the handle to its corner.
  *
  * The chevron still toggles its bar on tap; drag and tap share the button, like the floating
  * terminal bubble. Dragging is pointer-only, so each handle also exposes TalkBack/switch-access
@@ -72,9 +83,14 @@ internal fun ShellHandleLayer(
     animationsEnabled: Boolean,
 ) {
     // Above the AnimatedVisibility content, so a dropped spot survives the handle leaving
-    // composition while its bar is expanded.
-    var sessionsPosition by remember { mutableStateOf<HandlePosition?>(null) }
-    var keysPosition by remember { mutableStateOf<HandlePosition?>(null) }
+    // composition while its bar is expanded. Saved, so rotation keeps the spot instead of resetting
+    // it to the corner.
+    var sessionsPosition by rememberSaveable(stateSaver = HandlePositionSaver) {
+        mutableStateOf<HandlePosition?>(null)
+    }
+    var keysPosition by rememberSaveable(stateSaver = HandlePositionSaver) {
+        mutableStateOf<HandlePosition?>(null)
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
@@ -87,8 +103,8 @@ internal fun ShellHandleLayer(
             // corner rests just above them instead of under them. A collapsed bar measures zero.
             bottomObstructionPx = bottomObstructionPx.toFloat(),
         )
-        // The keys handle rests directly above the key grid, which lets the snippet chips sit
-        // above the chevron when they are present.
+        // The keys handle is the restore affordance only, so it rests at the bottom edge of the
+        // terminal (above a bottom sessions bar when that is expanded) while the keys are collapsed.
         val frame = baseFrame
         val keysFrame = baseFrame.copy(bottomObstructionPx = keysBottomObstructionPx.toFloat())
 

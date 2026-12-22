@@ -68,7 +68,18 @@ fun SearchBar(
     DialogFocusEffect(visible = true, focusRequester = focusRequester, keyboard = keyboard)
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            // Escape belongs to the whole dialog, not just the text field: with focus on a mode
+            // toggle or a navigation button the keyboard must still close the search.
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                    onClose()
+                    true
+                } else {
+                    false
+                }
+            },
         shape = MaterialTheme.shapes.large,
         tonalElevation = 3.dp,
         shadowElevation = 6.dp,
@@ -125,7 +136,9 @@ fun SearchBar(
                 }
                 ToggleButton(
                     label = stringResource(R.string.search_case_glyph),
-                    active = state.ignoreCase,
+                    // The label is "Match case", so checked means case-sensitive, the inverse of
+                    // the state's ignoreCase flag.
+                    active = !state.ignoreCase,
                     onClick = onToggleCase,
                     description = stringResource(R.string.search_case),
                 )

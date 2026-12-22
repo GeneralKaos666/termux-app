@@ -67,11 +67,16 @@ internal object SessionBarIcons {
     }
 
     /** The explicit icon when set, otherwise an action-appropriate default glyph. */
-    fun forControl(control: SessionBarControl): ImageVector =
-        control.icon?.let(::from) ?: actionIcon(control.action)
+    fun forControl(
+        control: SessionBarControl,
+        collapseIcon: ImageVector = SessionIcons.ChevronUp,
+    ): ImageVector = control.icon?.let(::from) ?: actionIcon(control.action, collapseIcon)
 
-    private fun actionIcon(action: SessionBarAction): ImageVector = when (action) {
-        SessionBarAction.Collapse -> SessionIcons.ChevronUp
+    private fun actionIcon(
+        action: SessionBarAction,
+        collapseIcon: ImageVector = SessionIcons.ChevronUp,
+    ): ImageVector = when (action) {
+        SessionBarAction.Collapse -> collapseIcon
         SessionBarAction.NewSession -> SessionIcons.Plus
         SessionBarAction.NewFloat -> SessionIcons.Float
         SessionBarAction.OpenPalette -> SessionIcons.Palette

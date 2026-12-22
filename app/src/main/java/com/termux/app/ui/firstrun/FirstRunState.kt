@@ -19,8 +19,9 @@ enum class BootstrapStage {
  * [TermuxActivity] like the other shell states. The property setters are
  * intentionally public so Java can assign them directly.
  *
- * The overlay is shown by Compose when [visible] is true *and* the sessions bar is still empty, so
- * the overlay dismisses itself the moment the first session is added.
+ * The overlay is shown by Compose whenever [visible] is true. A first run shows it while the shell
+ * is empty; the missing-bootstrap banner shows it again while a session already exists so the
+ * install can be retried without restarting the app.
  */
 class FirstRunState {
     var visible: Boolean by mutableStateOf(false)
@@ -37,17 +38,22 @@ class FirstRunState {
      */
     var failed: Boolean by mutableStateOf(false)
 
+    /** Concise installer failure detail, when the installer supplied one. */
+    var failureReason: String? by mutableStateOf(null)
+
     /** Starts a fresh install: a stage or error left over from a previous attempt must not show. */
     fun beginInstall() {
         installing = true
         failed = false
         stage = null
+        failureReason = null
     }
 
     /** The install failed; the overlay returns to its install button and explains why. */
-    fun installFailed() {
+    fun installFailed(reason: String? = null) {
         installing = false
         failed = true
         stage = null
+        failureReason = reason?.takeIf { it.isNotBlank() }
     }
 }
