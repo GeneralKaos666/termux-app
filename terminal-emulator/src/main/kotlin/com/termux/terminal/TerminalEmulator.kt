@@ -133,6 +133,7 @@ class TerminalEmulator(
         val scrollback: Field,
         val maxScrollback: Field?,
         val scrollbackVersion: Field?,
+        val pendingWrap: Field?,
     ) {
         companion object {
             @Volatile
@@ -166,6 +167,7 @@ class TerminalEmulator(
                     ?: throw NoSuchFieldException("ScreenBuffer.scrollback"),
                 maxScrollback = screenClass.fieldOrNull("maxScrollback"),
                 scrollbackVersion = screenClass.fieldOrNull("scrollbackVersion"),
+                pendingWrap = screenClass.fieldOrNull("pendingWrap"),
             )
 
             private fun Class<*>.fieldOrNull(name: String): Field? =
@@ -417,12 +419,22 @@ class TerminalEmulator(
         val oldColumns = mColumns
         val oldCursorRow = cursorRow
         val screen = johNan.getScreenBuffer()
-        // Only the row-only path (soft keyboard) is re-anchored. A column change is a reflow and
-        // belongs to JohNan's own resize logic.
-        val oldBuffer = if (!screen.isUsingAlternateScreen() && rows != oldRows && columns == oldColumns) {
+        val onAlternateScreen = screen.isUsingAlternateScreen()
+        val oldBuffer = if (!onAlternateScreen && rows != oldRows && columns == oldColumns) {
             captureBuffer(screen)
         } else {
             null
+        }
+        // A column reflow drops the trailing blank cursor row from its logical lines. Detect that
+        // case before the engine reshapes the primary buffer so it can be anchored back afterwards.
+        val oldCursorBelowContent = !onAlternateScreen && columns != oldColumns &&
+            cursorIsBelowContent(captureBuffer(screen), oldCursorRow)
+        // The engine resets pendingWrap on every resize. A cursor still at the right margin must
+        // keep the pending wrap or the next glyph overwrites the last cell of the row.
+        val oldPendingWrap = try {
+            ScreenBufferFields.forScreenClass(screen.javaClass)?.pendingWrap?.getBoolean(screen) == true
+        } catch (_: Throwable) {
+            false
         }
         this.cellWidthPixels = cellWidthPixels
         this.cellHeightPixels = cellHeightPixels
@@ -431,6 +443,16 @@ class TerminalEmulator(
         if (oldBuffer != null && rows != oldRows) {
             reanchorRows(screen, oldBuffer, oldRows, rows, oldCursorRow)
         }
+        if (oldCursorBelowContent) {
+            fitCursorBelowReflowedContent(screen, rows, columns)
+        }
+        if (oldPendingWrap && columns > 0 && screen.cursorCol == columns - 1) {
+            try {
+                ScreenBufferFields.forScreenClass(screen.javaClass)?.pendingWrap?.setBoolean(screen, true)
+            } catch (_: Throwable) {
+                // The next wrap is only lost on engines without the field; content is still intact.
+            }
+        }
         // Closing the soft keyboard should leave the live screen visible at the bottom.
         if (rows > oldRows) topRowValue = 0
         // Resize may reshuffle the transcript; never count that as output scrolling.
@@ -438,6 +460,84 @@ class TerminalEmulator(
         lastScrollbackSize = johNan.screenState.value.scrollback.size
         lastGraphicsVersion = screen.graphicsVersion
         changeCounter++
+    }
+
+    /** Whether [oldCursorRow] sits below every non-empty row in the pre-resize buffer. */
+    private fun cursorIsBelowContent(oldBuffer: Array<Any?>?, oldCursorRow: Int): Boolean {
+        if (oldBuffer == null) return false
+        for (i in oldBuffer.indices.reversed()) {
+            val row = oldBuffer.getOrNull(i) ?: continue
+            if (!isBlankRow(row)) return oldCursorRow > i
+        }
+        return true
+    }
+
+    /**
+     * JohNan's column reflow lays wrapped content into every row of the new screen and clamps the
+     * cursor onto the bottom content row when it was below the content before the resize. Move the
+     * top reflowed row into the transcript and clear the bottom row so the cursor keeps its own
+     * blank line; otherwise the shell's next prompt overwrites the last output row.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun fitCursorBelowReflowedContent(
+        screen: com.johnan.terminal.core.ScreenBuffer,
+        rows: Int,
+        columns: Int,
+    ) {
+        if (rows <= 0 || columns <= 0) return
+        try {
+            val fields = ScreenBufferFields.forScreenClass(screen.javaClass) ?: return
+            val buffer = fields.buffer.get(screen) as Array<Any?>
+            val cursor = screen.cursorRow
+            if (cursor != rows - 1) return
+            val bottom = buffer.getOrNull(rows - 1) ?: return
+            if (isBlankRow(bottom)) return
+            val scrollback = fields.scrollback.get(screen) as ArrayDeque<Any?>
+            val maxScrollback = try {
+                fields.maxScrollback?.getInt(screen) ?: maxScrollbackRows
+            } catch (_: Throwable) {
+                maxScrollbackRows
+            }
+            val top = buffer[0]
+            if (rowMatchesColumns(top, columns)) {
+                if (maxScrollback > 0) {
+                    if (scrollback.size >= maxScrollback) scrollback.removeFirst()
+                    scrollback.addLast(top)
+                }
+            }
+            for (i in 0 until rows - 1) buffer[i] = buffer[i + 1]
+            buffer[rows - 1] = newBlankRow(bottom, columns)
+            screen.setCursorPosition(rows - 1, screen.cursorCol.coerceIn(0, columns - 1))
+            try {
+                fields.scrollbackVersion?.let { it.setLong(screen, it.getLong(screen) + 1) }
+            } catch (_: Throwable) {
+            }
+            johNan.snapshotScreenState()
+        } catch (t: Throwable) {
+            warnReflectionOnce(
+                "Cannot reserve the cursor row after column reflow on ${screen.javaClass.simpleName}: $t",
+            )
+        }
+    }
+
+    @Volatile
+    private var blankRowConstructor: java.lang.reflect.Constructor<*>? = null
+
+    @Volatile
+    private var blankRowConstructorClass: Class<*>? = null
+
+    /** Creates an empty `TerminalRow` of [columns] cells using the engine row class. */
+    private fun newBlankRow(sample: Any, columns: Int): Any? {
+        val rowClass = sample.javaClass
+        val constructor = if (blankRowConstructorClass === rowClass) {
+            blankRowConstructor
+        } else {
+            rowClass.getConstructor(Int::class.javaPrimitiveType).also {
+                blankRowConstructor = it
+                blankRowConstructorClass = rowClass
+            }
+        } ?: throw NoSuchMethodException("${rowClass.simpleName}(int)")
+        return constructor.newInstance(columns)
     }
 
     @Suppress("UNCHECKED_CAST")
