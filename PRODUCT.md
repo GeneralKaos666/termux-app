@@ -31,8 +31,9 @@ Installed as an `arm64-v8a` APK on Android 9.0+ (minSdk 28), used on phones and 
   - **Architecture:** `arm64-v8a` only; never add 32-bit or x86 targets; no universal APK.
   - **Licensing:** GPLv3-only app with Apache 2.0 exceptions for the terminal emulator and terminal view libraries.
   - **Backup safety:** verified, checksummed archives; snapshot before restore; safety archive by default; undo offered; script provisioned into `$PREFIX/lib/termux-backup`.
+- **Out of scope:** live-session restore — sessions do not persist across process death.
 - Terminology: Termux, sessions bar, extra keys, command palette, floating terminal, Appearance, Setup/bootstrap, snippets, status indicator.
-- Known open work (not decided): live-session restore and the engine colour-reset API (`docs/ledger/outstanding-work.md`, `docs/specs/2026-12-09-engine-colour-reset-design.md`).
+- Known open work (not decided): the engine colour-reset API (`docs/ledger/outstanding-work.md`, `docs/specs/2026-12-09-engine-colour-reset-design.md`).
 
 ## Brand Commitments
 

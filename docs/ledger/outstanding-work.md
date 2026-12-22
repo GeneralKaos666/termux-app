@@ -34,7 +34,7 @@ verification attempted on device, with the outcome recorded · `[limitation]` ac
    gaps); the xterm-conformance remainder was **dropped 2026-12-09** (maintainer decision).
 3. **Code and test gaps (§3)** — god-class splits and the missing test surface.
 4. **Build and platform (§4)** — R8/release hardening, Java 17, CI, bootstrap caching, JitPack.
-5. **Epics that need a spec cycle (§5)** — session restore, Termux:Float, 256-colour palette,
+5. **Epics that need a spec cycle (§5)** — Termux:Float, 256-colour palette,
    palette-version signal; still open: engine colour-reset API (§5.5), review remediation deferrals
    (§5.6).
 6. **Dependency refresh (§4.3)** — one commit per dependency, ascending blast radius,
@@ -45,22 +45,6 @@ verification attempted on device, with the outcome recorded · `[limitation]` ac
 ---
 
 ## 1. Sessions, shell and settings
-
-### 1.1 Session durability / restore — `[needs spec]`
-
-Re-assessed 2026-12-09: restore of a backup is shipped (§5.7), so what remains is live-session
-restore, which still needs a persisted snapshot and respawn policy. Not scheduled; keep deferred.
-The original assessment follows.
-
-A running shell cannot outlive the app process. Sessions live in
-`TermuxShellManager.mTermuxSessions` in memory and the PTY is in-process, so
-`TermuxService.onStartCommand` returning `START_NOT_STICKY` means process death ends them. Realistic
-"durability" = persist a session snapshot (name/title, command, cwd where capturable) and **respawn**
-fresh sessions on the next launch, opt-in. Write it up separately before building it. (Grounding:
-appearance plan, Appendix — Direction B.)
-
-Ordering advice already recorded: "appearance first, then B-ergonomics, then B-restore". Appearance,
-drag-to-reorder, rename and close have all since shipped.
 
 ### 1.2 Sessions bar — closed defects (record)
 
@@ -1129,7 +1113,7 @@ change: AGP auto-installs the `android-37.0` platform.
 | 13 | CI hardening (lint, release build, dependabot for Gradle, dependency verification) | done | workflows; dependency verification generated 2026-11-05 (§4.2) |
 | 14 | CI bootstrap re-download | done | avoid re-downloading cached zips unnecessarily |
 | 15 | JitPack versioning | done | library publishing/versioning |
-| 16 | Session restore | deferred | assessed 2026-11-01; own cycle if revisited (§5.1) |
+| 16 | Session restore | dropped 2026-12-22 | maintainer: live-session restore is a non-goal |
 | 17 | Termux:Float (shape A vs B) | done | in-app float via `:app` (§5.2) |
 | 18 | 256-colour palette | done | full 256-colour support (§5.3) |
 | 19 | xterm conformance + WS6 audit | dropped 2026-12-09 | WS6 audit done 2026-10-25; the conformance pass was dropped by the maintainer (§2.2) |
@@ -1151,14 +1135,6 @@ change: AGP auto-installs the `android-37.0` platform.
 ---
 
 ## 5. Epics and open decisions
-
-### 5.1 Session restore — `[deferred]`
-
-See §1.1 — would need its own cycle (snapshot + opt-in respawn). **Deferred 2026-11-01**: assessed
-as more complicated than the value it provides right now (persistence layer + respawn wiring across
-`TermuxService`/`TermuxShellManager` + a setting, with no real process-state recovery possible). Not
-dropped permanently — revisit only if a simpler shape (e.g. reopen the same commands without a new
-persistence model) becomes worth it.
 
 ### 5.2 Termux:Float — `[done]`
 
@@ -1361,7 +1337,8 @@ diff; no live-apply (explicit Apply was chosen); no new Gradle module and no new
 dependency (the font picker is hand-written).
 
 Also dropped: raising `targetSdkVersion`; tab pinning; the Android-integration milestone; A3 step 2;
-the settings root-screen tidy/`termux.properties` surfacing; the setup wizard.
+the settings root-screen tidy/`termux.properties` surfacing; the setup wizard; live-session restore
+(decided 2026-12-22).
 
 ---
 
