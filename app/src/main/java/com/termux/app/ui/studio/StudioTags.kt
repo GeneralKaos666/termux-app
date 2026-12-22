@@ -2,6 +2,7 @@ package com.termux.app.ui.studio
 
 /** Test tags for the Bar & keys tab controls. */
 internal object StudioTags {
+    const val PREVIEW = "studio_preview"
     const val RESET = "studio_reset"
     const val RESET_CONFIRM = "studio_reset_confirm"
     const val RESET_CANCEL = "studio_reset_cancel"

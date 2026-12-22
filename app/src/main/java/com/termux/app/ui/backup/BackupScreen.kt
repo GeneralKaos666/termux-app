@@ -24,11 +24,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,6 +44,10 @@ import com.termux.app.domain.backup.BackupEntry
 import com.termux.app.domain.backup.BackupKind
 import com.termux.app.domain.backup.BackupRunState
 import com.termux.app.ui.sessions.SessionIcons
+import com.termux.app.ui.theme.ShellConfirmDialog
+
+/** Test tag of the backup screen's main scroll list. */
+internal const val BackupListTag = "backup_list"
 
 /** Actions the screen offers; the activity wires them to the view model and the transfer pickers. */
 data class BackupActions(
@@ -82,6 +89,9 @@ fun BackupScreen(
     // Reinstall is the recovery path for a failed install, so it must stay enabled then.
     val reinstallEnabled = idle
     val context = androidx.compose.ui.platform.LocalContext.current
+    var confirmPrune by rememberSaveable { mutableStateOf(false) }
+    val pruneKeep = state.status?.keep ?: 5
+    val pruneRemovals = pruneRemovalCount(state.entries, pruneKeep)
 
     ScreenScaffold(
         title = stringResource(R.string.title_activity_backup),
@@ -89,7 +99,7 @@ fun BackupScreen(
         modifier = modifier,
     ) { bodyModifier ->
     LazyColumn(
-        modifier = bodyModifier.padding(horizontal = 16.dp),
+        modifier = bodyModifier.padding(horizontal = 16.dp).testTag(BackupListTag),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         state.message?.let { message ->
@@ -182,10 +192,10 @@ fun BackupScreen(
                 ) {
                     OverflowMenuItem(
                         labelRes = R.string.backup_prune_action,
-                        enabled = enabled && state.entries.isNotEmpty(),
+                        enabled = enabled && pruneRemovals > 0,
                     ) {
                         overflowExpanded = false
-                        actions.onPrune(state.status?.keep ?: 5)
+                        confirmPrune = true
                     }
                     OverflowMenuItem(
                         labelRes = R.string.backup_import_action,
@@ -250,6 +260,40 @@ fun BackupScreen(
             onDismiss = actions.onRestartHandled,
         )
     }
+
+    if (confirmPrune) {
+        val pruneMessage = if (pruneRemovals > 0) {
+            pluralStringResource(
+                R.plurals.backup_prune_dialog_message,
+                pruneRemovals,
+                pruneKeep,
+                pruneRemovals,
+            )
+        } else {
+            stringResource(R.string.backup_prune_none_message, pruneKeep)
+        }
+        ShellConfirmDialog(
+            title = stringResource(R.string.backup_prune_dialog_title),
+            message = pruneMessage,
+            confirmLabel = stringResource(R.string.backup_prune_confirm),
+            dismissLabel = stringResource(R.string.backup_cancel_action),
+            onConfirm = {
+                confirmPrune = false
+                actions.onPrune(pruneKeep)
+            },
+            onDismiss = { confirmPrune = false },
+        )
+    }
+}
+
+/**
+ * How many user backups the prune command will remove: only `termux_backup_*` entries count and a
+ * keep value of 0 or less disables pruning, matching `backup_prune` in the script.
+ */
+internal fun pruneRemovalCount(entries: List<BackupEntry>, keep: Int): Int {
+    if (keep <= 0) return 0
+    val backups = entries.count { it.kind == BackupKind.BACKUP }
+    return (backups - keep).coerceAtLeast(0)
 }
 
 @Composable

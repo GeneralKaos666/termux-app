@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +48,7 @@ import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.PaletteTrigger
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.SessionBarPlacement
+import com.termux.app.ui.keys.QuickActionIcons
 
 private enum class LayoutCategory { SESSION_BAR, EXTRA_KEYS, PALETTE, BUBBLE, CORNERS }
 
@@ -441,37 +444,39 @@ internal fun LayoutPreview(
                     PreviewTextLine(0.66f)
                 }
             }
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (showExtraKeysHandle) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .size(width = 34.dp, height = 5.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)),
-                    )
-                }
-                repeat(if (layout.extraKeysPages >= 2) 2 else 1) { rowIndex ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        repeat(if (rowIndex == 0) 5 else 4) {
-                            PreviewKeycap(
-                                modifier = Modifier.weight(1f),
-                                style = layout.keycapStyle,
-                                height = keyHeight,
-                                shape = shapeForCorner(layout, barShape),
-                                outline = outline,
-                            )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(2) { rowIndex ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("layout_preview_key_row_$rowIndex"),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            repeat(if (rowIndex == 0) 5 else 4) {
+                                PreviewKeycap(
+                                    modifier = Modifier.weight(1f),
+                                    style = layout.keycapStyle,
+                                    height = keyHeight,
+                                    shape = shapeForCorner(layout, barShape),
+                                    outline = outline,
+                                )
+                            }
                         }
                     }
                 }
+                PreviewPageDotsPill(
+                    pageCount = layout.extraKeysPages + 1,
+                    showHideChevron = showExtraKeysHandle,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(y = (-6).dp)
+                        .testTag("layout_preview_page_dots"),
+                )
             }
             if (layout.sessionBarPlacement != SessionBarPlacement.TOP) {
                 PreviewSessionBar(layout, barColor, barShape, outline)
@@ -486,6 +491,46 @@ internal fun LayoutPreview(
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.85f))
                 .border(1.dp, outline, CircleShape),
         )
+    }
+}
+
+/** The page-dots pill that overlays the expanded extra keys; includes the hide chevron when enabled. */
+@Composable
+private fun PreviewPageDotsPill(
+    pageCount: Int,
+    showHideChevron: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(pageCount) { index ->
+            Box(
+                modifier = Modifier
+                    .size(if (index == 0) 5.dp else 4.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (index == 0) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                        },
+                    ),
+            )
+        }
+        if (showHideChevron) {
+            Icon(
+                imageVector = QuickActionIcons.ChevronDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(10.dp),
+            )
+        }
     }
 }
 

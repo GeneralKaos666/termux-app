@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.semantics.SemanticsActions
@@ -196,7 +197,8 @@ class ExtraKeysBarCollapseTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).assertExists()
-        compose.onNodeWithContentDescription("Hide keys").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Hide keys").assertExists()
+        compose.onNodeWithContentDescription("Next extra-keys page").assertExists()
         compose.onNodeWithTag(ExtraKeysBarTags.PAGER).assert(
             SemanticsMatcher.expectValue(
                 SemanticsProperties.StateDescription,
@@ -211,6 +213,75 @@ class ExtraKeysBarCollapseTest {
         )
         val bounds = compose.onRoot().getBoundsInRoot()
         assertEquals("dots must not add a row above the grid", 208f, (bounds.bottom - bounds.top).value, 0.5f)
+    }
+
+    @Test
+    fun `tapping the page pill advances to the next page`() {
+        val state = ExtraKeysState().apply { gridHeightPx = 208 }
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    ExtraKeysBar(
+                        state = state,
+                        keysVisible = true,
+                        initialText = null,
+                        animationsEnabled = false,
+                        callbacks = callbacks,
+                        onLeaveWritingPage = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Next extra-keys page").performClick()
+        compose.waitForIdle()
+
+        assertEquals(ExtraKeysState.PAGE_KEYS_2, state.page)
+    }
+
+    @Test
+    fun `tapping the pill chevron hides keys`() {
+        val state = ExtraKeysState().apply { gridHeightPx = 208 }
+        var hidden = 0
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    ExtraKeysBar(
+                        state = state,
+                        keysVisible = true,
+                        initialText = null,
+                        animationsEnabled = false,
+                        callbacks = callbacks,
+                        onLeaveWritingPage = {},
+                        keysCollapsible = true,
+                        onHideKeys = { hidden++ },
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Hide keys").performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, hidden)
     }
 
     @Test

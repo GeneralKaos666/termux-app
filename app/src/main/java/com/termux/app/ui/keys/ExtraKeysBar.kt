@@ -5,6 +5,7 @@
 package com.termux.app.ui.keys
 
 import android.annotation.SuppressLint
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.widget.EditText
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,6 +13,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,12 +49,16 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -133,9 +140,10 @@ internal fun resolveExtraKeysBarStyles(
 
 /**
  * The bottom extra-keys bar: a pager with one or two key grids (each with an independent layout)
- * plus the text-send field. Pages are reached by swiping the pager. A compact page-dot pill sits
- * over the bar's top edge without taking height, and a downward swipe hides the keys when
- * collapsibility is enabled; the floating handle at the bottom edge restores them.
+ * plus the text-send field. Pages are reached by swiping the pager or tapping the page-dots pill.
+ * The compact pill sits over the bar's top edge without taking height; tapping its dots advances
+ * the page, and when collapsible it carries the hide-keys chevron. A downward swipe still hides the
+ * keys as a shortcut, and the floating handle at the bottom edge restores them.
  *
  * Both key grids are the shared `ExtraKeysView` engine, embedded through [AndroidView] so a user's
  * custom `extra-keys` / `extra-keys-page2` layouts, modifier buttons, swipe-up popups and long-press
@@ -148,9 +156,10 @@ internal fun resolveExtraKeysBarStyles(
  * @param callbacks Bridge back into the activity.
  * @param onLeaveWritingPage The user paged or collapsed off the text-send field; hand focus back
  *   to the terminal so the keyboard follows it. Java handles the same when it hides the field.
- * @param keysCollapsible Whether a downward swipe may hide the keys; off when the user disabled
- *   the floating chevron, because the grid then cannot be restored.
- * @param onHideKeys Collapses the key grid from the downward swipe or accessibility action.
+ * @param keysCollapsible Whether the pill's hide chevron and downward swipe may hide the keys; off
+ *   when the user disabled the floating chevron, because the grid then cannot be restored.
+ * @param onHideKeys Collapses the key grid from the pill chevron, downward swipe or accessibility
+ *   action.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -320,6 +329,7 @@ fun ExtraKeysBar(
         pageCount,
     )
     val hideLabel = stringResource(R.string.action_hide_keys)
+    val nextPageLabel = stringResource(R.string.extra_keys_next_page)
 
     Column(
         modifier = modifier
@@ -395,6 +405,17 @@ fun ExtraKeysBar(
                     pageCount = pageCount,
                     style = barStyles.pageDots,
                     inactiveColorOverridden = styleOverrides.pageDots.outline != null,
+                    hideLabel = hideLabel,
+                    nextPageLabel = nextPageLabel,
+                    onNextPage = if (keysVisible) {
+                        {
+                            val nextPage = (pagerState.settledPage + 1) % pageCount
+                            state.page = statePage(nextPage)
+                        }
+                    } else {
+                        null
+                    },
+                    onHideKeys = if (keysCollapsible && keysVisible) onHideKeys else null,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .graphicsLayer { alpha = pagerAlpha },
@@ -405,8 +426,10 @@ fun ExtraKeysBar(
 }
 
 /**
- * Compact page dots overlaid on the bar's top edge. Purely visual: touches pass through to the
- * keys below, and the pager's state description carries the page for accessibility.
+ * Compact interactive page pill overlaid on the bar's top edge. Tapping the dots advances to the
+ * next page; when keys are collapsible the pill also carries the hide-keys chevron, so collapsing
+ * never depends on a hidden swipe. Swipes remain shortcuts. The 28dp pill sits above the key labels
+ * without adding height to the bar.
  */
 @Composable
 private fun PageDots(
@@ -414,8 +437,13 @@ private fun PageDots(
     pageCount: Int,
     style: ResolvedPartStyle?,
     inactiveColorOverridden: Boolean,
+    hideLabel: String,
+    nextPageLabel: String,
+    onNextPage: (() -> Unit)?,
+    onHideKeys: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val view = LocalView.current
     val pillColor = style?.fillColor()
         ?: MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f)
     val activeColor = style?.partContentColor() ?: MaterialTheme.colorScheme.primary
@@ -430,23 +458,67 @@ private fun PageDots(
 
     Row(
         modifier = modifier
-            .offset(y = (-6).dp)
-            .padding(top = 2.dp)
+            .offset(y = (-18).dp)
+            .height(28.dp)
             .testTag(ExtraKeysBarTags.PAGE_DOTS)
             .clip(pillShape)
             .background(pillColor, pillShape)
-            .padding(horizontal = 6.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+            .padding(start = 6.dp, end = if (onHideKeys != null) 2.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        repeat(pageCount) { index ->
-            val active = index == page
+        Row(
+            modifier = Modifier
+                .height(28.dp)
+                .then(
+                    if (onNextPage != null) {
+                        Modifier.clickable(role = Role.Button) {
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            onNextPage()
+                        }
+                    } else {
+                        Modifier
+                    },
+                )
+                .semantics {
+                    contentDescription = nextPageLabel
+                    role = Role.Button
+                }
+                .padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            repeat(pageCount) { index ->
+                val active = index == page
+                Box(
+                    modifier = Modifier
+                        .size(if (active) activeSize else inactiveSize)
+                        .clip(CircleShape)
+                        .background(if (active) activeColor else inactiveColor),
+                )
+            }
+        }
+        if (onHideKeys != null) {
             Box(
                 modifier = Modifier
-                    .size(if (active) activeSize else inactiveSize)
-                    .clip(CircleShape)
-                    .background(if (active) activeColor else inactiveColor),
-            )
+                    .size(28.dp)
+                    .clickable(role = Role.Button) {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        onHideKeys()
+                    }
+                    .semantics {
+                        contentDescription = hideLabel
+                        role = Role.Button
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = QuickActionIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = activeColor,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }

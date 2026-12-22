@@ -110,70 +110,75 @@ internal fun BarKeysTab(
                     }
                 }
             }
-            StudioPreview(
-                tab = tab,
-                draft = draft,
-                resolved = resolved,
-                sourceSnapshot = sourceSnapshot,
-                extraKeysEditorPage = extraKeysEditorPage,
-                extraKeysPageCount = extraKeysPages,
-                modifier = Modifier.fillMaxWidth(),
-                extraKeysToolbarHeightScale = extraKeysToolbarHeightScale,
-            )
-            HorizontalDivider()
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .imePadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .imePadding(),
             ) {
-                AppearanceTabIntro(R.string.appearance_tab_bar_keys_intro)
-                if (issues.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.studio_validation_heading),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    issues.forEach { issue ->
+                StudioPreview(
+                    tab = tab,
+                    draft = draft,
+                    resolved = resolved,
+                    sourceSnapshot = sourceSnapshot,
+                    extraKeysEditorPage = extraKeysEditorPage,
+                    extraKeysPageCount = extraKeysPages,
+                    modifier = Modifier.fillMaxWidth(),
+                    extraKeysToolbarHeightScale = extraKeysToolbarHeightScale,
+                )
+                HorizontalDivider()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    AppearanceTabIntro(R.string.appearance_tab_bar_keys_intro)
+                    if (issues.isNotEmpty()) {
                         Text(
-                            text = "${validationLocation(issue, draft)}: ${validationMessage(issue)}",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = stringResource(R.string.studio_validation_heading),
+                            style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp)
-                                .testTag(StudioTags.validationIssue(issue.path)),
+                        )
+                        issues.forEach { issue ->
+                            Text(
+                                text = "${validationLocation(issue, draft)}: ${validationMessage(issue)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp)
+                                    .testTag(StudioTags.validationIssue(issue.path)),
+                            )
+                        }
+                    }
+                    if (tab == StudioTab.SESSION_BAR) {
+                        SessionBarEditor(
+                            state = studio,
+                            errors = issues,
+                            onPickColor = onPickColor,
+                            snippets = snippets,
+                        )
+                    } else {
+                        ExtraKeysEditor(
+                            state = studio,
+                            errors = issues,
+                            pageCount = extraKeysPages,
+                            onPickColor = onPickColor,
+                            sourceSnapshot = sourceSnapshot,
+                            selectedPage = extraKeysEditorPage,
+                            onPageSelected = { extraKeysEditorPage = it },
                         )
                     }
+                    AppearanceResetButton(
+                        label = if (tab == StudioTab.SESSION_BAR) {
+                            R.string.appearance_reset_session_bar_button
+                        } else {
+                            R.string.appearance_reset_extra_keys_button
+                        },
+                        modifier = Modifier.testTag(StudioTags.RESET),
+                    ) { confirmReset = true }
                 }
-                if (tab == StudioTab.SESSION_BAR) {
-                    SessionBarEditor(
-                        state = studio,
-                        errors = issues,
-                        onPickColor = onPickColor,
-                        snippets = snippets,
-                    )
-                } else {
-                    ExtraKeysEditor(
-                        state = studio,
-                        errors = issues,
-                        pageCount = extraKeysPages,
-                        onPickColor = onPickColor,
-                        sourceSnapshot = sourceSnapshot,
-                        selectedPage = extraKeysEditorPage,
-                        onPageSelected = { extraKeysEditorPage = it },
-                    )
-                }
-                AppearanceResetButton(
-                    label = if (tab == StudioTab.SESSION_BAR) {
-                        R.string.appearance_reset_session_bar_button
-                    } else {
-                        R.string.appearance_reset_extra_keys_button
-                    },
-                    modifier = Modifier.testTag(StudioTags.RESET),
-                ) { confirmReset = true }
             }
         }
     }

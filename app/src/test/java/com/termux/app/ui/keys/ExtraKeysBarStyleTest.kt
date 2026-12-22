@@ -155,7 +155,7 @@ class ExtraKeysBarStyleTest {
         val height = compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).getBoundsInRoot().let {
             (it.bottom - it.top).value
         }
-        assertEquals("8dp dots plus 3dp vertical padding each side", 14f, height, 0.5f)
+        assertEquals("the interactive page pill is 28dp tall", 28f, height, 0.5f)
     }
 
     @Test

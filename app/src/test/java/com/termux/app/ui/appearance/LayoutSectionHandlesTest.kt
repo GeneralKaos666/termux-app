@@ -32,6 +32,22 @@ class LayoutSectionHandlesTest {
     val compose = createComposeRule()
 
     @Test
+    fun `layout preview keeps two key rows and shows page dots for one page`() {
+        compose.setContent {
+            TermuxShellTheme {
+                LayoutPreview(
+                    layout = LayoutSettings(extraKeysPages = 1),
+                    showExtraKeysHandle = false,
+                )
+            }
+        }
+
+        compose.onNodeWithTag("layout_preview_key_row_0").assertExists()
+        compose.onNodeWithTag("layout_preview_key_row_1").assertExists()
+        compose.onNodeWithTag("layout_preview_page_dots").assertExists()
+    }
+
+    @Test
     fun `extra-keys chevron switch edits the staged visibility`() {
         var layout by mutableStateOf(LayoutSettings())
         var showHandle by mutableStateOf(true)

@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.data.keys.EXTRA_KEYS_PAGE_2
@@ -74,6 +75,7 @@ internal fun StudioPreview(
 ) {
     Box(
         modifier = modifier
+            .testTag(StudioTags.PREVIEW)
             .background(MaterialTheme.colorScheme.background)
             .padding(vertical = 8.dp),
     ) {

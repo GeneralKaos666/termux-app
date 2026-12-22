@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +22,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SecondaryScrollableTabRow
@@ -36,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -64,6 +70,8 @@ import com.termux.app.domain.snippets.Snippet
 import com.termux.app.data.WallpaperSource
 import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.ui.ScreenScaffold
+import com.termux.app.ui.ShellIcons
+import com.termux.app.ui.sessions.SessionIcons
 import com.termux.app.ui.studio.DefaultExtraKeysSourceSnapshot
 import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
@@ -194,6 +202,40 @@ class AppearanceController(
     }
 }
 
+/** The title-bar menu that keeps every appearance tab reachable when the tab row scrolls. */
+@Composable
+private fun AppearanceTabsMenu(
+    selected: AppearanceTab,
+    onSelect: (AppearanceTab) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = SessionIcons.MoreVert,
+                contentDescription = stringResource(R.string.appearance_tabs_menu),
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            AppearanceTab.entries.forEach { entry ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(entry.labelRes())) },
+                    onClick = {
+                        expanded = false
+                        onSelect(entry)
+                    },
+                    leadingIcon = if (entry == selected) {
+                        { Icon(ShellIcons.Check, contentDescription = null) }
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.testTag("appearance_tab_menu_${entry.name.lowercase()}"),
+                )
+            }
+        }
+    }
+}
+
 /** Which colour the picker is currently editing. */
 private sealed interface ColorTarget {
     fun current(colors: TerminalColorSet): Int
@@ -321,6 +363,12 @@ internal fun AppearanceScreen(
         title = stringResource(R.string.title_activity_appearance),
         onBack = onBackRequest,
         backTestTag = AppearanceTags.BACK,
+        actions = {
+            AppearanceTabsMenu(
+                selected = tab,
+                onSelect = { tabIndex = it.ordinal },
+            )
+        },
     ) { bodyModifier ->
     Column(modifier = bodyModifier) {
         val tabScrollState = rememberScrollState()

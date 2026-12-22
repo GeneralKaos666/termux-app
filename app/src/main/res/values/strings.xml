@@ -79,6 +79,7 @@
     <string name="action_hide_keys">Hide keys</string>
     <string name="action_show_keys">Show keys</string>
     <string name="extra_keys_page_state">%1$s, page %2$d of %3$d</string>
+    <string name="extra_keys_next_page">Next extra-keys page</string>
     <string name="extra_keys_page_keys">Keys</string>
     <string name="extra_keys_page_keys_2">Second keys</string>
     <string name="extra_keys_page_writing">Text input</string>
@@ -253,6 +254,7 @@
     <string name="appearance_tab_chrome">App theme</string>
     <string name="appearance_tab_layout">Layout</string>
     <string name="appearance_tab_bar_keys">Controls</string>
+    <string name="appearance_tabs_menu">All appearance tabs</string>
     <string name="appearance_terminal_spacing">Margins &amp; padding</string>
     <string name="appearance_links">Link handling</string>
     <string name="appearance_chrome_source">Theme source</string>
@@ -301,8 +303,8 @@
     <string name="appearance_layout_keycap_elevated">Elevated</string>
     <string name="appearance_layout_keycap_divided">Divided</string>
     <string name="appearance_layout_extra_keys_handle">Show extra-keys chevron</string>
-    <string name="appearance_layout_extra_keys_handle_off">Hides the floating chevron and its outline; extra keys stay expanded.</string>
-    <string name="appearance_layout_extra_keys_handle_on">Shows the floating chevron and its outline above the extra keys. (Default)</string>
+    <string name="appearance_layout_extra_keys_handle_off">Hides the hide-keys chevron and the floating restore chevron; extra keys stay expanded.</string>
+    <string name="appearance_layout_extra_keys_handle_on">Shows a hide-keys chevron in the page-dots pill; a floating chevron restores collapsed keys. (Default)</string>
     <string name="appearance_layout_pages">Extra-key pages</string>
     <string name="appearance_layout_one_page">1 page</string>
     <string name="appearance_layout_two_pages">2 pages</string>
@@ -750,7 +752,7 @@
         <string name="termux_display_preferences_summary">Terminal colours, font, background, app theme and layout</string>
 
             <string name="termux_display_interface_transparency_title">Interface transparency</string>
-            <string name="termux_display_interface_transparency_summary" formatted="false">Fade the session tabs and extra-keys bar over the terminal background. 0% is fully opaque; 100% makes the backgrounds transparent while labels stay solid.</string>
+            <string name="termux_display_interface_transparency_summary" formatted="false">Fade the session bar and floating window over the terminal background. 0% is fully opaque; 100% makes their backgrounds transparent while labels stay solid.</string>
 
 
         <!-- Keyboard Preferences -->
@@ -971,6 +973,13 @@
     <string name="backup_yes">Yes</string>
     <string name="backup_no">No</string>
     <string name="backup_prune_action">Prune</string>
+    <string name="backup_prune_dialog_title">Prune old backups?</string>
+    <plurals name="backup_prune_dialog_message">
+        <item quantity="one">Keep newest %1$d? This permanently deletes %2$d older backup.</item>
+        <item quantity="other">Keep newest %1$d? This permanently deletes %2$d older backups.</item>
+    </plurals>
+    <string name="backup_prune_none_message">Keep newest %1$d already covers every backup.</string>
+    <string name="backup_prune_confirm">Delete older backups</string>
     <string name="backup_restore_dialog_title">Restore %1$s?</string>
     <string name="backup_restore_safety">Create a safety archive first</string>
     <string name="backup_restore_packages">Reinstall packages</string>

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -65,6 +66,19 @@ class AppearanceHubTest {
         compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertDoesNotExist()
         compose.onNodeWithText("Controls").performClick()
         compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertDoesNotExist()
+    }
+
+    @Test
+    fun `title bar menu reaches Controls when the tab row overflows`() {
+        val controller = controller()
+        setScreen(controller)
+
+        compose.onNodeWithContentDescription("All appearance tabs").performClick()
+        compose.onNodeWithTag("appearance_tab_menu_bar_keys").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Session bar").assertIsDisplayed()
+        compose.onNodeWithTag("studio_reset").assertExists()
     }
 
     @Test

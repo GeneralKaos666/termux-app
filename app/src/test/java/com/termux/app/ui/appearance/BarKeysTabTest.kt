@@ -1,6 +1,9 @@
 package com.termux.app.ui.appearance
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -86,6 +89,14 @@ class BarKeysTabTest {
         compose.onNodeWithTag(StudioTags.RESET).assertExists()
         compose.onNodeWithText("Save").assertDoesNotExist()
         compose.onNodeWithText("Discard").assertDoesNotExist()
+    }
+
+    @Test
+    fun `bar and keys preview scrolls with its controls`() {
+        setTab(appearanceState())
+
+        compose.onNodeWithTag(StudioTags.PREVIEW)
+            .assert(hasAnyAncestor(hasScrollAction()))
     }
 
     @Test
