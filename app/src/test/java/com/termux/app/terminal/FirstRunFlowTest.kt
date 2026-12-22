@@ -120,6 +120,9 @@ class FirstRunFlowTest {
 
         assertEquals(1, installed)
         assertFalse("successful install must clear the first-run overlay flag", state.visible)
+        assertFalse("successful install must clear the progress flag", state.installing)
+        assertFalse("successful install must clear a stale failure flag", state.failed)
+        assertNull("successful install must clear the last stage", state.stage)
         assertFalse("the session must be added only after the overlay flag clears", visibleWhenInstalled!!)
     }
 }

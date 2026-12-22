@@ -34,12 +34,12 @@
 
     <!-- First Run Onboarding -->
     <string name="first_run_welcome_title">Welcome to &TERMUX_APP_NAME;</string>
-    <string name="first_run_install_body">&TERMUX_APP_NAME; needs to download and install its base packages before you can start a session. This is a one-time download of about 180 MB and requires an internet connection.</string>
+    <string name="first_run_install_body">&TERMUX_APP_NAME; needs to download and install its base packages before pkg and the shell tools can run. This is a one-time download of about 180 MB and requires an internet connection.</string>
     <string name="first_run_install_action">Install packages</string>
     <string name="first_run_install_retry">Try again</string>
     <string name="first_run_install_skip">Skip install and open a terminal</string>
     <string name="first_run_install_close">Close</string>
-    <string name="first_run_install_failed">The packages could not be installed. Retry, or open the terminal and use the install bar later.</string>
+    <string name="first_run_install_failed">The packages could not be installed. Retry, or skip and tap Install packages in the terminal later.</string>
     <string name="bootstrap_missing_title">Base packages are missing</string>
     <string name="bootstrap_missing_action">Install packages</string>
     <string name="first_run_installing">Installing packages…</string>

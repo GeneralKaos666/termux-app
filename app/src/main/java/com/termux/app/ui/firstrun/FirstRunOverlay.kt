@@ -35,6 +35,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -80,7 +82,9 @@ fun FirstRunOverlay(
     val focusRequester = remember { FocusRequester() }
 
     BackHandler { onSkip() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // A state change replaces the buttons, which would drop hardware-key focus; reclaim it so
+    // Escape still closes the overlay while installing or after a failure.
+    LaunchedEffect(installing, failed) { focusRequester.requestFocus() }
 
     Surface(
         modifier = Modifier
@@ -115,6 +119,7 @@ fun FirstRunOverlay(
                         animationsEnabled = animationsEnabled,
                         style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
                         color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() },
                     )
                 }
 

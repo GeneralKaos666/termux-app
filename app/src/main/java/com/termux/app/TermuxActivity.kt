@@ -829,21 +829,25 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     private fun addSessionAfterBootstrap() {
         if (mTermuxService == null) return // Activity might have been destroyed.
         try {
-            mTermuxTerminalSessionActivityClient!!.addNewSession(mLaunchFailsafe, null)
+            // Failsafe is a one-shot launcher mode; a later install success must not inherit it.
+            val isFailSafe = mLaunchFailsafe
+            mLaunchFailsafe = false
+            mTermuxTerminalSessionActivityClient!!.addNewSession(isFailSafe, null)
         } catch (e: WindowManager.BadTokenException) {
             // Activity finished - ignore.
         }
     }
 
     /**
-     * Adds the first session only when the shell is still empty. A reopened install can finish
-     * after the user skipped into a failsafe session; that session must not gain a duplicate, but
-     * the missing-bootstrap banner must clear as soon as the install succeeds.
+     * Adds a working session after a successful install unless one already exists. A user who
+     * skipped onboarding and installed later from the missing-bootstrap banner still has only the
+     * limited failsafe session, so a fresh normal session opens and becomes current.
      */
-    private fun addSessionAfterBootstrapIfEmpty() {
+    private fun addSessionAfterBootstrapIfNeeded() {
         mBootstrapInstalled = true
         mSessionsState?.bootstrapInstalled = true
-        if (mTermuxService?.isTermuxSessionsEmpty() == false) return
+        val sessions = mTermuxService?.getTermuxSessions() ?: return
+        if (sessions.any { !it.executionCommand.isFailsafe }) return
         addSessionAfterBootstrap()
     }
 
@@ -1028,7 +1032,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                     false,
                 )
             },
-            ::addSessionAfterBootstrapIfEmpty,
+            ::addSessionAfterBootstrapIfNeeded,
         )
         // Only a cold start shows the intro; rotation and process restore go straight to the shell.
         shellChromeState.splashVisible = savedInstanceState == null

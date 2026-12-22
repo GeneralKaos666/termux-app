@@ -27,6 +27,15 @@ class ShellCopyTest {
     }
 
     @Test
+    fun `first-run failure copy points at the real install action`() {
+        val failed = context.getString(R.string.first_run_install_failed)
+        val action = context.getString(R.string.bootstrap_missing_action)
+
+        assertTrue("the failure message must offer a retry: $failed", failed.contains("Retry", true))
+        assertTrue("the failure message must name the install action: $failed", failed.contains(action))
+    }
+
+    @Test
     fun `palette copy describes actions instead of shell commands`() {
         val hint = context.getString(R.string.palette_hint)
         val empty = context.getString(R.string.palette_no_match)

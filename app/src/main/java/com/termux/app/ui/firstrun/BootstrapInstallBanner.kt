@@ -45,6 +45,9 @@ fun BootstrapInstallBanner(
                 text = stringResource(R.string.bootstrap_missing_title),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 8.dp),
             )
             TextButton(
                 onClick = onInstall,

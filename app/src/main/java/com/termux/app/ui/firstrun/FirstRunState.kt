@@ -49,6 +49,15 @@ class FirstRunState {
         failureReason = null
     }
 
+    /** The install finished successfully; clear the progress state so a later run starts clean. */
+    fun finishInstall() {
+        visible = false
+        installing = false
+        failed = false
+        stage = null
+        failureReason = null
+    }
+
     /** The install failed; the overlay returns to its install button and explains why. */
     fun installFailed(reason: String? = null) {
         installing = false

@@ -94,4 +94,20 @@ class FirstRunStateTest {
         assertNull(state.failureReason)
         assertTrue(state.installing)
     }
+
+    @Test
+    fun `finishing an install clears progress and failure state`() {
+        val state = FirstRunState()
+        state.visible = true
+        state.beginInstall()
+        state.stage = BootstrapStage.FINISHING
+
+        state.finishInstall()
+
+        assertFalse(state.visible)
+        assertFalse(state.installing)
+        assertFalse(state.failed)
+        assertNull(state.stage)
+        assertNull(state.failureReason)
+    }
 }

@@ -3,7 +3,11 @@ package com.termux.app.ui.firstrun
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
@@ -26,12 +30,16 @@ class FirstRunOverlayTest {
     private var skips = 0
     private var backOwner: OnBackPressedDispatcherOwner? = null
 
-    private fun setOverlay(failed: Boolean = false, reason: String? = null) {
+    private fun setOverlay(
+        installing: Boolean = false,
+        failed: Boolean = false,
+        reason: String? = null,
+    ) {
         compose.setContent {
             backOwner = LocalOnBackPressedDispatcherOwner.current
             TermuxShellTheme {
                 FirstRunOverlay(
-                    installing = false,
+                    installing = installing,
                     stage = null,
                     failed = failed,
                     failureReason = reason,
@@ -51,6 +59,14 @@ class FirstRunOverlayTest {
     }
 
     @Test
+    fun `welcome title is a heading exposed as full text`() {
+        setOverlay()
+
+        compose.onNodeWithContentDescription("Welcome to Termux")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    }
+
+    @Test
     fun `escape closes the overlay instead of dead-ending`() {
         setOverlay()
 
@@ -66,6 +82,17 @@ class FirstRunOverlayTest {
         setOverlay()
 
         compose.runOnUiThread { backOwner!!.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        assertEquals(1, skips)
+    }
+
+    @Test
+    fun `escape closes the overlay while installing`() {
+        setOverlay(installing = true)
+
+        compose.onNodeWithTag(FirstRunOverlayTags.ROOT)
+            .performKeyInput { pressKey(Key.Escape) }
         compose.waitForIdle()
 
         assertEquals(1, skips)
