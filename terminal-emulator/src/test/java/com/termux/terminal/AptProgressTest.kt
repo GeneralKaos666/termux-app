@@ -5,8 +5,8 @@ import org.junit.Test
 
 /**
  * apt's Dpkg::Progress-Fancy draws its status row on the bottom line after reserving that line
- * with DECSTBM `CSI 0;<rows - 1>r`. The engine treats the zero top margin as invalid and resets
- * the scroll region, so package lines overwrite the progress row instead of scrolling above it.
+ * with DECSTBM `CSI 0;<rows - 1>r`. Zero margins are VT defaults, so the progress row must stay
+ * intact while package lines scroll above it.
  */
 class AptProgressTest {
 

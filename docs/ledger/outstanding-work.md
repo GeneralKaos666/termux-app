@@ -592,7 +592,7 @@ no-op. No code change was needed. Two follow-ups, neither a defect in this repo:
 
 ### 2.6 JohNan engine integration — Phase 1 remainder
 
-The in-house VT engine was replaced by `io.github.johnan:terminal-core-android:1.2.1` behind the
+The in-house VT engine was replaced by `io.github.johnan:terminal-core-android:1.2.3` behind the
 compatibility facade (`docs/specs/2026-12-05-johnan-terminal-engine-integration-design.md`). Phase 1
 accepted these gaps:
 
@@ -665,7 +665,7 @@ them; no `com.termux.terminal` public signature ever referenced them (the only c
 package-private `KittyGraphicsHandler` and `TerminalEmulator.setKittyGraphicsImageDecoder`, both
 removed with the engine migration), so the in-repo consumers (`:terminal-emulator`,
 `:terminal-view`, `:app`) still compile. Kitty parsing, chunk reassembly and frame decoding are
-owned by `io.github.johnan:terminal-core-android:1.2.1` and its test suite, which is why the
+owned by `io.github.johnan:terminal-core-android:1.2.3` and its test suite, which is why the
 local tests were removed rather than replaced. Confirm the release path sets `VERSION` past
 the `0.118.0` fallback in `terminal-emulator/build.gradle` before publishing this AAR.
 
