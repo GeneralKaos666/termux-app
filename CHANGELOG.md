@@ -3,6 +3,35 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.6.0] - 2026-12-22
+
+### Added
+
+- Extra-keys page-dots pill is customizable in Extra Keys Studio with pill,
+  active and inactive colours, dot size, transparency and pill shape controls.
+- Appearance previews terminal colours, app theme and layout live, with exact
+  slider input and grouped palette dialogs.
+- Settings hub shows live summaries and clearer search and action affordances.
+
+### Changed
+
+- Simplified the extra-keys bar: removed the snippet chip row and header,
+  replaced by an overlaid interactive page-dots pill; swipe down to hide keys.
+- Reworked Appearance navigation, section cards and status indicator controls.
+- Clarified keyboard, advanced and missing companion logging settings copy.
+- Unified shared settings components and aligned the log level row.
+
+### Fixed
+
+- Terminal resize keeps the cursor's blank row and pending wrap intact.
+- Fixed settings search and status indicator placement and obstruction checks.
+- Hardened first-run onboarding handoff, large-font banner wrapping and Escape
+  handling across overlay states.
+- Persisted multi-process preferences, companion log levels and notification
+  toggles, and failed Appearance Apply when preferences are unavailable.
+- Fixed extra-keys page reset and hidden keys, Appearance layout preview,
+  backup Prune confirmation, restore results and cancelled float geometry.
+
 ## [3.5.1] - 2026-12-19
 
 ### Changed

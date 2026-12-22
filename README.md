@@ -101,7 +101,7 @@ Most work lands in `:app`, but the engine upgrades also change `:terminal-emulat
 ## Install
 
 Take the latest APK from
-[Releases](https://github.com/GeneralKaos666/termux-app/releases), currently `v3.5.1`, or from the
+[Releases](https://github.com/GeneralKaos666/termux-app/releases), currently `v3.6.0`, or from the
 [Build workflow](https://github.com/GeneralKaos666/termux-app/actions/workflows/debug_build.yml),
 where the tip of `master` is always built:
 
