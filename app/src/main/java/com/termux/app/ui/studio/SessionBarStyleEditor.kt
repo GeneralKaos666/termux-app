@@ -57,6 +57,14 @@ import kotlin.math.roundToInt
 internal const val TEXT_CONTRAST = 4.5
 internal const val ICON_CONTRAST = 3.0
 
+/** Labels for the token controls shared by every component style section. */
+internal data class PartStyleLabels(
+    val fill: Int = R.string.studio_style_fill,
+    val content: Int = R.string.studio_style_content,
+    val outline: Int = R.string.studio_style_outline,
+    val size: Int = R.string.studio_style_size,
+)
+
 @Composable
 internal fun StylePartSection(
     part: SessionBarStylePart,
@@ -103,6 +111,8 @@ internal fun PartStyleSection(
     onPickColor: (Int, (Int) -> Unit) -> Unit,
     onStyleChange: (PartStyle) -> Unit,
     onUseAccessible: (Int) -> Unit,
+    labels: PartStyleLabels = PartStyleLabels(),
+    showOutlineWidth: Boolean = true,
 ) {
     val tokenCount = override.tokenCount()
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -152,6 +162,8 @@ internal fun PartStyleSection(
                     tagPrefix = tagPrefix,
                     onPickColor = onPickColor,
                     onStyleChange = onStyleChange,
+                    labels = labels,
+                    showOutlineWidth = showOutlineWidth,
                 )
                 ContrastWarning(
                     prefix = contrastPrefix,
@@ -182,16 +194,18 @@ internal fun PartStyleControls(
     tagPrefix: String,
     onPickColor: (Int, (Int) -> Unit) -> Unit,
     onStyleChange: (PartStyle) -> Unit,
+    labels: PartStyleLabels = PartStyleLabels(),
+    showOutlineWidth: Boolean = true,
 ) {
     PartColorRow(
-        label = stringResource(R.string.studio_style_fill),
+        label = stringResource(labels.fill),
         color = resolved.fill,
         overridden = override.fill != null,
         tag = StudioEditorTags.color(tagPrefix, "fill"),
         onClick = { onPickColor(resolved.fill) { picked -> onStyleChange(override.copy(fill = picked)) } },
     )
     PartColorRow(
-        label = stringResource(R.string.studio_style_content),
+        label = stringResource(labels.content),
         color = resolved.content,
         overridden = override.content != null,
         tag = StudioEditorTags.color(tagPrefix, "content"),
@@ -200,7 +214,7 @@ internal fun PartStyleControls(
         },
     )
     PartColorRow(
-        label = stringResource(R.string.studio_style_outline),
+        label = stringResource(labels.outline),
         color = resolved.outline,
         overridden = override.outline != null,
         tag = StudioEditorTags.color(tagPrefix, "outline"),
@@ -208,15 +222,17 @@ internal fun PartStyleControls(
             onPickColor(resolved.outline) { picked -> onStyleChange(override.copy(outline = picked)) }
         },
     )
-    EditorSlider(
-        tag = StudioEditorTags.styleSlider(tagPrefix, "outline_width"),
-        title = stringResource(R.string.studio_style_outline_width),
-        stateLabel = tokenStatus(override.outlineWidthDp != null),
-        value = resolved.outlineWidthDp,
-        range = 0..ComponentLimits.MAX_OUTLINE_WIDTH_DP,
-        unit = stringResource(R.string.appearance_unit_dp),
-        onChange = { onStyleChange(override.copy(outlineWidthDp = it)) },
-    )
+    if (showOutlineWidth) {
+        EditorSlider(
+            tag = StudioEditorTags.styleSlider(tagPrefix, "outline_width"),
+            title = stringResource(R.string.studio_style_outline_width),
+            stateLabel = tokenStatus(override.outlineWidthDp != null),
+            value = resolved.outlineWidthDp,
+            range = 0..ComponentLimits.MAX_OUTLINE_WIDTH_DP,
+            unit = stringResource(R.string.appearance_unit_dp),
+            onChange = { onStyleChange(override.copy(outlineWidthDp = it)) },
+        )
+    }
     EditorSlider(
         tag = StudioEditorTags.styleSlider(tagPrefix, "transparency"),
         title = stringResource(R.string.studio_style_transparency),
@@ -267,7 +283,7 @@ internal fun PartStyleControls(
     if (sizeRange != null) {
         EditorSlider(
             tag = StudioEditorTags.styleSlider(tagPrefix, "size"),
-            title = stringResource(R.string.studio_style_size),
+            title = stringResource(labels.size),
             stateLabel = tokenStatus(override.size != null),
             value = resolved.size.roundToInt(),
             range = sizeRange.start.roundToInt()..sizeRange.endInclusive.roundToInt(),

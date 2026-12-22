@@ -897,6 +897,30 @@ class ExtraKeysEditorTest {
     }
 
     @Test
+    fun `page dots style part exposes dot-specific controls and updates draft`() {
+        val state = StudioState(ComponentCustomization())
+        show(state)
+
+        clickTag(ExtraKeysEditorTags.stylePart(ExtraKeysStylePart.PAGE_DOTS))
+        compose.onNodeWithText(context.getString(R.string.studio_extra_keys_style_part_page_dots))
+            .assertExists()
+        compose.onNodeWithText(context.getString(R.string.studio_extra_keys_page_dots_fill)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.studio_extra_keys_page_dots_content)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.studio_extra_keys_page_dots_outline)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.studio_extra_keys_page_dots_size)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.studio_style_outline_width), substring = true)
+            .assertDoesNotExist()
+
+        clickTag(ExtraKeysEditorTags.styleColor(ExtraKeysStylePart.PAGE_DOTS, "fill"))
+        compose.onNodeWithText(context.getString(R.string.appearance_action_confirm)).performClick()
+        compose.waitForIdle()
+        assertNotNull(state.draft.extraKeys.style.pageDots.fill)
+
+        clickTag(ExtraKeysEditorTags.stylePartReset(ExtraKeysStylePart.PAGE_DOTS))
+        assertEquals(PartStyle(), state.draft.extraKeys.style.pageDots)
+    }
+
+    @Test
     fun `style edit preserves selected preview page and does not write a page`() {
         val state = StudioState(ComponentCustomization())
         show(state)

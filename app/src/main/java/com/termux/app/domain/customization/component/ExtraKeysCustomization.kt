@@ -23,6 +23,7 @@ data class ExtraKeysStyle(
     val keyPopup: PartStyle = PartStyle(),
     val writingField: PartStyle = PartStyle(),
     val snippetChip: PartStyle = PartStyle(),
+    val pageDots: PartStyle = PartStyle(),
 )
 
 /** Extra-keys style and optional app layouts; null pages use property/preset/default. */

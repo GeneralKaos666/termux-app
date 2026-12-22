@@ -94,6 +94,15 @@ class ComponentCodecTest {
                 keyPressed = PartStyle(fill = 0xFF556677.toInt(), size = 15f),
                 keyPopup = PartStyle(fill = 0xFF667788.toInt(), outline = 0xFF778899.toInt()),
                 writingField = PartStyle(fill = 0xFF8899AA.toInt(), size = 60f),
+                pageDots = PartStyle(
+                    fill = 0xFF99AABB.toInt(),
+                    content = 0xFFCCDDEE.toInt(),
+                    outline = 0xFFBBCCDD.toInt(),
+                    transparencyPercent = 35,
+                    cornerStyle = CornerStyle.CUT,
+                    cornerRadiusDp = 9,
+                    size = 6f,
+                ),
                 snippetChip = PartStyle(fill = 0xFF99AABB.toInt(), size = 14f),
             ),
             page1 = ExtraKeysPage(

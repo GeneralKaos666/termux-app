@@ -178,6 +178,49 @@ class ComponentStyleResolverTest {
         assertEquals(0xFF224466.toInt(), active.keyModifierActive.fill)
     }
 
+    @Test fun `page dots default to pill active and inactive roles`() {
+        val dots = resolveComponentStyles(
+            palette,
+            LayoutSettings(),
+            ComponentCustomization(),
+        ).extraKeys.pageDots
+
+        assertEquals(palette.surfaceVariant, dots.fill)
+        assertEquals(palette.primary, dots.content)
+        assertEquals(palette.onSurfaceVariant, dots.outline)
+        assertEquals(0, dots.outlineWidthDp)
+        assertEquals(8, dots.transparencyPercent)
+        assertEquals(CornerStyle.ROUNDED, dots.cornerStyle)
+        assertEquals(24, dots.cornerRadiusDp)
+        assertEquals(5f, dots.size)
+    }
+
+    @Test fun `page dots override inherits tokens and clamps dot size`() {
+        val style = ExtraKeysStyle(
+            pageDots = PartStyle(
+                fill = 0xFF102030.toInt(),
+                content = 0xFF405060.toInt(),
+                outline = 0xFF708090.toInt(),
+                cornerStyle = CornerStyle.CUT,
+                cornerRadiusDp = 99,
+                size = 99f,
+            ),
+        )
+        val dots = resolveComponentStyles(
+            palette,
+            LayoutSettings(),
+            ComponentCustomization(extraKeys = ExtraKeysCustomization(style = style)),
+        ).extraKeys.pageDots
+
+        assertEquals(0xFF102030.toInt(), dots.fill)
+        assertEquals(0xFF405060.toInt(), dots.content)
+        assertEquals(0xFF708090.toInt(), dots.outline)
+        assertEquals(8, dots.transparencyPercent)
+        assertEquals(CornerStyle.CUT, dots.cornerStyle)
+        assertEquals(24, dots.cornerRadiusDp)
+        assertEquals(8f, dots.size)
+    }
+
     @Test fun `control override keeps toggle tokens and sanitizes size`() {
         val base = ResolvedPartStyle(
             0xFF101010.toInt(), 0xFF202020.toInt(), 0xFF303030.toInt(), 1, 10,

@@ -167,6 +167,7 @@ object ComponentCodec {
         put("key_popup", encodePartStyle(style.keyPopup))
         put("writing_field", encodePartStyle(style.writingField))
         put("snippet_chip", encodePartStyle(style.snippetChip))
+        put("page_dots", encodePartStyle(style.pageDots))
     }
 
     private fun decodeExtraKeysStyle(obj: JSONObject?): ExtraKeysStyle = ExtraKeysStyle(
@@ -178,6 +179,7 @@ object ComponentCodec {
         keyPopup = obj?.optJSONObject("key_popup").toPartStyle(),
         writingField = obj?.optJSONObject("writing_field").toPartStyle(),
         snippetChip = obj?.optJSONObject("snippet_chip").toPartStyle(),
+        pageDots = obj?.optJSONObject("page_dots").toPartStyle(),
     )
 
     private fun encodeAction(action: SessionBarAction): JSONObject = when (action) {

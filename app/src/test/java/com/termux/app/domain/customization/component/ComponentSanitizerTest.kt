@@ -23,6 +23,8 @@ class ComponentSanitizerTest {
     @Test fun `size is clamped per part and dropped where unsupported`() {
         assertEquals(6f, PartStyle(size = 99f).sanitized(ComponentPart.SESSION_INDICATOR).size)
         assertEquals(null, PartStyle(size = 4f).sanitized(ComponentPart.EXTRA_KEY_POPUP).size)
+        assertEquals(8f, PartStyle(size = 99f).sanitized(ComponentPart.EXTRA_PAGE_DOTS).size)
+        assertEquals(2f, PartStyle(size = 0f).sanitized(ComponentPart.EXTRA_PAGE_DOTS).size)
     }
     @Test fun `invalid controls are dropped and enabled slots are capped`() {
         val controls = listOf(

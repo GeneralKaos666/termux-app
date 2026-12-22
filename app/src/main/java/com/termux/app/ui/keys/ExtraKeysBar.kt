@@ -64,8 +64,12 @@ import com.termux.app.domain.customization.component.ResolvedExtraKeysStyle
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.keys.shouldHandBackFocus
 import com.termux.app.ui.ShellHostCallbacks
+import com.termux.app.ui.fillColor
 import com.termux.app.ui.onlyIfOverridden
 import com.termux.app.ui.partBackground
+import com.termux.app.ui.partContentColor
+import com.termux.app.ui.partOutlineColor
+import com.termux.app.ui.partShape
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.LocalComponentCustomization
 import com.termux.app.ui.theme.LocalResolvedComponentStyles
@@ -108,6 +112,7 @@ internal fun extraKeysPageHeight(
 internal data class ExtraKeysBarStyles(
     val bar: ResolvedPartStyle?,
     val writingField: ResolvedPartStyle?,
+    val pageDots: ResolvedPartStyle?,
 )
 
 /** Resolves the styled parts of the bar, ignoring override tokens the part does not consume. */
@@ -119,6 +124,10 @@ internal fun resolveExtraKeysBarStyles(
     writingField = resolved.writingField.onlyIfOverridden(
         overrides.writingField,
         ComponentPart.EXTRA_WRITING_FIELD,
+    ),
+    pageDots = resolved.pageDots.onlyIfOverridden(
+        overrides.pageDots,
+        ComponentPart.EXTRA_PAGE_DOTS,
     ),
 )
 
@@ -384,6 +393,8 @@ fun ExtraKeysBar(
                 PageDots(
                     page = indicatorPage,
                     pageCount = pageCount,
+                    style = barStyles.pageDots,
+                    inactiveColorOverridden = styleOverrides.pageDots.outline != null,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .graphicsLayer { alpha = pagerAlpha },
@@ -398,14 +409,32 @@ fun ExtraKeysBar(
  * keys below, and the pager's state description carries the page for accessibility.
  */
 @Composable
-private fun PageDots(page: Int, pageCount: Int, modifier: Modifier = Modifier) {
+private fun PageDots(
+    page: Int,
+    pageCount: Int,
+    style: ResolvedPartStyle?,
+    inactiveColorOverridden: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val pillColor = style?.fillColor()
+        ?: MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f)
+    val activeColor = style?.partContentColor() ?: MaterialTheme.colorScheme.primary
+    val inactiveColor = if (style == null) {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    } else {
+        style.partOutlineColor().let { if (inactiveColorOverridden) it else it.copy(alpha = 0.55f) }
+    }
+    val activeSize = (style?.size ?: 5f).coerceIn(2f, 8f).dp
+    val inactiveSize = ((style?.size ?: 5f) - 1f).coerceIn(2f, 8f).dp
+    val pillShape = style?.partShape() ?: CircleShape
+
     Row(
         modifier = modifier
             .offset(y = (-6).dp)
             .padding(top = 2.dp)
             .testTag(ExtraKeysBarTags.PAGE_DOTS)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f))
+            .clip(pillShape)
+            .background(pillColor, pillShape)
             .padding(horizontal = 6.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -414,15 +443,9 @@ private fun PageDots(page: Int, pageCount: Int, modifier: Modifier = Modifier) {
             val active = index == page
             Box(
                 modifier = Modifier
-                    .size(if (active) 5.dp else 4.dp)
+                    .size(if (active) activeSize else inactiveSize)
                     .clip(CircleShape)
-                    .background(
-                        if (active) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                        },
-                    ),
+                    .background(if (active) activeColor else inactiveColor),
             )
         }
     }

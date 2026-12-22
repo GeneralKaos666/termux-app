@@ -10,11 +10,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import com.termux.R
 import com.termux.app.domain.customization.component.ExtraKeysStyle
 import com.termux.app.domain.customization.component.PartStyle
 import com.termux.app.domain.customization.component.ResolvedExtraKeysStyle
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.ui.theme.LocalResolvedComponentStyles
+
+private val PageDotsStyleLabels = PartStyleLabels(
+    fill = R.string.studio_extra_keys_page_dots_fill,
+    content = R.string.studio_extra_keys_page_dots_content,
+    outline = R.string.studio_extra_keys_page_dots_outline,
+    size = R.string.studio_extra_keys_page_dots_size,
+)
 
 @Composable
 internal fun ExtraKeysStyleEditor(
@@ -41,10 +49,13 @@ internal fun ExtraKeysStyleEditor(
             val expanded = part in expandedParts
             val overrideStyle = customization.style.partStyle(part)
             val resolvedStyle = resolved.extraKeys.partStyle(part)
+            val isPageDots = part == ExtraKeysStylePart.PAGE_DOTS
             PartStyleSection(
                 part = part.part,
                 title = stringResource(part.labelRes),
                 tagPrefix = part.name.lowercase(),
+                labels = if (isPageDots) PageDotsStyleLabels else PartStyleLabels(),
+                showOutlineWidth = !isPageDots,
                 partTag = ExtraKeysEditorTags.stylePart(part),
                 resetTag = ExtraKeysEditorTags.stylePartReset(part),
                 contrastPrefix = part.name.lowercase(),
@@ -79,6 +90,7 @@ internal fun ExtraKeysStyle.partStyle(part: ExtraKeysStylePart): PartStyle = whe
     ExtraKeysStylePart.KEY_PRESSED -> keyPressed
     ExtraKeysStylePart.KEY_POPUP -> keyPopup
     ExtraKeysStylePart.WRITING_FIELD -> writingField
+    ExtraKeysStylePart.PAGE_DOTS -> pageDots
 }
 
 internal fun ExtraKeysStyle.withPart(part: ExtraKeysStylePart, value: PartStyle): ExtraKeysStyle =
@@ -90,6 +102,7 @@ internal fun ExtraKeysStyle.withPart(part: ExtraKeysStylePart, value: PartStyle)
         ExtraKeysStylePart.KEY_PRESSED -> copy(keyPressed = value)
         ExtraKeysStylePart.KEY_POPUP -> copy(keyPopup = value)
         ExtraKeysStylePart.WRITING_FIELD -> copy(writingField = value)
+        ExtraKeysStylePart.PAGE_DOTS -> copy(pageDots = value)
     }
 
 internal fun ResolvedExtraKeysStyle.partStyle(part: ExtraKeysStylePart): ResolvedPartStyle = when (part) {
@@ -100,4 +113,5 @@ internal fun ResolvedExtraKeysStyle.partStyle(part: ExtraKeysStylePart): Resolve
     ExtraKeysStylePart.KEY_PRESSED -> keyPressed
     ExtraKeysStylePart.KEY_POPUP -> keyPopup
     ExtraKeysStylePart.WRITING_FIELD -> writingField
+    ExtraKeysStylePart.PAGE_DOTS -> pageDots
 }

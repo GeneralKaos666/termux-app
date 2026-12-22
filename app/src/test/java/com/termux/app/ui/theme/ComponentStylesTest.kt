@@ -93,6 +93,7 @@ class ComponentStylesTest {
             ),
             writingField = part(0xFF616161.toInt(), 0xFF626262.toInt(), 0xFF636363.toInt()),
             snippetChip = part(0xFF717171.toInt(), 0xFF727272.toInt(), 0xFF737373.toInt()),
+            pageDots = part(0xFF818181.toInt(), 0xFF828282.toInt(), 0xFF838383.toInt()),
         )
     }
 

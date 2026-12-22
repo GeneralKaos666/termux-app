@@ -46,6 +46,7 @@ data class ResolvedExtraKeysStyle(
     val keyPopup: ResolvedPartStyle,
     val writingField: ResolvedPartStyle,
     val snippetChip: ResolvedPartStyle,
+    val pageDots: ResolvedPartStyle,
 )
 
 /** Both component style trees resolved against the current palette and layout. */
@@ -178,6 +179,20 @@ fun resolveComponentStyles(
         keyPopup = keyPopup,
         writingField = resolvePart(ComponentPart.EXTRA_WRITING_FIELD, extraBase(56f), extraStyle.writingField),
         snippetChip = resolvePart(ComponentPart.EXTRA_SNIPPET_CHIP, extraBase(14f), extraStyle.snippetChip),
+        pageDots = resolvePart(
+            ComponentPart.EXTRA_PAGE_DOTS,
+            ResolvedPartStyle(
+                fill = chrome.surfaceVariant,
+                content = chrome.primary,
+                outline = chrome.onSurfaceVariant,
+                outlineWidthDp = 0,
+                transparencyPercent = 8,
+                cornerStyle = CornerStyle.ROUNDED,
+                cornerRadiusDp = 24,
+                size = 5f,
+            ),
+            extraStyle.pageDots,
+        ),
     )
 
     return ResolvedComponentStyles(sessionBar, extraKeys)

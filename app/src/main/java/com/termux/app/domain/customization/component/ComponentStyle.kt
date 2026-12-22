@@ -17,6 +17,7 @@ enum class ComponentPart {
     EXTRA_KEY_POPUP,
     EXTRA_WRITING_FIELD,
     EXTRA_SNIPPET_CHIP,
+    EXTRA_PAGE_DOTS,
 }
 
 /** Per-token style override; a null token inherits from the next level. */

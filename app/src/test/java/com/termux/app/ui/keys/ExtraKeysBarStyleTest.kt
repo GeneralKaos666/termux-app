@@ -16,7 +16,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.customization.AppCustomization
@@ -100,6 +102,60 @@ class ExtraKeysBarStyleTest {
         is EditText -> view
         is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { findEditText(view.getChildAt(it)) }
         else -> null
+    }
+
+    @Test
+    fun `styled page dots apply size and colors to the bar indicator`() {
+        val custom = ComponentCustomization(
+            extraKeys = ExtraKeysCustomization(
+                style = ExtraKeysStyle(
+                    pageDots = PartStyle(
+                        fill = 0xFF112233.toInt(),
+                        content = 0xFFAABBCC.toInt(),
+                        outline = 0xFF445566.toInt(),
+                        size = 8f,
+                    ),
+                ),
+            ),
+        )
+        val styles = stylesFor(custom)
+        val dots = requireNotNull(resolveExtraKeysBarStyles(styles.extraKeys, custom.extraKeys.style).pageDots) {
+            "styled page dots must resolve their override"
+        }
+        assertEquals(8f, dots.size)
+        assertEquals(0xFFAABBCC.toInt(), dots.content)
+        assertEquals(0xFF445566.toInt(), dots.outline)
+
+        val state = ExtraKeysState().apply { gridHeightPx = 208 }
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(base, com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar)
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    CompositionLocalProvider(
+                        LocalComponentCustomization provides custom,
+                        LocalResolvedComponentStyles provides styles,
+                    ) {
+                        ExtraKeysBar(
+                            state = state,
+                            keysVisible = true,
+                            initialText = null,
+                            animationsEnabled = false,
+                            callbacks = hostCallbacks(),
+                            onLeaveWritingPage = {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val height = compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).getBoundsInRoot().let {
+            (it.bottom - it.top).value
+        }
+        assertEquals("8dp dots plus 3dp vertical padding each side", 14f, height, 0.5f)
     }
 
     @Test

@@ -40,6 +40,7 @@ val ComponentPart.sizeRange: ClosedFloatingPointRange<Float>?
         ComponentPart.EXTRA_KEY_PRESSED -> 10f..20f
         ComponentPart.EXTRA_WRITING_FIELD -> 48f..72f
         ComponentPart.EXTRA_SNIPPET_CHIP -> 10f..18f
+        ComponentPart.EXTRA_PAGE_DOTS -> 2f..8f
     }
 
 private fun Int.opaque(): Int = this or 0xFF000000.toInt()
@@ -131,6 +132,7 @@ private fun ExtraKeysStyle.sanitized(): ExtraKeysStyle = ExtraKeysStyle(
     keyPopup = keyPopup.sanitized(ComponentPart.EXTRA_KEY_POPUP),
     writingField = writingField.sanitized(ComponentPart.EXTRA_WRITING_FIELD),
     snippetChip = snippetChip.sanitized(ComponentPart.EXTRA_SNIPPET_CHIP),
+    pageDots = pageDots.sanitized(ComponentPart.EXTRA_PAGE_DOTS),
 )
 
 private fun ExtraKeySpec.sanitized(allowPopup: Boolean): ExtraKeySpec? {
