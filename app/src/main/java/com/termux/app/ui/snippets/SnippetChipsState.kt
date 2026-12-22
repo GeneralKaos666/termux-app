@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 import com.termux.app.domain.snippets.Snippet
 
 /**
- * Compose-observable snapshot of the user's snippets for the shell's quick-chips row.
+ * Compose-observable snapshot of the user's snippets for the command palette.
  *
  * Owned by the activity, which reloads it whenever the snippet editor closes and applies the
  * visibility preference. The editor's own draft lives in [SnippetsState].

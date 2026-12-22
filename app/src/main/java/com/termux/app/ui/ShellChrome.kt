@@ -14,7 +14,6 @@ import com.termux.app.ui.keys.ExtraKeysBar
 import com.termux.app.ui.keys.ExtraKeysState
 import com.termux.app.ui.sessions.SessionsBar
 import com.termux.app.ui.sessions.SessionsState
-import com.termux.app.ui.snippets.SnippetChipsState
 import com.termux.app.ui.theme.LocalAppCustomization
 
 /**
@@ -79,7 +78,6 @@ internal fun ShellSessionsBar(
 internal fun ShellExtraKeys(
     extraKeysState: ExtraKeysState,
     extraKeysExpanded: Boolean,
-    snippetChipsState: SnippetChipsState,
     savedTextInput: String?,
     animationsEnabled: Boolean,
     callbacks: ShellHostCallbacks,
@@ -94,8 +92,6 @@ internal fun ShellExtraKeys(
         modifier = modifier,
     ) {
         ExtraKeysBar(
-            snippets = snippetChipsState.items,
-            onInsertSnippet = callbacks::onInsertText,
             state = extraKeysState,
             keysVisible = extraKeysExpanded,
             initialText = savedTextInput,
@@ -105,7 +101,7 @@ internal fun ShellExtraKeys(
             // mirroring setExtraKeysTextInputVisible(false) in TermuxActivity): the keyboard should
             // now follow the terminal again.
             onLeaveWritingPage = { terminalView.requestFocus() },
-            showKeysHeader = extraKeysState.handleVisible,
+            keysCollapsible = extraKeysState.handleVisible,
             onHideKeys = onToggleKeys,
             onKeysHeightChanged = onKeysHeightChanged,
         )

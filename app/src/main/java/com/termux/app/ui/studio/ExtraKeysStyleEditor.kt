@@ -79,7 +79,6 @@ internal fun ExtraKeysStyle.partStyle(part: ExtraKeysStylePart): PartStyle = whe
     ExtraKeysStylePart.KEY_PRESSED -> keyPressed
     ExtraKeysStylePart.KEY_POPUP -> keyPopup
     ExtraKeysStylePart.WRITING_FIELD -> writingField
-    ExtraKeysStylePart.SNIPPET_CHIP -> snippetChip
 }
 
 internal fun ExtraKeysStyle.withPart(part: ExtraKeysStylePart, value: PartStyle): ExtraKeysStyle =
@@ -91,7 +90,6 @@ internal fun ExtraKeysStyle.withPart(part: ExtraKeysStylePart, value: PartStyle)
         ExtraKeysStylePart.KEY_PRESSED -> copy(keyPressed = value)
         ExtraKeysStylePart.KEY_POPUP -> copy(keyPopup = value)
         ExtraKeysStylePart.WRITING_FIELD -> copy(writingField = value)
-        ExtraKeysStylePart.SNIPPET_CHIP -> copy(snippetChip = value)
     }
 
 internal fun ResolvedExtraKeysStyle.partStyle(part: ExtraKeysStylePart): ResolvedPartStyle = when (part) {
@@ -102,5 +100,4 @@ internal fun ResolvedExtraKeysStyle.partStyle(part: ExtraKeysStylePart): Resolve
     ExtraKeysStylePart.KEY_PRESSED -> keyPressed
     ExtraKeysStylePart.KEY_POPUP -> keyPopup
     ExtraKeysStylePart.WRITING_FIELD -> writingField
-    ExtraKeysStylePart.SNIPPET_CHIP -> snippetChip
 }

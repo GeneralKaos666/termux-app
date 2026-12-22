@@ -328,7 +328,6 @@ private fun TerminalShellHost(
                 ShellExtraKeys(
                     extraKeysState = extraKeysState,
                     extraKeysExpanded = keysExpanded,
-                    snippetChipsState = snippetChipsState,
                     savedTextInput = savedTextInput,
                     animationsEnabled = animationsEnabled,
                     callbacks = callbacks,

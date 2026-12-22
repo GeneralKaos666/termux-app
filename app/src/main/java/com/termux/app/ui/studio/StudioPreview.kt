@@ -28,7 +28,6 @@ import com.termux.app.domain.customization.scaledExtraKeysHeight
 import com.termux.app.domain.keys.toExtraKeysJson
 import com.termux.app.domain.palette.PaletteAction
 import com.termux.app.domain.sessions.SessionItem
-import com.termux.app.domain.snippets.Snippet
 import com.termux.app.domain.terminal.LinkAction
 import com.termux.app.ui.ShellHostCallbacks
 import com.termux.app.ui.keys.ExtraKeysBar
@@ -60,11 +59,6 @@ private val previewSessions = listOf(
         active = false,
     ),
     SessionItem(id = 4, title = "vim", running = false, exitCode = 1, active = false),
-)
-
-private val previewSnippets = listOf(
-    Snippet(id = "preview-1", label = "git status", command = "git status"),
-    Snippet(id = "preview-2", label = "make", command = "make"),
 )
 
 @Composable
@@ -174,8 +168,6 @@ private fun ExtraKeysPreview(
             animationsEnabled = animationsEnabled,
             callbacks = callbacks,
             onLeaveWritingPage = {},
-            snippets = previewSnippets,
-            onInsertSnippet = {},
         )
     }
 }

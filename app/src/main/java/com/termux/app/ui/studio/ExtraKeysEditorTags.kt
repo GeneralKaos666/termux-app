@@ -3,7 +3,7 @@ package com.termux.app.ui.studio
 import com.termux.R
 import com.termux.app.domain.customization.component.ComponentPart
 
-/** The eight styleable extra-keys parts, in editor order. */
+/** The seven styleable extra-keys parts, in editor order. */
 internal enum class ExtraKeysStylePart(val part: ComponentPart, val labelRes: Int) {
     BAR(ComponentPart.EXTRA_BAR, R.string.studio_extra_keys_style_part_bar),
     KEY_NORMAL(ComponentPart.EXTRA_KEY_NORMAL, R.string.studio_extra_keys_style_part_key_normal),
@@ -18,7 +18,6 @@ internal enum class ExtraKeysStylePart(val part: ComponentPart, val labelRes: In
         ComponentPart.EXTRA_WRITING_FIELD,
         R.string.studio_extra_keys_style_part_writing_field,
     ),
-    SNIPPET_CHIP(ComponentPart.EXTRA_SNIPPET_CHIP, R.string.studio_extra_keys_style_part_snippet_chip),
 }
 
 /** Test tags for the extra-keys editor. */

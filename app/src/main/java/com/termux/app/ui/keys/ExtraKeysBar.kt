@@ -12,22 +12,21 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,14 +42,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -62,11 +63,9 @@ import com.termux.app.domain.customization.component.ExtraKeysStyle
 import com.termux.app.domain.customization.component.ResolvedExtraKeysStyle
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.keys.shouldHandBackFocus
-import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.ShellHostCallbacks
 import com.termux.app.ui.onlyIfOverridden
 import com.termux.app.ui.partBackground
-import com.termux.app.ui.snippets.SnippetChipsRow
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.LocalComponentCustomization
 import com.termux.app.ui.theme.LocalResolvedComponentStyles
@@ -79,12 +78,8 @@ import kotlinx.coroutines.delay
 /** Natural height of the writing (text-send) page of the bar, in dp. */
 internal val WritingPageHeight = 56.dp
 
-/** Height of the docked keys header that holds the page indicator and the hide-keys control. */
-internal val ExtraKeysHeaderHeight = 48.dp
-
 /** Test tags for the parts of the extra-keys bar that carry interaction or state semantics. */
 internal object ExtraKeysBarTags {
-    const val HEADER = "extra_keys_header"
     const val PAGER = "extra_keys_pager"
     const val PAGE_DOTS = "extra_keys_page_dots"
 }
@@ -113,7 +108,6 @@ internal fun extraKeysPageHeight(
 internal data class ExtraKeysBarStyles(
     val bar: ResolvedPartStyle?,
     val writingField: ResolvedPartStyle?,
-    val snippetChip: ResolvedPartStyle?,
 )
 
 /** Resolves the styled parts of the bar, ignoring override tokens the part does not consume. */
@@ -126,19 +120,13 @@ internal fun resolveExtraKeysBarStyles(
         overrides.writingField,
         ComponentPart.EXTRA_WRITING_FIELD,
     ),
-    snippetChip = resolved.snippetChip.onlyIfOverridden(
-        overrides.snippetChip,
-        ComponentPart.EXTRA_SNIPPET_CHIP,
-    ),
 )
 
 /**
  * The bottom extra-keys bar: a pager with one or two key grids (each with an independent layout)
- * plus the text-send field. Pages are reached by swiping the pager. When the floating chevron is
- * enabled the bar carries a compact header with one dot per page and a docked hide-keys control, so
- * the pages are visible and the keys can be collapsed without a control floating over the terminal.
- * While the keys are collapsed the bar has no height left and the floating handle sits at the
- * bottom edge, where it restores the keys.
+ * plus the text-send field. Pages are reached by swiping the pager. A compact page-dot pill sits
+ * over the bar's top edge without taking height, and a downward swipe hides the keys when
+ * collapsibility is enabled; the floating handle at the bottom edge restores them.
  *
  * Both key grids are the shared `ExtraKeysView` engine, embedded through [AndroidView] so a user's
  * custom `extra-keys` / `extra-keys-page2` layouts, modifier buttons, swipe-up popups and long-press
@@ -151,9 +139,9 @@ internal fun resolveExtraKeysBarStyles(
  * @param callbacks Bridge back into the activity.
  * @param onLeaveWritingPage The user paged or collapsed off the text-send field; hand focus back
  *   to the terminal so the keyboard follows it. Java handles the same when it hides the field.
- * @param showKeysHeader Whether the docked page indicator and hide-keys control are shown; off when
- *   the user disabled the floating chevron, because the grid then cannot be collapsed.
- * @param onHideKeys Collapses the key grid from the docked header control.
+ * @param keysCollapsible Whether a downward swipe may hide the keys; off when the user disabled
+ *   the floating chevron, because the grid then cannot be restored.
+ * @param onHideKeys Collapses the key grid from the downward swipe or accessibility action.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -165,9 +153,7 @@ fun ExtraKeysBar(
     callbacks: ShellHostCallbacks,
     onLeaveWritingPage: () -> Unit,
     modifier: Modifier = Modifier,
-    snippets: List<Snippet> = emptyList(),
-    onInsertSnippet: (String) -> Unit = {},
-    showKeysHeader: Boolean = false,
+    keysCollapsible: Boolean = false,
     onHideKeys: () -> Unit = {},
     onKeysHeightChanged: (Int) -> Unit = {},
 ) {
@@ -186,7 +172,6 @@ fun ExtraKeysBar(
     val barStyles = resolveExtraKeysBarStyles(resolvedStyles, styleOverrides)
     val barStyle = barStyles.bar
     val writingFieldStyle = barStyles.writingField
-    val snippetChipStyle = barStyles.snippetChip
     val writingPageHeight = writingFieldStyle?.size?.dp ?: WritingPageHeight
     val writingPage = if (keyPages == 1) 1 else 2
     fun pagerPage(statePage: Int): Int = when {
@@ -309,8 +294,8 @@ fun ExtraKeysBar(
     // The strip and header belong to the keys: they leave with the pager's fade instead of
     // shrinking the bar in a separate frame, so collapsing resizes the terminal once.
     val chromeVisible = keysVisible || !collapsePager
-    val showSnippets = chromeVisible && snippets.isNotEmpty()
     val settledPage = statePage(pagerState.settledPage)
+    val indicatorPage = pagerState.settledPage
     val pageCount = writingPage + 1
     val pageName = stringResource(
         when (settledPage) {
@@ -322,9 +307,10 @@ fun ExtraKeysBar(
     val pageStateLabel = stringResource(
         R.string.extra_keys_page_state,
         pageName,
-        settledPage + 1,
+        indicatorPage + 1,
         pageCount,
     )
+    val hideLabel = stringResource(R.string.action_hide_keys)
 
     Column(
         modifier = modifier
@@ -337,66 +323,70 @@ fun ExtraKeysBar(
                 } else {
                     Modifier.background(MaterialTheme.colorScheme.surface)
                 },
-            ),
+            )
+            .downwardSwipeToHide(enabled = keysCollapsible && keysVisible, onHide = onHideKeys),
     ) {
-        if (showSnippets || (chromeVisible && showKeysHeader)) {
-            Column(modifier = Modifier.graphicsLayer { alpha = pagerAlpha }) {
-                if (showSnippets) {
-                    SnippetChipsRow(
-                        items = snippets,
-                        onInsert = onInsertSnippet,
-                        style = snippetChipStyle,
+        Box(modifier = Modifier.fillMaxWidth()) {
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = keysVisible,
+                // Keep every grid composed: the activity reads modifier state from page one while
+                // another page is showing, and the shared map must not be torn down on a swipe.
+                beyondViewportPageCount = writingPage,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(pagerHeight)
+                    .onSizeChanged { onKeysHeightChanged(it.height) }
+                    .clipToBounds()
+                    .graphicsLayer { alpha = pagerAlpha }
+                    .testTag(ExtraKeysBarTags.PAGER)
+                    .semantics {
+                        stateDescription = pageStateLabel
+                        if (keysCollapsible) {
+                            customActions = listOf(
+                                CustomAccessibilityAction(hideLabel) {
+                                    onHideKeys()
+                                    true
+                                },
+                            )
+                        }
+                    }
+                    .then(
+                        if (pagerHeight > 0.dp) Modifier else Modifier.semantics { hideFromAccessibility() },
+                    ),
+            ) { page ->
+                when {
+                    page == ExtraKeysState.PAGE_KEYS -> KeysPage(
+                        page = page,
+                        gridHeight = gridHeight,
+                        callbacks = callbacks,
                     )
-                }
-                if (chromeVisible && showKeysHeader) {
-                    ExtraKeysHeader(
-                        page = settledPage,
-                        pageCount = pageCount,
-                        onHideKeys = onHideKeys,
+
+                    keyPages == 2 && page == ExtraKeysState.PAGE_KEYS_2 -> KeysPage(
+                        page = page,
+                        gridHeight = grid2Height,
+                        callbacks = callbacks,
+                    )
+
+                    else -> TextInputPage(
+                        pendingText = pendingText,
+                        editTextRef = editTextRef,
+                        callbacks = callbacks,
+                        // The back arrow leaves the writing page for the first key grid; the settle
+                        // effect above then hands focus (and so the IME) back to the terminal.
+                        onBack = { state.page = ExtraKeysState.PAGE_KEYS },
+                        backLabel = backLabel,
+                        style = writingFieldStyle,
                     )
                 }
             }
-        }
-        HorizontalPager(
-            state = pagerState,
-            userScrollEnabled = keysVisible,
-            // Keep every grid composed: the activity reads modifier state from page one while
-            // another page is showing, and the shared map must not be torn down on a swipe.
-            beyondViewportPageCount = writingPage,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(pagerHeight)
-                .onSizeChanged { onKeysHeightChanged(it.height) }
-                .clipToBounds()
-                .graphicsLayer { alpha = pagerAlpha }
-                .testTag(ExtraKeysBarTags.PAGER)
-                .semantics { stateDescription = pageStateLabel }
-                .then(
-                    if (pagerHeight > 0.dp) Modifier else Modifier.semantics { hideFromAccessibility() },
-                ),
-        ) { page ->
-            when {
-                page == ExtraKeysState.PAGE_KEYS -> KeysPage(
-                    page = page,
-                    gridHeight = gridHeight,
-                    callbacks = callbacks,
-                )
-
-                keyPages == 2 && page == ExtraKeysState.PAGE_KEYS_2 -> KeysPage(
-                    page = page,
-                    gridHeight = grid2Height,
-                    callbacks = callbacks,
-                )
-
-                else -> TextInputPage(
-                    pendingText = pendingText,
-                    editTextRef = editTextRef,
-                    callbacks = callbacks,
-                    // The back arrow leaves the writing page for the first key grid; the settle
-                    // effect above then hands focus (and so the IME) back to the terminal.
-                    onBack = { state.page = ExtraKeysState.PAGE_KEYS },
-                    backLabel = backLabel,
-                    style = writingFieldStyle,
+            if (chromeVisible && pageCount > 1) {
+                PageDots(
+                    page = indicatorPage,
+                    pageCount = pageCount,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .graphicsLayer { alpha = pagerAlpha },
                 )
             }
         }
@@ -404,68 +394,69 @@ fun ExtraKeysBar(
 }
 
 /**
- * The docked strip above the key grid: one dot per pager page, and a chevron that collapses the
- * keys. Docking it in the bar keeps the only hide-keys control off the terminal, and the dots make
- * the second grid and the text-send page discoverable instead of swipe-only.
+ * Compact page dots overlaid on the bar's top edge. Purely visual: touches pass through to the
+ * keys below, and the pager's state description carries the page for accessibility.
  */
 @Composable
-private fun ExtraKeysHeader(
-    page: Int,
-    pageCount: Int,
-    onHideKeys: () -> Unit,
-) {
-    val hideLabel = stringResource(R.string.action_hide_keys)
+private fun PageDots(page: Int, pageCount: Int, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(ExtraKeysHeaderHeight)
-            .padding(horizontal = 4.dp)
-            .testTag(ExtraKeysBarTags.HEADER),
+        modifier = modifier
+            .offset(y = (-6).dp)
+            .padding(top = 2.dp)
+            .testTag(ExtraKeysBarTags.PAGE_DOTS)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f))
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Mirrors the trailing control so the dots stay centred over the grid.
-        Spacer(modifier = Modifier.size(ExtraKeysHeaderHeight))
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .testTag(ExtraKeysBarTags.PAGE_DOTS),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            repeat(pageCount) { index ->
-                val active = index == page
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 3.dp)
-                        .size(if (active) 7.dp else 5.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (active) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                            },
-                        ),
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .size(ExtraKeysHeaderHeight)
-                .clip(MaterialTheme.shapes.small)
-                .clickable(onClick = onHideKeys)
-                .semantics {
-                    contentDescription = hideLabel
-                    role = Role.Button
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = QuickActionIcons.ChevronDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+        repeat(pageCount) { index ->
+            val active = index == page
+            Box(
+                modifier = Modifier
+                    .size(if (active) 5.dp else 4.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (active) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                        },
+                    ),
             )
+        }
+    }
+}
+
+/** Distance a downward drag must cover before hiding the extra keys. */
+private val HideKeysSwipeThreshold = 24.dp
+
+/**
+ * Hides the bar after a downward drag of at least [HideKeysSwipeThreshold]. Never consumes the
+ * pointer stream: horizontal pager swipes and native key swipe-up popups keep their gestures.
+ */
+private fun Modifier.downwardSwipeToHide(enabled: Boolean, onHide: () -> Unit): Modifier {
+    if (!enabled) return this
+    return pointerInput(enabled, onHide) {
+        val threshold = HideKeysSwipeThreshold.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+            var dragged = 0f
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Main)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                val dy = change.position.y - change.previousPosition.y
+                if (dy > 0f) {
+                    dragged += dy
+                    if (dragged >= threshold) {
+                        onHide()
+                        break
+                    }
+                } else if (dy < 0f) {
+                    dragged = 0f
+                }
+            }
         }
     }
 }

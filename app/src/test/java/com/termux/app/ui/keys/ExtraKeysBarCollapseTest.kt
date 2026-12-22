@@ -8,17 +8,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.palette.PaletteAction
-import com.termux.app.domain.snippets.Snippet
 import com.termux.app.domain.terminal.LinkAction
 import com.termux.app.ui.ShellHostCallbacks
 import com.termux.app.ui.theme.LocalAppCustomization
@@ -165,7 +167,129 @@ class ExtraKeysBarCollapseTest {
     }
 
     @Test
-    fun `the docked header hides the keys and reports the current page`() {
+    fun `the page dots overlay the bar without adding a header row`() {
+        val state = ExtraKeysState().apply { gridHeightPx = 208 }
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    ExtraKeysBar(
+                        state = state,
+                        keysVisible = true,
+                        initialText = null,
+                        animationsEnabled = false,
+                        callbacks = callbacks,
+                        onLeaveWritingPage = {},
+                        keysCollapsible = true,
+                        onHideKeys = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).assertExists()
+        compose.onNodeWithContentDescription("Hide keys").assertDoesNotExist()
+        compose.onNodeWithTag(ExtraKeysBarTags.PAGER).assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                "Keys, page 1 of 3",
+            ),
+        )
+        val pagerTop = compose.onNodeWithTag(ExtraKeysBarTags.PAGER).getBoundsInRoot().top
+        val dotsTop = compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).getBoundsInRoot().top
+        assertTrue(
+            "dots should sit at least 4dp above the grid top",
+            pagerTop.value - dotsTop.value >= 4f,
+        )
+        val bounds = compose.onRoot().getBoundsInRoot()
+        assertEquals("dots must not add a row above the grid", 208f, (bounds.bottom - bounds.top).value, 0.5f)
+    }
+
+    @Test
+    fun `page dots show even when keys cannot be collapsed`() {
+        val state = ExtraKeysState().apply { gridHeightPx = 208 }
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    ExtraKeysBar(
+                        state = state,
+                        keysVisible = true,
+                        initialText = null,
+                        animationsEnabled = false,
+                        callbacks = callbacks,
+                        onLeaveWritingPage = {},
+                        keysCollapsible = false,
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).assertExists()
+    }
+
+    @Test
+    fun `writing page with one key page reports second of two pages`() {
+        val state = ExtraKeysState().apply {
+            gridHeightPx = 208
+            page = ExtraKeysState.PAGE_WRITING
+        }
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    CompositionLocalProvider(
+                        LocalAppCustomization provides AppCustomization(
+                            layout = LayoutSettings(extraKeysPages = 1),
+                        ),
+                    ) {
+                        ExtraKeysBar(
+                            state = state,
+                            keysVisible = true,
+                            initialText = null,
+                            animationsEnabled = false,
+                            callbacks = callbacks,
+                            onLeaveWritingPage = {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ExtraKeysBarTags.PAGER).assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                "Text input, page 2 of 2",
+            ),
+        )
+    }
+
+    @Test
+    fun `swiping down on the bar hides keys when collapsible`() {
         val state = ExtraKeysState().apply { gridHeightPx = 208 }
         var hidden = 0
 
@@ -186,7 +310,7 @@ class ExtraKeysBarCollapseTest {
                         animationsEnabled = false,
                         callbacks = callbacks,
                         onLeaveWritingPage = {},
-                        showKeysHeader = true,
+                        keysCollapsible = true,
                         onHideKeys = { hidden++ },
                     )
                 }
@@ -194,22 +318,16 @@ class ExtraKeysBarCollapseTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithTag(ExtraKeysBarTags.HEADER).assertExists()
-        compose.onNodeWithTag(ExtraKeysBarTags.PAGER).assert(
-            SemanticsMatcher.expectValue(
-                SemanticsProperties.StateDescription,
-                "Keys, page 1 of 3",
-            ),
-        )
-        compose.onNodeWithContentDescription("Hide keys").performClick()
+        compose.onRoot().performTouchInput { swipeDown() }
+        compose.waitForIdle()
 
         assertEquals(1, hidden)
     }
 
     @Test
-    fun `collapsing the keys hides the snippet strip with them`() {
+    fun `swiping down does nothing when keys are not collapsible`() {
         val state = ExtraKeysState().apply { gridHeightPx = 208 }
-        var keysVisible by mutableStateOf(true)
+        var hidden = 0
 
         compose.setContent {
             val base = LocalContext.current
@@ -223,24 +341,62 @@ class ExtraKeysBarCollapseTest {
                 TermuxShellTheme {
                     ExtraKeysBar(
                         state = state,
-                        keysVisible = keysVisible,
+                        keysVisible = true,
                         initialText = null,
                         animationsEnabled = false,
                         callbacks = callbacks,
                         onLeaveWritingPage = {},
-                        snippets = listOf(Snippet("1", "git status", "git status")),
-                        showKeysHeader = true,
+                        keysCollapsible = false,
+                        onHideKeys = { hidden++ },
                     )
                 }
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithText("git status").assertExists()
 
-        keysVisible = false
+        compose.onRoot().performTouchInput { swipeDown() }
         compose.waitForIdle()
 
-        compose.onNodeWithText("git status").assertDoesNotExist()
+        assertEquals(0, hidden)
+    }
+
+    @Test
+    fun `bar exposes a hide keys accessibility action`() {
+        val state = ExtraKeysState().apply { gridHeightPx = 208 }
+        var hidden = 0
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    ExtraKeysBar(
+                        state = state,
+                        keysVisible = true,
+                        initialText = null,
+                        animationsEnabled = false,
+                        callbacks = callbacks,
+                        onLeaveWritingPage = {},
+                        keysCollapsible = true,
+                        onHideKeys = { hidden++ },
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val actions = compose.onNodeWithTag(ExtraKeysBarTags.PAGER)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions]
+        actions.first { it.label == "Hide keys" }.action()
+        compose.waitForIdle()
+
+        assertEquals(1, hidden)
     }
 
     @Test

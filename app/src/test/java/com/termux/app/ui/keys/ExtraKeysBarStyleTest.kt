@@ -13,14 +13,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.ChromeThemeSettings
@@ -32,11 +29,9 @@ import com.termux.app.domain.customization.component.ComponentPart
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ExtraKeysStyle
 import com.termux.app.domain.customization.component.PartStyle
-import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.customization.component.backgroundArgb
 import com.termux.app.domain.customization.component.resolveComponentStyles
 import com.termux.app.domain.palette.PaletteAction
-import com.termux.app.domain.snippets.Snippet
 import com.termux.app.domain.terminal.LinkAction
 import com.termux.app.ui.ChamferCornerShape
 import com.termux.app.ui.ShellHostCallbacks
@@ -46,8 +41,6 @@ import com.termux.app.ui.hasOverrideToken
 import com.termux.app.ui.onlyIfOverridden
 import com.termux.app.ui.partOutlineColor
 import com.termux.app.ui.partShape
-import com.termux.app.ui.snippets.SnippetChipsRow
-import com.termux.app.ui.snippets.snippetChipVisual
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.LocalComponentCustomization
 import com.termux.app.ui.theme.LocalResolvedComponentStyles
@@ -162,7 +155,6 @@ class ExtraKeysBarStyleTest {
         val applied = resolveExtraKeysBarStyles(styles.extraKeys, custom.extraKeys.style)
         assertNull(applied.bar)
         assertNull(applied.writingField)
-        assertNull(applied.snippetChip)
     }
 
     @Test
@@ -209,56 +201,6 @@ class ExtraKeysBarStyleTest {
     }
 
     @Test
-    fun `snippet chips render supplied labels with null and resolved styles`() {
-        val items = listOf(
-            Snippet(id = "1", label = "git status", command = "git status"),
-            Snippet(id = "2", label = "make", command = "make"),
-        )
-        val styles = stylesFor(
-            ComponentCustomization(
-                extraKeys = ExtraKeysCustomization(
-                    style = ExtraKeysStyle(
-                        snippetChip = PartStyle(
-                            fill = 0xFF112233.toInt(),
-                            content = 0xFFAABBCC.toInt(),
-                            outline = 0xFF445566.toInt(),
-                            outlineWidthDp = 2,
-                            cornerStyle = CornerStyle.CUT,
-                            cornerRadiusDp = 6,
-                            size = 16f,
-                        ),
-                    ),
-                ),
-            ),
-        )
-        var chipStyle by mutableStateOf<ResolvedPartStyle?>(null)
-        compose.setContent {
-            TermuxShellTheme {
-                SnippetChipsRow(items = items, onInsert = {}, style = chipStyle)
-            }
-        }
-        compose.waitForIdle()
-        compose.onNodeWithText("git status").assertExists()
-        compose.onNodeWithText("make").assertExists()
-
-        chipStyle = styles.extraKeys.snippetChip
-        compose.waitForIdle()
-        compose.onNodeWithText("git status").assertExists()
-        compose.onNodeWithText("make").assertExists()
-
-        val visual = snippetChipVisual(styles.extraKeys.snippetChip)
-        assertEquals(16.sp, visual.fontSize)
-        assertEquals(androidx.compose.ui.graphics.Color(0xFF112233), visual.containerColor)
-        assertEquals(androidx.compose.ui.graphics.Color(0xFFAABBCC), visual.labelColor)
-        assertEquals(ChamferCornerShape(6), visual.shape)
-        assertEquals(2.dp, visual.border?.width)
-        assertEquals(
-            androidx.compose.ui.graphics.Color(0xFF445566),
-            (visual.border?.brush as? SolidColor)?.value,
-        )
-    }
-
-    @Test
     fun `only explicitly overridden parts produce Compose styles`() {
         val styles = stylesFor(ComponentCustomization())
         assertFalse(PartStyle().hasAnyToken())
@@ -275,9 +217,6 @@ class ExtraKeysBarStyleTest {
         )
         assertNull(
             styles.extraKeys.writingField.onlyIfOverridden(PartStyle(), ComponentPart.EXTRA_WRITING_FIELD),
-        )
-        assertNull(
-            styles.extraKeys.snippetChip.onlyIfOverridden(PartStyle(), ComponentPart.EXTRA_SNIPPET_CHIP),
         )
         assertNotNull(
             styles.extraKeys.bar.onlyIfOverridden(

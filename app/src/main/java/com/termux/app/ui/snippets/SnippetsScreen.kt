@@ -1,19 +1,14 @@
 package com.termux.app.ui.snippets
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,23 +22,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.shape.CornerBasedShape
 import com.termux.R
-import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.snippets.MAX_SNIPPETS
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.ScreenScaffold
 import com.termux.app.ui.ShellIcons
-import com.termux.app.ui.fillColor
-import com.termux.app.ui.partContentColor
-import com.termux.app.ui.partOutlineColor
-import com.termux.app.ui.partShape
 import com.termux.app.ui.theme.ShellConfirmDialog
 
 /**
@@ -184,79 +170,3 @@ private fun SnippetRow(
     }
 }
 
-/** A row of quick-insert chips for the shell, drawn above the extra-keys grid. */
-@Composable
-fun SnippetChipsRow(
-    items: List<Snippet>,
-    onInsert: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    style: ResolvedPartStyle? = null,
-) {
-    if (items.isEmpty()) return
-    LazyRow(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(items, key = { it.id.ifEmpty { it.label } }) { snippet ->
-            if (style == null) {
-                AssistChip(
-                    onClick = { onInsert(snippet.command) },
-                    label = { Text(snippet.label) },
-                    // A chip is only 32dp tall by default; the touch cell must reach 48dp.
-                    modifier = Modifier.heightIn(min = 48.dp),
-                )
-            } else {
-                StyledSnippetChip(
-                    label = snippet.label,
-                    onClick = { onInsert(snippet.command) },
-                    style = style,
-                )
-            }
-        }
-    }
-}
-
-/** The concrete visual properties a resolved snippet-chip style applies to [AssistChip]. */
-internal data class SnippetChipVisual(
-    val fontSize: TextUnit,
-    val containerColor: Color,
-    val labelColor: Color,
-    val shape: CornerBasedShape,
-    val border: BorderStroke?,
-)
-
-internal fun snippetChipVisual(style: ResolvedPartStyle): SnippetChipVisual = SnippetChipVisual(
-    fontSize = style.size.sp,
-    containerColor = style.fillColor(),
-    labelColor = style.partContentColor(),
-    shape = style.partShape(),
-    border = if (style.outlineWidthDp > 0) {
-        BorderStroke(style.outlineWidthDp.dp, style.partOutlineColor())
-    } else {
-        null
-    },
-)
-
-/** A snippet chip with the resolved extra-key snippet-chip colours, shape and label size. */
-@Composable
-private fun StyledSnippetChip(
-    label: String,
-    onClick: () -> Unit,
-    style: ResolvedPartStyle,
-    modifier: Modifier = Modifier,
-) {
-    val visual = snippetChipVisual(style)
-    AssistChip(
-        onClick = onClick,
-        label = { Text(label, fontSize = visual.fontSize) },
-        shape = visual.shape,
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = visual.containerColor,
-            labelColor = visual.labelColor,
-        ),
-        border = visual.border,
-        modifier = modifier.heightIn(min = 48.dp),
-    )
-}

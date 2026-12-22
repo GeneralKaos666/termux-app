@@ -613,7 +613,6 @@
     <string name="studio_extra_keys_style_part_key_pressed">Pressed key</string>
     <string name="studio_extra_keys_style_part_key_popup">Popup</string>
     <string name="studio_extra_keys_style_part_writing_field">Writing field</string>
-    <string name="studio_extra_keys_style_part_snippet_chip">Snippet chip</string>
 
     <string name="appearance_font_error_not_found">Could not read the chosen file.</string>
     <string name="appearance_font_error_invalid">The chosen file is not a font.</string>
@@ -884,12 +883,12 @@
     <string name="snippets_command">Command</string>
     <string name="snippets_delete">Delete snippet</string>
     <string name="snippets_delete_named">Delete %1$s</string>
-    <string name="snippets_empty">No snippets yet. Add one to get a quick chip above the keys.</string>
+    <string name="snippets_empty">No snippets yet. Add one to insert it from the command palette or session bar.</string>
     <string name="snippets_discard_title">Discard snippet changes?</string>
     <string name="snippets_discard_message">You have unsaved snippet changes.</string>
     <string name="first_run_next_steps">After the install, try:</string>
     <string name="termux_display_snippets_title">Snippets</string>
-    <string name="termux_display_snippets_summary">Save commands and insert them from the key bar</string>
+    <string name="termux_display_snippets_summary">Save commands to insert from the command palette or session bar</string>
     <string name="appearance_import">Import</string>
     <string name="appearance_export">Export</string>
     <string name="appearance_import_error">That file is not a complete iTerm colour preset.</string>
