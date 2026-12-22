@@ -51,6 +51,17 @@ class StatusIndicatorTemplateTest {
     }
 
     @Test
+    fun `name token falls back to the numbered session label`() {
+        val output = renderStatusIndicatorTemplate(
+            template = "[{index}] {name}",
+            payload = payload(id = 7, name = null, title = null),
+            eventLabel = "switch",
+            zone = utc,
+        )
+        assertEquals("[1] Session 7", output)
+    }
+
+    @Test
     fun `multiline false joins lines and drops blank lines`() {
         val output = renderStatusIndicatorTemplate(
             template = "[{index}]\n\n  {name}  ",

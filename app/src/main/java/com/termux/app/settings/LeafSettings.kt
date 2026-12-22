@@ -26,6 +26,7 @@ data class LeafSetting(
     @StringRes val titleRes: Int,
     @StringRes val summaryRes: Int,
     val target: SettingsTarget,
+    val keywords: List<String> = emptyList(),
 )
 
 /**
@@ -138,6 +139,7 @@ val LEAF_SETTINGS: List<LeafSetting> = listOf(
     LeafSetting(
         "leaf.layout.margins", R.string.appearance_layout_margins,
         R.string.termux_display_preferences_title, appearance(),
+        keywords = listOf("margins", "padding", "terminal spacing"),
     ),
     LeafSetting(
         "leaf.layout.palette_trigger", R.string.appearance_layout_palette_trigger,
@@ -209,6 +211,7 @@ fun leafSettings(resolve: (Int) -> String): List<SettingsEntry> = LEAF_SETTINGS.
         title = resolve(leaf.titleRes),
         summary = resolve(leaf.summaryRes),
         target = leaf.target,
+        keywords = leaf.keywords,
     )
 }
 

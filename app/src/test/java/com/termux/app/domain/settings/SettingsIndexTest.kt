@@ -8,8 +8,8 @@ import org.junit.Test
 /** The hub index plus the leaf catalog entries the search has to offer. */
 class SettingsIndexTest {
 
-    private fun entry(key: String, title: String, summary: String) =
-        SettingsEntry(key, title, summary, target = null)
+    private fun entry(key: String, title: String, summary: String, keywords: List<String> = emptyList()) =
+        SettingsEntry(key, title, summary, target = null, keywords = keywords)
 
     @Test
     fun aRowMatchesByTitle() {
@@ -50,5 +50,16 @@ class SettingsIndexTest {
         val entries = listOf(entry("a", "Font size", "Display"))
 
         assertTrue(filterSettings(entries, "FONT").isNotEmpty())
+    }
+
+    @Test
+    fun aRowMatchesByHiddenSearchKeywords() {
+        val entries = listOf(
+            entry("margins", "Terminal padding", "Appearance", keywords = listOf("margins", "spacing")),
+            entry("other", "Font size", "Appearance"),
+        )
+
+        assertEquals(listOf("margins"), filterSettings(entries, "margins").map { it.key })
+        assertEquals(listOf("margins"), filterSettings(entries, "SPACING").map { it.key })
     }
 }

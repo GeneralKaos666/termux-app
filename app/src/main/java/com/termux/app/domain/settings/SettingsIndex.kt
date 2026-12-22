@@ -42,6 +42,8 @@ data class SettingsEntry(
     val title: String,
     val summary: String,
     val target: SettingsTarget? = null,
+    /** Extra search aliases that are matched but never shown in the UI. */
+    val keywords: List<String> = emptyList(),
 )
 
 /**
@@ -56,6 +58,7 @@ fun filterSettings(entries: List<SettingsEntry>, query: String): List<SettingsEn
     if (needle.isEmpty()) return entries
     return entries.filter { entry ->
         entry.title.contains(needle, ignoreCase = true) ||
-            entry.summary.contains(needle, ignoreCase = true)
+            entry.summary.contains(needle, ignoreCase = true) ||
+            entry.keywords.any { it.contains(needle, ignoreCase = true) }
     }.distinctBy { it.title to it.target }
 }

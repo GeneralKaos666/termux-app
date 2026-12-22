@@ -64,6 +64,7 @@ import com.termux.app.domain.sessions.SessionIdAllocator
 import com.termux.app.terminal.applyChromeNightMode
 import com.termux.app.domain.sessions.SessionOutputTracker
 import com.termux.app.domain.sessions.SessionSnapshot
+import com.termux.app.domain.sessions.sessionTitle
 import com.termux.app.domain.sessions.FOREGROUND_LABEL_REFRESH_MS
 import com.termux.app.domain.sessions.ForegroundCommandCache
 import com.termux.app.domain.sessions.shouldReadForegroundLabel
@@ -1653,13 +1654,15 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val index = service.getIndexOfSession(activeSession)
         if (index < 0) return
         val state = mStatusIndicatorState ?: return
+        val sessionId = mSessionIds.idFor(activeSession)
+        val terminalTitle = activeSession.getTitle()
         state.show(
             StatusIndicatorPayload(
                 index = index + 1,
-                id = mSessionIds.idFor(activeSession),
+                id = sessionId,
                 count = service.getTermuxSessionsSize(),
-                name = activeSession.mSessionName,
-                title = activeSession.title,
+                name = sessionTitle(sessionId, activeSession.mSessionName, terminalTitle),
+                title = terminalTitle,
                 cwd = runCatching { activeSession.cwd }.getOrNull(),
                 event = event,
                 timestampMs = System.currentTimeMillis(),

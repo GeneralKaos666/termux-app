@@ -306,7 +306,7 @@ private fun TerminalShellHost(
             }
             Column(modifier = Modifier.fillMaxSize()) {
                 if (sessionsAbove) {
-                    sessionsBar(Modifier)
+                    sessionsBar(Modifier.onSizeChanged { sessionsBarHeightPx = it.height })
                 }
 
                 TerminalPane(

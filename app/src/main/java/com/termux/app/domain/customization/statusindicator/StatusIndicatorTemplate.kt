@@ -21,10 +21,15 @@ fun renderStatusIndicatorTemplate(
     multiline: Boolean = true,
     zone: ZoneId = ZoneId.systemDefault(),
 ): String {
+    val displayName = if (payload.name.isNullOrBlank() && payload.title.isNullOrBlank()) {
+        "Session ${payload.id}"
+    } else {
+        payload.name.orEmpty()
+    }
     val values = mapOf(
         "index" to payload.index.toString(),
         "id" to payload.id.toString(),
-        "name" to payload.name.orEmpty(),
+        "name" to displayName,
         "title" to payload.title.orEmpty(),
         "cwd" to payload.cwd.orEmpty(),
         "count" to payload.count.toString(),

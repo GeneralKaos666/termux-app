@@ -103,4 +103,14 @@ class LeafSettingsTest {
         assertEquals(LEAF_SETTINGS.size, entries.size)
         assertTrue(entries.all { it.target != null && it.title == "x" })
     }
+
+    @Test
+    fun marginsLeafMatchesTheMarginsSearchTerm() {
+        val entries = leafSettings { "Appearance" }
+
+        assertEquals(
+            listOf("leaf.layout.margins"),
+            com.termux.app.domain.settings.filterSettings(entries, "margins").map { it.key },
+        )
+    }
 }
