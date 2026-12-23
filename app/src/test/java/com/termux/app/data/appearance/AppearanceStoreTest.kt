@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -434,6 +435,20 @@ class AppearanceStoreTest {
         assertEquals(450, preferences.storedCursorBlinkRate)
         assertFalse(preferences.storedLigatures)
         assertEquals(setOf("colors.properties", "font.ttf"), colorsFile.parentFile!!.list()!!.toSet())
+    }
+
+    @Test
+    fun `write propagates color staging io failure instead of reporting success`() {
+        val blocker = File(temp.root, "blocked").apply { writeText("not a directory") }
+        val blockedColors = File(blocker, "colors.properties")
+        val preferences = FakePreferences()
+        val store = AppearanceStore(blockedColors, fontFile, preferences)
+        val source = temp.newFile("MyFont.ttf").apply { writeBytes(ttfBytes()) }
+
+        assertThrows(IOException::class.java) { store.write(appearance()) }
+        assertThrows(IOException::class.java) { store.write(appearance(), fontSource = source) }
+        assertEquals(14, preferences.storedFontSize)
+        assertFalse(fontFile.exists())
     }
 
     @Test

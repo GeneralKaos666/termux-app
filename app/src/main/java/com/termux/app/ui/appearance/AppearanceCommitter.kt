@@ -15,6 +15,7 @@ import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettin
 import com.termux.app.domain.customization.statusindicator.sanitized as sanitizedStatusIndicator
 import com.termux.app.domain.customization.sanitized
 import java.io.File
+import java.io.IOException
 
 /** Writes and restores the non-terminal customization stores during one Appearance Apply. */
 internal interface AppearanceCustomizationWriter {
@@ -25,6 +26,41 @@ internal interface AppearanceCustomizationWriter {
     fun writeShowExtraKeysHandle(show: Boolean)
     fun writeStatusIndicator(settings: StatusIndicatorSettings)
     fun restore(snapshot: AppearanceSnapshot, showExtraKeysHandle: Boolean)
+}
+
+/**
+ * Restores every customization store independently so one failing store never skips the rest.
+ * Returns all restore failures; a false component replacement is reported as a failure too.
+ */
+internal fun restoreCustomizationStores(
+    snapshot: AppearanceSnapshot,
+    showExtraKeysHandle: Boolean,
+    writeChrome: (ChromeThemeSettings) -> Unit,
+    writeLayout: (LayoutSettings) -> Unit,
+    writeTransparency: (Int) -> Unit,
+    replaceComponents: (ComponentCustomization) -> Boolean,
+    writeHandle: (Boolean) -> Unit,
+    writeStatus: (StatusIndicatorSettings) -> Unit,
+): List<Throwable> {
+    val failures = mutableListOf<Throwable>()
+    fun attempt(action: () -> Unit) {
+        try {
+            action()
+        } catch (t: Throwable) {
+            failures += t
+        }
+    }
+    attempt { writeChrome(snapshot.chrome) }
+    attempt { writeLayout(snapshot.layout) }
+    attempt { writeTransparency(snapshot.display.interfaceTransparency) }
+    attempt {
+        if (!replaceComponents(snapshot.components)) {
+            failures += IOException("Failed to restore component customization")
+        }
+    }
+    attempt { writeHandle(showExtraKeysHandle) }
+    attempt { writeStatus(snapshot.statusIndicator) }
+    return failures
 }
 
 /**

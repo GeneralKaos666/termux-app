@@ -103,6 +103,7 @@ class AppearanceCommitterTest {
         private val fail: Boolean = false,
         private val componentsOk: Boolean = true,
         private val failAt: String? = null,
+        private val throwOnRestore: Boolean = false,
         initial: AppearanceSnapshot? = null,
     ) : AppearanceCustomizationWriter {
         var restores = 0
@@ -143,6 +144,7 @@ class AppearanceCommitterTest {
         }
         override fun restore(snapshot: AppearanceSnapshot, showExtraKeysHandle: Boolean) {
             restores++
+            if (throwOnRestore) throw IOException("writer restore failed")
             chrome = snapshot.chrome
             layout = snapshot.layout
             transparency = snapshot.display.interfaceTransparency
@@ -801,6 +803,86 @@ class AppearanceCommitterTest {
         assertEquals(4, displayPrefs.tintAlphaValue)
         assertEquals(previous.chrome, writer.chrome)
         assertTrue(writer.restores >= 1)
+    }
+
+    @Test
+    fun `customization restore guards each store and checks component failure`() {
+        val snapshot = snapshot().copy(
+            display = snapshot().display.copy(interfaceTransparency = 70),
+            showExtraKeysHandle = false,
+        )
+        val attempts = mutableListOf<String>()
+
+        val failures = restoreCustomizationStores(
+            snapshot = snapshot,
+            showExtraKeysHandle = snapshot.showExtraKeysHandle,
+            writeChrome = {
+                attempts += "chrome"
+                throw IOException("chrome restore failed")
+            },
+            writeLayout = { attempts += "layout" },
+            writeTransparency = { attempts += "transparency" },
+            replaceComponents = {
+                attempts += "components"
+                false
+            },
+            writeHandle = { attempts += "handle" },
+            writeStatus = { attempts += "status" },
+        )
+
+        assertEquals(
+            listOf("chrome", "layout", "transparency", "components", "handle", "status"),
+            attempts,
+        )
+        assertEquals(2, failures.size)
+    }
+
+    @Test
+    fun `rollback restores terminal and display even when writer restore throws`() {
+        val dir = temp.newFolder("writer-restore-failure")
+        val colorsFile = File(dir, "colors.properties").apply { writeText("foreground=#010203\n") }
+        val originalColors = colorsFile.readText()
+        val fontFile = File(dir, "font.ttf").apply { writeBytes(ttfBytes()) }
+        val originalFont = fontFile.readBytes().toList()
+        val appearancePrefs = FakeAppearancePreferences().apply { fontSizeValue = 14 }
+        val displayPrefs = FakeDisplayPreferences().apply {
+            dimValue = 55
+            interfaceTransparencyValue = 45
+            failAt = "tintAlpha"
+        }
+        val previous = snapshot(
+            display = snapshot().display.copy(dim = 55, interfaceTransparency = 45),
+        ).copy(showExtraKeysHandle = false)
+        val target = previous.copy(
+            terminal = previous.terminal.copy(
+                colors = previous.terminal.colors.copy(background = 0xffffffff.toInt()),
+                fontSize = 22,
+            ),
+            display = previous.display.copy(dim = 15, interfaceTransparency = 80),
+            showExtraKeysHandle = true,
+        )
+        val writer = FakeWriter(throwOnRestore = true, initial = previous)
+        val store = AppearanceStore(colorsFile, fontFile, appearancePrefs)
+
+        val committed = committer(store, displayPrefs, writer).commit(
+            AppearanceCommitter.Request(
+                snapshot = target,
+                fontSource = null,
+                removeInstalledFont = false,
+                pendingBackgroundImage = null,
+                removeBackgroundImage = false,
+                previousImagePath = null,
+                previous = previous,
+            ),
+        )
+
+        assertNull(committed)
+        assertEquals(originalColors, colorsFile.readText())
+        assertEquals(originalFont, fontFile.readBytes().toList())
+        assertEquals(14, appearancePrefs.fontSizeValue)
+        assertEquals(55, displayPrefs.dimValue)
+        assertEquals(45, displayPrefs.interfaceTransparencyValue)
+        assertEquals(1, writer.restores)
     }
 
     private fun backgroundDir(): String = temp.root.resolve("background").absolutePath

@@ -236,12 +236,24 @@ class AppearanceActivity : ComponentActivity() {
             override fun writeStatusIndicator(settings: StatusIndicatorSettings) =
                 repository.updateStatusIndicator(settings)
             override fun restore(snapshot: AppearanceSnapshot, showExtraKeysHandle: Boolean) {
-                repository.updateChrome(snapshot.chrome)
-                repository.updateLayout(snapshot.layout)
-                repository.updateChromeTransparency(snapshot.display.interfaceTransparency)
-                CustomizationProvider.componentRepository?.replace(snapshot.components)
-                sharedPreferences?.setShowExtraKeysHandle(showExtraKeysHandle)
-                repository.updateStatusIndicator(snapshot.statusIndicator)
+                val failures = restoreCustomizationStores(
+                    snapshot = snapshot,
+                    showExtraKeysHandle = showExtraKeysHandle,
+                    writeChrome = repository::updateChrome,
+                    writeLayout = repository::updateLayout,
+                    writeTransparency = repository::updateChromeTransparency,
+                    replaceComponents = {
+                        CustomizationProvider.componentRepository?.replace(it) ?: false
+                    },
+                    writeHandle = { sharedPreferences?.setShowExtraKeysHandle(it) },
+                    writeStatus = repository::updateStatusIndicator,
+                )
+                if (failures.isNotEmpty()) {
+                    throw java.io.IOException(
+                        "Failed to restore appearance customization",
+                        failures.first(),
+                    )
+                }
             }
         }
         val committer = AppearanceCommitter(

@@ -97,17 +97,21 @@ open class AppearanceStore(
         )
         val renderedColors = renderColorsDocument(appearance)
         val temporaryColors = File(colorsFile.parentFile, "${colorsFile.name}.tmp")
-        var temporaryFont: File? = null
         try {
             colorsFile.parentFile?.mkdirs()
             temporaryColors.writeText(renderedColors)
-
-            if (fontSource != null) {
-                val directory = fontFile.parentFile
-                if (directory == null) {
-                    temporaryColors.delete()
-                    return null
-                }
+        } catch (t: Throwable) {
+            temporaryColors.delete()
+            throw t
+        }
+        var temporaryFont: File? = null
+        if (fontSource != null) {
+            val directory = fontFile.parentFile
+            if (directory == null) {
+                temporaryColors.delete()
+                return null
+            }
+            try {
                 directory.mkdirs()
                 val fontTemp = File(directory, fontFile.name + INSTALL_TEMP_SUFFIX)
                 temporaryFont = fontTemp
@@ -118,33 +122,33 @@ open class AppearanceStore(
                     fontTemp.delete()
                     return null
                 }
+            } catch (e: Exception) {
+                temporaryColors.delete()
+                temporaryFont?.delete()
+                return null
             }
-
-            val stagedFont = temporaryFont
-            return StagedAppearanceWrite(
-                colorsFile = colorsFile,
-                temporaryColors = temporaryColors,
-                fontFile = fontFile,
-                temporaryFont = stagedFont,
-                previousColors = previousColors,
-                previousFont = previousFont,
-                applyPreferences = {
-                    preferences.setFontSize(appearance.fontSize)
-                    // A null cursor value clears the override, handing the cursor back to termux.properties.
-                    preferences.setCursorStyle(appearance.cursorStyle?.value)
-                    preferences.setCursorBlinkRate(appearance.cursorBlinkRate?.let(CursorBlink::sanitize))
-                    preferences.setLigatures(appearance.ligatures)
-                    preferences.setFontWeight(sanitizeFontWeight(appearance.fontWeight))
-                },
-                restorePreferences = {
-                    previousPreferences.restoreTo(preferences)
-                },
-            )
-        } catch (e: Exception) {
-            temporaryColors.delete()
-            temporaryFont?.delete()
-            return null
         }
+
+        val stagedFont = temporaryFont
+        return StagedAppearanceWrite(
+            colorsFile = colorsFile,
+            temporaryColors = temporaryColors,
+            fontFile = fontFile,
+            temporaryFont = stagedFont,
+            previousColors = previousColors,
+            previousFont = previousFont,
+            applyPreferences = {
+                preferences.setFontSize(appearance.fontSize)
+                // A null cursor value clears the override, handing the cursor back to termux.properties.
+                preferences.setCursorStyle(appearance.cursorStyle?.value)
+                preferences.setCursorBlinkRate(appearance.cursorBlinkRate?.let(CursorBlink::sanitize))
+                preferences.setLigatures(appearance.ligatures)
+                preferences.setFontWeight(sanitizeFontWeight(appearance.fontWeight))
+            },
+            restorePreferences = {
+                previousPreferences.restoreTo(preferences)
+            },
+        )
     }
 
     /**
