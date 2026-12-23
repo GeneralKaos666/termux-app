@@ -78,7 +78,6 @@ internal fun ShellSessionsBar(
 internal fun ShellExtraKeys(
     extraKeysState: ExtraKeysState,
     extraKeysExpanded: Boolean,
-    savedTextInput: String?,
     animationsEnabled: Boolean,
     callbacks: ShellHostCallbacks,
     terminalView: View,
@@ -94,7 +93,7 @@ internal fun ShellExtraKeys(
         ExtraKeysBar(
             state = extraKeysState,
             keysVisible = extraKeysExpanded,
-            initialText = savedTextInput,
+            initialText = extraKeysState.textInputDraft,
             animationsEnabled = animationsEnabled,
             callbacks = callbacks,
             // The pager adopted a page change that is not the writing field (a swipe or collapse,
@@ -104,6 +103,7 @@ internal fun ShellExtraKeys(
             keysCollapsible = extraKeysState.handleVisible,
             onHideKeys = onToggleKeys,
             onKeysHeightChanged = onKeysHeightChanged,
+            onDraftTextChanged = { extraKeysState.textInputDraft = it },
         )
     }
 }

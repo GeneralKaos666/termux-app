@@ -7,6 +7,8 @@ package com.termux.app.ui.keys
 import android.annotation.SuppressLint
 import android.graphics.Color as AndroidColor
 import android.graphics.drawable.Drawable
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.widget.EditText
@@ -20,7 +22,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +55,7 @@ internal fun TextInputPage(
     onBack: () -> Unit,
     backLabel: String,
     style: ResolvedPartStyle? = null,
+    onDraftTextChanged: (String) -> Unit = {},
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
         KeysBarIcon(
@@ -85,6 +90,7 @@ internal fun TextInputPage(
                 editTextRef = editTextRef,
                 callbacks = callbacks,
                 style = style,
+                onDraftTextChanged = onDraftTextChanged,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -102,20 +108,33 @@ private fun WritingField(
     editTextRef: Ref<EditText?>,
     callbacks: ShellHostCallbacks,
     style: ResolvedPartStyle?,
+    onDraftTextChanged: (String) -> Unit,
     modifier: Modifier,
 ) {
     val defaults = remember { Ref<Pair<Drawable?, Int>>(null) }
+    val currentOnDraftTextChanged by rememberUpdatedState(onDraftTextChanged)
     AndroidView(
         factory = { context ->
             val editText = LayoutInflater.from(context)
                 .inflate(R.layout.view_terminal_toolbar_text_input, null) as EditText
             defaults.value = editText.background to editText.currentTextColor
             editText.hint = context.getString(R.string.extra_keys_text_input_hint)
-            pendingText.value?.takeIf { it.isNotEmpty() }?.let { editText.setText(it) }
+            editText.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    currentOnDraftTextChanged(s?.toString().orEmpty())
+                }
+            })
+            pendingText.value?.takeIf { it.isNotEmpty() }?.let {
+                editText.setText(it)
+                editText.setSelection(editText.text.length)
+            }
             pendingText.value = null
             editText.setOnEditorActionListener { v, _, _ ->
                 callbacks.onExtraKeysTextSend(v.text.toString())
                 v.setText("")
+                currentOnDraftTextChanged("")
                 true
             }
             editTextRef.value = editText
@@ -132,7 +151,10 @@ private fun WritingField(
                 }
             }
         },
-        onRelease = { editTextRef.value = null },
+        onRelease = { editText ->
+            currentOnDraftTextChanged(editText.text.toString())
+            editTextRef.value = null
+        },
         modifier = modifier,
     )
 }

@@ -52,6 +52,12 @@ class ExtraKeysState {
     /** Total height of the second key grid in pixels, or 0 when there are no keys to show. */
     var grid2HeightPx: Int by mutableIntStateOf(0)
 
+    /**
+     * Unsent text in the writing (text-send) field. Kept on the activity-owned state so hiding the
+     * whole toolbar, which disposes the bar's writing field, preserves the draft until it is sent.
+     */
+    var textInputDraft: String by mutableStateOf("")
+
     companion object {
         /** Page index of the first extra-keys grid. */
         const val PAGE_KEYS = 0

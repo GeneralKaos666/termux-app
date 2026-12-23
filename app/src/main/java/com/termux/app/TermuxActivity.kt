@@ -20,7 +20,6 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
-import android.widget.EditText
 import android.widget.RelativeLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -1393,11 +1392,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     private fun saveTerminalToolbarTextInput(savedInstanceState: Bundle?) {
         if (savedInstanceState == null) return
 
-        val textInputView: EditText? = findViewById(R.id.terminal_toolbar_text_input)
-        if (textInputView != null) {
-            val textInput = textInputView.text.toString()
-            if (textInput.isNotEmpty()) savedInstanceState.putString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT, textInput)
-        }
+        val textInput = mExtraKeysState?.textInputDraft.orEmpty()
+        if (textInput.isNotEmpty()) savedInstanceState.putString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT, textInput)
     }
 
 

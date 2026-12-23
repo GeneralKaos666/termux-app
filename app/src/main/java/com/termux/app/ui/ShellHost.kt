@@ -182,6 +182,11 @@ fun installTerminalShellHost(
     actionsState: TerminalActionsState,
     statusIndicatorState: StatusIndicatorState,
 ) {
+    // Restore a rotated-out draft into the activity-owned state before the bar is first composed,
+    // so the writing field's initial text and the state cannot hold different drafts.
+    if (savedTextInput != null && extraKeysState.textInputDraft.isEmpty()) {
+        extraKeysState.textInputDraft = savedTextInput
+    }
     composeView.setContent {
         TerminalShellHost(
             terminalView,
@@ -194,7 +199,6 @@ fun installTerminalShellHost(
             paletteState,
             snippetChipsState,
             linkActionState,
-            savedTextInput,
             callbacks,
             searchSession,
             actionsState,
@@ -215,7 +219,6 @@ private fun TerminalShellHost(
     paletteState: PaletteState,
     snippetChipsState: SnippetChipsState,
     linkActionState: LinkActionState,
-    savedTextInput: String?,
     callbacks: ShellHostCallbacks,
     searchSession: SearchSession?,
     actionsState: TerminalActionsState,
@@ -328,7 +331,6 @@ private fun TerminalShellHost(
                 ShellExtraKeys(
                     extraKeysState = extraKeysState,
                     extraKeysExpanded = keysExpanded,
-                    savedTextInput = savedTextInput,
                     animationsEnabled = animationsEnabled,
                     callbacks = callbacks,
                     terminalView = terminalView,

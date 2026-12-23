@@ -152,7 +152,8 @@ internal fun resolveExtraKeysBarStyles(
  *
  * @param state Shell-owned bar state (visibility, grid heights, current page).
  * @param keysVisible Whether the pager is expanded; when false the whole bar collapses to nothing.
- * @param initialText Text to restore into the send field on first show (e.g. after rotation).
+ * @param initialText Text to restore into the send field on first show (e.g. after rotation or
+ *   hiding the whole toolbar).
  * @param callbacks Bridge back into the activity.
  * @param onLeaveWritingPage The user paged or collapsed off the text-send field; hand focus back
  *   to the terminal so the keyboard follows it. Java handles the same when it hides the field.
@@ -160,6 +161,8 @@ internal fun resolveExtraKeysBarStyles(
  *   when the user disabled the floating chevron, because the grid then cannot be restored.
  * @param onHideKeys Collapses the key grid from the pill chevron, downward swipe or accessibility
  *   action.
+ * @param onDraftTextChanged Reports every edit of the writing field so the draft can outlive the
+ *   bar's composition.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -174,6 +177,7 @@ fun ExtraKeysBar(
     keysCollapsible: Boolean = false,
     onHideKeys: () -> Unit = {},
     onKeysHeightChanged: (Int) -> Unit = {},
+    onDraftTextChanged: (String) -> Unit = {},
 ) {
     // Hoisted above the pager so restored text is applied once when the writing page's view is
     // created, and not re-applied on every recomposition of the bar.
@@ -396,6 +400,7 @@ fun ExtraKeysBar(
                         onBack = { state.page = ExtraKeysState.PAGE_KEYS },
                         backLabel = backLabel,
                         style = writingFieldStyle,
+                        onDraftTextChanged = onDraftTextChanged,
                     )
                 }
             }
