@@ -1,5 +1,6 @@
 package com.termux.terminal
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,11 +21,26 @@ class RowFingerprintTest {
 
     /**
      * Draws row 0 once and keeps its fingerprint, the way the view does after its first frame:
-     * [TerminalBuffer.clearDirtyState] only re-primes rows it has already fingerprinted.
+     * [TerminalBuffer.clearDirtyState] keeps fingerprints only for the rows the frame read.
      */
     private fun TerminalEmulator.drawRowZero() {
         assertTrue(screen.isRowDirty(0))
         screen.clearDirtyState()
+    }
+
+    @Test
+    fun aDrawAndClearCycleHashesEachDrawnRowOnce() {
+        val emu = emulator()
+        emu.feed("😀\r\na")
+        val before = emu.screen.rowFingerprintComputations
+
+        emu.screen.isRowDirty(0)
+        emu.screen.isRowDirty(1)
+        emu.screen.clearDirtyState()
+
+        assertEquals(2, emu.screen.rowFingerprintComputations - before)
+        assertFalse("a row drawn unchanged stays clean", emu.screen.isRowDirty(0))
+        assertFalse("a row drawn unchanged stays clean", emu.screen.isRowDirty(1))
     }
 
     @Test

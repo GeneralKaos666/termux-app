@@ -67,13 +67,16 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     /** Rows the frame being drawn asked about; [clearDirtyState] keeps only these. */
     private val rowsInFrame = HashSet<Int>()
 
+    /** Test seam: number of [rowFingerprint] calls, so tests can pin one hash per drawn row. */
+    internal var rowFingerprintComputations: Long = 0
+        private set
+
     fun clearDirtyState() {
-        // Re-prime only the rows this frame covered. Re-priming every row ever fingerprinted made a
-        // frame O(transcript × columns) after a long scroll, and kept stale rows alive forever.
-        val next = HashMap<Int, Long>(rowsInFrame.size)
-        for (row in rowsInFrame) next[row] = rowFingerprint(row)
-        rowFingerprints.clear()
-        rowFingerprints.putAll(next)
+        // [isRowDirty] already stored each drawn row's current fingerprint: keep those rows and
+        // drop stale entries instead of hashing every drawn row a second time. Re-priming every
+        // row ever fingerprinted made a frame O(transcript × columns) after a long scroll, and kept
+        // stale rows alive forever.
+        rowFingerprints.keys.retainAll(rowsInFrame)
         rowsInFrame.clear()
     }
 
@@ -561,6 +564,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
      * link or underline colour invalidates the row and nothing else does.
      */
     private fun rowFingerprint(externalRow: Int): Long {
+        rowFingerprintComputations++
         val state = emulator.johNan.screenState.value
         val row = rowAt(state, externalRow)
         val cols = state.cols.coerceAtLeast(1)
