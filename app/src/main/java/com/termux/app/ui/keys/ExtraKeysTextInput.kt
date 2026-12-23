@@ -130,7 +130,6 @@ private fun WritingField(
                 editText.setText(it)
                 editText.setSelection(editText.text.length)
             }
-            pendingText.value = null
             editText.setOnEditorActionListener { v, _, _ ->
                 callbacks.onExtraKeysTextSend(v.text.toString())
                 v.setText("")

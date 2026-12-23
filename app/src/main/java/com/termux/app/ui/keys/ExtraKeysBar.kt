@@ -179,8 +179,8 @@ fun ExtraKeysBar(
     onKeysHeightChanged: (Int) -> Unit = {},
     onDraftTextChanged: (String) -> Unit = {},
 ) {
-    // Hoisted above the pager so restored text is applied once when the writing page's view is
-    // created, and not re-applied on every recomposition of the bar.
+    // Hoisted above the pager so the live draft is applied when a writing page's view is created
+    // and restored if that view is recreated while the bar stays composed.
     val pendingText = remember { Ref<String?>(initialText) }
     // The writing page's EditText, set once its AndroidView factory has run (which happens at bar
     // creation since every page stays composed).
@@ -400,7 +400,10 @@ fun ExtraKeysBar(
                         onBack = { state.page = ExtraKeysState.PAGE_KEYS },
                         backLabel = backLabel,
                         style = writingFieldStyle,
-                        onDraftTextChanged = onDraftTextChanged,
+                        onDraftTextChanged = { draft ->
+                            pendingText.value = draft
+                            onDraftTextChanged(draft)
+                        },
                     )
                 }
             }
@@ -422,7 +425,7 @@ fun ExtraKeysBar(
                     },
                     onHideKeys = if (keysCollapsible && keysVisible) onHideKeys else null,
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
+                        .matchParentSize()
                         .graphicsLayer { alpha = pagerAlpha },
                 )
             }
@@ -461,88 +464,93 @@ private fun PageDots(
     val inactiveSize = ((style?.size ?: 5f) - 1f).coerceIn(2f, 8f).dp
     val pillShape = style?.partShape() ?: CircleShape
 
-    // The outer box is 48dp tall so both controls have accessible hit bounds while the visual pill
-    // keeps its 28dp height: the box is offset up by the extra 10dp padding on each side, leaving
-    // the pill at the same -18dp position over the bar's top edge.
+    // The overlay fills the bar's Box (matchParentSize) so it never contributes measured height,
+    // even when the grid is shorter than the 48dp hit target. Inside it, the 48dp-tall control box
+    // keeps the visual pill's 28dp height and original -18dp overlap.
     Box(
-        modifier = modifier
-            .offset(y = (-28).dp)
-            .height(48.dp),
-        contentAlignment = Alignment.Center,
+        modifier = modifier,
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .height(28.dp)
-                .testTag(ExtraKeysBarTags.PAGE_DOTS)
-                .clip(pillShape)
-                .background(pillColor, pillShape)
-                .padding(start = 6.dp, end = if (onHideKeys != null) 2.dp else 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                .offset(y = (-28).dp)
+                .requiredHeight(48.dp),
+            contentAlignment = Alignment.Center,
         ) {
             Row(
                 modifier = Modifier
                     .height(28.dp)
-                    .padding(horizontal = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    .testTag(ExtraKeysBarTags.PAGE_DOTS)
+                    .clip(pillShape)
+                    .background(pillColor, pillShape)
+                    .padding(start = 6.dp, end = if (onHideKeys != null) 2.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                repeat(pageCount) { index ->
-                    val active = index == page
-                    Box(
-                        modifier = Modifier
-                            .size(if (active) activeSize else inactiveSize)
-                            .clip(CircleShape)
-                            .background(if (active) activeColor else inactiveColor),
-                    )
-                }
-            }
-            if (onHideKeys != null) {
-                Box(
-                    modifier = Modifier.size(28.dp),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier
+                        .height(28.dp)
+                        .padding(horizontal = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = QuickActionIcons.ChevronDown,
-                        contentDescription = null,
-                        tint = activeColor,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    repeat(pageCount) { index ->
+                        val active = index == page
+                        Box(
+                            modifier = Modifier
+                                .size(if (active) activeSize else inactiveSize)
+                                .clip(CircleShape)
+                                .background(if (active) activeColor else inactiveColor),
+                        )
+                    }
+                }
+                if (onHideKeys != null) {
+                    Box(
+                        modifier = Modifier.size(28.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = QuickActionIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = activeColor,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
-        }
-        Row(modifier = Modifier.height(48.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .then(
-                        if (onNextPage != null) {
-                            Modifier.clickable(role = Role.Button) {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                onNextPage()
-                            }
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .semantics {
-                        contentDescription = nextPageLabel
-                        role = Role.Button
-                    },
-            )
-            if (onHideKeys != null) {
+            Row(modifier = Modifier.height(48.dp)) {
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clickable(role = Role.Button) {
-                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            onHideKeys()
-                        }
+                        .then(
+                            if (onNextPage != null) {
+                                Modifier.clickable(role = Role.Button) {
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    onNextPage()
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
                         .semantics {
-                            contentDescription = hideLabel
+                            contentDescription = nextPageLabel
                             role = Role.Button
                         },
                 )
+                if (onHideKeys != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clickable(role = Role.Button) {
+                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                onHideKeys()
+                            }
+                            .semantics {
+                                contentDescription = hideLabel
+                                role = Role.Button
+                            },
+                    )
+                }
             }
         }
     }

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import com.termux.app.domain.palette.PaletteAction
 import com.termux.app.domain.terminal.LinkAction
@@ -110,5 +111,48 @@ class ExtraKeysBarAccessibilityTest {
         hide.performTouchInput { click(Offset(2f, height - 2f)) }
         compose.waitForIdle()
         assertEquals(1, hidden)
+    }
+
+    @Test
+    fun `short single-row grid keeps its own height under the page pill touch targets`() {
+        val state = ExtraKeysState().apply { gridHeightPx = 38 }
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    ExtraKeysBar(
+                        state = state,
+                        keysVisible = true,
+                        initialText = null,
+                        animationsEnabled = false,
+                        callbacks = callbacks,
+                        onLeaveWritingPage = {},
+                        keysCollapsible = true,
+                        onHideKeys = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val bounds = compose.onRoot().getBoundsInRoot()
+        assertEquals(
+            "the page pill touch targets must not grow a short grid's bar height",
+            38f,
+            (bounds.bottom - bounds.top).value,
+            0.5f,
+        )
+        val hideBounds = compose.onNodeWithContentDescription("Hide keys").getBoundsInRoot()
+        assertTrue(
+            "hide target height ${hideBounds.bottom - hideBounds.top} must stay at least 48dp",
+            (hideBounds.bottom - hideBounds.top).value >= 47.9f,
+        )
     }
 }
