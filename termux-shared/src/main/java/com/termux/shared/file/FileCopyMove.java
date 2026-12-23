@@ -467,6 +467,10 @@ public class FileCopyMove {
     /** Copy a directory tree with the given {@link SymlinkOperations}, used by the tests. */
     static void copyDirectory(@NonNull File source, @NonNull File destination, boolean preserveFileDate,
                               @NonNull SymlinkOperations symlinkOperations) throws IOException {
+        // Do not resolve a destination symlink: that would copy into its target directory.
+        if (symlinkOperations.getFileType(destination.getPath()) == FileType.SYMLINK)
+            throw new IOException("Destination directory \"" + destination + "\" is a symbolic link");
+
         File canonicalSource = source.getCanonicalFile();
         File canonicalDestination = destination.getCanonicalFile();
         if (canonicalSource.equals(canonicalDestination))
@@ -482,6 +486,11 @@ public class FileCopyMove {
                                                @NonNull File destinationRoot, boolean preserveFileDate,
                                                @NonNull SymlinkOperations symlinkOperations,
                                                @NonNull Set<String> visitedDirectoryPaths) throws IOException {
+        FileType destinationType = symlinkOperations.getFileType(destination.getPath());
+        if (destinationType == FileType.SYMLINK)
+            throw new IOException("Destination directory \"" + destination + "\" is a symbolic link");
+        if (destinationType != FileType.NO_EXIST && destinationType != FileType.DIRECTORY)
+            throw new IOException("Destination path \"" + destination + "\" is not a directory");
         if (!destination.exists() && !destination.mkdirs() && !destination.isDirectory())
             throw new IOException("Failed to create directory \"" + destination + "\"");
 
@@ -510,7 +519,9 @@ public class FileCopyMove {
                 copyDirectoryRecursive(file, destinationFile, destinationRoot, preserveFileDate,
                     symlinkOperations, visitedDirectoryPaths);
             } else {
-                copyFile(file, destinationFile, preserveFileDate);
+                // Copy beside the destination and rename over it, so an existing destination
+                // symlink is replaced instead of being followed into its target.
+                copyFileAtomically(file, destinationFile, preserveFileDate);
             }
         }
 
@@ -581,7 +592,8 @@ public class FileCopyMove {
         try {
             copyFile(source, temp, preserveFileDate);
             if (!temp.renameTo(destination)) {
-                if (destination.exists() && !destination.delete())
+                // A dangling symlink makes exists() false, but delete() still removes the link.
+                if (!destination.delete() && destination.exists())
                     throw new IOException("Unable to replace \"" + destination + "\"");
                 if (!temp.renameTo(destination))
                     throw new IOException("Unable to rename \"" + temp + "\" to \"" + destination + "\"");
