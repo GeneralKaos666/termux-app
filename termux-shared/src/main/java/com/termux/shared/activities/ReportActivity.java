@@ -532,7 +532,7 @@ public class ReportActivity extends AppCompatActivity {
         // Only regular files are deleted and subdirectories are not checked
         String reportInfoDirectoryPath = getReportInfoDirectoryPath(context);
         Logger.logVerbose(LOG_TAG, "Deleting " + ReportInfo.class.getSimpleName() + " serialized object files under directory path \"" + reportInfoDirectoryPath + "\" older than " + days + " days");
-        return FileUtils.deleteFilesOlderThanXDays(ReportInfo.class.getSimpleName(), reportInfoDirectoryPath, null, days, true, FileType.REGULAR.getValue());
+        return FileUtils.deleteFilesOlderThanXDays(ReportInfo.class.getSimpleName(), reportInfoDirectoryPath, (java.io.FileFilter) null, days, true, FileType.REGULAR.getValue());
     }
 
 

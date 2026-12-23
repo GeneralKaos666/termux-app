@@ -21,6 +21,8 @@ import java.io.Serializable;
 import java.nio.charset.Charset;
 import java.util.List;
 
+import org.apache.commons.io.filefilter.IOFileFilter;
+
 public class FileUtils {
 
     /** Required file permissions for the executable file for app usage. Executable file must have read and execute permissions */
@@ -319,7 +321,22 @@ public class FileUtils {
      */
     @NonNull
     public static FileType getFileType(final String filePath, final boolean followLinks) {
-        return FileTypes.getFileType(filePath, followLinks);
+        return fileTypeResolver.getFileType(filePath, followLinks);
+    }
+
+    /**
+     * File type lookup seam used by tests, since JVM unit tests cannot call Android's {@code Os.lstat}.
+     *
+     * @see FileCopyMove.SymlinkOperations
+     */
+    interface FileTypeResolver {
+        FileType getFileType(String filePath, boolean followLinks);
+    }
+
+    private static volatile FileTypeResolver fileTypeResolver = FileTypes::getFileType;
+
+    static void setFileTypeResolverForTests(@Nullable FileTypeResolver resolver) {
+        fileTypeResolver = resolver != null ? resolver : FileTypes::getFileType;
     }
 
 
@@ -880,6 +897,26 @@ public class FileUtils {
 
     public static Error deleteFilesOlderThanXDays(String label, final String filePath, final FileFilter dirFilter, int days, final boolean ignoreNonExistentFile, int allowedFileTypeFlags) {
         return FileDelete.deleteFilesOlderThanXDays(label, filePath, dirFilter, days, ignoreNonExistentFile, allowedFileTypeFlags);
+    }
+
+    /**
+     * Keeps the legacy commons-io {@code IOFileFilter} descriptor available to already-compiled
+     * callers. Those callers must provide commons-io on their runtime classpath; termux-shared
+     * itself never depends on it at runtime.
+     *
+     * @deprecated Use {@link #deleteFilesOlderThanXDays(String, String, FileFilter, int, boolean, int)}.
+     */
+    @Deprecated
+    public static Error deleteFilesOlderThanXDays(String label, final String filePath, final IOFileFilter dirFilter, int days, final boolean ignoreNonExistentFile, int allowedFileTypeFlags) {
+        final FileFilter adaptedDirFilter;
+        if (dirFilter == null) {
+            adaptedDirFilter = null;
+        } else if (dirFilter instanceof FileFilter) {
+            adaptedDirFilter = (FileFilter) dirFilter;
+        } else {
+            adaptedDirFilter = file -> dirFilter.accept(file);
+        }
+        return deleteFilesOlderThanXDays(label, filePath, adaptedDirFilter, days, ignoreNonExistentFile, allowedFileTypeFlags);
     }
 
     /* File copy and move */
