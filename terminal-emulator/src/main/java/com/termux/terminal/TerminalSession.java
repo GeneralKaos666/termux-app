@@ -39,6 +39,13 @@ public final class TerminalSession extends TerminalOutput {
      */
     private static final long INPUT_READER_DRAIN_TIMEOUT_MS = 250;
 
+    /**
+     * Maximum bytes buffered for input waiting to be written to the pty. Pastes larger than the
+     * pty queue are staged here so the UI thread never blocks; once the backlog is full new
+     * writes are rejected whole instead of blocking.
+     */
+    static final int MAX_INPUT_BACKLOG_BYTES = 1024 * 1024;
+
     public final String mHandle = UUID.randomUUID().toString();
 
     TerminalEmulator mEmulator;
@@ -52,9 +59,11 @@ public final class TerminalSession extends TerminalOutput {
      * A queue written to from the main thread due to user interaction, and read by another thread which forwards by
      * writing to the {@link #mTerminalFileDescriptor}.
      */
-    final ByteQueue mTerminalToProcessIOQueue = new ByteQueue(4096);
+    final ByteQueue mTerminalToProcessIOQueue = new ByteQueue(4096, MAX_INPUT_BACKLOG_BYTES);
     /** Buffer to write translate code points into utf8 before writing to mTerminalToProcessIOQueue */
     private final byte[] mUtf8InputBuffer = new byte[5];
+    /** Whether the current input overflow episode has already been reported. */
+    private boolean mInputOverflowWarned;
 
     /** Callback which gets notified when a session finishes or changes title. */
     TerminalSessionClient mClient;
@@ -196,15 +205,27 @@ public final class TerminalSession extends TerminalOutput {
 
     }
 
-    /** Write data to the shell process. */
+    /**
+     * Write data to the shell process without blocking the caller. Input is queued in order for the
+     * writer thread. If the process is not draining and the bounded input backlog is full the write
+     * is rejected whole, a warning is logged once for the overflow episode, and no exception is
+     * thrown. Process output keeps its separate blocking queue.
+     */
     @Override
-    public void write(byte[] data, int offset, int count) {
+    public synchronized void write(byte[] data, int offset, int count) {
         if (count <= 0) return;
-        if (mShellPid > 0) mTerminalToProcessIOQueue.write(data, offset, count);
+        if (mShellPid > 0) {
+            if (mTerminalToProcessIOQueue.writeNonBlocking(data, offset, count)) {
+                mInputOverflowWarned = false;
+            } else if (!mInputOverflowWarned) {
+                mInputOverflowWarned = true;
+                Logger.logWarn(mClient, LOG_TAG, "Dropping terminal input: input backlog is full");
+            }
+        }
     }
 
     /** Write the Unicode code point to the terminal encoded in UTF-8. */
-    public void writeCodePoint(boolean prependEscape, int codePoint) {
+    public synchronized void writeCodePoint(boolean prependEscape, int codePoint) {
         if (codePoint < 0 || codePoint > 1114111 || (codePoint >= 0xD800 && codePoint <= 0xDFFF)) {
             // 1114111 (= 2**16 + 1024**2 - 1) is the highest code point, [0xD800,0xDFFF] is the surrogate range.
             // A negative value is not a code point either; it used to be written out as a stray byte.
