@@ -346,12 +346,23 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
 
         for (i in pendingPluginExecutionCommands.indices) {
             val executionCommand = pendingPluginExecutionCommands[i]
-            if (!executionCommand.shouldNotProcessResults() && executionCommand.isPluginExecutionCommandWithPendingResult()) {
+            if (executionCommand.isPluginExecutionCommandWithPendingResult() &&
+                !executionCommand.processingResultsAlreadyCalled &&
+                !executionCommand.shouldNotProcessResults()
+            ) {
                 if (executionCommand.setStateFailed(Errno.ERRNO_CANCELLED.code, getString(com.termux.shared.R.string.error_execution_cancelled))) {
                     TermuxPluginUtils.processPluginExecutionCommandResult(this, LOG_TAG, executionCommand)
                 }
             }
+            finishPendingPluginCommand(executionCommand)
         }
+    }
+
+    /** Removes [executionCommand] from the pending plugin command set; safe to call more than once. */
+    @Synchronized
+    private fun finishPendingPluginCommand(executionCommand: ExecutionCommand?) {
+        if (executionCommand != null)
+            mShellManager.mPendingPluginExecutionCommands.remove(executionCommand)
     }
 
 
@@ -385,13 +396,6 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
             intent, TERMUX_SERVICE.EXTRA_RUNNER,
             if (intent.getBooleanExtra(TERMUX_SERVICE.EXTRA_BACKGROUND, false)) Runner.APP_SHELL.getName() else Runner.TERMINAL_SESSION.getName(),
         )
-        if (Runner.runnerOf(executionCommand.runner) == null) {
-            val errmsg = getString(R.string.error_termux_service_invalid_execution_command_runner, executionCommand.runner)
-            executionCommand.setStateFailed(Errno.ERRNO_FAILED.code, errmsg)
-            TermuxPluginUtils.processPluginExecutionCommandError(this, LOG_TAG, executionCommand, false)
-            return
-        }
-
         if (executionCommand.executableUri != null) {
             Logger.logVerbose(LOG_TAG, "uri: \"" + executionCommand.executableUri + "\", path: \"" + executionCommand.executableUri!!.path + "\", fragment: \"" + executionCommand.executableUri!!.fragment + "\"")
 
@@ -423,6 +427,14 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
             executionCommand.resultConfig.resultFilesSuffix = IntentUtils.getStringExtraIfSet(intent, TERMUX_SERVICE.EXTRA_RESULT_FILES_SUFFIX, null)
         }
 
+        if (Runner.runnerOf(executionCommand.runner) == null) {
+            val errmsg = getString(R.string.error_termux_service_invalid_execution_command_runner, executionCommand.runner)
+            executionCommand.setStateFailed(Errno.ERRNO_FAILED.code, errmsg)
+            TermuxPluginUtils.processPluginExecutionCommandError(this, LOG_TAG, executionCommand, false)
+            finishPendingPluginCommand(executionCommand)
+            return
+        }
+
         if (executionCommand.shellCreateMode == null)
             executionCommand.shellCreateMode = ShellCreateMode.ALWAYS.mode
 
@@ -437,6 +449,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
             val errmsg = getString(R.string.error_termux_service_unsupported_execution_command_runner, executionCommand.runner)
             executionCommand.setStateFailed(Errno.ERRNO_FAILED.code, errmsg)
             TermuxPluginUtils.processPluginExecutionCommandError(this, LOG_TAG, executionCommand, false)
+            finishPendingPluginCommand(executionCommand)
         }
     }
 
@@ -452,7 +465,10 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
             executionCommand.shellName = ShellUtils.getExecutableBasename(executionCommand.executable)
 
         var newTermuxTask: AppShell? = null
-        val shellCreateMode = processShellCreateMode(executionCommand) ?: return
+        val shellCreateMode = processShellCreateMode(executionCommand) ?: run {
+            finishPendingPluginCommand(executionCommand)
+            return
+        }
         if (ShellCreateMode.NO_SHELL_WITH_NAME.equals(shellCreateMode)) {
             newTermuxTask = getTermuxTaskForShellName(executionCommand.shellName)
             if (newTermuxTask != null)
@@ -488,6 +504,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
 
         if (!Runner.APP_SHELL.equalsRunner(executionCommand.runner)) {
             Logger.logDebug(LOG_TAG, "Ignoring wrong runner \"" + executionCommand.runner + "\" command passed to createTermuxTask()")
+            finishPendingPluginCommand(executionCommand)
             return null
         }
 
@@ -509,6 +526,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
                 Logger.logError(LOG_TAG, "Set log level to debug or higher to see error in logs")
                 Logger.logErrorPrivateExtended(LOG_TAG, executionCommand.toString())
             }
+            finishPendingPluginCommand(executionCommand)
             return null
         }
 
@@ -516,8 +534,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
 
         // Remove the execution command from the pending plugin execution commands list since it has
         // now been processed
-        if (executionCommand.isPluginExecutionCommand)
-            mShellManager.mPendingPluginExecutionCommands.remove(executionCommand)
+        finishPendingPluginCommand(executionCommand)
 
         updateNotification()
 
@@ -535,6 +552,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
                 // If the execution command was started for a plugin, then process the results
                 if (executionCommand.isPluginExecutionCommand)
                     TermuxPluginUtils.processPluginExecutionCommandResult(this, LOG_TAG, executionCommand)
+                finishPendingPluginCommand(executionCommand)
 
                 mShellManager.mTermuxTasks.remove(termuxTask)
             }
@@ -555,7 +573,10 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
             executionCommand.shellName = ShellUtils.getExecutableBasename(executionCommand.executable)
 
         var newTermuxSession: TermuxSession? = null
-        val shellCreateMode = processShellCreateMode(executionCommand) ?: return
+        val shellCreateMode = processShellCreateMode(executionCommand) ?: run {
+            finishPendingPluginCommand(executionCommand)
+            return
+        }
         if (ShellCreateMode.NO_SHELL_WITH_NAME.equals(shellCreateMode)) {
             newTermuxSession = getTermuxSessionForShellName(executionCommand.shellName)
             if (newTermuxSession != null)
@@ -599,14 +620,16 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
         // A new user session supersedes a stop that was deferred behind a hidden session.
         mWantsToStop = false
         val newTermuxSession = executeTermuxSession(executionCommand, getTermuxTerminalSessionClient())
-            ?: return null
+            ?: run {
+                finishPendingPluginCommand(executionCommand)
+                return null
+            }
 
         mShellManager.mTermuxSessions.add(newTermuxSession)
 
         // Remove the execution command from the pending plugin execution commands list since it has
         // now been processed
-        if (executionCommand.isPluginExecutionCommand)
-            mShellManager.mPendingPluginExecutionCommands.remove(executionCommand)
+        finishPendingPluginCommand(executionCommand)
 
         // Notify the activity that the sessions list has been updated if it is in the foreground
         mTermuxTerminalSessionActivityClient?.termuxSessionListNotifyUpdated()
@@ -780,6 +803,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
 
         if (!Runner.TERMINAL_SESSION.equalsRunner(executionCommand.runner)) {
             Logger.logDebug(LOG_TAG, "Ignoring wrong runner \"" + executionCommand.runner + "\" command passed to createTermuxSession()")
+            finishPendingPluginCommand(executionCommand)
             return null
         }
 
@@ -805,6 +829,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
                 Logger.logError(LOG_TAG, "Set log level to debug or higher to see error in logs")
                 Logger.logErrorPrivateExtended(LOG_TAG, executionCommand.toString())
             }
+            finishPendingPluginCommand(executionCommand)
             return null
         }
 
@@ -832,6 +857,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
             // If the execution command was started for a plugin, then process the results
             if (executionCommand.isPluginExecutionCommand)
                 TermuxPluginUtils.processPluginExecutionCommandResult(this, LOG_TAG, executionCommand)
+            finishPendingPluginCommand(executionCommand)
 
             mShellManager.mTermuxSessions.remove(termuxSession)
 
