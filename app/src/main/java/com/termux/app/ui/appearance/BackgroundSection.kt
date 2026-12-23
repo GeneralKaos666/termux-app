@@ -43,6 +43,48 @@ import java.io.File
 import com.termux.R
 import com.termux.app.domain.appearance.WallpaperFit
 
+/** Last-modified stamp and byte length of a preview picture, read off the main thread. */
+internal data class PreviewFileStat(val lastModified: Long, val length: Long)
+
+/** Reads the stamp and size used to notice a rewritten preview file. */
+internal fun interface PreviewFileStatProvider {
+    fun stat(path: String): PreviewFileStat
+}
+
+internal object DefaultPreviewFileStatProvider : PreviewFileStatProvider {
+    override fun stat(path: String): PreviewFileStat {
+        val file = File(path)
+        return PreviewFileStat(file.lastModified(), file.length())
+    }
+}
+
+private data class LoadedPreviewFileStat(val path: String, val stat: PreviewFileStat?)
+
+/**
+ * Loads a preview file's stamp and size on [Dispatchers.IO] and reloads when [path] changes.
+ * Keeping the disk read out of composition prevents main-thread file IO on every recomposition.
+ */
+@Composable
+internal fun rememberPreviewFileStat(
+    path: String?,
+    provider: PreviewFileStatProvider = DefaultPreviewFileStatProvider,
+): PreviewFileStat? {
+    val loaded by produceState<LoadedPreviewFileStat?>(null, path) {
+        value = null
+        value = if (path == null) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                LoadedPreviewFileStat(
+                    path = path,
+                    stat = runCatching { provider.stat(path) }.getOrNull(),
+                )
+            }
+        }
+    }
+    return loaded?.takeIf { it.path == path }?.stat
+}
+
 @Composable
 internal fun BackgroundModeRow(mode: String, enabled: Boolean = true, onSelect: (String) -> Unit) {
     val modes = listOf(
@@ -82,6 +124,7 @@ internal fun BackgroundImagePreview(
     fit: WallpaperFit = WallpaperFit.CROP,
     tintColor: Int = 0xFF000000.toInt(),
     tintAlpha: Int = 0,
+    fileStatProvider: PreviewFileStatProvider = DefaultPreviewFileStatProvider,
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -95,11 +138,15 @@ internal fun BackgroundImagePreview(
         val targetWidthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
         val targetHeightPx = with(density) { BACKGROUND_PREVIEW_EDGE.toPx() }.toInt().coerceAtLeast(1)
         // The store rewrites one fixed file name, so the path alone does not change when a new
-        // picture is picked; mtime and size make produceState re-decode it.
-        val stamp = File(path).let { it.lastModified() to it.length() }
+        // picture is picked; its off-main stamp and size make produceState re-decode it.
+        val stamp = rememberPreviewFileStat(path, fileStatProvider)
         val bitmap by produceState<ImageBitmap?>(null, path, stamp, targetWidthPx, targetHeightPx) {
-            value = withContext(Dispatchers.IO) {
-                runCatching { decoder.decode(path, targetWidthPx, targetHeightPx) }.getOrNull()
+            value = if (stamp == null) {
+                null
+            } else {
+                withContext(Dispatchers.IO) {
+                    runCatching { decoder.decode(path, targetWidthPx, targetHeightPx) }.getOrNull()
+                }
             }
         }
         bitmap?.let { loaded ->

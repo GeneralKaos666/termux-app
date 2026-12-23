@@ -140,6 +140,7 @@ internal fun PreviewPane(
     backgroundPreviewDecoder: BackgroundPreviewDecoder = DefaultBackgroundPreviewDecoder,
     backgroundMode: String? = null,
     wallpaperSource: WallpaperSource? = null,
+    fileStatProvider: PreviewFileStatProvider = DefaultPreviewFileStatProvider,
 ) {
     val colors = appearance.colors
     val density = LocalDensity.current
@@ -171,15 +172,16 @@ internal fun PreviewPane(
     ) {
         val targetWidthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
         val targetHeightPx = with(density) { 96.dp.toPx() }.toInt().coerceAtLeast(1)
+        val imageStat = rememberPreviewFileStat(imagePath, fileStatProvider)
         val bitmap by produceState<ImageBitmap?>(
             null,
             imagePath,
-            imagePath?.let { File(it).let { f -> f.lastModified() to f.length() } },
+            imageStat,
             targetWidthPx,
             targetHeightPx,
             mode,
         ) {
-            value = if (imagePath != null && mode == TerminalBackgroundMode.IMAGE) {
+            value = if (imagePath != null && mode == TerminalBackgroundMode.IMAGE && imageStat != null) {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         backgroundPreviewDecoder.decode(imagePath, targetWidthPx, targetHeightPx)

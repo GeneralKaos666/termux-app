@@ -34,6 +34,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -202,6 +203,36 @@ class AppearanceController(
     }
 }
 
+/** Isolates the draft dirty read so Appearance edits do not recompose the screen body. */
+@Composable
+private fun AppearanceBackHandler(
+    controller: AppearanceController,
+    onBackRequest: () -> Unit,
+) {
+    val state = controller.state
+    val hasChanges by remember { derivedStateOf { controller.hasUnsavedChanges } }
+    BackHandler(enabled = hasChanges || state.busy) { onBackRequest() }
+}
+
+/** Reads the derived section count in its own scope so only the apply bar recomposes per edit. */
+@Composable
+private fun AppearanceApplyBarScope(
+    controller: AppearanceController,
+    onDiscard: () -> Unit,
+    onApply: () -> Unit,
+) {
+    val state = controller.state
+    val hasChanges by remember { derivedStateOf { controller.hasUnsavedChanges } }
+    val changedSections by remember { derivedStateOf { state.changedSectionCount() } }
+    AppearanceApplyBar(
+        hasChanges = hasChanges,
+        changedSections = changedSections,
+        busy = state.busy,
+        onDiscard = onDiscard,
+        onApply = onApply,
+    )
+}
+
 /** The title-bar menu that keeps every appearance tab reachable when the tab row scrolls. */
 @Composable
 private fun AppearanceTabsMenu(
@@ -339,7 +370,9 @@ internal fun AppearanceScreen(
     backgroundPreviewDecoder: BackgroundPreviewDecoder = DefaultBackgroundPreviewDecoder,
     wallpaperSource: WallpaperSource? = null,
     extraKeysToolbarHeightScale: Float = 1f,
+    onScreenComposition: () -> Unit = {},
 ) {
+    onScreenComposition()
     val state = controller.state
     var tabIndex by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
     var studioTabIndex by rememberSaveable { mutableIntStateOf(initialStudioTab.ordinal) }
@@ -357,7 +390,7 @@ internal fun AppearanceScreen(
             else -> onBack()
         }
     }
-    BackHandler(enabled = controller.hasUnsavedChanges || state.busy) { onBackRequest() }
+    AppearanceBackHandler(controller, onBackRequest)
 
     ScreenScaffold(
         title = stringResource(R.string.title_activity_appearance),
@@ -492,10 +525,8 @@ internal fun AppearanceScreen(
         }
         }
         }
-        AppearanceApplyBar(
-            hasChanges = controller.hasUnsavedChanges,
-            changedSections = state.changedSectionCount(),
-            busy = state.busy,
+        AppearanceApplyBarScope(
+            controller = controller,
             onDiscard = controller::discard,
             onApply = onApply,
         )
