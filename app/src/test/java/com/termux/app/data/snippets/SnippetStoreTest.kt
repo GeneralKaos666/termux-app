@@ -59,11 +59,42 @@ class SnippetStoreTest {
 
     @Test
     fun `ids are assigned on save and kept for unchanged rows`() {
-        val saved = store.save(listOf(Snippet("keep-me", "build", "npm run build"), Snippet("", "ls", "ls")))
-        assertEquals("keep-me", saved[0].id)
+        val saved = store.save(listOf(Snippet("snippet-2", "build", "npm run build"), Snippet("", "ls", "ls")))
+        assertEquals("snippet-2", saved[0].id)
         assertEquals("snippet-1", saved[1].id)
         // Re-saving the returned list must not renumber the rows the user already has.
-        assertEquals(listOf("keep-me", "snippet-1"), store.save(saved).map { it.id })
+        assertEquals(listOf("snippet-2", "snippet-1"), store.save(saved).map { it.id })
+    }
+
+    @Test
+    fun `deleting or reordering saved snippets keeps ids stable`() {
+        val saved = store.save(listOf(Snippet("", "a", "a"), Snippet("", "b", "b"), Snippet("", "c", "c")))
+        assertEquals(listOf("snippet-1", "snippet-2", "snippet-3"), saved.map { it.id })
+
+        val deleted = store.save(saved.drop(1))
+        assertEquals(listOf("snippet-2", "snippet-3"), deleted.map { it.id })
+        assertEquals(listOf("snippet-2", "snippet-3"), store.load().map { it.id })
+
+        val reordered = store.save(deleted.reversed())
+        assertEquals(listOf("snippet-3", "snippet-2"), reordered.map { it.id })
+        assertEquals(listOf("c", "b"), store.load().map { it.label })
+    }
+
+    @Test
+    fun `invalid stored ids are repaired on save`() {
+        val saved = store.save(listOf(Snippet("keep-me", "build", "npm run build"), Snippet("", "ls", "ls")))
+        assertEquals(listOf("snippet-1", "snippet-2"), saved.map { it.id })
+        assertEquals(listOf("snippet-1", "snippet-2"), store.load().map { it.id })
+    }
+
+    @Test
+    fun `legacy raw data migrates to ids that survive deletion`() {
+        prefs.setString(UiPreferenceKeys.SNIPPETS, "a\ta\nb\tb\nc\tc")
+        assertEquals(listOf("snippet-1", "snippet-2", "snippet-3"), store.load().map { it.id })
+
+        val saved = store.save(store.load().drop(1))
+        assertEquals(listOf("snippet-2", "snippet-3"), saved.map { it.id })
+        assertEquals(listOf("snippet-2", "snippet-3"), store.load().map { it.id })
     }
 
     @Test
