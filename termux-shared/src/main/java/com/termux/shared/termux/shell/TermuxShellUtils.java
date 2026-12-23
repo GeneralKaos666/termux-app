@@ -90,31 +90,32 @@ public class TermuxShellUtils {
         if(onlyIfExists && !FileUtils.directoryFileExists(TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH, false))
             return;
 
-        Error error;
-
         TermuxAppSharedProperties properties = TermuxAppSharedProperties.getProperties();
         int days = properties.getDeleteTMPDIRFilesOlderThanXDaysOnExit();
 
-        // Disable currently until FileUtils.deleteFilesOlderThanXDays() is fixed.
-        if (days > 0)
-            days = 0;
-
         if (days < 0) {
             Logger.logInfo(LOG_TAG, "Not clearing termux $TMPDIR");
-        } else if (days == 0) {
-            error = FileUtils.clearDirectory("$TMPDIR",
-                FileUtils.getCanonicalPath(TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH, null));
-            if (error != null) {
+            return;
+        }
+
+        Error error = applyTmpDirRetention(TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH, days);
+        if (error != null) {
+            if (days == 0) {
                 Logger.logErrorExtended(LOG_TAG, "Failed to clear termux $TMPDIR\n" + error);
-            }
-        } else {
-            error = FileUtils.deleteFilesOlderThanXDays("$TMPDIR",
-                FileUtils.getCanonicalPath(TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH, null),
-                (dir) -> true, days, true, FileTypes.FILE_TYPE_ANY_FLAGS);
-            if (error != null) {
+            } else {
                 Logger.logErrorExtended(LOG_TAG, "Failed to delete files from termux $TMPDIR older than " + days + " days\n" + error);
             }
         }
+    }
+
+    static Error applyTmpDirRetention(String tmpDirPath, int days) {
+        if (days < 0) return null;
+        if (days == 0) {
+            return FileUtils.clearDirectory("$TMPDIR", FileUtils.getCanonicalPath(tmpDirPath, null));
+        }
+        return FileUtils.deleteFilesOlderThanXDays("$TMPDIR",
+            FileUtils.getCanonicalPath(tmpDirPath, null),
+            (dir) -> true, days, true, FileTypes.FILE_TYPE_ANY_FLAGS);
     }
 
 }
