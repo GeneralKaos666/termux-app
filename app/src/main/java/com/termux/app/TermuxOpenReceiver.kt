@@ -40,14 +40,16 @@ class TermuxOpenReceiver : BroadcastReceiver() {
 
         val contentTypeExtra = intent.getStringExtra("content-type")
         val useChooser = intent.getBooleanExtra("chooser", false)
-        val intentAction = if (intent.action == null) Intent.ACTION_VIEW else intent.action
+        var intentAction = if (intent.action == null) Intent.ACTION_VIEW else intent.action
         when (intentAction) {
             Intent.ACTION_SEND,
             Intent.ACTION_VIEW ->
                 // Ok.
                 Unit
-            else ->
+            else -> {
                 Logger.logError(LOG_TAG, "Invalid action '$intentAction', using 'view'")
+                intentAction = Intent.ACTION_VIEW
+            }
         }
 
         val scheme = data.scheme
@@ -145,6 +147,14 @@ class TermuxOpenReceiver : BroadcastReceiver() {
             val uriPath = uri.path?.takeIf { it.isNotEmpty() } ?: return cursor
             val path = runCatching { File(uriPath).canonicalPath }.getOrNull() ?: return cursor
             if (!isAllowedPath(path)) return cursor
+
+            // Metadata queries must be gated by the same allow-external-apps policy as openFile().
+            val policyError = TermuxPluginUtils.checkIfAllowExternalAppsPolicyIsViolated(getContext(), LOG_TAG)
+            if (policyError != null) {
+                Logger.logWarn(LOG_TAG, policyError)
+                return cursor
+            }
+
             val file = File(path)
 
             val row = arrayOfNulls<Any>(columns.size)
