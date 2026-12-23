@@ -11,6 +11,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.ConscryptMode;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -34,15 +35,20 @@ public class TermuxDocumentsProviderTest {
 
     private final TermuxDocumentsProvider provider = new TermuxDocumentsProvider();
     private File root;
+    private File outsideRoot;
 
     @Before
     public void setUp() throws IOException {
-        root = Files.createTempDirectory("documents-provider-test").toFile();
+        root = Files.createTempDirectory("documents-provider-test").toFile().getCanonicalFile();
+        outsideRoot = Files.createTempDirectory("documents-provider-outside").toFile().getCanonicalFile();
+        provider.setRootForTest(root);
     }
 
     @After
     public void tearDown() throws IOException {
+        provider.setRootForTest(null);
         deleteRecursively(root);
+        deleteRecursively(outsideRoot);
     }
 
     @Test
@@ -206,6 +212,93 @@ public class TermuxDocumentsProviderTest {
         } catch (java.io.FileNotFoundException expected) {
             assertFalse("a rejected name must not create a file",
                 new File(new File(root, "sub"), "child.txt").exists());
+        }
+    }
+
+    @Test
+    public void rejectsEscapingDocumentIds() throws Exception {
+        File secret = file(outsideRoot, "secret.txt");
+        File link = new File(root, "escape-link");
+        try {
+            Files.createSymbolicLink(link.toPath(), outsideRoot.toPath());
+        } catch (IOException | UnsupportedOperationException e) {
+            assumeTrue("filesystem cannot create symlinks: " + e, false);
+            return;
+        }
+
+        try {
+            String dotDotId = new File(root, "../" + outsideRoot.getName() + "/secret.txt").getAbsolutePath();
+            String absoluteOutsideId = secret.getAbsolutePath();
+            String symlinkId = new File(link, "secret.txt").getAbsolutePath();
+
+            for (String escapingId : new String[]{dotDotId, absoluteOutsideId, symlinkId}) {
+                assertEscapingDocumentIdRejected(escapingId);
+            }
+            assertTrue("an escaping id must not delete the target", secret.exists());
+        } finally {
+            link.delete();
+        }
+    }
+
+    @Test
+    public void rejectsEscapingCreateParent() throws Exception {
+        assertFileNotFound("createDocument outside",
+            () -> provider.createDocument(outsideRoot.getAbsolutePath(), "text/plain", "escaped.txt"));
+        assertFileNotFound("createDocument via dotdot",
+            () -> provider.createDocument(new File(root, "../" + outsideRoot.getName()).getAbsolutePath(),
+                "text/plain", "escaped.txt"));
+        assertFalse(new File(outsideRoot, "escaped.txt").exists());
+
+        String created = provider.createDocument(root.getAbsolutePath(), "text/plain", "valid.txt");
+        File createdFile = new File(created);
+        assertTrue(createdFile.isFile());
+        assertTrue("created file must stay inside root",
+            createdFile.getCanonicalPath().startsWith(root.getPath() + File.separator));
+    }
+
+    @Test
+    public void isChildDocumentRejectsDotDotAndSiblingPrefix() {
+        String parent = root.getAbsolutePath();
+        String validChild = new File(root, "notes.txt").getAbsolutePath();
+        String validGrandChild = new File(new File(root, "sub"), "notes.txt").getAbsolutePath();
+
+        assertTrue(provider.isChildDocument(parent, validChild));
+        assertTrue(provider.isChildDocument(parent, validGrandChild));
+        assertTrue(provider.isChildDocument(new File(root, "sub").getAbsolutePath(), validGrandChild));
+
+        assertFalse(provider.isChildDocument(parent,
+            new File(root, "sub/../notes.txt").getAbsolutePath()));
+        assertFalse(provider.isChildDocument(new File(root, "sub/..").getAbsolutePath(), validChild));
+        assertFalse(provider.isChildDocument(parent,
+            new File(root, "../" + outsideRoot.getName() + "/secret.txt").getAbsolutePath()));
+
+        assertFalse(provider.isChildDocument(parent,
+            new File(root.getParentFile(), root.getName() + "-sibling/notes.txt").getAbsolutePath()));
+        assertFalse(provider.isChildDocument(parent,
+            new File(root, "./notes.txt").getAbsolutePath()));
+        assertFalse(provider.isChildDocument(new File(root, "./sub").getAbsolutePath(), validGrandChild));
+    }
+
+    private void assertEscapingDocumentIdRejected(String docId) throws Exception {
+        assertFileNotFound("queryDocument", () -> provider.queryDocument(docId, null));
+        assertFileNotFound("openDocument", () -> provider.openDocument(docId, "r", null));
+        assertFileNotFound("queryChildDocuments",
+            () -> provider.queryChildDocuments(docId, null, (String) null));
+        assertFileNotFound("getDocumentType", () -> provider.getDocumentType(docId));
+        assertFileNotFound("deleteDocument", () -> provider.deleteDocument(docId));
+    }
+
+    @FunctionalInterface
+    private interface ThrowingRunnable {
+        void run() throws Exception;
+    }
+
+    private static void assertFileNotFound(String operation, ThrowingRunnable action) throws Exception {
+        try {
+            action.run();
+            fail(operation + " accepted a document id outside the provider root");
+        } catch (FileNotFoundException expected) {
+            // expected
         }
     }
 

@@ -34,13 +34,21 @@ import java.util.Locale
  */
 class TermuxDocumentsProvider : DocumentsProvider() {
 
+    private var rootOverride: File? = null
+
+    /** Overrides the provider root in JVM tests; production always uses [BASE_DIR]. */
+    fun setRootForTest(root: File?) {
+        rootOverride = root
+    }
+
     override fun queryRoots(projection: Array<String>?): Cursor {
         val result = MatrixCursor(projection ?: DEFAULT_ROOT_PROJECTION)
         val applicationName = context!!.getString(R.string.application_name)
+        val root = canonicalRoot()
 
         val row = result.newRow()
-        row.add(Root.COLUMN_ROOT_ID, getDocIdForFile(BASE_DIR))
-        row.add(Root.COLUMN_DOCUMENT_ID, getDocIdForFile(BASE_DIR))
+        row.add(Root.COLUMN_ROOT_ID, getDocIdForFile(root))
+        row.add(Root.COLUMN_DOCUMENT_ID, getDocIdForFile(root))
         row.add(Root.COLUMN_SUMMARY, null)
         row.add(
             Root.COLUMN_FLAGS,
@@ -48,7 +56,7 @@ class TermuxDocumentsProvider : DocumentsProvider() {
         )
         row.add(Root.COLUMN_TITLE, applicationName)
         row.add(Root.COLUMN_MIME_TYPES, ALL_MIME_TYPES)
-        row.add(Root.COLUMN_AVAILABLE_BYTES, BASE_DIR.getFreeSpace())
+        row.add(Root.COLUMN_AVAILABLE_BYTES, root.getFreeSpace())
         row.add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
         return result
     }
@@ -68,10 +76,11 @@ class TermuxDocumentsProvider : DocumentsProvider() {
     ): Cursor {
         val result = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
         val parent = getFileForDocId(parentDocumentId)
+        val rootPath = canonicalRoot().path
         val children = parent.listFiles()
         if (children != null) {
             for (file in children) {
-                includeFile(result, null, file)
+                if (isInsideRoot(rootPath, file)) includeFile(result, null, file)
             }
         }
         return result
@@ -105,25 +114,11 @@ class TermuxDocumentsProvider : DocumentsProvider() {
 
     @Throws(FileNotFoundException::class)
     override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
-        if (!isValidDisplayName(displayName)) {
-            throw FileNotFoundException("Invalid display name: $displayName")
+        val parent = getFileForDocId(parentDocumentId)
+        if (!parent.isDirectory) {
+            throw FileNotFoundException("Parent document is not a directory: $parentDocumentId")
         }
-
-        val parent = File(parentDocumentId)
-        val parentCanonicalPath = try {
-            parent.canonicalPath
-        } catch (e: IOException) {
-            throw FileNotFoundException("Failed to resolve document directory $parentDocumentId")
-        }
-
-        var newFile = File(parent, displayName)
-        var noConflictId = 2
-        while (newFile.exists()) {
-            newFile = File(parent, "$displayName (${noConflictId++})")
-        }
-        if (!isInsideRoot(parentCanonicalPath, newFile)) {
-            throw FileNotFoundException("Refusing to create a document outside $parentDocumentId")
-        }
+        val newFile = newChildFile(parent, displayName)
         try {
             val succeeded: Boolean
             if (Document.MIME_TYPE_DIR == mimeType) {
@@ -137,7 +132,7 @@ class TermuxDocumentsProvider : DocumentsProvider() {
         } catch (e: IOException) {
             throw FileNotFoundException("Failed to create document with id " + newFile.getPath())
         }
-        return newFile.getPath()
+        return getDocIdForFile(newFile)
     }
 
     @Throws(FileNotFoundException::class)
@@ -160,15 +155,10 @@ class TermuxDocumentsProvider : DocumentsProvider() {
         val parent = getFileForDocId(rootId)
         val normalizedQuery = query.lowercase(Locale.ROOT)
 
-        // The search root's canonical path bounds the walk, so a symlink that escapes it (e.g. a
-        // link from $HOME to the SD card) is never followed. In production the root is always
-        // $HOME; using the passed root instead of a hardcoded constant keeps the walk portable.
-        var searchRootPath = parent.getAbsolutePath()
-        try {
-            searchRootPath = parent.getCanonicalPath()
-        } catch (ignored: IOException) {
-            // Fall back to the absolute path when the canonical path cannot be resolved.
-        }
+        // The search root is resolved through the provider root, and the walk is bounded by its
+        // canonical path, so a symlink that escapes it (e.g. a link from $HOME to the SD card) is
+        // never followed. In production the root is always $HOME.
+        val searchRootPath = parent.path
 
         // This example implementation searches file names for the query and doesn't rank search
         // results, so we can stop as soon as we find a sufficient number of matches.  Other
@@ -198,6 +188,25 @@ class TermuxDocumentsProvider : DocumentsProvider() {
         return result
     }
 
+    private fun canonicalRoot(): File {
+        val root = rootOverride ?: BASE_DIR
+        return try {
+            root.canonicalFile
+        } catch (e: IOException) {
+            root.absoluteFile
+        }
+    }
+
+    private fun isInsideRoot(rootCanonicalPath: String, candidateCanonicalPath: String): Boolean {
+        val prefix = if (rootCanonicalPath.endsWith(File.separator)) {
+            rootCanonicalPath
+        } else {
+            rootCanonicalPath + File.separator
+        }
+        return candidateCanonicalPath == rootCanonicalPath ||
+            candidateCanonicalPath.startsWith(prefix)
+    }
+
     /**
      * True when [candidate] is [rootCanonicalPath] itself or a path under it. The separator keeps a
      * sibling whose name merely starts with the root's path (`.../home2` vs `.../home`) out, and an
@@ -205,8 +214,7 @@ class TermuxDocumentsProvider : DocumentsProvider() {
      */
     private fun isInsideRoot(rootCanonicalPath: String, candidate: File): Boolean =
         try {
-            val canonical = candidate.canonicalPath
-            canonical == rootCanonicalPath || canonical.startsWith(rootCanonicalPath + File.separator)
+            isInsideRoot(rootCanonicalPath, candidate.canonicalPath)
         } catch (e: IOException) {
             false
         }
@@ -220,10 +228,97 @@ class TermuxDocumentsProvider : DocumentsProvider() {
             !displayName.contains('/') && !displayName.contains('\\') &&
             displayName.none { it.code < 0x20 }
 
+    @Throws(FileNotFoundException::class)
+    private fun newChildFile(parent: File, displayName: String): File {
+        if (!isValidDisplayName(displayName)) {
+            throw FileNotFoundException("Invalid display name: $displayName")
+        }
+        val rootPath = canonicalRoot().path
+        val canonicalParent = try {
+            parent.canonicalFile
+        } catch (e: IOException) {
+            throw FileNotFoundException("Failed to resolve document directory ${parent.path}")
+        }
+        if (!isInsideRoot(rootPath, canonicalParent.path)) {
+            throw FileNotFoundException("Parent directory is outside the provider root: ${parent.path}")
+        }
+
+        var newFile = File(canonicalParent, displayName)
+        var noConflictId = 2
+        while (newFile.exists()) {
+            newFile = File(canonicalParent, "$displayName (${noConflictId++})")
+        }
+        val canonicalNewFile = try {
+            newFile.canonicalFile
+        } catch (e: IOException) {
+            throw FileNotFoundException("Failed to resolve new document path $displayName")
+        }
+        if (!isInsideRoot(rootPath, canonicalNewFile.path)) {
+            throw FileNotFoundException("Refusing to create a document outside the provider root: $displayName")
+        }
+        return canonicalNewFile
+    }
+
+    /**
+     * Get the document id given a file. This document id must be consistent across time as other
+     * applications may save the ID and use it to reference documents later.
+     *
+     * The reverse of [getFileForDocId].
+     */
+    @Throws(FileNotFoundException::class)
+    private fun getDocIdForFile(file: File): String {
+        val canonical = try {
+            file.canonicalFile
+        } catch (e: IOException) {
+            throw FileNotFoundException("Failed to resolve document path ${file.path}")
+        }
+        if (!isInsideRoot(canonicalRoot().path, canonical.path)) {
+            throw FileNotFoundException("Document path is outside the provider root: ${file.path}")
+        }
+        return canonical.path
+    }
+
+    /**
+     * Get the file given a document id (the reverse of [getDocIdForFile]).
+     */
+    @Throws(FileNotFoundException::class)
+    private fun getFileForDocId(docId: String): File {
+        val raw = File(docId)
+        if (!raw.isAbsolute) {
+            throw FileNotFoundException("Document id is not absolute: $docId")
+        }
+        val file = try {
+            raw.canonicalFile
+        } catch (e: IOException) {
+            throw FileNotFoundException("Failed to resolve document id $docId")
+        }
+        if (!isInsideRoot(canonicalRoot().path, file.path)) {
+            throw FileNotFoundException("Document id is outside the provider root: $docId")
+        }
+        if (!file.exists()) throw FileNotFoundException("$docId not found")
+        return file
+    }
+
+    private fun canonicalDocIdOrNull(docId: String): String? {
+        val file = File(docId)
+        if (!file.isAbsolute) return null
+        val canonical = try {
+            file.canonicalPath
+        } catch (e: IOException) {
+            return null
+        }
+        return if (file.path == canonical) canonical else null
+    }
+
     override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean {
-        // A plain prefix check would accept a sibling whose name only starts with the parent's path
-        // (".../home2/notes" inside ".../home"), so the separator has to be part of the test.
-        return documentId == parentDocumentId || documentId.startsWith("$parentDocumentId/")
+        // Both IDs must be canonical paths inside the provider root. A plain prefix check would
+        // accept a sibling (".../home2/notes" inside ".../home") or a path containing `..`.
+        val parent = canonicalDocIdOrNull(parentDocumentId) ?: return false
+        val document = canonicalDocIdOrNull(documentId) ?: return false
+        val rootPath = canonicalRoot().path
+        if (!isInsideRoot(rootPath, parent) || !isInsideRoot(rootPath, document)) return false
+        val parentPrefix = if (parent.endsWith(File.separator)) parent else parent + File.separator
+        return document == parent || document.startsWith(parentPrefix)
     }
 
     /**
@@ -235,15 +330,14 @@ class TermuxDocumentsProvider : DocumentsProvider() {
      */
     @Throws(FileNotFoundException::class)
     private fun includeFile(result: MatrixCursor, docId: String?, file: File?) {
-        val doc: String
         val f: File
         if (docId == null) {
-            f = requireNotNull(file) { "file is required when docId is null" }
-            doc = getDocIdForFile(f)
+            val supplied = requireNotNull(file) { "file is required when docId is null" }
+            f = getFileForDocId(getDocIdForFile(supplied))
         } else {
-            doc = docId
-            f = getFileForDocId(doc)
+            f = getFileForDocId(docId)
         }
+        val doc = getDocIdForFile(f)
 
         var flags = 0
         if (f.isDirectory()) {
@@ -296,27 +390,6 @@ class TermuxDocumentsProvider : DocumentsProvider() {
             Document.COLUMN_FLAGS,
             Document.COLUMN_SIZE,
         )
-
-        /**
-         * Get the document id given a file. This document id must be consistent across time as other
-         * applications may save the ID and use it to reference documents later.
-         *
-         *
-         * The reverse of @{link #getFileForDocId}.
-         */
-        private fun getDocIdForFile(file: File): String {
-            return file.getAbsolutePath()
-        }
-
-        /**
-         * Get the file given a document id (the reverse of [.getDocIdForFile]).
-         */
-        @Throws(FileNotFoundException::class)
-        private fun getFileForDocId(docId: String): File {
-            val f = File(docId)
-            if (!f.exists()) throw FileNotFoundException(f.getAbsolutePath() + " not found")
-            return f
-        }
 
         private fun getMimeType(file: File): String {
             if (file.isDirectory()) {
