@@ -176,6 +176,20 @@ class CursorBlinkControllerTest {
     }
 
     @Test
+    fun hiddenCursorDoesNotStartEasingOrPostFrames() {
+        controller.updateBeforeRender(blinkEnabled = true, easeable = true)
+        append("\u001B[?25l")
+        append("\r\n")
+        val postedBefore = scheduler.posted
+
+        controller.updateBeforeRender(blinkEnabled = true, easeable = true)
+
+        assertFalse(controller.easing)
+        assertEquals(postedBefore, scheduler.posted)
+        assertEquals(1f, controller.displayRow, 0.001f)
+    }
+
+    @Test
     fun cursorOnlyFrameIsOneShot() {
         controller.markCursorOnlyFrame()
         assertTrue(controller.consumeCursorOnlyFrame())

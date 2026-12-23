@@ -70,6 +70,13 @@ class CursorBlinkController(
         }
         val row = emulator.cursorRow.toFloat()
         val col = emulator.cursorCol.toFloat()
+        if (!emulator.shouldCursorBeVisible()) {
+            // A hidden cursor neither draws nor schedules frames; snap so showing it starts clean.
+            easing = false
+            displayRow = row
+            displayCol = col
+            return
+        }
         if (!blinkEnabled || !easeable) {
             easing = false
             displayRow = row
