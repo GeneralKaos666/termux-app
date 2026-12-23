@@ -129,17 +129,24 @@ sits on the [Termux wiki](https://wiki.termux.dev/).
 
 ## Backup and restore
 
-`scripts/termux-backup` backs up `$HOME`, `$PREFIX/etc` and the installed package list, and restores
-them on the same device or a new one. It writes a verified, checksummed archive, snapshots the
-current environment before every restore, and reinstalls missing packages afterwards. See
-[`scripts/termux-backup/README.md`](scripts/termux-backup/README.md) for install, commands and the
-new-device walkthrough.
+Backup and restore use the externally maintained, unmodified
+[`djunekz/termux-sync`](https://github.com/djunekz/termux-sync) v1.4.0 CLI (MIT). Its source and
+provenance pin live under [`scripts/termux-sync/`](scripts/termux-sync/UPSTREAM.md); the app
+packages those files byte-identically as APK assets, verifies their SHA-256 at build time, and
+provisions them into `$PREFIX/lib/termux-sync` with a `$PREFIX/bin/termux-sync` launcher.
 
-The same tool is in the app: **Settings → Data → Backup & restore** provisions the script into
-`$PREFIX/lib/termux-backup` on first open, creates, verifies, restores, deletes and prunes backups,
-and exports or imports a backup directory through the system file picker. Restores show a
-confirmation, keep a safety archive by default, offer an undo, and ask for an app restart
-afterwards.
+In the app, **Settings → Data → Backup & restore** checks for Python 3 and the `rich` package and
+offers an **Install dependencies** button when either is missing. It can create, list, restore and
+delete backups for termux-sync's local, GitHub and Google Drive configurations. Configure remote
+credentials, schedule, exclusions, compression and `max_backups` with `termux-sync setup` in the
+terminal (`~/.config/termux-sync/config.json`). Restores first show the emitted plan and require a
+**RESTORE** confirmation, then list files that run automatically and require a separate **AUTORUN**
+confirmation before extracting; a restart is requested afterwards. SAF export/import and share
+operate on local-backend backup directories and validate termux-sync's `manifest.json` checksums.
+
+Old `termux-backup` configs and `/sdcard/termux-backups` archives are not migrated; old verify,
+prune, safety-archive undo and per-backup compression/keep controls are gone (termux-sync prunes to
+`max_backups` after each backup).
 
 ## Android 12 and above
 

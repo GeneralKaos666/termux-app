@@ -2028,3 +2028,31 @@ with gesture and 3-button navigation where available.
 - [ ] **Missing companion notice.** With a companion app unavailable (or its preferences absent),
       the plugin screen shows the install notice, dims the log-level row, shows
       `Companion app not installed`, and tapping the row opens no picker.
+
+## 65. termux-sync replacement (2026-12-23) — pending
+
+Run on a debug build after opening **Settings → Data → Backup & restore**.
+
+- [ ] **Missing dependencies card.** On a fresh install without Python, the screen shows the Python
+      3 missing card and disabling CLI actions; tapping **Install dependencies** installs
+      `python`/`python-pip` and `rich` (network required), clears the card and enables Create/Delete.
+      If Python exists but `rich` is missing, the card names rich and the same button installs it.
+- [ ] **Local create/list/delete.** With local storage, create a backup with a label and watch the
+      stage rows advance; the new `~/termux-backups/termux_backup_...` appears with size/packages,
+      the summary is shown, and Delete asks for confirmation and removes it. Corrupt
+      `~/.config/termux-sync/config.json` and reopen: defaults load without a crash.
+- [ ] **Restore gates.** Restore a backup: the plan dialog shows counts when the diff is available;
+      Cancel sends CANCEL and no files change; Confirm sends RESTORE. If the archive has
+      auto-running files (e.g. `~/.bashrc`, `$PREFIX/etc/profile`), the AUTORUN dialog lists them;
+      Cancel leaves files untouched, Confirm extracts/reinstalls and offers Restart.
+- [ ] **Cancel and attach.** Start a local backup/restore and leave/reopen the screen or rotate while
+      it waits at a gate: reopening shows the matching dialog once. Cancel a running command; check
+      `ps` for leftover `termux-sync.py`/tar/pkg children and that `~/.config/termux-sync/run.lock`
+      is gone before starting the next run.
+- [ ] **Remote backend list.** Point `config.json` at a private GitHub repo (token with Contents:
+      Read and write) and reopen: status shows `github` and `owner/repo (branch)` with no local
+      free-space/writable rows, list loads through the CLI, and Export/Share/Import are unavailable.
+      No token appears in the UI or logs.
+- [ ] **SAF export/import/share.** Export a local backup via SAF, import it into another root with
+      an existing same-named directory (the imported manifest name gains a suffix and matches its
+      directory), and reject a tampered archive checksum. Share a backup as one `.tar.gz`.

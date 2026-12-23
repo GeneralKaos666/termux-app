@@ -1211,7 +1211,9 @@ Done from this list on 2026-12-09: `FileUtils` split (2238 → 1005 lines across
 and `java.nio.file` fixes), `AppearanceScreen` split (1046 → 444), `BackupScreen` split (664 → 349),
 sessions-bar presenter extraction, `SocketOps` seam and loop tests, and the device runs D-53/D-55.
 
-### 5.7 termux-backup phase 2 (in-app UI) — `[done 2026-11-17]`
+### 5.7 termux-backup phase 2 (in-app UI) — `[done 2026-11-17]` (superseded by 5.8)
+
+> Superseded 2026-12-23: see §5.8. Historical notes below describe the removed bash tool.
 
 Phase 1 shipped the environment backup/restore tool as a script only (`scripts/termux-backup`, spec
 `docs/specs/2026-11-15-termux-backup-restore-design.md`, plan
@@ -1262,6 +1264,24 @@ One leftover from the same run: `TerminalSession.finishIfRunning()` sends SIGKIL
 CLI's EXIT trap, so cancelling a backup mid-archive leaves `<root>/.tmp.<pid>` behind (192 MiB in the
 observed run; no final backup directory is created). A later `termux-backup` run — or the app after a
 cancel — could sweep `.tmp.*` whose pid is gone.
+
+### 5.8 termux-sync replaces termux-backup — `[done 2026-12-23]`
+
+`scripts/termux-backup/` and its CI shell steps are removed. `scripts/termux-sync/upstream/` holds
+byte-identical `termux-sync.py` and `LICENSE` from `djunekz/termux-sync` v1.4.0 (commit
+`482afa7190e72027703815c4cb6db9df4923c91f`); `app/build.gradle` pins SHA-256
+`17d6efa1fb0915429f1ebb69edf1cb30ee2bbd9048074edde6339a3a6ae7d214` for the Python file and
+`b252c387d4e0f0cbec5cd254e0de13877be8340938d772ab7bec2cd2480356b3` for the license. Upstream is never
+edited in place; app code and the bash dispatcher live beside `upstream/`.
+
+The in-app screen keeps its flow through termux-sync's `--json-events` protocol v2 (stdout redirected
+to `~/.config/termux-sync/events.jsonl`), sends `RESTORE`/`AUTORUN`/`CANCEL` gate lines to the hidden
+session stdin, kills the Python process group on cancel, and checks Python/rich with an in-app
+install button. Local status/list read `config.json`/`manifest.json` directly; GitHub/Drive list
+uses `list --json-events`; SAF export/import/share are local-backend only and validate the manifest
+checksums. Old `~/.config/termux-backup` config and `/sdcard/termux-backups` archives are not
+migrated. Verify, prune, safety-archive undo and per-backup compression/keep controls were removed;
+termux-sync prunes to `max_backups` itself. Device checks are in `manual-checks.md` §65.
 
 ---
 

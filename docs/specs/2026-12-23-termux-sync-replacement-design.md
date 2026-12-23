@@ -242,7 +242,8 @@ referenced archive must exist.
   `manifest.json` so upstream list/restore/delete agree with the directory name. Failures/cancel
   delete staging output.
 - **Share:** existing tar.gz packing and share sheet stay unchanged; packing a directory does not
-  depend on its internal format.
+  depend on its internal format. SAF export/import/share actions are offered only when the
+  configured backend is `local`; remote entries are managed through termux-sync's own CLI.
 
 The SAF manifest/name classes and their tests are rewritten for this format; old `SHA256SUMS`
 imports are rejected with a clear message.
