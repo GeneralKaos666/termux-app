@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <jni.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +34,69 @@ static void free_string_array(char** items)
     if (!items) return;
     for (char** item = items; *item; ++item) free(*item);
     free(items);
+}
+
+static char* empty_environment[] = { NULL };
+
+/**
+ * Format a child failure message before fork. The child may only write prebuilt bytes with
+ * write(2); asprintf/perror/fflush are not async-signal-safe.
+ */
+static char* format_child_error(char const* operation, char const* argument)
+{
+    size_t operation_length = strlen(operation);
+    size_t argument_length = argument ? strlen(argument) : 0;
+    size_t size = operation_length + argument_length + 16;
+    char* message = (char*) malloc(size);
+    if (!message) return NULL;
+    if (argument) {
+        snprintf(message, size, "%s(\"%s\") failed\n", operation, argument);
+    } else {
+        snprintf(message, size, "%s() failed\n", operation);
+    }
+    return message;
+}
+
+/**
+ * Collect the parent's open descriptors above stderr before fork so the child only has to close
+ * numbers from this list. opendir/readdir/atoi/closedir are not async-signal-safe.
+ */
+static int* collect_child_file_descriptors(int skip_fd, int* out_count)
+{
+    *out_count = 0;
+    DIR* self_dir = opendir("/proc/self/fd");
+    if (!self_dir) return NULL;
+    int self_dir_fd = dirfd(self_dir);
+    int capacity = 32;
+    int count = 0;
+    int* descriptors = (int*) malloc((size_t) capacity * sizeof(int));
+    if (!descriptors) {
+        closedir(self_dir);
+        return NULL;
+    }
+    struct dirent* entry;
+    while ((entry = readdir(self_dir)) != NULL) {
+        char* end = NULL;
+        long fd = strtol(entry->d_name, &end, 10);
+        if (end == entry->d_name || *end != '\0') continue;
+        if (fd <= 2 || fd > INT_MAX) continue;
+        if ((int) fd == self_dir_fd || (int) fd == skip_fd) continue;
+        if (count == capacity) {
+            int new_capacity = capacity * 2;
+            int* grown = (int*) realloc(descriptors, (size_t) new_capacity * sizeof(int));
+            if (!grown) {
+                free(descriptors);
+                closedir(self_dir);
+                return NULL;
+            }
+            descriptors = grown;
+            capacity = new_capacity;
+        }
+        descriptors[count++] = (int) fd;
+    }
+    closedir(self_dir);
+    *out_count = count;
+    return descriptors;
 }
 
 static int create_subprocess(JNIEnv* env,
@@ -77,15 +141,32 @@ static int create_subprocess(JNIEnv* env,
     struct winsize sz = { .ws_row = (unsigned short) rows, .ws_col = (unsigned short) columns, .ws_xpixel = (unsigned short) (columns * cell_width), .ws_ypixel = (unsigned short) (rows * cell_height)};
     ioctl(ptm, TIOCSWINSZ, &sz);
 
+    // Prepare everything the child needs before fork so its post-fork path only uses
+    // async-signal-safe calls and prebuilt data.
+    char* chdir_error_message = format_child_error("chdir", cwd);
+    size_t chdir_error_length = chdir_error_message ? strlen(chdir_error_message) : 0;
+    char* exec_error_message = format_child_error("exec", cmd);
+    size_t exec_error_length = exec_error_message ? strlen(exec_error_message) : 0;
+
+    int child_fd_count = 0;
+    int* child_fds = collect_child_file_descriptors(ptm, &child_fd_count);
+
     pid_t pid = fork();
     if (pid < 0) {
+        free(child_fds);
+        free(chdir_error_message);
+        free(exec_error_message);
         close(ptm);
         return throw_runtime_exception(env, "Fork failed");
     } else if (pid > 0) {
+        free(child_fds);
+        free(chdir_error_message);
+        free(exec_error_message);
         *pProcessId = (int) pid;
         return ptm;
     } else {
-        // Clear signals which the Android java process may have blocked:
+        // Only async-signal-safe calls and _exit(1) are allowed after fork. Nothing here may
+        // allocate, take locks, or call stdio/exit helpers shared with the parent's other threads.
         sigset_t signals_to_unblock;
         sigfillset(&signals_to_unblock);
         sigprocmask(SIG_UNBLOCK, &signals_to_unblock, 0);
@@ -94,38 +175,30 @@ static int create_subprocess(JNIEnv* env,
         setsid();
 
         int pts = open(devname, O_RDWR);
-        if (pts < 0) exit(-1);
+        if (pts < 0) _exit(1);
 
-        dup2(pts, 0);
-        dup2(pts, 1);
-        dup2(pts, 2);
-
-        DIR* self_dir = opendir("/proc/self/fd");
-        if (self_dir != NULL) {
-            int self_dir_fd = dirfd(self_dir);
-            struct dirent* entry;
-            while ((entry = readdir(self_dir)) != NULL) {
-                int fd = atoi(entry->d_name);
-                if (fd > 2 && fd != self_dir_fd) close(fd);
-            }
-            closedir(self_dir);
+        if (dup2(pts, STDIN_FILENO) < 0 ||
+            dup2(pts, STDOUT_FILENO) < 0 ||
+            dup2(pts, STDERR_FILENO) < 0) {
+            _exit(1);
         }
+        if (pts > STDERR_FILENO) close(pts);
 
-        clearenv();
-        if (envp) for (; *envp; ++envp) putenv(*envp);
+        for (int i = 0; i < child_fd_count; ++i) close(child_fds[i]);
 
+        environ = envp ? envp : empty_environment;
         if (chdir(cwd) != 0) {
-            char* error_message;
-            // No need to free asprintf()-allocated memory since doing execvp() or exit() below.
-            if (asprintf(&error_message, "chdir(\"%s\")", cwd) == -1) error_message = "chdir()";
-            perror(error_message);
-            fflush(stderr);
+            if (chdir_error_message) {
+                ssize_t ignored = write(STDERR_FILENO, chdir_error_message, chdir_error_length);
+                (void) ignored;
+            }
+            _exit(1);
         }
         execvp(cmd, argv);
-        // Show terminal output about failing exec() call:
-        char* error_message;
-        if (asprintf(&error_message, "exec(\"%s\")", cmd) == -1) error_message = "exec()";
-        perror(error_message);
+        if (exec_error_message) {
+            ssize_t ignored = write(STDERR_FILENO, exec_error_message, exec_error_length);
+            (void) ignored;
+        }
         _exit(1);
     }
 }
@@ -143,6 +216,10 @@ JNIEXPORT jint JNICALL Java_com_termux_terminal_JNI_createSubprocess(
         jint cell_width,
         jint cell_height)
 {
+    if (!cmd || !cwd) {
+        return throw_runtime_exception(env, "cmd and cwd must not be null");
+    }
+
     jsize size = args ? (*env)->GetArrayLength(env, args) : 0;
     char** argv = NULL;
     if (size > 0) {
