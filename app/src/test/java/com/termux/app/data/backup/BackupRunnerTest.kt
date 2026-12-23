@@ -125,6 +125,13 @@ class BackupRunnerTest {
 
         File(dir, "events.jsonl").writeText("""{"v":3,"event":"start"}""")
         assertEquals(BackupRunState.Unsupported(3), runner().refresh().state)
+
+        File(dir, "run.lock").delete()
+        File(dir, "events.jsonl").writeText(
+            """{"v":2,"event":"start","command":"restore","name":"x","storage":"local"}""" + "\n" +
+                """{"v":2,"event":"plan","name":"x","date":"","label":"","storage":"local","versions":{"backup":"1.4.0","current":"1.4.0"},"packages":0,"diff_available":false,"archives":[],"size":0,"checksums":"pending"}""",
+        )
+        assertEquals(BackupRunState.Interrupted, runner().refresh().state)
     }
 
     @Test
@@ -193,11 +200,24 @@ class BackupRunnerTest {
     }
 
     @Test
-    fun `exitStatus reads the finished client status`() {
+    fun `exitStatus reads the finished client status and finish clears cancel ownership`() {
+        File(dir, "events.jsonl").writeText("")
+        lateinit var startedClient: BackupSessionClient
         val runner = runner(alive = { true }, start = { "100" })
-        runner.start(BackupCommand.Backup(null)) { _, client -> startedSession(client) }
+        runner.start(BackupCommand.Backup(null)) { _, client ->
+            startedClient = client
+            startedSession(client)
+        }
         assertNull(runner.exitStatus())
-        runner.cancel()
+        assertTrue(runner.canCancel())
+
+        startedClient.onSessionFinished(clientSession)
+        val deadline = System.currentTimeMillis() + 3_000
+        while (System.currentTimeMillis() < deadline && runner.ownsRun()) Thread.sleep(20)
+
+        assertEquals(clientSession.exitStatus, runner.exitStatus())
+        assertFalse(runner.ownsRun())
+        assertFalse(runner.canCancel())
     }
 
     @Test

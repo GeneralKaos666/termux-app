@@ -79,6 +79,12 @@ class BackupRunner(
     @Volatile
     private var attachedRun = false
 
+    /** Exit status and transcript retained after the owned session is cleared on finish. */
+    @Volatile
+    private var lastExitStatus: Int? = null
+    @Volatile
+    private var lastTranscript: String? = null
+
     /** Clears a lock whose pid is dead or whose contents cannot be parsed. */
     override fun sweepStaleLock() {
         val lock = readLock() ?: run {
@@ -115,10 +121,18 @@ class BackupRunner(
         val state = progress.state
         val resolved = if (state is BackupRunState.Running) {
             val lock = readLock()
-            if (lock != null && !isLockLive(lock)) {
-                progress.copy(state = BackupRunState.Interrupted, pendingGate = null)
-            } else {
+            if (lock != null && isLockLive(lock)) {
                 progress
+            } else {
+                val exit = client?.exitStatus ?: lastExitStatus
+                if (exit != null) {
+                    progress.copy(
+                        state = BackupRunState.Finished(state.command, exit, false),
+                        pendingGate = null,
+                    )
+                } else {
+                    progress.copy(state = BackupRunState.Interrupted, pendingGate = null)
+                }
             }
         } else {
             progress
@@ -193,6 +207,8 @@ class BackupRunner(
         releaseSession: (TerminalSession) -> Unit,
         startSession: (ExecutionCommand, BackupSessionClient) -> TerminalSession?,
     ): StartResult {
+        lastExitStatus = null
+        lastTranscript = null
         val newClient = BackupSessionClient()
         val newSession = startSession(executionCommand, newClient)
             ?: run {
@@ -236,12 +252,15 @@ class BackupRunner(
         pollJob?.cancel()
         pollJob = null
         val pid = readLock()?.pid ?: client?.shellPid ?: 0
+        val active = client
         eventsFile.delete()
         mutableState.value = mutableState.value.copy(state = BackupRunState.Interrupted, pendingGate = null)
         if (pid > 0) runCatching { signalGroup(pid) }
         session?.finishIfRunning()
         session = null
         client = null
+        lastTranscript = active?.transcript
+        lastExitStatus = active?.exitStatus
         waitUntilDead(pid)
         if (pid <= 0 || !pidAlive(pid)) lockFile.delete()
         attachedRun = false
@@ -266,9 +285,9 @@ class BackupRunner(
 
     override suspend fun awaitResult(timeoutMs: Long): String? {
         if (closed) return null
-        val active = client ?: return null
+        val active = client ?: return lastTranscript
         withTimeoutOrNull(timeoutMs) { active.finished.await() }
-        return active.transcript
+        return active.transcript ?: lastTranscript
     }
 
     override fun sendConfirmation(token: String): Boolean {
@@ -284,7 +303,7 @@ class BackupRunner(
         return writeToPid(lock.pid, bytes)
     }
 
-    override fun exitStatus(): Int? = client?.exitStatus
+    override fun exitStatus(): Int? = client?.exitStatus ?: lastExitStatus
 
     /** Stops the poll loop so a screen that goes away leaves no coroutine behind. */
     fun close() {
@@ -309,7 +328,13 @@ class BackupRunner(
                 }
                 if (active != null && finished) {
                     if (progress.state is BackupRunState.Running) refresh()
+                    lastExitStatus = active.exitStatus
+                    lastTranscript = active.transcript
                     lockFile.delete()
+                    if (client === active) {
+                        session = null
+                        client = null
+                    }
                     attachedRun = false
                     return@launch
                 }

@@ -110,7 +110,11 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
                 BackupDefaults.rootDir,
                 BackupDefaults.configFile,
                 BackupDefaults.homeDir,
-                freeSpace = { path -> android.os.StatFs(path.path).availableBytes },
+                freeSpace = { path ->
+                    var probe = path
+                    while (!probe.exists() && probe.parentFile != null) probe = probe.parentFile!!
+                    runCatching { android.os.StatFs(probe.path).availableBytes }.getOrDefault(0L)
+                },
             ),
             dependencies = BackupDependencyChecker(BackupDefaults.pythonPath, ProcessRichProbe()),
             runner = runner,

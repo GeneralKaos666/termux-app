@@ -63,6 +63,7 @@ internal fun DependencyCard(
     installing: Boolean,
     enabled: Boolean,
     onInstall: () -> Unit,
+    onCancel: () -> Unit,
 ) {
     BackupCard {
         val message = when (dependency) {
@@ -84,6 +85,9 @@ internal fun DependencyCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.backup_cancel_action))
+            }
         } else {
             Button(onClick = onInstall, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.backup_install_dependencies_action))

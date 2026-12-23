@@ -34,8 +34,16 @@ sealed interface TransferResult {
     data class Failed(val message: String) : TransferResult
 }
 
-private fun availableBytesAt(file: File): Long =
-    runCatching { StatFs(file.path).availableBytes }.getOrElse { file.freeSpace }
+private fun existingAncestor(file: File): File {
+    var probe = file.absoluteFile
+    while (!probe.exists() && probe.parentFile != null) probe = probe.parentFile!!
+    return probe
+}
+
+private fun availableBytesAt(file: File): Long {
+    val probe = existingAncestor(file)
+    return runCatching { StatFs(probe.path).availableBytes }.getOrElse { probe.freeSpace }
+}
 
 /**
  * Copies a termux-sync backup directory to and from a SAF tree.
@@ -133,7 +141,7 @@ class SafBackupTransfer(
 
         val needed = manifest.archives.sumOf { it.size }
         val required = needed + needed / 20 + FREE_SPACE_MARGIN
-        val available = freeSpace(destinationRoot)
+        val available = freeSpace(existingAncestor(destinationRoot))
         if (available in 0 until required) {
             return TransferResult.Failed(
                 "not enough free space in ${destinationRoot.path}: $available bytes, $required needed",

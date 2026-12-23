@@ -136,6 +136,44 @@ class SafBackupTransferTest {
     }
 
     @Test
+    fun `import creates a fresh local root after probing an existing ancestor`() {
+        val freshRoot = File(temp.root, "fresh/termux-backups")
+        val checked = mutableListOf<File>()
+        val tree = sourceTree("termux_backup_x", "abc", "abc")
+
+        val result = transfer(freeSpace = { path ->
+            checked += path
+            require(path.exists()) { "probed path must exist: ${path.path}" }
+            Long.MAX_VALUE
+        }).importInto(tree, freshRoot, emptySet())
+
+        assertEquals(TransferResult.Success("termux_backup_x"), result)
+        assertTrue(freshRoot.isDirectory)
+        assertEquals(temp.root, checked.single())
+    }
+
+    @Test
+    fun `import cancels without leaving a partial directory`() {
+        val tree = sourceTree("termux_backup_x", "abc", "abc")
+
+        val result = transfer(cancellation = { true }).importInto(tree, root, emptySet())
+
+        assertEquals(TransferResult.Cancelled, result)
+        assertTrue(root.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `import synthesizes an unsafe manifest name and rewrites the staged manifest`() {
+        val tree = sourceTree("../evil", "abc", "abc")
+
+        val result = transfer().importInto(tree, root, emptySet())
+
+        assertEquals(TransferResult.Success("termux_backup_20260101_101530"), result)
+        val manifest = File(root, "termux_backup_20260101_101530/manifest.json").readText()
+        assertTrue(manifest.contains("\"name\":\"termux_backup_20260101_101530\""))
+    }
+
+    @Test
     fun `import rejects missing manifest and old SHA256SUMS directories`() {
         val old = FakeTree(sizes = sizes, name = "termux_backup_old")
         old.writeRootFile("home.tar.gz", "abc".toByteArray())

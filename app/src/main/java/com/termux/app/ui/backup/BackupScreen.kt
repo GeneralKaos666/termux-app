@@ -83,6 +83,7 @@ fun BackupScreen(
         state.dependency == DependencyStatus.Ready
     val reinstallEnabled = idle
     val localBackend = state.status?.backend == "local"
+    val transfersEnabled = localBackend && idle && state.provision !is ProvisionResult.Failed
 
     ScreenScaffold(
         title = stringResource(R.string.title_activity_backup),
@@ -145,6 +146,7 @@ fun BackupScreen(
                             installing = state.installingDependencies,
                             enabled = idle && !state.installingDependencies,
                             onInstall = actions.onInstallDependencies,
+                            onCancel = actions.onCancel,
                         )
                     }
                 }
@@ -189,10 +191,11 @@ fun BackupScreen(
                             onExpand = { overflowExpanded = true },
                             onDismiss = { overflowExpanded = false },
                             contentDescription = stringResource(R.string.backup_more_actions),
+                            enabled = transfersEnabled,
                         ) {
                             OverflowMenuItem(
                                 labelRes = R.string.backup_import_action,
-                                enabled = cliEnabled,
+                                enabled = transfersEnabled,
                             ) {
                                 overflowExpanded = false
                                 actions.onImport()
@@ -217,7 +220,7 @@ fun BackupScreen(
                     EntryCard(
                         entry = entry,
                         enabled = cliEnabled,
-                        transfersEnabled = localBackend && cliEnabled,
+                        transfersEnabled = transfersEnabled,
                         actions = actions,
                     )
                 }
@@ -356,14 +359,14 @@ private fun EntryCard(
                     onExpand = { overflowExpanded = true },
                     onDismiss = { overflowExpanded = false },
                     contentDescription = stringResource(R.string.backup_entry_actions, entry.name),
-                    enabled = enabled,
+                    enabled = enabled || transfersEnabled,
                 ) {
                     if (transfersEnabled) {
-                        OverflowMenuItem(R.string.backup_export_action, enabled) {
+                        OverflowMenuItem(R.string.backup_export_action, enabled = true) {
                             overflowExpanded = false
                             actions.onExport(entry)
                         }
-                        OverflowMenuItem(R.string.backup_share_action, enabled) {
+                        OverflowMenuItem(R.string.backup_share_action, enabled = true) {
                             overflowExpanded = false
                             actions.onShare(entry)
                         }

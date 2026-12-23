@@ -115,6 +115,56 @@ class BackupScreenComponentsTest {
     }
 
     @Test
+    fun `missing dependencies keep local export share and import usable`() {
+        var exported = false
+        var shared = false
+        var imported = false
+        compose.setContent {
+            BackupScreen(
+                state(entries = listOf(entry), dependency = DependencyStatus.MissingPython),
+                actions().copy(
+                    onExport = { exported = true },
+                    onShare = { shared = true },
+                    onImport = { imported = true },
+                ),
+                onBack = {},
+            )
+        }
+
+        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasContentDescription("More backup actions"))
+        compose.onNodeWithContentDescription("More backup actions").performClick()
+        compose.onNodeWithText("Import backup…").performClick()
+        assertTrue(imported)
+        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasContentDescription("More actions for termux_backup_1"))
+        compose.onNodeWithContentDescription("More actions for termux_backup_1").performClick()
+        compose.onNodeWithText("Export…").performClick()
+        assertTrue(exported)
+        compose.onNodeWithContentDescription("More actions for termux_backup_1").performClick()
+        compose.onNodeWithText("Share as one file").performClick()
+        assertTrue(shared)
+    }
+
+    @Test
+    fun `dependency install card offers cancel while installing`() {
+        var cancelled = false
+        compose.setContent {
+            BackupScreen(
+                state().copy(
+                    dependency = DependencyStatus.MissingPython,
+                    installingDependencies = true,
+                    busy = true,
+                ),
+                actions().copy(onCancel = { cancelled = true }),
+                onBack = {},
+            )
+        }
+
+        compose.onNodeWithText("Installing dependencies…").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertTrue(cancelled)
+    }
+
+    @Test
     fun `restore plan dialog shows diff and calls confirm or decline`() {
         var confirmed = false
         var declined = false

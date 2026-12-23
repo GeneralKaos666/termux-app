@@ -67,20 +67,29 @@ class BackupViewModel(
                     return@async
                 }
                 runner.sweepStaleLock()
-                val progress = runner.attach()
                 val dependency = probeDependencies()
+                mutableState.update { it.copy(dependency = dependency) }
+                val attached = runner.attach()
+                val initial = runner.state.value
                 handledGate = null
                 mutableState.update {
                     it.copy(
-                        run = progress,
-                        canCancelRun = runner.canCancel(),
-                        dependency = dependency,
+                        run = initial,
+                        canCancelRun = if (initial.state is BackupRunState.Running) runner.canCancel() else false,
                     )
                 }
-                if (progress.state is BackupRunState.Running) {
-                    publishGate(progress)
+                if (initial.state is BackupRunState.Running) {
+                    publishGate(initial)
                     loadAll()
-                    mutableState.update { it.copy(busy = true) }
+                    val latest = runner.state.value
+                    if (latest.state is BackupRunState.Running) {
+                        publishGate(latest)
+                        mutableState.update {
+                            it.copy(run = latest, canCancelRun = runner.canCancel(), busy = true)
+                        }
+                    } else {
+                        applyTerminalSnapshot(latest)
+                    }
                     return@async
                 }
                 loadAll()
@@ -149,7 +158,12 @@ class BackupViewModel(
         if (!runner.canCancel() && !state.value.installingDependencies) return
         val wasInstalling = state.value.installingDependencies
         mutableState.update {
-            it.copy(result = RunResult.Cancelled, message = null, messageIsError = false)
+            it.copy(
+                result = RunResult.Cancelled,
+                message = null,
+                messageIsError = false,
+                installingDependencies = false,
+            )
         }
         async {
             runner.cancel()
@@ -220,6 +234,7 @@ class BackupViewModel(
                 when (val started = runner.startDependencyInstall(releaseSession, startSession)) {
                     StartResult.Started -> {
                         val transcript = runner.awaitResult()
+                        if (mutableState.value.result is RunResult.Cancelled) return@async
                         val exit = runner.exitStatus()
                         if (exit != 0) {
                             mutableState.update {
@@ -301,6 +316,25 @@ class BackupViewModel(
         runCatching { dependencies.check() }.getOrElse {
             DependencyStatus.Failed(it.message ?: strings.commandFailed())
         }
+
+    /** Publishes a terminal attached snapshot without reopening any gate dialog. */
+    private fun applyTerminalSnapshot(progress: BackupProgress) {
+        val classified = classify(progress, null, null, null)
+        val failure = (classified?.first as? RunResult.Failure)?.lastError
+        mutableState.update {
+            it.copy(
+                run = progress,
+                busy = false,
+                canCancelRun = false,
+                restorePlan = null,
+                autorunFiles = null,
+                result = classified?.first ?: it.result,
+                restartRequired = classified?.second ?: it.restartRequired,
+                message = if (failure != null) failure else it.message,
+                messageIsError = if (failure != null) true else it.messageIsError,
+            )
+        }
+    }
 
     private fun publishGate(progress: BackupProgress) {
         val gate = progress.pendingGate ?: return
@@ -469,11 +503,14 @@ class BackupViewModel(
                 ) {
                     return Outcome(progress, transcript, null, started = true)
                 }
-                val outcome = classify(progress, command, transcript, null)
+                val state = progress.state
+                val terminal = state is BackupRunState.Finished ||
+                    state is BackupRunState.Unsupported ||
+                    progress.error != null ||
+                    progress.result != null
                 val exit = when {
-                    progress.state is BackupRunState.Finished -> (progress.state as BackupRunState.Finished).exitCode
-                    progress.state is BackupRunState.Unsupported || progress.error != null || progress.result != null -> null
-                    outcome != null -> null
+                    state is BackupRunState.Finished -> state.exitCode
+                    terminal -> null
                     else -> runner.exitStatus()
                 }
                 Outcome(progress, transcript, exit, started = true)
@@ -516,13 +553,26 @@ class BackupViewModel(
         if (mutableState.value.dependency == DependencyStatus.Ready &&
             mutableState.value.run?.state !is BackupRunState.Running
         ) {
-            val outcome = execute(BackupCommand.ListBackups)
+            inFlightCommands.incrementAndGet()
+            val outcome = try {
+                execute(BackupCommand.ListBackups)
+            } finally {
+                inFlightCommands.decrementAndGet()
+            }
             entries = outcome.progress?.entries ?: emptyList()
             val progress = outcome.progress
             val unsupported = progress?.state as? BackupRunState.Unsupported
-            if (unsupported != null) {
-                mutableState.update {
+            val error = progress?.error
+            when {
+                unsupported != null -> mutableState.update {
                     it.copy(message = strings.unsupportedProtocol(unsupported.version), messageIsError = true)
+                }
+                error != null -> mutableState.update {
+                    val text = listOf(error.message, error.hint)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" ")
+                        .ifBlank { strings.commandFailed() }
+                    it.copy(message = text, messageIsError = true)
                 }
             }
         } else if (mutableState.value.dependency != DependencyStatus.Ready) {
