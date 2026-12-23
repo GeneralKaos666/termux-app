@@ -182,32 +182,50 @@ if (System.getenv("TERMUX_RELEASE_SIGNING_REQUIRED") == "1" && !releaseSigningCo
     throw new GradleException("TERMUX_RELEASE_SIGNING_REQUIRED=1 but the release signing variables are not all set. Set TERMUX_RELEASE_KEYSTORE_PATH, TERMUX_RELEASE_KEYSTORE_PASSWORD, TERMUX_RELEASE_KEY_ALIAS and TERMUX_RELEASE_KEY_PASSWORD.")
 }
 
-// scripts/termux-backup/ is the source of truth for the CLI tool; the APK carries it as assets
-// rooted at termux-backup/ so runtime code can copy it into $PREFIX/lib/termux-backup from
+// scripts/termux-sync/ is the source of truth for the CLI tool; the APK carries it as assets
+// rooted at termux-sync/ so runtime code can copy it into $PREFIX/lib/termux-sync from
 // context.assets. Nothing is committed under app/src/main/assets/.
-def backupToolSource = rootProject.file("scripts/termux-backup")
+def backupToolSource = rootProject.file("scripts/termux-sync")
 def backupAssetsDir = layout.buildDirectory.dir("generated/backupAssets")
+def upstreamTermuxSyncHash = "17d6efa1fb0915429f1ebb69edf1cb30ee2bbd9048074edde6339a3a6ae7d214"
+def upstreamLicenseHash = "b252c387d4e0f0cbec5cd254e0de13877be8340938d772ab7bec2cd2480356b3"
 
 tasks.register("syncBackupAssets", Sync) {
-    from(backupToolSource) {
-        include "termux-backup"
-    }
-    from(new File(backupToolSource, "lib")) {
-        into "lib"
-    }
-    into backupAssetsDir.map { it.dir("termux-backup") }
+    from(new File(backupToolSource, "upstream/termux-sync.py"))
+    from(new File(backupToolSource, "upstream/LICENSE"))
+    from(new File(backupToolSource, "termux-sync"))
+    into backupAssetsDir.map { it.dir("termux-sync") }
 
     // doLast writes this file, so it has to be a declared output for the up-to-date check to see it.
-    outputs.file(backupAssetsDir.map { it.file("termux-backup/VERSION") })
+    outputs.file(backupAssetsDir.map { it.file("termux-sync/VERSION") })
 
     doLast {
-        // The VERSION asset must carry the tool version from lib/common.sh so the app can detect
-        // a stale tool in $PREFIX. Fail the build when the marker is missing instead of packaging
-        // an empty VERSION.
-        def commonSh = new File(backupToolSource, "lib/common.sh").text
-        def matcher = commonSh =~ /(?m)^TOOL_VERSION="([^"]+)"/
+        def sha256 = { File file ->
+            def digest = java.security.MessageDigest.getInstance("SHA-256")
+            file.withInputStream { input ->
+                byte[] buffer = new byte[8192]
+                int read
+                while ((read = input.read(buffer)) != -1) {
+                    digest.update(buffer, 0, read)
+                }
+            }
+            digest.digest().encodeHex().toString()
+        }
+        [["upstream/termux-sync.py", upstreamTermuxSyncHash],
+         ["upstream/LICENSE", upstreamLicenseHash]].each { path, expected ->
+            def actual = sha256(new File(backupToolSource, path))
+            if (actual != expected) {
+                throw new GradleException("${path} hash ${actual} does not match pinned upstream ${expected}")
+            }
+        }
+
+        // The VERSION asset must carry the upstream tool version so the app can detect a stale
+        // tool in $PREFIX. Fail the build when the marker is missing instead of packaging an
+        // empty VERSION.
+        def script = new File(backupToolSource, "upstream/termux-sync.py").text
+        def matcher = script =~ /(?m)^VERSION\s*=\s*"([^"]+)"/
         if (!matcher.find()) {
-            throw new GradleException("TOOL_VERSION not found in scripts/termux-backup/lib/common.sh; cannot generate the termux-backup VERSION asset.")
+            throw new GradleException("VERSION not found in scripts/termux-sync/upstream/termux-sync.py; cannot generate the termux-sync VERSION asset.")
         }
         new File(destinationDir, "VERSION").text = matcher.group(1) + "\n"
     }
