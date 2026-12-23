@@ -32,7 +32,7 @@ markwon-recycler = { module = "io.noties.markwon:recycler", version.ref = "markw
 material = { module = "com.google.android.material:material", version.ref = "material" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 termux-am-library = { module = "com.termux:termux-am-library", version.ref = "termuxAmLibrary" }
-terminal-core-android = { module = "io.github.johnan:terminal-core-android", version.ref = "terminalCore" }
+terminal-core-android = { module = "io.github.generalkaos666:terminal-core-android", version.ref = "terminalCore" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
