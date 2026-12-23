@@ -144,6 +144,34 @@ class AppearanceStoreTest {
     }
 
     @Test
+    fun `read marks missing cursor as derived`() {
+        colorsFile.writeText("background=#000000\n")
+        val derived = store().read()
+        assertTrue(derived.cursorIsDerived)
+        assertEquals(0xffffffff.toInt(), derived.colors.cursor)
+
+        colorsFile.writeText("background=#000000\ncursor=#123456\n")
+        val explicit = store().read()
+        assertFalse(explicit.cursorIsDerived)
+        assertEquals(0xff123456.toInt(), explicit.colors.cursor)
+    }
+
+    @Test
+    fun `write removes cursor key when cursor is derived and keeps it when explicit`() {
+        colorsFile.writeText("background=#000000\n")
+        val derived = store().read()
+        assertTrue(derived.cursorIsDerived)
+
+        store().write(derived)
+        assertFalse(colorsFile.readText().contains("cursor="))
+        assertTrue(store().read().cursorIsDerived)
+
+        store().write(derived.copy(cursorIsDerived = false))
+        assertTrue(colorsFile.readText().contains("cursor=#ffffff"))
+        assertFalse(store().read().cursorIsDerived)
+    }
+
+    @Test
     fun `read picks a contrasting cursor when the file does not set one`() {
         colorsFile.writeText("background=#000000\n")
         assertEquals(0xffffffff.toInt(), store().read().colors.cursor)

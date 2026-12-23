@@ -93,16 +93,19 @@ internal object AppearanceSavedStateCodec {
         putNullable(this, "cursor_blink", value.cursorBlinkRate)
         put("ligatures", value.ligatures)
         put("font_weight", value.fontWeight)
+        put("cursor_is_derived", value.cursorIsDerived)
     }
 
     private fun decodeTerminal(value: JSONObject): TerminalAppearance {
         val colors = value.getJSONArray("ansi")
         require(colors.length() == INDEXED_COLOR_COUNT) { "wrong indexed palette size" }
+        val background = value.getInt("background")
+        val cursor = value.getInt("cursor")
         return TerminalAppearance(
             colors = TerminalColorSet(
                 foreground = value.getInt("foreground"),
-                background = value.getInt("background"),
-                cursor = value.getInt("cursor"),
+                background = background,
+                cursor = cursor,
                 ansi = List(INDEXED_COLOR_COUNT) { colors.getInt(it) },
             ),
             fontPath = optStringOrNull(value, "font_path"),
@@ -113,6 +116,10 @@ internal object AppearanceSavedStateCodec {
             cursorBlinkRate = optIntOrNull(value, "cursor_blink"),
             ligatures = value.optBoolean("ligatures", true),
             fontWeight = value.optInt("font_weight", 400),
+            cursorIsDerived = value.optBoolean(
+                "cursor_is_derived",
+                cursor == com.termux.app.data.appearance.cursorColorForBackground(background),
+            ),
         )
     }
 

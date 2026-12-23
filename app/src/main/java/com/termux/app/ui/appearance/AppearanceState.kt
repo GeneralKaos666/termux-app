@@ -3,6 +3,7 @@ package com.termux.app.ui.appearance
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.termux.app.data.appearance.cursorColorForBackground
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.CursorBlink
 import com.termux.app.domain.appearance.CursorStyle
@@ -164,6 +165,7 @@ class AppearanceState(
             colors = ColorSchemes.TERMUX_DEFAULT.colors,
             cursorStyle = null,
             cursorBlinkRate = null,
+            cursorIsDerived = false,
         )
     }
 
@@ -308,11 +310,20 @@ class AppearanceState(
     }
 
     fun setBackground(color: Int) {
-        draft = draft.copy(colors = draft.colors.copy(background = color))
+        val colors = draft.colors
+        draft = draft.copy(
+            colors = colors.copy(
+                background = color,
+                cursor = if (draft.cursorIsDerived) cursorColorForBackground(color) else colors.cursor,
+            ),
+        )
     }
 
     fun setCursorColor(color: Int) {
-        draft = draft.copy(colors = draft.colors.copy(cursor = color))
+        draft = draft.copy(
+            colors = draft.colors.copy(cursor = color),
+            cursorIsDerived = false,
+        )
     }
 
     fun setAnsiColor(index: Int, color: Int) {
@@ -323,7 +334,7 @@ class AppearanceState(
     }
 
     fun setColors(colors: TerminalColorSet) {
-        draft = draft.copy(colors = colors)
+        draft = draft.copy(colors = colors, cursorIsDerived = false)
     }
 
     fun setFontPath(path: String?) {

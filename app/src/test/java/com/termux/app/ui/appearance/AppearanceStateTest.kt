@@ -1,5 +1,7 @@
 package com.termux.app.ui.appearance
 
+import com.termux.app.data.appearance.AppearancePreferences
+import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.CursorBlink
 import com.termux.app.domain.appearance.CursorStyle
@@ -21,10 +23,28 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.File
 
+private class StateAppearancePreferences : AppearancePreferences {
+    var fontSizeValue = 14
+    override fun getFontSize(): Int = fontSizeValue
+    override fun setFontSize(size: Int) { fontSizeValue = size }
+    override fun getCursorStyleOverride(): Int? = null
+    override fun getDefaultCursorStyle(): Int? = null
+    override fun setCursorStyle(style: Int?) = Unit
+    override fun getCursorBlinkRateOverride(): Int? = null
+    override fun setCursorBlinkRate(rate: Int?) = Unit
+    override fun getLigatures(): Boolean = true
+    override fun setLigatures(enabled: Boolean) = Unit
+}
+
 class AppearanceStateTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
 
     private fun appearance(
         foreground: Int = 0xffffffff.toInt(),
@@ -272,6 +292,61 @@ class AppearanceStateTest {
         state.setImagePresent(false)
         assertFalse(state.display.imagePresent)
         assertFalse(state.isDirty)
+    }
+
+    @Test
+    fun `background change updates derived cursor`() {
+        val state = state(appearance().copy(cursorIsDerived = true))
+        state.setBackground(0xffffffff.toInt())
+        assertEquals(0xff000000.toInt(), state.draft.colors.cursor)
+        assertTrue(state.draft.cursorIsDerived)
+    }
+
+    @Test
+    fun `background change updates derived cursor and write removes cursor key`() {
+        val colorsFile = File(folder.root, "colors.properties").apply {
+            writeText("background=#000000\n")
+        }
+        val fontFile = File(folder.root, "font.ttf")
+        val store = AppearanceStore(colorsFile, fontFile, StateAppearancePreferences())
+        val state = AppearanceState(snapshot(terminal = store.read()))
+        assertTrue(state.draft.cursorIsDerived)
+
+        state.setBackground(0xffffffff.toInt())
+        store.write(state.draft)
+
+        assertEquals(0xff000000.toInt(), state.draft.colors.cursor)
+        assertFalse(colorsFile.readText().contains("cursor="))
+    }
+
+    @Test
+    fun `explicit cursor survives background change`() {
+        val state = state(appearance().copy(cursorIsDerived = true))
+        state.setCursorColor(0xff123456.toInt())
+        assertFalse(state.draft.cursorIsDerived)
+
+        state.setBackground(0xffffffff.toInt())
+
+        assertEquals(0xff123456.toInt(), state.draft.colors.cursor)
+        assertFalse(state.draft.cursorIsDerived)
+    }
+
+    @Test
+    fun `light background produces dark derived cursor and dark background produces light derived cursor`() {
+        val state = state(appearance().copy(cursorIsDerived = true))
+
+        state.setBackground(0xffffffff.toInt())
+        assertEquals(0xff000000.toInt(), state.draft.colors.cursor)
+
+        state.setBackground(0xff000000.toInt())
+        assertEquals(0xffffffff.toInt(), state.draft.colors.cursor)
+    }
+
+    @Test
+    fun `set colors marks a supplied scheme cursor explicit`() {
+        val state = state(appearance().copy(cursorIsDerived = true))
+        state.setColors(ColorSchemes.TERMUX_DEFAULT.colors)
+        assertFalse(state.draft.cursorIsDerived)
     }
 
     @Test

@@ -51,10 +51,11 @@ open class AppearanceStore(
         val defaults = ColorSchemes.TERMUX_DEFAULT.colors
 
         val background = document.color("background") ?: defaults.background
+        val cursor = document.color("cursor")
         val colors = TerminalColorSet(
             foreground = document.color("foreground") ?: defaults.foreground,
             background = background,
-            cursor = document.color("cursor") ?: cursorColorFor(background),
+            cursor = cursor ?: cursorColorFor(background),
             ansi = List(INDEXED_COLOR_COUNT) { index -> document.color("color$index") ?: defaults.ansi[index] },
         )
 
@@ -66,6 +67,7 @@ open class AppearanceStore(
             cursorBlinkRate = preferences.getCursorBlinkRateOverride()?.let(CursorBlink::sanitize),
             ligatures = preferences.getLigatures(),
             fontWeight = sanitizeFontWeight(preferences.getFontWeight()),
+            cursorIsDerived = cursor == null,
         )
     }
 
@@ -89,7 +91,7 @@ open class AppearanceStore(
         // Write the cursor only when it is an explicit choice. The engine otherwise derives a
         // contrast-safe cursor from the background, so persisting the derived value would make a
         // later background change keep a stale (possibly invisible) cursor.
-        if (colors.cursor == cursorColorFor(colors.background)) {
+        if (appearance.cursorIsDerived) {
             document.remove("cursor")
         } else {
             document.set("cursor", colorToHex(colors.cursor))

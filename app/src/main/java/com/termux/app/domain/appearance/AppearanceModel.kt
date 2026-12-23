@@ -61,6 +61,8 @@ data class TerminalAppearance(
     val ligatures: Boolean = true,
     /** Android font weight, one of 300..700 in steps of 100. */
     val fontWeight: Int = DEFAULT_FONT_WEIGHT,
+    /** True when the cursor colour is the engine's contrasting default for the background. */
+    val cursorIsDerived: Boolean = false,
 )
 
 /** The default typeface weight. */
