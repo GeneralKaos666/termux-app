@@ -17,6 +17,8 @@ import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.app.domain.customization.component.ExtraKeySpec
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorEventGlyphSet
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorIconGlyph
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -107,9 +109,55 @@ class AppearanceStateTest {
         state.display = state.display.copy(dim = 10)
         state.statusIndicator = state.statusIndicator.copy(enabled = false)
 
-        assertEquals(6, state.changedSectionCount())
+        assertEquals(5, state.changedSectionCount())
         state.discard()
         assertEquals(0, state.changedSectionCount())
+    }
+
+    @Test
+    fun `colors count as one changed section`() {
+        val state = state()
+        state.setForeground(0xff112233.toInt())
+
+        assertEquals(1, state.changedSectionCount())
+        assertTrue(state.isDirty)
+    }
+
+    @Test
+    fun `status glyph choices each count as a changed section`() {
+        val state = state()
+        state.statusIndicator = state.statusIndicator.copy(
+            iconGlyph = StatusIndicatorIconGlyph.BELL,
+        )
+        assertEquals(1, state.changedSectionCount())
+
+        state.discard()
+        state.statusIndicator = state.statusIndicator.copy(
+            eventGlyphSet = StatusIndicatorEventGlyphSet.ALTERNATE,
+        )
+        assertEquals(1, state.changedSectionCount())
+
+        state.discard()
+        state.statusIndicator = state.statusIndicator.copy(
+            iconGlyph = StatusIndicatorIconGlyph.PROMPT,
+            eventGlyphSet = StatusIndicatorEventGlyphSet.ALTERNATE,
+        )
+        assertEquals(1, state.changedSectionCount())
+        assertTrue(state.isDirty)
+    }
+
+    @Test
+    fun `section count matches distinct changed sections in a combined edit`() {
+        val state = state()
+        state.setForeground(0xff112233.toInt())
+        state.setFontSize(20)
+        state.statusIndicator = state.statusIndicator.copy(
+            iconGlyph = StatusIndicatorIconGlyph.HASH,
+            eventGlyphSet = StatusIndicatorEventGlyphSet.ALTERNATE,
+        )
+
+        assertEquals(3, state.changedSectionCount())
+        assertTrue(state.isDirty)
     }
 
     @Test

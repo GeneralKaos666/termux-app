@@ -506,7 +506,7 @@ class AppearanceHubTest {
         controller.state.layout = controller.state.layout.copy(cornerRadiusDp = 3)
         compose.waitForIdle()
 
-        compose.onNodeWithText("3 sections changed").assertExists()
+        compose.onNodeWithText("2 sections changed").assertExists()
         assertTrue(compose.onAllNodesWithText("Changed").fetchSemanticsNodes().isNotEmpty())
         compose.onNodeWithText("Layout").performClick()
         assertTrue(compose.onAllNodesWithText("Changed").fetchSemanticsNodes().isNotEmpty())

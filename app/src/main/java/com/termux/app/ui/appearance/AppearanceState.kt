@@ -369,7 +369,6 @@ class AppearanceState(
         val terminal = applied.terminal
         val count = listOf(
             draft.colors != terminal.colors,
-            draft.colors != terminal.colors,
             draft.fontPath != terminal.fontPath ||
                 draft.fontSize != terminal.fontSize ||
                 draft.fontWeight != terminal.fontWeight ||
@@ -412,6 +411,8 @@ class AppearanceState(
             statusIndicator.template != applied.statusIndicator.template ||
                 statusIndicator.showIcon != applied.statusIndicator.showIcon ||
                 statusIndicator.showEventGlyph != applied.statusIndicator.showEventGlyph ||
+                statusIndicator.iconGlyph != applied.statusIndicator.iconGlyph ||
+                statusIndicator.eventGlyphSet != applied.statusIndicator.eventGlyphSet ||
                 statusIndicator.multiline != applied.statusIndicator.multiline,
             statusIndicator.anchor != applied.statusIndicator.anchor ||
                 statusIndicator.offsetXdp != applied.statusIndicator.offsetXdp ||
