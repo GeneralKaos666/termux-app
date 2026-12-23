@@ -31,6 +31,8 @@ class StatusIndicatorSettingsTest {
         assertTrue(settings.animate)
         assertTrue(settings.showIcon)
         assertTrue(settings.showEventGlyph)
+        assertEquals(StatusIndicatorIconGlyph.TERMINAL, settings.iconGlyph)
+        assertEquals(StatusIndicatorEventGlyphSet.STANDARD, settings.eventGlyphSet)
         assertTrue(settings.multiline)
     }
 

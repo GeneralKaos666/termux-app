@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -31,8 +30,6 @@ import com.termux.app.domain.customization.statusindicator.StatusIndicatorLimits
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorPayload
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.domain.customization.statusindicator.renderStatusIndicatorTemplate
-import com.termux.app.ui.ShellIcons
-import com.termux.app.ui.materialIcon
 
 /** Localized label for the event token and for screen readers. */
 @Composable
@@ -46,24 +43,6 @@ internal fun statusIndicatorEventLabel(event: StatusIndicatorEvent): String = st
         StatusIndicatorEvent.BELL -> R.string.status_indicator_event_bell
     },
 )
-
-/** Small event glyphs, mapped onto the bundled icon set with a terminal fallback. */
-private object StatusIndicatorEventIcons {
-    val Bell: ImageVector = materialIcon(
-        "Bell",
-        "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5" +
-            "s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z",
-    )
-
-    fun forEvent(event: StatusIndicatorEvent): ImageVector = when (event) {
-        StatusIndicatorEvent.BELL -> Bell
-        StatusIndicatorEvent.CLOSED -> ShellIcons.Close
-        StatusIndicatorEvent.CREATED -> ShellIcons.Add
-        StatusIndicatorEvent.SWITCH -> ShellIcons.SwapHoriz
-        StatusIndicatorEvent.TITLE_CHANGED -> ShellIcons.Edit
-        StatusIndicatorEvent.EXITED -> ShellIcons.TerminalWindow
-    }
-}
 
 /**
  * The session status indicator card: optional session icon and event glyph around the rendered template.
@@ -120,7 +99,7 @@ internal fun StatusIndicatorCard(
     ) {
         if (settings.showIcon) {
             Icon(
-                imageVector = ShellIcons.TerminalWindow,
+                imageVector = StatusIndicatorGlyphs.forIcon(settings.iconGlyph),
                 contentDescription = null,
                 tint = colors.text,
                 modifier = Modifier
@@ -130,7 +109,7 @@ internal fun StatusIndicatorCard(
         }
         if (settings.showEventGlyph) {
             Icon(
-                imageVector = StatusIndicatorEventIcons.forEvent(payload.event),
+                imageVector = StatusIndicatorGlyphs.forEvent(payload.event, settings.eventGlyphSet),
                 contentDescription = null,
                 tint = colors.text,
                 modifier = Modifier

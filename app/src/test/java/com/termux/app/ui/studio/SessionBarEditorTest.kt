@@ -301,6 +301,38 @@ class SessionBarEditorTest {
     }
 
     @Test
+    fun `new glyph picker options select and store an icon`() {
+        val builtin = SessionBarControl(
+            "builtin.collapse",
+            SessionBarAction.Collapse,
+            SessionBarSlot.LEADING,
+        )
+        val custom = SessionBarControl(
+            "custom-1",
+            SessionBarAction.RunCommand("echo hi"),
+            SessionBarSlot.TRAILING,
+        )
+        val state = StudioState(
+            ComponentCustomization(
+                sessionBar = SessionBarCustomization(controls = listOf(builtin, custom)),
+            ),
+        )
+        show(state)
+
+        compose.onNodeWithTag(StudioEditorTags.controlEdit("custom-1"))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("studio_editor_icon_search")
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+
+        val updated = state.draft.sessionBar.controls.orEmpty().first { it.id == "custom-1" }
+        assertEquals("SEARCH", updated.icon?.name)
+    }
+
+    @Test
     fun `control edit persists label icon size behavior snippet and style reset`() {
         val builtin = SessionBarControl(
             "builtin.collapse",

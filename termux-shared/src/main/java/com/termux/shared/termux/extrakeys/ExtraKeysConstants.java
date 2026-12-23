@@ -139,6 +139,31 @@ public class ExtraKeysConstants {
         }};
 
         /**
+         * Full ISO coverage plus extra stock Unicode symbols (no private-use glyphs).
+         */
+        public static final ExtraKeyDisplayMap SYMBOLS_CHAR_DISPLAY = new ExtraKeyDisplayMap() {{
+            putAll(FULL_ISO_CHAR_DISPLAY);
+            put("SHIFT", "⇧"); // U+21E7 UPWARDS WHITE ARROW
+            put("META", "⌘"); // U+2318 PLACE OF INTEREST SIGN
+            put("SPACE", "␣"); // U+2423 OPEN BOX
+            put("MENU", "☰"); // U+2630 TRIGRAM FOR HEAVEN
+            put("HOME", "⌂"); // U+2302 HOUSE
+            put("PGUP", "⇞"); // U+21DE UPWARDS ARROW WITH DOUBLE STROKE
+            put("PGDN", "⇟"); // U+21DF DOWNWARDS ARROW WITH DOUBLE STROKE
+        }};
+
+        /**
+         * The extended symbol set with triangle arrow keys.
+         */
+        public static final ExtraKeyDisplayMap TRIANGLES_CHAR_DISPLAY = new ExtraKeyDisplayMap() {{
+            putAll(SYMBOLS_CHAR_DISPLAY);
+            put("LEFT", "◀"); // U+25C0 BLACK LEFT-POINTING TRIANGLE
+            put("RIGHT", "▶"); // U+25B6 BLACK RIGHT-POINTING TRIANGLE
+            put("UP", "▲"); // U+25B2 BLACK UP-POINTING TRIANGLE
+            put("DOWN", "▼"); // U+25BC BLACK DOWN-POINTING TRIANGLE
+        }};
+
+        /**
          * Only arrows
          */
         public static final ExtraKeyDisplayMap ARROWS_ONLY_CHAR_DISPLAY = new ExtraKeyDisplayMap() {{

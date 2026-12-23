@@ -6,6 +6,7 @@ import android.view.View
 import com.termux.app.TermuxActivity
 import com.termux.app.activities.SettingsActivity
 import com.termux.app.data.customization.CustomizationProvider
+import com.termux.app.data.keys.extraKeysDisplayStyleFor
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.keys.ResolvedExtraKeysPage
 import com.termux.app.domain.keys.resolveTerminalExtraKeysLayouts
@@ -86,13 +87,19 @@ class TermuxTerminalExtraKeys(
             presetPage2Id = preferences.getExtraKeysPage2Preset(),
         )
 
-        var extraKeysStyle = properties.getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE, true) as String?
+        var propertyExtraKeysStyle = properties.getInternalPropertyValue(
+            TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE,
+            true,
+        ) as String? ?: TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE
 
-        val extraKeyDisplayMap = ExtraKeysInfo.getCharDisplayMapForStyle(extraKeysStyle)
-        if (ExtraKeysConstants.EXTRA_KEY_DISPLAY_MAPS.DEFAULT_CHAR_DISPLAY == extraKeyDisplayMap && TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE != extraKeysStyle) {
-            Logger.logError(TermuxSharedProperties.LOG_TAG, "The style \"" + extraKeysStyle + "\" for the key \"" + TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE + "\" is invalid. Using default style instead.")
-            extraKeysStyle = TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE
+        val extraKeyDisplayMap = ExtraKeysInfo.getCharDisplayMapForStyle(propertyExtraKeysStyle)
+        if (ExtraKeysConstants.EXTRA_KEY_DISPLAY_MAPS.DEFAULT_CHAR_DISPLAY == extraKeyDisplayMap &&
+            TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE != propertyExtraKeysStyle
+        ) {
+            Logger.logError(TermuxSharedProperties.LOG_TAG, "The style \"" + propertyExtraKeysStyle + "\" for the key \"" + TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE + "\" is invalid. Using default style instead.")
+            propertyExtraKeysStyle = TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE
         }
+        val extraKeysStyle = extraKeysDisplayStyleFor(customization, propertyExtraKeysStyle)
 
         // Each page falls back to its own default independently: one bad page must not reset the
         // other page that parsed correctly.

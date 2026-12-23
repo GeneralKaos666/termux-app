@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.data.keys.EXTRA_KEYS_PAGE_2
 import com.termux.app.data.keys.ExtraKeysSourceSnapshot
+import com.termux.app.data.keys.extraKeysDisplayStyleFor
 import com.termux.app.domain.customization.KeycapStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
@@ -283,7 +284,7 @@ internal fun reloadPreviewExtraKeys(
     val info = runCatching {
         ExtraKeysInfo(
             pageJson,
-            sourceSnapshot.extraKeysDisplayStyle,
+            extraKeysDisplayStyleFor(extraKeys, sourceSnapshot.extraKeysDisplayStyle),
             ExtraKeysConstants.CONTROL_CHARS_ALIASES,
         )
     }.getOrNull() ?: return

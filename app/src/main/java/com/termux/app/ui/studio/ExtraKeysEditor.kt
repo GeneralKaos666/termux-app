@@ -32,9 +32,20 @@ import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.data.keys.extraKeysSourceFor
 import com.termux.app.domain.customization.component.ComponentLimits
 import com.termux.app.domain.customization.component.ExtraKeySpec
+import com.termux.app.domain.customization.component.ExtraKeysGlyphSet
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.app.domain.customization.component.ValidationIssue
 import com.termux.app.ui.theme.ShellConfirmDialog
+
+internal fun ExtraKeysGlyphSet.labelRes(): Int = when (this) {
+    ExtraKeysGlyphSet.DEFAULT -> R.string.studio_extra_keys_glyph_set_default
+    ExtraKeysGlyphSet.ARROWS_ONLY -> R.string.studio_extra_keys_glyph_set_arrows_only
+    ExtraKeysGlyphSet.ARROWS_ALL -> R.string.studio_extra_keys_glyph_set_arrows_all
+    ExtraKeysGlyphSet.ALL -> R.string.studio_extra_keys_glyph_set_all
+    ExtraKeysGlyphSet.NONE -> R.string.studio_extra_keys_glyph_set_none
+    ExtraKeysGlyphSet.SYMBOLS -> R.string.studio_extra_keys_glyph_set_symbols
+    ExtraKeysGlyphSet.TRIANGLES -> R.string.studio_extra_keys_glyph_set_triangles
+}
 
 @Composable
 internal fun ExtraKeysEditor(
@@ -293,6 +304,49 @@ internal fun ExtraKeysEditor(
                     .padding(vertical = 2.dp)
                     .testTag(ExtraKeysEditorTags.ROW_LIMIT),
             )
+        }
+
+        fun updateGlyphSet(glyphSet: ExtraKeysGlyphSet?) {
+            state.update { current ->
+                current.copy(extraKeys = current.extraKeys.copy(glyphSet = glyphSet))
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.studio_extra_keys_glyph_set_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag(ExtraKeysEditorTags.GLYPH_SET_TITLE),
+        )
+        Text(
+            text = stringResource(R.string.studio_extra_keys_glyph_set_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val followLabel = stringResource(R.string.studio_extra_keys_glyph_set_follow)
+            FilterChip(
+                selected = customization.glyphSet == null,
+                onClick = { updateGlyphSet(null) },
+                label = { Text(followLabel) },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag(ExtraKeysEditorTags.glyphSet(null)),
+            )
+            ExtraKeysGlyphSet.entries.forEach { glyphSet ->
+                FilterChip(
+                    selected = customization.glyphSet == glyphSet,
+                    onClick = { updateGlyphSet(glyphSet) },
+                    label = { Text(stringResource(glyphSet.labelRes())) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag(ExtraKeysEditorTags.glyphSet(glyphSet)),
+                )
+            }
         }
 
         Spacer(Modifier.height(12.dp))

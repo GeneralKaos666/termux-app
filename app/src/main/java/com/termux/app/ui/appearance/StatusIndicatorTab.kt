@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorAnchor
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorEvent
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorEventGlyphSet
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorIconGlyph
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorLimits
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorPayload
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
@@ -64,6 +66,8 @@ object StatusIndicatorTags {
     const val LEGACY_OFF = "status_indicator_legacy_off"
     const val TEMPLATE = "status_indicator_template"
     const val TOKEN_PREFIX = "status_indicator_token_"
+    const val ICON_GLYPH_PREFIX = "status_indicator_icon_glyph_"
+    const val EVENT_GLYPH_SET_PREFIX = "status_indicator_event_glyph_set_"
     const val TRIGGER_PREFIX = "status_indicator_trigger_"
     const val ANCHOR_PREFIX = "status_indicator_anchor_"
     const val OFFSET_X = "status_indicator_offset_x"
@@ -102,6 +106,21 @@ private val STATUS_INDICATOR_TOKENS = listOf(
     StatusIndicatorToken("event", R.string.appearance_status_indicator_token_event),
     StatusIndicatorToken("time", R.string.appearance_status_indicator_token_time),
 )
+
+@StringRes
+private fun iconGlyphLabelRes(glyph: StatusIndicatorIconGlyph): Int = when (glyph) {
+    StatusIndicatorIconGlyph.TERMINAL -> R.string.appearance_status_indicator_icon_glyph_terminal
+    StatusIndicatorIconGlyph.PROMPT -> R.string.appearance_status_indicator_icon_glyph_prompt
+    StatusIndicatorIconGlyph.HASH -> R.string.appearance_status_indicator_icon_glyph_hash
+    StatusIndicatorIconGlyph.BELL -> R.string.appearance_status_indicator_icon_glyph_bell
+    StatusIndicatorIconGlyph.SPARKLE -> R.string.appearance_status_indicator_icon_glyph_sparkle
+}
+
+@StringRes
+private fun eventGlyphSetLabelRes(glyphSet: StatusIndicatorEventGlyphSet): Int = when (glyphSet) {
+    StatusIndicatorEventGlyphSet.STANDARD -> R.string.appearance_status_indicator_event_glyph_set_standard
+    StatusIndicatorEventGlyphSet.ALTERNATE -> R.string.appearance_status_indicator_event_glyph_set_alternate
+}
 
 /**
  * The Status indicator tab: a fixed live preview over collapsible trigger, content, position and
@@ -188,6 +207,8 @@ internal fun StatusIndicatorTab(
         settings.template != it.template ||
             settings.showIcon != it.showIcon ||
             settings.showEventGlyph != it.showEventGlyph ||
+            settings.iconGlyph != it.iconGlyph ||
+            settings.eventGlyphSet != it.eventGlyphSet ||
             settings.multiline != it.multiline
     } == true
     val positionChanged = applied?.let {
@@ -369,6 +390,26 @@ internal fun StatusIndicatorTab(
                     tag = "status_indicator_show_icon",
                     enabled = controlsEnabled,
                 ) { onChange(settings.copy(showIcon = it)) }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.appearance_status_indicator_icon_glyph),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                ChipRow {
+                    StatusIndicatorIconGlyph.entries.forEach { glyph ->
+                        ChoiceChip(
+                            label = iconGlyphLabelRes(glyph),
+                            selected = settings.iconGlyph == glyph,
+                            enabled = controlsEnabled && settings.showIcon,
+                            modifier = Modifier.testTag(
+                                StatusIndicatorTags.ICON_GLYPH_PREFIX + glyph.name.lowercase(),
+                            ),
+                        ) { onChange(settings.copy(iconGlyph = glyph)) }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 ToggleRow(
                     title = R.string.appearance_status_indicator_show_event_glyph,
                     summary = R.string.appearance_status_indicator_show_event_glyph_summary,
@@ -376,6 +417,26 @@ internal fun StatusIndicatorTab(
                     tag = "status_indicator_show_event_glyph",
                     enabled = controlsEnabled,
                 ) { onChange(settings.copy(showEventGlyph = it)) }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.appearance_status_indicator_event_glyph_set),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                ChipRow {
+                    StatusIndicatorEventGlyphSet.entries.forEach { glyphSet ->
+                        ChoiceChip(
+                            label = eventGlyphSetLabelRes(glyphSet),
+                            selected = settings.eventGlyphSet == glyphSet,
+                            enabled = controlsEnabled && settings.showEventGlyph,
+                            modifier = Modifier.testTag(
+                                StatusIndicatorTags.EVENT_GLYPH_SET_PREFIX + glyphSet.name.lowercase(),
+                            ),
+                        ) { onChange(settings.copy(eventGlyphSet = glyphSet)) }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 ToggleRow(
                     title = R.string.appearance_status_indicator_multiline,
                     summary = R.string.appearance_status_indicator_multiline_summary,

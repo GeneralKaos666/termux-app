@@ -1,6 +1,7 @@
 package com.termux.app.domain.keys
 
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants
+import com.termux.shared.termux.extrakeys.ExtraKeysInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -31,5 +32,27 @@ class ExtraKeyDisplayTest {
             "\u2699",
             ExtraKeysConstants.EXTRA_KEY_DISPLAY_MAPS.DEFAULT_CHAR_DISPLAY["SETTINGS"],
         )
+    }
+
+    @Test
+    fun `symbols set includes extended stock unicode glyphs`() {
+        val symbols = ExtraKeysInfo.getCharDisplayMapForStyle("symbols")
+        assertEquals("\u21E7", symbols["SHIFT"])
+        assertEquals("\u2318", symbols["META"])
+        assertEquals("\u2423", symbols["SPACE"])
+        assertEquals("\u2630", symbols["MENU"])
+        assertEquals("\u2302", symbols["HOME"])
+        assertEquals("\u21DE", symbols["PGUP"])
+        assertEquals("\u21DF", symbols["PGDN"])
+    }
+
+    @Test
+    fun `triangles set uses triangle arrows with extended glyphs`() {
+        val triangles = ExtraKeysInfo.getCharDisplayMapForStyle("triangles")
+        assertEquals("\u25C0", triangles["LEFT"])
+        assertEquals("\u25B6", triangles["RIGHT"])
+        assertEquals("\u25B2", triangles["UP"])
+        assertEquals("\u25BC", triangles["DOWN"])
+        assertEquals("\u21E7", triangles["SHIFT"])
     }
 }

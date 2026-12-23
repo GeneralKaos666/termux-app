@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.termux.app.domain.customization.component.SessionBarAction
 import com.termux.app.domain.customization.component.SessionBarControl
 import com.termux.app.domain.customization.component.SessionBarIcon
+import com.termux.app.ui.ShellIcons
 import com.termux.app.ui.materialIcon
 
 /** Maps the bundled session-bar icon catalogue to vectors, falling back to [More]. */
@@ -52,6 +53,70 @@ internal object SessionBarIcons {
             " 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
     )
 
+    private val Copy: ImageVector = materialIcon(
+        "Copy",
+        "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11" +
+            "c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
+    )
+
+    private val Paste: ImageVector = materialIcon(
+        "Paste",
+        "M19 2h-4.18C14.4.84 13.3 0 12 0c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v16" +
+            "c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1" +
+            "-1-.45-1-1 .45-1 1-1zm7 18H5V4h2v3h10V4h2v16z",
+    )
+
+    private val Search: ImageVector = ShellIcons.Search
+
+    private val Refresh: ImageVector = materialIcon(
+        "Refresh",
+        "M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8" +
+            "c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6" +
+            "s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
+    )
+
+    private val Home: ImageVector = materialIcon("Home", "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z")
+
+    private val Star: ImageVector = materialIcon(
+        "Star",
+        "M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z",
+    )
+
+    private val Bell: ImageVector = materialIcon(
+        "Bell",
+        "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4" +
+            "c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z",
+    )
+
+    private val Link: ImageVector = materialIcon(
+        "Link",
+        "M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7" +
+            "c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1" +
+            "s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z",
+    )
+
+    private val Lock: ImageVector = materialIcon(
+        "Lock",
+        "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12" +
+            "c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" +
+            "m3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z",
+    )
+
+    private val Download: ImageVector = materialIcon(
+        "Download",
+        "M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z",
+    )
+
+    private val Upload: ImageVector = materialIcon(
+        "Upload",
+        "M5 20h14v-2H5v2zM5 10h4v6h6v-6h4l-7-7-7 7z",
+    )
+
+    private val ArrowBack: ImageVector = materialIcon(
+        "ArrowBack",
+        "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z",
+    )
+
     fun from(icon: SessionBarIcon?): ImageVector = when (icon) {
         SessionBarIcon.COLLAPSE -> actionIcon(SessionBarAction.Collapse)
         SessionBarIcon.PLUS -> actionIcon(SessionBarAction.NewSession)
@@ -63,7 +128,20 @@ internal object SessionBarIcons {
         SessionBarIcon.KEYBOARD -> Keyboard
         SessionBarIcon.SETTINGS -> Settings
         SessionBarIcon.SNIPPET -> Snippet
-        SessionBarIcon.MORE, null -> More
+        SessionBarIcon.MORE -> More
+        SessionBarIcon.COPY -> Copy
+        SessionBarIcon.PASTE -> Paste
+        SessionBarIcon.SEARCH -> Search
+        SessionBarIcon.REFRESH -> Refresh
+        SessionBarIcon.HOME -> Home
+        SessionBarIcon.STAR -> Star
+        SessionBarIcon.BELL -> Bell
+        SessionBarIcon.LINK -> Link
+        SessionBarIcon.LOCK -> Lock
+        SessionBarIcon.DOWNLOAD -> Download
+        SessionBarIcon.UPLOAD -> Upload
+        SessionBarIcon.ARROW_BACK -> ArrowBack
+        null -> More
     }
 
     /** The explicit icon when set, otherwise an action-appropriate default glyph. */

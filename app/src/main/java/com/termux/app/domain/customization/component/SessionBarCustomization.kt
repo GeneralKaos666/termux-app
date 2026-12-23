@@ -19,6 +19,18 @@ enum class SessionBarIcon {
     SETTINGS,
     SNIPPET,
     MORE,
+    COPY,
+    PASTE,
+    SEARCH,
+    REFRESH,
+    HOME,
+    STAR,
+    BELL,
+    LINK,
+    LOCK,
+    DOWNLOAD,
+    UPLOAD,
+    ARROW_BACK,
 }
 
 /** Action a session-bar control performs against the active session. */

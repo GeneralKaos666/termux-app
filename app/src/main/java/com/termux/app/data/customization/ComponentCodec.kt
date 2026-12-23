@@ -3,6 +3,7 @@ package com.termux.app.data.customization
 import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.component.ExtraKeySpec
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
+import com.termux.app.domain.customization.component.ExtraKeysGlyphSet
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.app.domain.customization.component.ExtraKeysStyle
 import com.termux.app.domain.customization.component.PartStyle
@@ -93,6 +94,7 @@ object ComponentCodec {
     private fun encodeExtraKeysValue(value: ExtraKeysCustomization): String {
         val root = JSONObject()
         root.put("style", encodeExtraKeysStyle(value.style))
+        value.glyphSet?.let { root.put("glyph_set", it.styleName) }
         root.put("page1", encodePage(value.page1))
         root.put("page2", encodePage(value.page2))
         return root.toString()
@@ -104,6 +106,7 @@ object ComponentCodec {
             val root = JSONObject(json)
             ExtraKeysCustomization(
                 style = decodeExtraKeysStyle(root.optJSONObject("style")),
+                glyphSet = ExtraKeysGlyphSet.fromStyle(root.optStringOrNull("glyph_set")),
                 page1 = decodePage(root.optJSONObject("page1"), nestedPopups = true),
                 page2 = decodePage(root.optJSONObject("page2"), nestedPopups = true),
             )

@@ -1,6 +1,8 @@
 package com.termux.app.data.customization
 
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorAnchor
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorEventGlyphSet
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorIconGlyph
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorTriggers
 import com.termux.app.domain.customization.statusindicator.sanitized
@@ -35,6 +37,8 @@ object StatusIndicatorCodec {
         root.put("animate", value.animate)
         root.put("show_icon", value.showIcon)
         root.put("show_event_glyph", value.showEventGlyph)
+        root.put("icon_glyph", value.iconGlyph.name.lowercase())
+        root.put("event_glyph_set", value.eventGlyphSet.name.lowercase())
         root.put("multiline", value.multiline)
         return root.toString()
     }
@@ -73,6 +77,12 @@ object StatusIndicatorCodec {
                 animate = root.optBooleanOrDefault("animate", defaults.animate),
                 showIcon = root.optBooleanOrDefault("show_icon", defaults.showIcon),
                 showEventGlyph = root.optBooleanOrDefault("show_event_glyph", defaults.showEventGlyph),
+                iconGlyph = parseEnum(root.optStringOrNull("icon_glyph"), StatusIndicatorIconGlyph.entries)
+                    ?: defaults.iconGlyph,
+                eventGlyphSet = parseEnum(
+                    root.optStringOrNull("event_glyph_set"),
+                    StatusIndicatorEventGlyphSet.entries,
+                ) ?: defaults.eventGlyphSet,
                 multiline = root.optBooleanOrDefault("multiline", defaults.multiline),
             ).sanitized()
         }.getOrElse {

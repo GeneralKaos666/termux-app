@@ -5,6 +5,7 @@ import com.termux.app.domain.customization.component.SessionBarControl
 import com.termux.app.domain.customization.component.SessionBarIcon
 import com.termux.app.domain.customization.component.SessionBarSlot
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SessionBarIconsTest {
@@ -34,5 +35,25 @@ class SessionBarIconsTest {
             SessionIcons.Plus,
             SessionBarIcons.forControl(collapseControl(SessionBarIcon.PLUS), SessionIcons.ChevronDown),
         )
+    }
+
+    @Test
+    fun `catalogue includes expanded glyph choices`() {
+        val expected = setOf(
+            "COPY",
+            "PASTE",
+            "SEARCH",
+            "REFRESH",
+            "HOME",
+            "STAR",
+            "BELL",
+            "LINK",
+            "LOCK",
+            "DOWNLOAD",
+            "UPLOAD",
+            "ARROW_BACK",
+        )
+        val names = SessionBarIcon.entries.map { it.name }.toSet()
+        assertTrue("missing glyph choices: ${expected - names}", names.containsAll(expected))
     }
 }

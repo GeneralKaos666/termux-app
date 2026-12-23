@@ -13,6 +13,21 @@ enum class StatusIndicatorAnchor {
     BOTTOM_END,
 }
 
+/** Leading session icon glyph choices. */
+enum class StatusIndicatorIconGlyph {
+    TERMINAL,
+    PROMPT,
+    HASH,
+    BELL,
+    SPARKLE,
+}
+
+/** Bundled glyph families for the per-event indicator icon. */
+enum class StatusIndicatorEventGlyphSet {
+    STANDARD,
+    ALTERNATE,
+}
+
 /** Terminal session life-cycle events that can show the status indicator. */
 enum class StatusIndicatorEvent {
     SWITCH,
@@ -56,6 +71,8 @@ data class StatusIndicatorSettings(
     val animate: Boolean = true,
     val showIcon: Boolean = true,
     val showEventGlyph: Boolean = true,
+    val iconGlyph: StatusIndicatorIconGlyph = StatusIndicatorIconGlyph.TERMINAL,
+    val eventGlyphSet: StatusIndicatorEventGlyphSet = StatusIndicatorEventGlyphSet.STANDARD,
     val multiline: Boolean = true,
 )
 

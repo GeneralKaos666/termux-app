@@ -26,6 +26,7 @@ import com.termux.app.domain.customization.extraKeysPageCount
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeySpec
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
+import com.termux.app.domain.customization.component.ExtraKeysGlyphSet
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.app.domain.customization.component.validateComponentCustomization
 import com.termux.app.domain.customization.component.PartStyle
@@ -96,6 +97,19 @@ class ExtraKeysEditorTest {
     private fun clickDialogTag(tag: String) {
         compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
+    }
+
+    @Test
+    fun `glyph set picker selects app override and returns to property`() {
+        val state = StudioState(ComponentCustomization())
+        show(state)
+
+        clickTag(ExtraKeysEditorTags.glyphSet(ExtraKeysGlyphSet.SYMBOLS))
+        assertEquals(ExtraKeysGlyphSet.SYMBOLS, state.draft.extraKeys.glyphSet)
+        assertTrue(state.isDirty)
+
+        clickTag(ExtraKeysEditorTags.glyphSet(null))
+        assertNull(state.draft.extraKeys.glyphSet)
     }
 
     @Test

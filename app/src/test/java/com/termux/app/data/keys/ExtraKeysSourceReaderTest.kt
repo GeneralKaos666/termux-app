@@ -2,6 +2,8 @@ package com.termux.app.data.keys
 
 import android.content.Context
 import com.termux.app.domain.customization.component.ExtraKeySpec
+import com.termux.app.domain.customization.component.ExtraKeysCustomization
+import com.termux.app.domain.customization.component.ExtraKeysGlyphSet
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
@@ -198,6 +200,21 @@ class ExtraKeysSourceReaderTest {
         assertNull(snapshot.propertyPage2)
         assertFalse(snapshot.propertyPage1Error)
         assertFalse(snapshot.propertyPage2Error)
+    }
+
+    @Test
+    fun `app glyph set overrides property display style`() {
+        assertEquals(
+            "symbols",
+            extraKeysDisplayStyleFor(
+                ExtraKeysCustomization(glyphSet = ExtraKeysGlyphSet.SYMBOLS),
+                "none",
+            ),
+        )
+        assertEquals(
+            "arrows-only",
+            extraKeysDisplayStyleFor(ExtraKeysCustomization(), "arrows-only"),
+        )
     }
 
     @Test

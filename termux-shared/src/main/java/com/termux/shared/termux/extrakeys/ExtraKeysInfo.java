@@ -203,6 +203,10 @@ public class ExtraKeysInfo {
                 return EXTRA_KEY_DISPLAY_MAPS.LOTS_OF_ARROWS_CHAR_DISPLAY;
             case "all":
                 return EXTRA_KEY_DISPLAY_MAPS.FULL_ISO_CHAR_DISPLAY;
+            case "symbols":
+                return EXTRA_KEY_DISPLAY_MAPS.SYMBOLS_CHAR_DISPLAY;
+            case "triangles":
+                return EXTRA_KEY_DISPLAY_MAPS.TRIANGLES_CHAR_DISPLAY;
             case "none":
                 return new ExtraKeysConstants.ExtraKeyDisplayMap();
             default:

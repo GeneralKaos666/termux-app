@@ -17,6 +17,7 @@ import com.termux.app.domain.customization.ThemePalette
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeySpec
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
+import com.termux.app.domain.customization.component.ExtraKeysGlyphSet
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.app.domain.customization.component.resolveComponentStyles
 import com.termux.app.ui.keys.ExtraKeysState
@@ -165,6 +166,48 @@ class StudioPreviewTest {
         )
         val button = view.getChildAt(0) as MaterialButton
         assertEquals("Home", button.text.toString())
+    }
+
+    @Test
+    fun `preview applies app glyph set over property display style`() {
+        val baseContext = RuntimeEnvironment.getApplication()
+        val context = ContextThemeWrapper(
+            baseContext,
+            R.style.Theme_TermuxApp_DayNight_NoActionBar,
+        )
+        val palette = ThemePalette.build(
+            ChromeThemeSettings(),
+            ColorSchemes.TERMUX_DEFAULT.colors,
+            true,
+        )
+        val layout = LayoutSettings()
+        val resolved = resolveComponentStyles(palette, layout, ComponentCustomization())
+        val extraKeys = ExtraKeysCustomization(
+            glyphSet = ExtraKeysGlyphSet.SYMBOLS,
+            page1 = ExtraKeysPage(listOf(listOf(ExtraKeySpec("UP")))),
+        )
+        val view = ExtraKeysView(context, null)
+        FrameLayout(context).addView(view)
+
+        reloadPreviewExtraKeys(
+            page = ExtraKeysState.PAGE_KEYS,
+            view = view,
+            extraKeys = extraKeys,
+            resolved = resolved,
+            layout = layout,
+            rowHeightPx = 48f,
+            sourceSnapshot = ExtraKeysSourceSnapshot(
+                propertyPage1Present = false,
+                propertyPage2Present = false,
+                presetPage1Selected = false,
+                presetPage2Selected = false,
+                textAllCaps = false,
+                extraKeysDisplayStyle = "none",
+            ),
+        )
+
+        val button = view.getChildAt(0) as MaterialButton
+        assertEquals("\u2191", button.text.toString())
     }
 
     @Test

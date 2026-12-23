@@ -3,6 +3,7 @@ package com.termux.app.data.customization
 import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.component.ExtraKeySpec
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
+import com.termux.app.domain.customization.component.ExtraKeysGlyphSet
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.app.domain.customization.component.ExtraKeysStyle
 import com.termux.app.domain.customization.component.PartStyle
@@ -14,6 +15,7 @@ import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
 import com.termux.shared.logger.Logger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,6 +88,7 @@ class ComponentCodecTest {
     @Test
     fun `extra keys codec roundtrips pages, labels and popups`() {
         val customization = ExtraKeysCustomization(
+            glyphSet = ExtraKeysGlyphSet.SYMBOLS,
             style = ExtraKeysStyle(
                 bar = PartStyle(fill = 0xFF112233.toInt(), transparencyPercent = 30),
                 keyNormal = PartStyle(fill = 0xFF223344.toInt(), content = 0xFFDDEECC.toInt(), size = 14f),
@@ -237,6 +240,15 @@ class ComponentCodecTest {
         assertEquals(20f, sanitizedExtra.style.keyNormal.size)
         assertEquals(null, sanitizedExtra.page1)
         assertEquals(null, sanitizedExtra.page2)
+    }
+
+    @Test
+    fun `extra keys codec decodes app glyph set`() {
+        val decoded = ComponentCodec.decodeExtraKeys("""{"glyph_set":"symbols"}""")
+        assertEquals(ExtraKeysGlyphSet.SYMBOLS, decoded.glyphSet)
+        assertNull(
+            ComponentCodec.decodeExtraKeys("""{"glyph_set":"nope"}""").glyphSet,
+        )
     }
 
     @Test

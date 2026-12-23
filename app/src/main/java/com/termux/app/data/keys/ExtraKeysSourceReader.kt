@@ -61,6 +61,15 @@ fun extraKeysSourceFor(
 /** Page number for the first extra-keys grid in the studio editor. */
 const val EXTRA_KEYS_PAGE_1 = 1
 
+/**
+ * The display style the live bar and preview use: an explicit app glyph set wins over the
+ * `extra-keys-style` property captured in [propertyStyle].
+ */
+fun extraKeysDisplayStyleFor(
+    customization: ExtraKeysCustomization,
+    propertyStyle: String,
+): String = customization.glyphSet?.styleName ?: propertyStyle
+
 /** Page number for the second extra-keys grid in the studio editor. */
 const val EXTRA_KEYS_PAGE_2 = 2
 

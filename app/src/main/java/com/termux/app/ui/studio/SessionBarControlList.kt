@@ -326,4 +326,16 @@ internal fun SessionBarIcon.labelRes(): Int = when (this) {
     SessionBarIcon.SETTINGS -> R.string.studio_icon_settings
     SessionBarIcon.SNIPPET -> R.string.studio_icon_snippet
     SessionBarIcon.MORE -> R.string.studio_icon_more
+    SessionBarIcon.COPY -> R.string.studio_icon_copy
+    SessionBarIcon.PASTE -> R.string.studio_icon_paste
+    SessionBarIcon.SEARCH -> R.string.studio_icon_search
+    SessionBarIcon.REFRESH -> R.string.studio_icon_refresh
+    SessionBarIcon.HOME -> R.string.studio_icon_home
+    SessionBarIcon.STAR -> R.string.studio_icon_star
+    SessionBarIcon.BELL -> R.string.studio_icon_bell
+    SessionBarIcon.LINK -> R.string.studio_icon_link
+    SessionBarIcon.LOCK -> R.string.studio_icon_lock
+    SessionBarIcon.DOWNLOAD -> R.string.studio_icon_download
+    SessionBarIcon.UPLOAD -> R.string.studio_icon_upload
+    SessionBarIcon.ARROW_BACK -> R.string.studio_icon_arrow_back
 }

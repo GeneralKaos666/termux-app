@@ -2,6 +2,7 @@ package com.termux.app.ui.studio
 
 import com.termux.R
 import com.termux.app.domain.customization.component.ComponentPart
+import com.termux.app.domain.customization.component.ExtraKeysGlyphSet
 
 /** The eight styleable extra-keys parts, in editor order. */
 internal enum class ExtraKeysStylePart(val part: ComponentPart, val labelRes: Int) {
@@ -33,6 +34,7 @@ internal object ExtraKeysEditorTags {
     const val USE_SOURCE_CONFIRM = "studio_extra_keys_use_source_confirm"
     const val USE_SOURCE_CANCEL = "studio_extra_keys_use_source_cancel"
     const val ADD_ROW = "studio_extra_keys_add_row"
+    const val GLYPH_SET_TITLE = "studio_extra_keys_glyph_set_title"
     const val ROW_LIMIT = "studio_extra_keys_row_limit"
     const val KEY_LIMIT = "studio_extra_keys_key_limit"
     const val KEY_DIALOG = "studio_extra_keys_key_dialog"
@@ -75,4 +77,7 @@ internal object ExtraKeysEditorTags {
 
     fun styleColor(part: ExtraKeysStylePart, token: String): String =
         StudioEditorTags.color(part.name.lowercase(), token)
+
+    fun glyphSet(glyphSet: ExtraKeysGlyphSet?): String =
+        "studio_extra_keys_glyph_set_${glyphSet?.styleName ?: "follow"}"
 }

@@ -1,9 +1,12 @@
 package com.termux.app.data.customization
 
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorAnchor
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorEventGlyphSet
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorIconGlyph
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorTriggers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -18,6 +21,13 @@ class StatusIndicatorCodecTest {
         assertEquals(StatusIndicatorSettings(), StatusIndicatorCodec.decode(null))
         assertEquals(StatusIndicatorSettings(), StatusIndicatorCodec.decode("not-json"))
         assertEquals(StatusIndicatorSettings(), StatusIndicatorCodec.decode("{}"))
+    }
+
+    @Test
+    fun `encoded settings include default glyph choices`() {
+        val encoded = StatusIndicatorCodec.encode(StatusIndicatorSettings())
+        assertTrue(encoded.contains("\"icon_glyph\":\"terminal\""))
+        assertTrue(encoded.contains("\"event_glyph_set\":\"standard\""))
     }
 
     @Test
@@ -51,9 +61,20 @@ class StatusIndicatorCodecTest {
             animate = false,
             showIcon = false,
             showEventGlyph = false,
+            iconGlyph = StatusIndicatorIconGlyph.SPARKLE,
+            eventGlyphSet = StatusIndicatorEventGlyphSet.ALTERNATE,
             multiline = false,
         )
         assertEquals(settings, StatusIndicatorCodec.decode(StatusIndicatorCodec.encode(settings)))
+    }
+
+    @Test
+    fun `unknown glyph choices decode to defaults`() {
+        val decoded = StatusIndicatorCodec.decode(
+            """{"icon_glyph":"nope","event_glyph_set":"nope"}""",
+        )
+        assertEquals(StatusIndicatorIconGlyph.TERMINAL, decoded.iconGlyph)
+        assertEquals(StatusIndicatorEventGlyphSet.STANDARD, decoded.eventGlyphSet)
     }
 
     @Test

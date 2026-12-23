@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorAnchor
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorEventGlyphSet
+import com.termux.app.domain.customization.statusindicator.StatusIndicatorIconGlyph
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
@@ -125,6 +127,57 @@ class StatusIndicatorTabTest {
             .performClick()
 
         assertEquals("[{index}] {cwd}", settings.template)
+    }
+
+    @Test
+    fun `content section picks icon glyph and event glyph set`() {
+        var settings by mutableStateOf(StatusIndicatorSettings())
+        compose.setContent {
+            TermuxShellTheme {
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = { settings = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        compose.onNodeWithText("Content").performScrollTo().performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.ICON_GLYPH_PREFIX + "sparkle")
+            .performScrollTo()
+            .performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.EVENT_GLYPH_SET_PREFIX + "alternate")
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+
+        assertEquals(StatusIndicatorIconGlyph.SPARKLE, settings.iconGlyph)
+        assertEquals(StatusIndicatorEventGlyphSet.ALTERNATE, settings.eventGlyphSet)
+    }
+
+    @Test
+    fun `changing icon glyph marks the content section changed`() {
+        assertChanged(StatusIndicatorSettings(iconGlyph = StatusIndicatorIconGlyph.SPARKLE))
+    }
+
+    @Test
+    fun `changing event glyph set marks the content section changed`() {
+        assertChanged(StatusIndicatorSettings(eventGlyphSet = StatusIndicatorEventGlyphSet.ALTERNATE))
+    }
+
+    private fun assertChanged(settings: StatusIndicatorSettings) {
+        compose.setContent {
+            TermuxShellTheme {
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = {},
+                    applied = StatusIndicatorSettings(),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        compose.onNodeWithText("Changed").assertExists()
     }
 
     @Test

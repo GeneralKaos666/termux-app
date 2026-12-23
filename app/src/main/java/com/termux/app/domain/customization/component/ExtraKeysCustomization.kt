@@ -26,9 +26,29 @@ data class ExtraKeysStyle(
     val pageDots: PartStyle = PartStyle(),
 )
 
+/** Bundled display glyph sets an app layout can choose; null follows the property. */
+enum class ExtraKeysGlyphSet(val styleName: String) {
+    DEFAULT("default"),
+    ARROWS_ONLY("arrows-only"),
+    ARROWS_ALL("arrows-all"),
+    ALL("all"),
+    NONE("none"),
+    SYMBOLS("symbols"),
+    TRIANGLES("triangles"),
+    ;
+
+    companion object {
+        fun fromStyle(styleName: String?): ExtraKeysGlyphSet? {
+            val clean = styleName?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return entries.firstOrNull { it.styleName.equals(clean, ignoreCase = true) }
+        }
+    }
+}
+
 /** Extra-keys style and optional app layouts; null pages use property/preset/default. */
 data class ExtraKeysCustomization(
     val style: ExtraKeysStyle = ExtraKeysStyle(),
     val page1: ExtraKeysPage? = null,
     val page2: ExtraKeysPage? = null,
+    val glyphSet: ExtraKeysGlyphSet? = null,
 )
