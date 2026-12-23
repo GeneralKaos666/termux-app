@@ -6,6 +6,8 @@ import android.app.ProgressDialog
 import android.content.Context
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.system.Os
 import android.util.Pair
 import android.view.WindowManager
@@ -35,6 +37,118 @@ import java.io.FileOutputStream
 import java.io.InputStreamReader
 import java.util.ArrayList
 import java.util.zip.ZipInputStream
+
+/**
+ * Thread-safe state of the one in-flight bootstrap install and the caller currently attached to it.
+ * A recreated activity replaces the caller via [attach] and receives the current stage again;
+ * [detach] clears a destroyed activity so the state never retains it.
+ */
+internal class BootstrapInstallState {
+    data class Caller(
+        val activity: Activity,
+        val listener: TermuxInstaller.BootstrapProgressListener,
+        val whenDone: Runnable,
+    )
+
+    data class Completion(
+        val listener: TermuxInstaller.BootstrapProgressListener?,
+        val whenDone: Runnable?,
+        val failureReason: String?,
+    )
+
+    private val lock = Any()
+    private var installing = false
+    private var stage: BootstrapStage? = null
+    private var failureReason: String? = null
+    private var activity: Activity? = null
+    private var listener: TermuxInstaller.BootstrapProgressListener? = null
+    private var whenDone: Runnable? = null
+
+    fun isInstalling(): Boolean = synchronized(lock) { installing }
+
+    fun currentStage(): BootstrapStage? = synchronized(lock) { stage }
+
+    fun currentFailureReason(): String? = synchronized(lock) { failureReason }
+
+    /**
+     * Attaches the current caller. Returns true when this call started the install, or false when
+     * an install was already in flight and the new caller received the current stage replay.
+     */
+    fun attach(activity: Activity, listener: TermuxInstaller.BootstrapProgressListener, whenDone: Runnable): Boolean {
+        var started = false
+        synchronized(lock) {
+            if (installing) {
+                val replay = stage
+                this.activity = activity
+                this.listener = listener
+                this.whenDone = whenDone
+                if (replay != null) listener.onStage(replay)
+                return false
+            }
+            installing = true
+            stage = null
+            failureReason = null
+            this.activity = activity
+            this.listener = listener
+            this.whenDone = whenDone
+            started = true
+        }
+        return started
+    }
+
+    fun updateStage(stage: BootstrapStage) {
+        synchronized(lock) {
+            this.stage = stage
+            listener?.onStage(stage)
+        }
+    }
+
+    fun setFailureReason(reason: String?) {
+        synchronized(lock) { failureReason = reason }
+    }
+
+    fun currentCaller(): Caller? = synchronized(lock) {
+        val currentActivity = activity ?: return null
+        val currentListener = listener ?: return null
+        val currentWhenDone = whenDone ?: return null
+        Caller(currentActivity, currentListener, currentWhenDone)
+    }
+
+    /** Clears the attached caller if it belongs to [activity], e.g. when that activity is destroyed. */
+    fun detach(activity: Activity) {
+        synchronized(lock) {
+            if (this.activity === activity) {
+                this.activity = null
+                listener = null
+                whenDone = null
+            }
+        }
+    }
+
+    /** Marks the install finished and clears the caller, stage and failure state. */
+    fun finish(): Completion = synchronized(lock) {
+        val completion = Completion(listener, whenDone, failureReason)
+        installing = false
+        stage = null
+        failureReason = null
+        activity = null
+        listener = null
+        whenDone = null
+        completion
+    }
+
+    /** Clears all state, including an in-flight install marker; for tests only. */
+    internal fun reset() {
+        synchronized(lock) {
+            installing = false
+            stage = null
+            failureReason = null
+            activity = null
+            listener = null
+            whenDone = null
+        }
+    }
+}
 
 /**
  * Install the Termux bootstrap packages if necessary by following the below steps:
@@ -73,18 +187,8 @@ class TermuxInstaller private constructor() {
     companion object {
         private const val LOG_TAG = "TermuxInstaller"
 
-        /** Whether a bootstrap install is currently running in the background. */
-        private var mIsBootstrapInstalling = false
-
-        /** The most recent install completion callback; the running install invokes it when finished. */
-        private var sWhenDone: Runnable? = null
-
-        /** The most recent progress listener; a failure must reach the caller still on screen. */
-        private var sFailureListener: BootstrapProgressListener? = null
-
-        /** Plain-language cause of the running install's failure, read when it finishes. */
-        @Volatile
-        private var sFailureReason: String? = null
+        /** Shared state of the in-flight install and the current caller. */
+        internal val installState = BootstrapInstallState()
 
         /** A listener that ignores every stage, used by callers that do not show progress. */
         private val NO_STAGE_LISTENER = BootstrapProgressListener { }
@@ -96,18 +200,36 @@ class TermuxInstaller private constructor() {
                 !TermuxFileUtils.isTermuxPrefixDirectoryEmpty()
         }
 
-        /** Clears the install guard and returns the completion callback, failure listener and cause. */
-        private fun takeCompletionAndMarkFinished(): Triple<Runnable?, BootstrapProgressListener?, String?> {
-            synchronized(TermuxInstaller::class.java) {
-                mIsBootstrapInstalling = false
-                val done = sWhenDone
-                val listener = sFailureListener
-                val reason = sFailureReason
-                sWhenDone = null
-                sFailureListener = null
-                sFailureReason = null
-                return Triple(done, listener, reason)
+        /** Whether a bootstrap install is currently running in the background. */
+        @JvmStatic
+        fun isBootstrapInstalling(): Boolean = installState.isInstalling()
+
+        /** Clears the attached caller for [activity] when it is destroyed. */
+        @JvmStatic
+        fun detach(activity: Activity) {
+            installState.detach(activity)
+        }
+
+        /** Runs the completion callback on the main thread, exactly once for the running install. */
+        @Suppress("DEPRECATION")
+        private fun finishBootstrapInstall(success: Boolean, progress: ProgressDialog?) {
+            val completion = installState.finish()
+            try {
+                progress?.dismiss()
+            } catch (e: RuntimeException) {
+                // Activity already dismissed - ignore.
             }
+            if (success) {
+                completion.whenDone?.run()
+            } else {
+                completion.listener?.onFailure(completion.failureReason)
+            }
+        }
+
+        /** Completes the in-flight test install on the main thread; for tests only. */
+        @JvmStatic
+        internal fun finishBootstrapInstallForTest(success: Boolean) {
+            Handler(Looper.getMainLooper()).post { finishBootstrapInstall(success, null) }
         }
 
         /** Performs bootstrap setup if necessary. */
@@ -197,38 +319,31 @@ class TermuxInstaller private constructor() {
                 return
             }
 
-            // If prefix directory exists, even if its a symlink to a valid directory and symlink is not broken/dangling
-            if (FileUtils.directoryFileExists(TERMUX_PREFIX_DIR_PATH, true)) {
-                if (TermuxFileUtils.isTermuxPrefixDirectoryEmpty()) {
+            // If prefix directory exists, even if its a symlink to a valid directory and symlink is not broken/dangling.
+            // An install already in flight owns the prefix until it finishes, so a recreated caller
+            // must reattach to it instead of treating a transient directory as installed.
+            if (!installState.isInstalling()) {
+                if (FileUtils.directoryFileExists(TERMUX_PREFIX_DIR_PATH, true)) {
+                    if (TermuxFileUtils.isTermuxPrefixDirectoryEmpty()) {
+                        Logger.logInfo(
+                            LOG_TAG,
+                            "The termux prefix directory \"$TERMUX_PREFIX_DIR_PATH\" exists but is empty or only contains specific unimportant files.",
+                        )
+                    } else {
+                        whenDone.run()
+                        return
+                    }
+                } else if (FileUtils.fileExists(TERMUX_PREFIX_DIR_PATH, false)) {
                     Logger.logInfo(
                         LOG_TAG,
-                        "The termux prefix directory \"$TERMUX_PREFIX_DIR_PATH\" exists but is empty or only contains specific unimportant files.",
+                        "The termux prefix directory \"$TERMUX_PREFIX_DIR_PATH\" does not exist but another file exists at its destination.",
                     )
-                } else {
-                    whenDone.run()
-                    return
                 }
-            } else if (FileUtils.fileExists(TERMUX_PREFIX_DIR_PATH, false)) {
-                Logger.logInfo(
-                    LOG_TAG,
-                    "The termux prefix directory \"$TERMUX_PREFIX_DIR_PATH\" does not exist but another file exists at its destination.",
-                )
             }
 
-            synchronized(TermuxInstaller::class.java) {
-                if (mIsBootstrapInstalling) {
-                    // An install is already running (e.g. the activity was recreated mid-install and
-                    // the first-run overlay started the install again). The running install invokes
-                    // the latest completion callback and failure listener when it finishes.
-                    sWhenDone = whenDone
-                    sFailureListener = listener
-                    return
-                }
-                mIsBootstrapInstalling = true
-                sWhenDone = whenDone
-                sFailureListener = listener
-                sFailureReason = null
-            }
+            // An install already running (e.g. the activity was recreated mid-install) replaces the
+            // current caller and replays the current stage; only the first caller starts the thread.
+            if (!installState.attach(activity, listener, whenDone)) return
 
             // The first-run overlay owns progress UI; the legacy path keeps the blocking dialog.
             val progress = if (showDialogs) {
@@ -238,6 +353,8 @@ class TermuxInstaller private constructor() {
             } else {
                 null
             }
+            // The overlay-owned path must not capture the activity across recreation.
+            val installContext: Context = if (showDialogs) activity else activity.applicationContext
             object : Thread() {
                 override fun run() {
                     var installSucceeded = false
@@ -249,28 +366,28 @@ class TermuxInstaller private constructor() {
                         // Delete prefix staging directory or any file at its destination
                         error = FileUtils.deleteFile("termux prefix staging directory", TERMUX_STAGING_PREFIX_DIR_PATH, true)
                         if (error != null) {
-                            reportBootstrapFailure(activity, listener, whenDone, Error.getErrorMarkdownString(error), showDialogs)
+                            reportBootstrapFailure(installContext, Error.getErrorMarkdownString(error), showDialogs)
                             return
                         }
 
                         // Delete prefix directory or any file at its destination
                         error = FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true)
                         if (error != null) {
-                            reportBootstrapFailure(activity, listener, whenDone, Error.getErrorMarkdownString(error), showDialogs)
+                            reportBootstrapFailure(installContext, Error.getErrorMarkdownString(error), showDialogs)
                             return
                         }
 
                         // Create prefix staging directory if it does not already exist and set required permissions
                         error = TermuxFileUtils.isTermuxPrefixStagingDirectoryAccessible(true, true)
                         if (error != null) {
-                            reportBootstrapFailure(activity, listener, whenDone, Error.getErrorMarkdownString(error), showDialogs)
+                            reportBootstrapFailure(installContext, Error.getErrorMarkdownString(error), showDialogs)
                             return
                         }
 
                         // Create prefix directory if it does not already exist and set required permissions
                         error = TermuxFileUtils.isTermuxPrefixDirectoryAccessible(true, true)
                         if (error != null) {
-                            reportBootstrapFailure(activity, listener, whenDone, Error.getErrorMarkdownString(error), showDialogs)
+                            reportBootstrapFailure(installContext, Error.getErrorMarkdownString(error), showDialogs)
                             return
                         }
 
@@ -282,9 +399,9 @@ class TermuxInstaller private constructor() {
                         val buffer = ByteArray(8096)
                         val symlinks = ArrayList<Pair<String, String>>(50)
 
-                        listener.onStage(BootstrapStage.DOWNLOADING)
+                        installState.updateStage(BootstrapStage.DOWNLOADING)
                         val zipBytes = loadZipBytes()
-                        listener.onStage(BootstrapStage.EXTRACTING)
+                        installState.updateStage(BootstrapStage.EXTRACTING)
                         ZipInputStream(ByteArrayInputStream(zipBytes)).use { zipInput ->
                             while (true) {
                                 val zipEntry = zipInput.getNextEntry() ?: break
@@ -301,7 +418,7 @@ class TermuxInstaller private constructor() {
 
                                         val symlinkDirectoryError = ensureDirectoryExists(File(newPath).parentFile!!)
                                         if (symlinkDirectoryError != null) {
-                                            reportBootstrapFailure(activity, listener, whenDone, Error.getErrorMarkdownString(symlinkDirectoryError), showDialogs)
+                                            reportBootstrapFailure(installContext, Error.getErrorMarkdownString(symlinkDirectoryError), showDialogs)
                                             return
                                         }
                                     }
@@ -312,7 +429,7 @@ class TermuxInstaller private constructor() {
 
                                     val entryDirectoryError = ensureDirectoryExists(if (isDirectory) targetFile else targetFile.getParentFile())
                                     if (entryDirectoryError != null) {
-                                        reportBootstrapFailure(activity, listener, whenDone, Error.getErrorMarkdownString(entryDirectoryError), showDialogs)
+                                        reportBootstrapFailure(installContext, Error.getErrorMarkdownString(entryDirectoryError), showDialogs)
                                         return
                                     }
 
@@ -341,7 +458,7 @@ class TermuxInstaller private constructor() {
                             Os.symlink(symlink.first, symlink.second)
                         }
 
-                        listener.onStage(BootstrapStage.FINISHING)
+                        installState.updateStage(BootstrapStage.FINISHING)
                         Logger.logInfo(LOG_TAG, "Moving termux prefix staging to prefix directory.")
 
                         if (!TERMUX_STAGING_PREFIX_DIR.renameTo(TERMUX_PREFIX_DIR)) {
@@ -351,33 +468,21 @@ class TermuxInstaller private constructor() {
                         Logger.logInfo(LOG_TAG, "Bootstrap packages installed successfully.")
 
                         // Recreate env file since termux prefix was wiped earlier
-                        TermuxShellEnvironment.writeEnvironmentToFile(activity)
+                        TermuxShellEnvironment.writeEnvironmentToFile(installContext)
 
                         installSucceeded = true
                     } catch (t: Throwable) {
                         // loadZipBytes() can throw an Error (UnsatisfiedLinkError, OutOfMemoryError),
                         // which would otherwise leave the overlay with no explanation at all.
                         reportBootstrapFailure(
-                            activity, listener, whenDone,
+                            installContext,
                             Logger.getStackTracesMarkdownString(null, Logger.getStackTracesStringArray(t)),
                             showDialogs,
                         )
                     } finally {
                         val success = installSucceeded
-                        activity.runOnUiThread {
-                            val (done, failureListener, reason) = takeCompletionAndMarkFinished()
-                            try {
-                                progress?.dismiss()
-                            } catch (e: RuntimeException) {
-                                // Activity already dismissed - ignore.
-                            }
-                            if (success) {
-                                done?.run()
-                            } else {
-                                // The listener captured by this thread may belong to a destroyed
-                                // activity; the latest caller owns the visible overlay.
-                                failureListener?.onFailure(reason)
-                            }
+                        Handler(Looper.getMainLooper()).post {
+                            finishBootstrapInstall(success, progress)
                         }
                     }
                 }
@@ -390,19 +495,20 @@ class TermuxInstaller private constructor() {
          * listener when the install thread finishes.
          */
         private fun reportBootstrapFailure(
-            activity: Activity,
-            listener: BootstrapProgressListener,
-            whenDone: Runnable,
+            context: Context,
             message: String,
             showDialogs: Boolean,
         ) {
-            sFailureReason = bootstrapFailureReason(message)
+            installState.setFailureReason(bootstrapFailureReason(message))
             if (showDialogs) {
-                showBootstrapErrorDialog(activity, listener, whenDone, message)
-            } else {
-                Logger.logErrorExtended(LOG_TAG, "Bootstrap Error:\n$message")
-                sendBootstrapCrashReportNotification(activity, message)
+                val caller = installState.currentCaller()
+                if (caller != null) {
+                    showBootstrapErrorDialog(caller.activity, caller.listener, caller.whenDone, message)
+                    return
+                }
             }
+            Logger.logErrorExtended(LOG_TAG, "Bootstrap Error:\n$message")
+            sendBootstrapCrashReportNotification(context, message)
         }
 
         /**
@@ -465,15 +571,15 @@ class TermuxInstaller private constructor() {
             }
         }
 
-        private fun sendBootstrapCrashReportNotification(activity: Activity, message: String) {
+        private fun sendBootstrapCrashReportNotification(context: Context, message: String) {
             val title = TermuxConstants.TERMUX_APP_NAME + " Bootstrap Error"
 
             // Add info of all install Termux plugin apps as well since their target sdk or installation
             // on external/portable sd card can affect Termux app files directory access or exec.
             TermuxCrashUtils.sendCrashReportNotification(
-                activity, LOG_TAG,
+                context, LOG_TAG,
                 title, null, "## " + title + "\n\n" + message + "\n\n" +
-                    TermuxUtils.getTermuxDebugMarkdownString(activity),
+                    TermuxUtils.getTermuxDebugMarkdownString(context),
                 true, false, TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES, true,
             )
         }

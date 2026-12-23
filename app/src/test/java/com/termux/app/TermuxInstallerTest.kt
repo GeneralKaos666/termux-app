@@ -1,14 +1,118 @@
 package com.termux.app
 
+import android.app.Activity
+import com.termux.app.ui.firstrun.BootstrapStage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+@ConscryptMode(ConscryptMode.Mode.OFF)
 class TermuxInstallerTest {
 
     @get:Rule
     val temporaryFolder = TemporaryFolder()
+
+
+    private fun activity(): Activity =
+        Robolectric.buildActivity(Activity::class.java).create().get()
+
+    private fun recordingListener(stages: MutableList<BootstrapStage>) =
+        TermuxInstaller.BootstrapProgressListener { stages.add(it) }
+
+    @Test
+    fun `recreated caller receives the current stage and only one completion runs`() {
+        val state = BootstrapInstallState()
+        val oldActivity = activity()
+        val newActivity = activity()
+        val oldStages = mutableListOf<BootstrapStage>()
+        val newStages = mutableListOf<BootstrapStage>()
+        var oldDone = 0
+        var newDone = 0
+        val oldWhenDone = Runnable { oldDone++ }
+        val newWhenDone = Runnable { newDone++ }
+
+        assertTrue(state.attach(oldActivity, recordingListener(oldStages), oldWhenDone))
+        state.updateStage(BootstrapStage.DOWNLOADING)
+        assertEquals(listOf(BootstrapStage.DOWNLOADING), oldStages)
+
+        assertFalse("a second caller must attach to the running install", state.attach(newActivity, recordingListener(newStages), newWhenDone))
+        assertEquals("the new caller must receive the current stage", listOf(BootstrapStage.DOWNLOADING), newStages)
+
+        state.detach(oldActivity)
+        assertSame("the destroyed caller must not clear the new caller", newActivity, state.currentCaller()?.activity)
+        state.updateStage(BootstrapStage.EXTRACTING)
+        assertEquals(listOf(BootstrapStage.DOWNLOADING, BootstrapStage.EXTRACTING), newStages)
+        assertEquals("the destroyed caller must not receive later stages", listOf(BootstrapStage.DOWNLOADING), oldStages)
+
+        val completion = state.finish()
+        assertSame(newWhenDone, completion.whenDone)
+        completion.whenDone!!.run()
+        assertEquals("only the current caller completes", 1, newDone)
+        assertEquals("the destroyed caller must not complete", 0, oldDone)
+        assertFalse(state.isInstalling())
+        assertNull(state.currentCaller())
+        assertNull(state.currentStage())
+
+        val second = state.finish()
+        assertNull(second.listener)
+        assertNull(second.whenDone)
+        assertEquals(1, newDone)
+    }
+
+    @Test
+    fun `destroying the current activity clears its listener while keeping install state`() {
+        val state = BootstrapInstallState()
+        val activity = activity()
+        val stages = mutableListOf<BootstrapStage>()
+        var done = 0
+        state.attach(activity, recordingListener(stages), Runnable { done++ })
+        state.updateStage(BootstrapStage.EXTRACTING)
+
+        state.detach(activity)
+
+        assertTrue("the install must remain in flight for a recreated activity", state.isInstalling())
+        assertEquals(BootstrapStage.EXTRACTING, state.currentStage())
+        assertNull("a destroyed activity must not be retained", state.currentCaller())
+        state.updateStage(BootstrapStage.FINISHING)
+        assertEquals("a destroyed activity must not receive stages", listOf(BootstrapStage.EXTRACTING), stages)
+
+        val completion = state.finish()
+        assertNull(completion.listener)
+        assertNull(completion.whenDone)
+        assertEquals(0, done)
+    }
+
+    @Test
+    fun `failure reason is delivered to the latest caller`() {
+        val state = BootstrapInstallState()
+        val oldActivity = activity()
+        val newActivity = activity()
+        val oldStages = mutableListOf<BootstrapStage>()
+        val newStages = mutableListOf<BootstrapStage>()
+        val newListener = recordingListener(newStages)
+        state.attach(oldActivity, recordingListener(oldStages), Runnable {})
+        state.setFailureReason("Could not extract bootstrap")
+        state.attach(newActivity, newListener, Runnable {})
+        assertSame(newActivity, state.currentCaller()?.activity)
+
+        val completion = state.finish()
+
+        assertEquals("Could not extract bootstrap", completion.failureReason)
+        assertSame(newListener, completion.listener)
+        assertNull(state.currentCaller())
+    }
 
     @Test
     fun `zip entry inside staging directory is accepted`() {

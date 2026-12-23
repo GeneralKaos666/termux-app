@@ -749,6 +749,8 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
         if (mIsInvalidState) return
 
+        TermuxInstaller.detach(this)
+
         val service = mTermuxService
         if (service != null) {
             // Do not leave service and session clients with references to activity.
@@ -788,11 +790,20 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         val startedIntent = intent
         setIntent(null)
 
+        val installInFlight = TermuxInstaller.isBootstrapInstalling()
+        if (mIsVisible && installInFlight) {
+            // Reattaching after recreation: show the overlay with the running install's stage.
+            mFirstRunFlow?.show()
+            mFirstRunFlow?.beginInstall()
+        }
+
         if (termuxService.isTermuxSessionsEmpty()) {
             if (mIsVisible) {
                 mLaunchFailsafe = startedIntent?.extras?.getBoolean(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false) ?: false
 
-                if (TermuxInstaller.isBootstrapInstalled()) {
+                if (installInFlight) {
+                    // The overlay already reattached to the running install above.
+                } else if (TermuxInstaller.isBootstrapInstalled()) {
                     // Existing install: start a session straight away (setupBootstrapIfNeeded
                     // returns immediately when the prefix is present).
                     TermuxInstaller.setupBootstrapIfNeeded(this) { addSessionAfterBootstrap() }
