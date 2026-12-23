@@ -804,7 +804,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                     requestStoragePermission(false)
                 }
             } else {
-                // The service connected while not in foreground - just bail out.
+                // The service connected while not in foreground - just bail out. Stop it first,
+                // otherwise the service started in onCreate() would keep running with no activity.
+                stopService(Intent(this, TermuxService::class.java))
                 finishActivityIfNotFinishing()
             }
         } else {
