@@ -272,6 +272,63 @@ class AppearanceCommitterTest {
     }
 
     @Test
+    fun `commit rejects conflicting pending and removal background before writing`() {
+        val dir = temp.newFolder("conflicting-background")
+        val backgroundDir = File(dir, "background").apply { mkdirs() }
+        val active = File(backgroundDir, BackgroundImageStore.DEFAULT_FILE_NAME).apply {
+            writeBytes(byteArrayOf(9, 8, 7))
+        }
+        val candidate = File(dir, "new.jpg").apply { writeBytes(byteArrayOf(1, 2)) }
+        val colorsFile = File(dir, "colors.properties")
+        val store = AppearanceStore(colorsFile, File(dir, "font.ttf"), FakeAppearancePreferences())
+        val displayPrefs = FakeDisplayPreferences().apply {
+            modeValue = "image"
+            imagePathValue = active.absolutePath
+            dimValue = 55
+        }
+        val previous = snapshot(
+            display = snapshot().display.copy(
+                mode = "image",
+                imagePresent = true,
+                imagePath = active.absolutePath,
+                dim = 55,
+            ),
+        )
+        val target = previous.copy(
+            terminal = previous.terminal.copy(fontSize = 22),
+            display = previous.display.copy(mode = "solid", imagePresent = false, dim = 20),
+            chrome = ChromeThemeSettings(accent = 0xff222222.toInt()),
+        )
+        val writer = FakeWriter()
+
+        val committed = committer(
+            store,
+            displayPrefs,
+            writer,
+            BackgroundImageStore(backgroundDir),
+        ).commit(
+            AppearanceCommitter.Request(
+                snapshot = target,
+                fontSource = null,
+                removeInstalledFont = false,
+                pendingBackgroundImage = candidate,
+                removeBackgroundImage = true,
+                previousImagePath = active.absolutePath,
+                previous = previous,
+            ),
+        )
+
+        assertNull(committed)
+        assertEquals(0, displayPrefs.writes)
+        assertEquals("image", displayPrefs.modeValue)
+        assertEquals(active.absolutePath, displayPrefs.imagePathValue)
+        assertFalse(colorsFile.exists())
+        assertArrayEquals(byteArrayOf(9, 8, 7), active.readBytes())
+        assertEquals(listOf(BackgroundImageStore.DEFAULT_FILE_NAME), backgroundDir.list()?.toList())
+        assertNull(writer.chrome)
+    }
+
+    @Test
     fun `commit writes sanitized status indicator and returns sanitized snapshot`() {
         val store = AppearanceStore(
             File(temp.root, "colors.properties"),

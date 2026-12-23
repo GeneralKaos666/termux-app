@@ -13,6 +13,8 @@ import com.termux.app.domain.appearance.TerminalColorSet
 import com.termux.app.domain.appearance.colorLabel
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
+import com.termux.app.domain.customization.SessionAction
+import com.termux.app.domain.customization.SessionBarPlacement
 import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ExtraKeysPage
@@ -121,6 +123,32 @@ class AppearanceStateTest {
 
         assertEquals(1, state.changedSectionCount())
         assertTrue(state.isDirty)
+    }
+
+    @Test
+    fun `derived cursor flag counts in the colors section`() {
+        val state = state(appearance().copy(cursorIsDerived = true))
+        state.setCursorColor(state.draft.colors.cursor)
+        state.chrome = state.chrome.copy(accent = 0xff00ff00.toInt())
+
+        assertEquals(2, state.changedSectionCount())
+    }
+
+    @Test
+    fun `visible session actions count in the session bar layout section`() {
+        val state = state()
+        state.layout = state.layout.copy(visibleSessionActions = listOf(SessionAction.FLOAT))
+        state.chrome = state.chrome.copy(accent = 0xff00ff00.toInt())
+
+        assertEquals(2, state.changedSectionCount())
+
+        state.discard()
+        state.layout = state.layout.copy(
+            visibleSessionActions = listOf(SessionAction.PALETTE),
+            sessionBarPlacement = SessionBarPlacement.BOTTOM,
+        )
+        state.chrome = state.chrome.copy(accent = 0xff00ff00.toInt())
+        assertEquals("session bar settings share one section", 2, state.changedSectionCount())
     }
 
     @Test

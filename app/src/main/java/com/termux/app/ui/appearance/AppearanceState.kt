@@ -368,7 +368,7 @@ class AppearanceState(
         val appliedDisplay = applied.display
         val terminal = applied.terminal
         val count = listOf(
-            draft.colors != terminal.colors,
+            draft.colors != terminal.colors || draft.cursorIsDerived != terminal.cursorIsDerived,
             draft.fontPath != terminal.fontPath ||
                 draft.fontSize != terminal.fontSize ||
                 draft.fontWeight != terminal.fontWeight ||
@@ -395,7 +395,8 @@ class AppearanceState(
             chrome.presetName != applied.chrome.presetName || chrome.accent != applied.chrome.accent,
             display.interfaceTransparency != appliedDisplay.interfaceTransparency,
             layout.sessionBarPlacement != applied.layout.sessionBarPlacement ||
-                layout.sessionBarDensity != applied.layout.sessionBarDensity,
+                layout.sessionBarDensity != applied.layout.sessionBarDensity ||
+                layout.visibleSessionActions != applied.layout.visibleSessionActions,
             layout.extraKeysScalePercent != applied.layout.extraKeysScalePercent ||
                 layout.keycapStyle != applied.layout.keycapStyle ||
                 layout.extraKeysPages != applied.layout.extraKeysPages ||

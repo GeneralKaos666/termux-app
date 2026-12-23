@@ -90,6 +90,9 @@ internal class AppearanceCommitter(
 
     fun commit(request: Request): AppearanceSnapshot? {
         val preferences = displayPreferences ?: return null
+        // A pending picture and a removal cannot both win: reject before staging or writing so the
+        // stored image path and the returned snapshot can never disagree.
+        if (request.pendingBackgroundImage != null && request.removeBackgroundImage) return null
         val previousDisplay = captureDisplay(preferences)
         var stagedBackground: File? = null
         var stagedWrite: StagedAppearanceWrite? = null
