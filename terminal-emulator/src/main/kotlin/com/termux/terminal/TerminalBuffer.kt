@@ -233,26 +233,70 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     /**
      * Returns the word around [column], walking whole grapheme clusters: a combining mark or a ZWJ
      * member belongs to the cluster it extends, so it is selected with its base and never on its own.
-     * A column that resolves to no cluster, or to a cluster whose base is not a word char, yields "".
+     * The word continues across soft-wrapped rows without gaining a space, and URL punctuation is
+     * part of the word. A column that resolves to no cluster, or to a cluster whose base is not a
+     * word char, yields "". A wide glyph's continuation column selects its owning glyph.
      */
     fun getWordAtLocation(column: Int, row: Int): String {
+        val state = emulator.johNan.screenState.value
+        val minRow = -state.scrollback.size
+        val maxRow = state.rows.size - 1
+        if (row < minRow || row > maxRow) return ""
         val snap = snapshotRow(row)
         val index = columnToCharIndex(snap, column)
         if (index < 0 || !isWordCluster(snap.text, index, snap.spaceUsed)) return ""
-        var start = index
+
+        var startRow = row
+        var startIndex = index
+        var startSnap = snap
         while (true) {
-            val previous = previousClusterStart(snap.text, start, snap.spaceUsed)
-            if (previous < 0 || !isWordCluster(snap.text, previous, snap.spaceUsed)) break
-            start = previous
+            val previous = previousClusterStart(startSnap.text, startIndex, startSnap.spaceUsed)
+            if (previous >= 0) {
+                if (!isWordCluster(startSnap.text, previous, startSnap.spaceUsed)) break
+                startIndex = previous
+                continue
+            }
+            if (startIndex != 0) break
+            val previousRow = startRow - 1
+            if (previousRow < minRow || !isRowWrapped(state, previousRow)) break
+            val previousSnap = snapshotRow(previousRow)
+            val last = lastClusterStart(previousSnap.text, previousSnap.spaceUsed)
+            if (last < 0 || !isWordCluster(previousSnap.text, last, previousSnap.spaceUsed)) break
+            startRow = previousRow
+            startSnap = previousSnap
+            startIndex = last
         }
-        var end = index
-        while (end < snap.spaceUsed) {
-            val next = GraphemeClusters.clusterEnd(snap.text, end, snap.spaceUsed)
-            if (next <= end || !isWordCluster(snap.text, next, snap.spaceUsed)) break
-            end = next
+
+        var endRow = row
+        var endIndex = index
+        var endSnap = snap
+        while (true) {
+            val next = GraphemeClusters.clusterEnd(endSnap.text, endIndex, endSnap.spaceUsed)
+            if (next <= endIndex) break
+            if (next < endSnap.spaceUsed) {
+                if (!isWordCluster(endSnap.text, next, endSnap.spaceUsed)) break
+                endIndex = next
+                continue
+            }
+            val nextRow = endRow + 1
+            if (nextRow > maxRow || !isRowWrapped(state, endRow)) break
+            val nextSnap = snapshotRow(nextRow)
+            if (!isWordCluster(nextSnap.text, 0, nextSnap.spaceUsed)) break
+            endRow = nextRow
+            endSnap = nextSnap
+            endIndex = 0
         }
-        end = GraphemeClusters.clusterEnd(snap.text, end, snap.spaceUsed)
-        return String(snap.text, start, end - start)
+        val endExclusive = GraphemeClusters.clusterEnd(endSnap.text, endIndex, endSnap.spaceUsed)
+        if (startRow == endRow) return String(startSnap.text, startIndex, endExclusive - startIndex)
+
+        val builder = StringBuilder()
+        builder.append(startSnap.text, startIndex, startSnap.spaceUsed - startIndex)
+        for (midRow in startRow + 1 until endRow) {
+            val midSnap = snapshotRow(midRow)
+            builder.append(midSnap.text, 0, midSnap.spaceUsed)
+        }
+        builder.append(endSnap.text, 0, endExclusive)
+        return builder.toString()
     }
 
     /** Start of the cluster before [index], or -1 when [index] does not begin a cluster. */
@@ -268,6 +312,18 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         return if (c == index) previous else -1
     }
 
+    private fun lastClusterStart(text: CharArray, spaceUsed: Int): Int {
+        var last = -1
+        var c = 0
+        while (c < spaceUsed) {
+            last = c
+            val next = GraphemeClusters.clusterEnd(text, c, spaceUsed)
+            if (next <= c) return -1
+            c = next
+        }
+        return last
+    }
+
     private fun isWordCluster(text: CharArray, index: Int, spaceUsed: Int): Boolean {
         if (index < 0 || index >= spaceUsed) return false
         return isWordChar(text[index])
@@ -275,17 +331,18 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
 
     /**
      * Maps a column to the index of the packed char that starts its cell, walking clusters the
-     * same way `:terminal-view` does. Returns -1 for a column past the row or inside the spacer of
-     * a wide glyph, which owns no char of its own.
+     * same way `:terminal-view` does. A wide glyph's continuation column maps to the owning
+     * cluster; columns past the row map to -1.
      */
     private fun columnToCharIndex(snap: RowSnapshot, column: Int): Int {
         if (column < 0) return -1
         var index = 0
         var col = 0
         while (index < snap.spaceUsed) {
-            if (col == column) return index
-            if (col > column) return -1
-            col += GraphemeClusters.clusterWidth(snap.text, index, snap.spaceUsed).coerceAtLeast(1)
+            if (column < col) return -1
+            val width = GraphemeClusters.clusterWidth(snap.text, index, snap.spaceUsed).coerceAtLeast(1)
+            if (column < col + width) return index
+            col += width
             val next = GraphemeClusters.clusterEnd(snap.text, index, snap.spaceUsed)
             if (next <= index) return -1
             index = next
@@ -294,7 +351,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
     }
 
     private fun isWordChar(ch: Char): Boolean =
-        ch.isLetterOrDigit() || ch == '_' || ch == '-' || ch == '.' || ch == '/' || ch == ':' || ch == '~'
+        ch.isLetterOrDigit() || ch in "_-./:~?&=#%!+@,;()"
 
     @Synchronized
     fun getLink(id: Int): String? = linkUrls[id]
