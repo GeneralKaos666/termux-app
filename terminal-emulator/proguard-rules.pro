@@ -22,8 +22,10 @@
     *** scrollback;
     *** maxScrollback;
     *** scrollbackVersion;
+    *** pendingWrap;
 }
 -keepclassmembers class com.johnan.terminal.core.TerminalRow {
+    public int getCols();
     public int getNonDefaultCells();
 }
 
