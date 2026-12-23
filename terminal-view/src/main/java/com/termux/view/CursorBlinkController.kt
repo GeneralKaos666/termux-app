@@ -44,17 +44,30 @@ class CursorBlinkController(
     private var envelopeStartMs = clock()
     private var lastFrameMs = -1L
     private var cursorOnlyFrame = false
+    private var framePosted = false
+    private var blinkRequested = false
     private val frameCallback: () -> Unit = { onFrame() }
 
     private fun animationsEnabled(): Boolean = animatorScale > 0f
 
+    /** Whether the emulator currently draws the cursor; a null emulator keeps the loop alive. */
+    private fun cursorVisible(): Boolean {
+        val emulator = emulator ?: return true
+        return emulator.shouldCursorBeVisible()
+    }
+
     /**
      * Advances the visual state before a frame. A bar/underline cursor keeps the position it was
      * last drawn at after the cursor moves, so the loop can glide it; hidden or non-easeable cursors
-     * snap.
+     * snap. Resumes a blink paused while the cursor was hidden.
      */
     fun updateBeforeRender(blinkEnabled: Boolean, easeable: Boolean) {
         val emulator = emulator ?: return
+        if (blinkRequested && !blinkRunning && animationsEnabled() &&
+            blinkEnabled && emulator.shouldCursorBeVisible()
+        ) {
+            beginBlinking()
+        }
         val row = emulator.cursorRow.toFloat()
         val col = emulator.cursorCol.toFloat()
         if (!blinkEnabled || !easeable) {
@@ -77,19 +90,30 @@ class CursorBlinkController(
     /** Starts the fade envelope and the frame loop; a zero animator scale keeps the cursor steady. */
     fun startBlinking() {
         scheduler.remove(frameCallback)
+        framePosted = false
         blinkRunning = false
+        blinkRequested = false
         alpha = 1f
         if (!animationsEnabled()) return
+        blinkRequested = true
+        if (!cursorVisible()) return
+        beginBlinking()
+    }
+
+    private fun beginBlinking() {
         blinkRunning = true
         envelopeStartMs = clock()
         lastFrameMs = -1L
+        alpha = 1f
         postFrame()
     }
 
     /** Stops the loop, restores opacity and drops any glide so the next draw snaps to the cell. */
     fun stop() {
         scheduler.remove(frameCallback)
+        framePosted = false
         blinkRunning = false
+        blinkRequested = false
         easing = false
         alpha = 1f
         displayRow = -1f
@@ -116,14 +140,26 @@ class CursorBlinkController(
     }
 
     private fun postFrame() {
+        if (framePosted) return
+        framePosted = true
         scheduler.post(frameCallback)
     }
 
     private fun onFrame() {
+        framePosted = false
         val emulator = emulator
         if (emulator == null) {
             // Keep the loop alive across a session rebind that momentarily has no emulator.
             if (blinkRunning || easing) postFrame()
+            return
+        }
+        if (!emulator.shouldCursorBeVisible()) {
+            // A hidden cursor neither draws nor schedules frames; keep the blink request so the next
+            // visible render can resume the loop.
+            blinkRunning = false
+            easing = false
+            alpha = 1f
+            lastFrameMs = -1L
             return
         }
         if (!blinkRunning && !easing) return

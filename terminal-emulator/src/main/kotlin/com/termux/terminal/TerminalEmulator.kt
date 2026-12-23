@@ -195,6 +195,7 @@ class TerminalEmulator(
     private var lastScrollbackSize: Int = 0
     private var lastGraphicsVersion: Long = 0
     private var lastWindowTitle: String? = null
+    private var lastCursorVisible: Boolean = true
     /** Bells already reported, so a chunk that contains several still rings once. */
     private var lastBellCount: Long = 0
     private var autoScrollDisabled: Boolean = false
@@ -210,6 +211,7 @@ class TerminalEmulator(
         lastScrollbackVersion = johNan.getScreenBuffer().scrollbackVersion
         lastScrollbackSize = johNan.screenState.value.scrollback.size
         lastGraphicsVersion = johNan.getScreenBuffer().graphicsVersion
+        lastCursorVisible = johNan.screenState.value.cursorVisible
         setCursorStyle()
     }
 
@@ -268,6 +270,7 @@ class TerminalEmulator(
         syncBell()
         val state = johNan.screenState.value
         syncEngineCursorStyle(state.cursorShape, state.cursorShapeOverridden)
+        syncCursorVisibility(state)
         if (syncColors(state)) {
             mColors.bumpChangeCounter()
             session.onColorsChanged()
@@ -329,6 +332,9 @@ class TerminalEmulator(
 
     fun reset() {
         johNan.resetSync()
+        // The engine's resetSync leaves a hidden-cursor flag set; the old engine reset showed the
+        // cursor again, so restore it before the color reset snapshots the fresh screen state.
+        johNan.getScreenBuffer().cursorVisible = true
         // The engine keeps OSC 4/10/11/12 overrides across resetSync(); clear them through the
         // parser so a program's palette cannot come back with the next output chunk.
         val bytes = COLOR_RESET_SEQUENCE.toByteArray()
@@ -340,8 +346,17 @@ class TerminalEmulator(
         lastScrollbackVersion = johNan.getScreenBuffer().scrollbackVersion
         lastScrollbackSize = johNan.screenState.value.scrollback.size
         lastGraphicsVersion = johNan.getScreenBuffer().graphicsVersion
+        syncCursorVisibility(johNan.screenState.value)
         changeCounter++
         session.onColorsChanged()
+    }
+
+    /** Reports a cursor show/hide change to the client exactly once per transition. */
+    private fun syncCursorVisibility(state: TerminalScreenState) {
+        val visible = state.cursorVisible
+        if (visible == lastCursorVisible) return
+        lastCursorVisible = visible
+        client?.onTerminalCursorStateChange(visible)
     }
 
     /**

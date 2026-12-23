@@ -142,6 +142,40 @@ class CursorBlinkControllerTest {
     }
 
     @Test
+    fun hiddenCursorStopsPostingAndDrawingUntilVisible() {
+        controller.blinkRate = 500
+        controller.startBlinking()
+        scheduler.tick()
+        val postedBeforeHide = scheduler.posted
+        val drawsBeforeHide = draws
+
+        append("\u001B[?25l")
+        scheduler.tick()
+        assertEquals("a hidden cursor must not repost frames", postedBeforeHide, scheduler.posted)
+        assertEquals("a hidden cursor must not invalidate", drawsBeforeHide, draws)
+
+        append("\u001B[?25h")
+        controller.updateBeforeRender(blinkEnabled = true, easeable = false)
+        assertTrue("showing the cursor resumes the blink loop", scheduler.posted > postedBeforeHide)
+        scheduler.tick()
+        assertTrue("visible frames invalidate again", draws > drawsBeforeHide)
+    }
+
+    @Test
+    fun startBlinkingWhileHiddenWaitsForVisibility() {
+        controller.blinkRate = 500
+        append("\u001B[?25l")
+
+        controller.startBlinking()
+        assertEquals("a hidden cursor must not schedule a blink frame", 0, scheduler.posted)
+
+        append("\u001B[?25h")
+        controller.updateBeforeRender(blinkEnabled = true, easeable = false)
+        assertTrue(controller.blinkRunning)
+        assertTrue(scheduler.posted > 0)
+    }
+
+    @Test
     fun cursorOnlyFrameIsOneShot() {
         controller.markCursorOnlyFrame()
         assertTrue(controller.consumeCursorOnlyFrame())
