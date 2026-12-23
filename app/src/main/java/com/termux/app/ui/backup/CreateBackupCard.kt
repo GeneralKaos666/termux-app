@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -16,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.backup.BackupCommand
 import com.termux.app.ui.liveRegionPolite
@@ -28,15 +26,7 @@ internal fun CreateCard(
     onCreate: (BackupCommand.Backup) -> Unit,
 ) {
     var label by rememberSaveable { mutableStateOf("") }
-    var compressionOverride by rememberSaveable { mutableStateOf<String?>(null) }
-    var keepOverride by rememberSaveable { mutableStateOf<String?>(null) }
-    var includeHome by rememberSaveable { mutableStateOf(true) }
-    var includeConfig by rememberSaveable { mutableStateOf(true) }
-    var excludeSecrets by rememberSaveable { mutableStateOf(false) }
     var labelError by rememberSaveable { mutableStateOf<String?>(null) }
-
-    val compression = compressionOverride ?: state.status?.compression ?: "gz"
-    val keepText = keepOverride ?: (state.status?.keep ?: 5).toString()
     val invalidLabel = stringResource(R.string.backup_invalid_label)
 
     BackupCard {
@@ -64,42 +54,6 @@ internal fun CreateCard(
             enabled = enabled,
             modifier = Modifier.fillMaxWidth().testTag("backup_label_field"),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("gz", "bz2", "xz").forEach { option ->
-                FilterChip(
-                    selected = compression == option,
-                    onClick = { compressionOverride = option },
-                    enabled = enabled,
-                    label = { Text(option) },
-                )
-            }
-        }
-        OutlinedTextField(
-            value = keepText,
-            onValueChange = { keepOverride = it.filter(Char::isDigit) },
-            label = { Text(stringResource(R.string.backup_keep_label)) },
-            singleLine = true,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        SwitchRow(
-            text = stringResource(R.string.backup_include_home),
-            checked = includeHome,
-            enabled = enabled,
-            onCheckedChange = { includeHome = it },
-        )
-        SwitchRow(
-            text = stringResource(R.string.backup_include_config),
-            checked = includeConfig,
-            enabled = enabled,
-            onCheckedChange = { includeConfig = it },
-        )
-        SwitchRow(
-            text = stringResource(R.string.backup_exclude_secrets),
-            checked = excludeSecrets,
-            enabled = enabled,
-            onCheckedChange = { excludeSecrets = it },
-        )
         Button(
             onClick = {
                 val trimmed = label.trim()
@@ -108,16 +62,7 @@ internal fun CreateCard(
                     labelError = invalidLabel
                     return@Button
                 }
-                onCreate(
-                    BackupCommand.Backup(
-                        label = trimmed.ifBlank { null },
-                        compression = compression,
-                        keep = keepText.toIntOrNull(),
-                        excludeSecrets = excludeSecrets,
-                        includeHome = includeHome,
-                        includeConfig = includeConfig,
-                    ),
-                )
+                onCreate(BackupCommand.Backup(trimmed.ifBlank { null }))
             },
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),

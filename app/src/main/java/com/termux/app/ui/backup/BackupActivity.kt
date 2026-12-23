@@ -24,11 +24,13 @@ import com.termux.app.TermuxInstaller
 import com.termux.app.TermuxService
 import com.termux.app.data.backup.ApkAssetSource
 import com.termux.app.data.backup.BackupDefaults
+import com.termux.app.data.backup.BackupDependencyChecker
 import com.termux.app.data.backup.BackupRunner
 import com.termux.app.data.backup.BackupSnapshotReader
 import com.termux.app.data.backup.AndroidSafDocumentTree
 import com.termux.app.data.backup.BackupScriptProvisioner
 import com.termux.app.data.backup.BackupTransferCoordinator
+import com.termux.app.data.backup.ProcessRichProbe
 import com.termux.app.domain.backup.BackupEntry
 import com.termux.app.domain.backup.BackupRunState
 import com.termux.app.ui.theme.ShellConfirmDialog
@@ -63,8 +65,9 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             val entry = pendingExport
             pendingExport = null
-            val root = viewModel.state.value.status?.root ?: return@registerForActivityResult
-            if (uri == null || entry == null) return@registerForActivityResult
+            val status = viewModel.state.value.status ?: return@registerForActivityResult
+            if (status.backend != "local" || uri == null || entry == null) return@registerForActivityResult
+            val root = status.target
             persistTreePermission(uri)
             // applicationContext: the app-scoped coordinator's transfer coroutine outlives this
             // activity, and a captured Activity would leak the destroyed screen for the copy.
@@ -81,8 +84,9 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
 
     private val importPicker =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-            val root = viewModel.state.value.status?.root ?: return@registerForActivityResult
-            if (uri == null) return@registerForActivityResult
+            val status = viewModel.state.value.status ?: return@registerForActivityResult
+            if (status.backend != "local" || uri == null) return@registerForActivityResult
+            val root = status.target
             persistTreePermission(uri)
             coordinator.startImport(AndroidSafDocumentTree(applicationContext, uri), File(root))
         }
@@ -90,7 +94,12 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        runner = BackupRunner(BackupDefaults.configDir, BackupDefaults.scriptPath)
+        runner = BackupRunner(
+            BackupDefaults.configDir,
+            BackupDefaults.pythonPath,
+            BackupDefaults.scriptPath,
+            writeToPid = { pid, data -> service?.writeToHiddenSession(pid, data) ?: false },
+        )
         viewModel = BackupViewModel(
             provisioner = BackupScriptProvisioner(
                 ApkAssetSource(this),
@@ -100,8 +109,10 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
             snapshot = BackupSnapshotReader(
                 BackupDefaults.rootDir,
                 BackupDefaults.configFile,
+                BackupDefaults.homeDir,
                 freeSpace = { path -> android.os.StatFs(path.path).availableBytes },
             ),
+            dependencies = BackupDependencyChecker(BackupDefaults.pythonPath, ProcessRichProbe()),
             runner = runner,
             startSession = { command, client -> createBackupSession(command, client) },
             async = { block -> workScope.launch { block() } },
@@ -143,7 +154,9 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
         // transfer is running. The coordinator refuses a sweep during a live import.
         lifecycleScope.launch {
             viewModel.state.collect { state ->
-                val root = state.status?.root ?: return@collect
+                val status = state.status ?: return@collect
+                if (status.backend != "local") return@collect
+                val root = status.target
                 if (sweptImports || coordinator.state.value.running) return@collect
                 workScope.launch {
                     if (coordinator.sweepStaleImports(File(root))) sweptImports = true
@@ -183,8 +196,9 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
      * one can never be sent by mistake.
      */
     private fun shareBackup(entry: BackupEntry) {
-        val root = viewModel.state.value.status?.root ?: return
-        val source = File(root, entry.name)
+        val status = viewModel.state.value.status ?: return
+        if (status.backend != "local") return
+        val source = File(status.target, entry.name)
 
         workScope.launch {
             try {
@@ -273,21 +287,26 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
 
     private fun actions() = BackupActions(
         onCreate = { viewModel.start(it) },
-        onVerify = { viewModel.onVerify(it) },
-        onDelete = { viewModel.onDelete(it) },
-        onPrune = { viewModel.onPrune(it) },
-        onUndoRestore = { viewModel.undoRestore() },
         onRestore = { viewModel.onRestore(it) },
+        onConfirmRestore = { viewModel.onConfirmRestore() },
+        onDeclineRestore = { viewModel.onDeclineRestore() },
+        onConfirmAutorun = { viewModel.onConfirmAutorun() },
+        onDeclineAutorun = { viewModel.onDeclineAutorun() },
+        onDelete = { viewModel.onDelete(it) },
         onExport = { entry ->
             pendingExport = entry
             exportPicker.launch(null)
         },
         onShare = { entry -> shareBackup(entry) },
+        onConfirmDelete = { viewModel.onConfirmDelete(it) },
+        onDismissDialog = { viewModel.onDismissDialog() },
+        onCancelTransfer = { coordinator.cancel() },
         onImport = { importPicker.launch(null) },
         onCancel = { viewModel.cancel() },
         onRetry = { viewModel.retry() },
         onReinstallScript = { viewModel.reinstallScript() },
         onGrantStorage = { requestStorageAccess() },
+        onInstallDependencies = { viewModel.onInstallDependencies() },
         onRestart = {
             viewModel.onRestartHandled()
             sendBroadcast(
@@ -299,9 +318,5 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
             finish()
         },
         onRestartHandled = { viewModel.onRestartHandled() },
-        onConfirmRestore = { entry, safety, packages -> viewModel.onConfirmRestore(entry, safety, packages) },
-        onConfirmDelete = { viewModel.onConfirmDelete(it) },
-        onDismissDialog = { viewModel.onDismissDialog() },
-        onCancelTransfer = { coordinator.cancel() },
     )
 }

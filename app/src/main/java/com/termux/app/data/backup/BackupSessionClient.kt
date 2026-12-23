@@ -6,7 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 
 /**
  * Client for the hidden backup session. It records the shell pid so the runner can guard against
- * concurrent runs, and keeps the screen transcript for the result summary once the session ends.
+ * concurrent runs, the exit status for event-less crashes, and the transcript for fallback errors.
  */
 class BackupSessionClient : TermuxTerminalSessionClientBase() {
 
@@ -20,6 +20,11 @@ class BackupSessionClient : TermuxTerminalSessionClientBase() {
     var transcript: String? = null
         private set
 
+    /** Process exit status once the session ends, or null before. */
+    @Volatile
+    var exitStatus: Int? = null
+        private set
+
     /** Completed when the session ends, so a caller can wait for the result. */
     val finished = CompletableDeferred<Unit>()
 
@@ -29,6 +34,7 @@ class BackupSessionClient : TermuxTerminalSessionClientBase() {
 
     override fun onSessionFinished(finishedSession: TerminalSession) {
         transcript = runCatching { finishedSession.emulator.screen.transcriptText }.getOrNull()
+        exitStatus = runCatching { finishedSession.exitStatus }.getOrNull()
         finished.complete(Unit)
     }
 }

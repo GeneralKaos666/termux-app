@@ -1,9 +1,5 @@
-// "/sdcard" is the shell script's documented default root, not a Java-side storage lookup.
-@file:SuppressLint("SdCardPath")
-
 package com.termux.app.data.backup
 
-import android.annotation.SuppressLint
 import com.termux.shared.termux.TermuxConstants
 import java.io.File
 
@@ -13,44 +9,42 @@ import java.io.File
  */
 object BackupDefaults {
 
-    /** Directory holding the progress file, the run lock and the transfer state. */
-    val configDir: File = File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".config/termux-backup")
+    /** Termux home directory; `~` in termux-sync's `local_path` resolves here. */
+    val homeDir: File = File(TermuxConstants.TERMUX_HOME_DIR_PATH)
 
-    /** The script's default backup root; `root=` in the config file can point elsewhere. */
-    val rootDir: File = File("/sdcard/termux-backups")
+    /** Directory holding app events, the run lock and transfer state. */
+    val configDir: File = File(homeDir, ".config/termux-sync")
 
-    /**
-     * The CLI's config file, which may override the root, compression and keep.
-     *
-     * The script resolves it as `$XDG_CONFIG_HOME/termux-backup/config.conf` (falling back to
-     * `~/.config`). The app process never shares the shell's environment, so reading
-     * `XDG_CONFIG_HOME` here would only guess: a shell that exports it would read a different
-     * file than the app previews. The app therefore reads the documented fallback, and a shell
-     * that overrides the variable is expected to keep the file in the app's path.
-     */
-    val configFile: File = File(
-        File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".config"),
-        "termux-backup/config.conf",
-    )
+    /** termux-sync's default local backup root. */
+    val rootDir: File = File(homeDir, "termux-backups")
 
-    /** JSONL file the script appends progress events to. */
-    val progressFile: File = File(configDir, "progress.jsonl")
+    /** termux-sync's config file, shared with the CLI. */
+    val configFile: File = File(configDir, "config.json")
 
-    /** Lock that allows only one backup or restore at a time. */
+    /** JSONL file termux-sync stdout is redirected into while a command runs. */
+    val eventsFile: File = File(configDir, "events.jsonl")
+
+    /** Lock that allows only one command or dependency install at a time. */
     val lockFile: File = File(configDir, "run.lock")
 
     /** State of an in-flight SAF export or import. */
     val transferStateFile: File = File(configDir, "transfer.json")
 
-    /** Where the provisioned script tree lives. */
-    val scriptInstallDir: File = File(TermuxConstants.TERMUX_LIB_PREFIX_DIR_PATH, "termux-backup")
+    /** Python interpreter installed by the `python` Termux package. */
+    val pythonPath: File = File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "python3")
 
-    /** The `termux-backup` command as it is found on `$PATH`. */
-    val scriptBinLink: File = File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "termux-backup")
+    /** Where the provisioned termux-sync tree lives. */
+    val scriptInstallDir: File = File(TermuxConstants.TERMUX_LIB_PREFIX_DIR_PATH, "termux-sync")
 
-    /** Entry point of the provisioned script. */
-    val scriptPath: File = File(scriptInstallDir, "termux-backup")
+    /** The app-owned bash dispatcher installed beside the Python source. */
+    val dispatcherPath: File = File(scriptInstallDir, "termux-sync")
 
-    /** How often the UI re-reads the progress file while a run is in flight. */
+    /** Upstream Python entry point. */
+    val scriptPath: File = File(scriptInstallDir, "termux-sync.py")
+
+    /** The `termux-sync` command as it is found on `$PATH`. */
+    val scriptBinLink: File = File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "termux-sync")
+
+    /** How often the UI re-reads the events file while a run is in flight. */
     const val pollIntervalMs: Long = 500L
 }

@@ -1,132 +1,159 @@
 package com.termux.app.data.backup
 
 import com.termux.app.domain.backup.BackupEntry
-import com.termux.app.domain.backup.BackupKind
 import com.termux.app.domain.backup.BackupList
 import com.termux.app.domain.backup.BackupStatus
 import java.io.File
+import org.json.JSONException
+import org.json.JSONObject
+
+/** The subset of termux-sync's `config.json` the app reads. */
+data class BackupSyncConfig(
+    val storage: String,
+    val localPath: File,
+    val gdriveFolderId: String,
+    val githubRepo: String,
+    val githubBranch: String,
+    val compression: String,
+    val maxBackups: Int,
+)
 
 /**
- * Reads the backup root and its entries directly from disk.
+ * Reads termux-sync's configuration, local manifests and derived status directly from disk.
  *
- * The screen used to ask the CLI for `status` and `list`, which meant a hidden terminal session had
- * to start before the screen could show anything; when that session failed the screen reported
- * "unknown" with no explanation even though the backups were on disk. Both commands are pure file
- * reads, so they run here instead and can never fail for a session reason.
- *
- * The rules mirror the script (`lib/storage.sh`, `lib/report.sh`) so the app and the CLI agree on
- * what a backup is.
- *
- * @param root the backup root directory.
- * @param configFile the CLI's config file, whose `root`, `compression` and `keep` keys are honoured.
- * @param freeSpace free bytes on the volume holding a path; production passes a `StatFs` read.
+ * Remote backends have no local root to scan; their entries are fetched with `list --json-events`.
  */
 open class BackupSnapshotReader(
-    private val root: File,
+    private val defaultRoot: File,
     private val configFile: File,
+    private val homeDir: File,
     private val freeSpace: (File) -> Long,
 ) {
 
-    /** The same shape `termux-backup status --json` reports. */
-    open fun status(): BackupStatus {
+    /** Parses `config.json`, falling back to upstream defaults for missing/invalid fields. */
+    open fun config(): BackupSyncConfig {
+        val json = readConfig()
+        val storage = json.optString("storage").takeIf { it.isNotEmpty() } ?: DEFAULT_STORAGE
+        val localPath = resolveLocalPath(json.optString("local_path").takeIf { it.isNotBlank() })
+        val compression = json.optString("compression").takeIf { it.isNotEmpty() } ?: DEFAULT_COMPRESSION
+        val maxBackups = (json.opt("max_backups") as? Number)?.toInt()?.takeIf { it >= 0 } ?: DEFAULT_MAX_BACKUPS
+        return BackupSyncConfig(
+            storage = storage,
+            localPath = localPath,
+            gdriveFolderId = json.optString("gdrive_folder_id"),
+            githubRepo = json.optString("github_repo"),
+            githubBranch = json.optString("github_branch").takeIf { it.isNotEmpty() } ?: DEFAULT_BRANCH,
+            compression = compression,
+            maxBackups = maxBackups,
+        )
+    }
+
+    /** Local backup list, or null when the configured backend is remote. */
+    open fun list(): BackupList? {
         val config = config()
-        val root = rootFrom(config)
+        if (config.storage != LOCAL) return null
+        return BackupList(config.localPath.path, entries(config.localPath))
+    }
+
+    /** Status for the configured backend; local-only fields are null for remote backends. */
+    open fun status(backups: Int): BackupStatus {
+        val config = config()
+        if (config.storage != LOCAL) {
+            val target = when (config.storage) {
+                "github" -> if (config.githubRepo.isEmpty()) "GitHub" else "${config.githubRepo} (${config.githubBranch})"
+                "gdrive" -> config.gdriveFolderId.ifEmpty { "(root)" }
+                else -> config.storage
+            }
+            return BackupStatus(
+                backend = config.storage,
+                target = target,
+                writable = null,
+                storageAccess = null,
+                backups = backups,
+                compression = config.compression,
+                keep = config.maxBackups,
+                freeSpaceBytes = null,
+            )
+        }
+        val root = config.localPath
         val writable = root.isDirectory && root.canWrite()
         val parent = root.parentFile
         val storageAccess = writable || (parent != null && parent.canWrite())
         val probe = if (root.isDirectory) root else parent ?: root
-
         return BackupStatus(
-            root = root.path,
+            backend = LOCAL,
+            target = root.path,
             writable = writable,
             storageAccess = storageAccess,
-            backups = entries(root).size,
-            compression = config["compression"]?.takeIf { it.isNotEmpty() } ?: DEFAULT_COMPRESSION,
-            keep = config["keep"]?.toIntOrNull() ?: DEFAULT_KEEP,
+            backups = backups,
+            compression = config.compression,
+            keep = config.maxBackups,
             freeSpaceBytes = runCatching { freeSpace(probe) }.getOrDefault(0L),
         )
     }
 
-    /** The same shape `termux-backup list --json` reports. */
-    open fun list(): BackupList {
-        val root = rootFrom(config())
-        return BackupList(root.path, entries(root))
+    private fun readConfig(): JSONObject {
+        if (!configFile.isFile) return JSONObject()
+        return runCatching { JSONObject(configFile.readText()) }.getOrElse { JSONObject() }
     }
 
-    /** The `root` config key wins over [root]; a missing or blank value keeps the default. */
-    private fun rootFrom(config: Map<String, String>): File {
-        val configured = config["root"]?.trim()?.trimEnd('/')
-        return if (configured.isNullOrEmpty()) root else File(configured)
-    }
-
-    /** `key=value` lines, last value wins, matching the script's `config_get`. */
-    private fun config(): Map<String, String> {
-        if (!configFile.isFile) return emptyMap()
-        val values = LinkedHashMap<String, String>()
-        configFile.forEachLine { line ->
-            val separator = line.indexOf('=')
-            if (separator <= 0) return@forEachLine
-            val key = line.substring(0, separator)
-            if (!key.all { it.isLetterOrDigit() || it == '_' }) return@forEachLine
-            values[key] = line.substring(separator + 1)
+    private fun resolveLocalPath(raw: String?): File {
+        if (raw == null) return defaultRoot
+        return when {
+            raw == "~" -> homeDir
+            raw.startsWith("~/") -> File(homeDir, raw.removePrefix("~/"))
+            File(raw).isAbsolute -> File(raw)
+            else -> File(homeDir, raw)
         }
-        return values
     }
 
-    /**
-     * The backups under [root], newest name last as the directory listing returns them.
-     *
-     * A directory counts only when it carries `SHA256SUMS` and a backup name prefix, which is what
-     * the script's `backup_list` requires; anything else in the root is ignored.
-     */
     private fun entries(root: File): List<BackupEntry> {
         val directories = root.listFiles { file -> file.isDirectory } ?: return emptyList()
         return directories
-            .filter { it.name.startsWith(BACKUP_PREFIX) || it.name.startsWith(SAFETY_PREFIX) }
-            .filter { File(it, SUMS_FILE).isFile }
-            .sortedBy { it.name }
-            .map { directory ->
-                BackupEntry(
-                    name = directory.name,
-                    kind = if (directory.name.startsWith(SAFETY_PREFIX)) BackupKind.SAFETY else BackupKind.BACKUP,
-                    createdAt = createdAt(directory.name),
-                    sizeBytes = sizeOf(directory),
-                    packages = packagesOf(directory),
-                )
-            }
+            .sortedByDescending { it.name }
+            .mapNotNull { directory -> entryOf(directory) }
     }
 
-    /** The sum of the entry's archives, the same number `backup_size_bytes` prints. */
-    private fun sizeOf(directory: File): Long =
-        directory.listFiles { file -> file.isFile && ARCHIVE.matches(file.name) }
-            ?.sumOf { it.length() } ?: 0L
+    private fun entryOf(directory: File): BackupEntry? {
+        val manifest = runCatching {
+            JSONObject(File(directory, MANIFEST_FILE).readText())
+        }.getOrNull() ?: return null
+        val files = manifest.optJSONObject("files") ?: return null
+        val packages = manifest.optJSONArray("packages") ?: return null
+        val name = manifest.optString("name")
+        if (!SafBackupNameCheck.isSafePlainName(name) || name != directory.name) return null
 
-    /** `wc -l` of `packages.txt`, or zero when the backup has none. */
-    private fun packagesOf(directory: File): Int {
-        val file = File(directory, PACKAGES_FILE)
-        if (!file.isFile) return 0
-        return runCatching { file.useLines { lines -> lines.count() } }.getOrDefault(0)
-    }
-
-    /** `YYYY-MM-DDTHH:MM:SSZ` from the name stamp, or `unknown` for a hand-made directory. */
-    private fun createdAt(name: String): String {
-        val match = NAME_STAMP.find(name) ?: return "unknown"
-        val (year, month, day, hour, minute, second) = match.destructured
-        return "${year}-${month}-${day}T${hour}:${minute}:${second}Z"
+        var size = 0L
+        val keys = files.keys()
+        while (keys.hasNext()) {
+            val info = files.optJSONObject(keys.next()) ?: continue
+            val raw = info.opt("size")
+            if (raw is Boolean) continue
+            val value = (raw as? Number)?.toLong() ?: continue
+            if (value > 0) size += value
+        }
+        return BackupEntry(
+            name = name,
+            createdAt = manifest.optString("date").takeIf { it.isNotEmpty() } ?: "unknown",
+            sizeBytes = size,
+            packages = packages.length(),
+            label = manifest.optString("label"),
+            version = manifest.optString("version"),
+            compression = manifest.optString("compression"),
+        )
     }
 
     private companion object {
-        const val BACKUP_PREFIX = "termux_backup_"
-        const val SAFETY_PREFIX = "safety_pre_restore_"
-        const val SUMS_FILE = "SHA256SUMS"
-        const val PACKAGES_FILE = "packages.txt"
+        const val LOCAL = "local"
+        const val DEFAULT_STORAGE = "local"
         const val DEFAULT_COMPRESSION = "gz"
-        const val DEFAULT_KEEP = 5
-
-        /** `*.tar.*`, the archives `backup_size_bytes` sums. */
-        val ARCHIVE = Regex(""".*\.tar\..+""")
-
-        /** The timestamp a backup name carries, in the same shape the script parses. */
-        val NAME_STAMP = Regex("""^(?:termux_backup|safety_pre_restore)_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})""")
+        const val DEFAULT_BRANCH = "main"
+        const val DEFAULT_MAX_BACKUPS = 5
+        const val MANIFEST_FILE = "manifest.json"
     }
+}
+
+private object SafBackupNameCheck {
+    fun isSafePlainName(name: String): Boolean =
+        name.isNotEmpty() && name != "." && name != ".." && '/' !in name && '\\' !in name
 }

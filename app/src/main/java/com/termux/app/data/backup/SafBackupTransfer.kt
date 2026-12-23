@@ -4,13 +4,14 @@ import android.os.StatFs
 import com.termux.app.domain.backup.InvalidBackupException
 import com.termux.app.domain.backup.SafBackupManifest
 import com.termux.app.domain.backup.SafBackupName
-import com.termux.app.domain.backup.SumEntry
+import com.termux.app.domain.backup.SafArchiveEntry
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
+import org.json.JSONObject
 
 /** Progress of one file being copied, in bytes; [indeterminate] when the provider reports no size. */
 data class CopyProgress(
@@ -33,25 +34,16 @@ sealed interface TransferResult {
     data class Failed(val message: String) : TransferResult
 }
 
-/**
- * Bytes available to this app on the volume that holds [file], measured on that volume rather than
- * assumed to be the primary one. The transfer needs the space a copy can actually use: allocatable
- * bytes also count cached data the system may reclaim later, so a copy that fits only after that
- * reclaim would still run out part way through.
- */
 private fun availableBytesAt(file: File): Long =
     runCatching { StatFs(file.path).availableBytes }.getOrElse { file.freeSpace }
 
 /**
- * Copies a backup directory to and from a SAF tree, verifying `SHA256SUMS` on both directions.
+ * Copies a termux-sync backup directory to and from a SAF tree.
  *
- * The checksum set, not the directory listing, decides which files must exist and which are
- * verified, so an incomplete backup is refused instead of silently exported. Destination names are
- * always the validated names from the sums file, never a provider-supplied display name.
- * Destinations that already exist are never overwritten, and any failure deletes what this class
- * created, so a half-written backup never becomes listable.
- *
- * @param freeSpace free bytes at the destination root; injectable for tests
+ * `manifest.json` is authoritative: its archive names, sizes and SHA-256 checksums decide what is
+ * copied and verified. Destinations that already exist are never overwritten, and any failure
+ * deletes what this class created. Imported directories are renamed into safe plain names and the
+ * staged manifest is rewritten when a collision suffix changes the directory name.
  */
 class SafBackupTransfer(
     private val progress: (CopyProgress) -> Unit,
@@ -59,34 +51,38 @@ class SafBackupTransfer(
     private val freeSpace: (File) -> Long = ::availableBytesAt,
 ) : BackupTransfer {
 
-    /** Copies [sourceDir]'s summed files into a new directory in [tree]. */
+    /** Copies [sourceDir]'s manifest, optional packages.txt and archives into [tree]. */
     override fun export(sourceDir: File, tree: SafDocumentTree): TransferResult {
-        val sums = try {
-            SafBackupManifest.parseSums(File(sourceDir, SUMS_FILE).readText())
-        } catch (e: Exception) {
-            return TransferResult.Failed("${sourceDir.path}: $SUMS_FILE is missing or invalid")
+        val manifestText = runCatching { File(sourceDir, MANIFEST_FILE).readText() }.getOrNull()
+            ?: return TransferResult.Failed("${sourceDir.path}: $MANIFEST_FILE is missing")
+        val manifest = try {
+            SafBackupManifest.parse(manifestText)
+        } catch (e: InvalidBackupException) {
+            return TransferResult.Failed("${sourceDir.path}: $MANIFEST_FILE is invalid: ${e.message}")
         }
-
-        val localFiles = sourceDir.listFiles()?.filter { it.isFile }.orEmpty()
-        val byName = localFiles.associateBy { it.name }
-        for (entry in sums) {
-            if (entry.name !in byName) return TransferResult.Failed("missing file: ${entry.name}")
+        val localFiles = sourceDir.listFiles()?.filter { it.isFile }.orEmpty().associateBy { it.name }
+        for (entry in manifest.archives) {
+            if (entry.name !in localFiles) return TransferResult.Failed("missing file: ${entry.name}")
         }
 
         val name = SafBackupName.sanitize(sourceDir.name)
         if (tree.children(null).any { it.name == name }) {
             return TransferResult.Failed("$name already exists in ${tree.displayName()}")
         }
-
         val directory = try {
             tree.createDirectory(name)
         } catch (e: Exception) {
             return TransferResult.Failed("could not create $name: ${e.message}")
         }
 
-        val toCopy = orderedCopySet(sums, byName, localFiles, METADATA_FILES + SUMS_FILE) { it.name }
+        val archiveNames = manifest.archives.map { it.name }.toSet()
+        val metadata = localFiles.values
+            .filter { it.name in METADATA_FILES && it.name !in archiveNames }
+            .sortedBy { it.name }
+            .map { null to it }
+        val copies = manifest.archives.map { it to localFiles.getValue(it.name) } + metadata
         try {
-            for ((entry, file) in toCopy) {
+            for ((entry, file) in copies) {
                 if (cancellation()) return abort(tree, directory)
                 val document = tree.createFile(directory, file.name)
                 if (document.name != file.name) {
@@ -104,15 +100,11 @@ class SafBackupTransfer(
         } catch (e: Exception) {
             return abort(tree, directory, "export failed: ${e.message}")
         }
-
         val assigned = tree.children(null).firstOrNull { it.id == directory.id }?.name ?: directory.name
         return TransferResult.Success(assigned)
     }
 
-    /**
-     * Copies the backup directory in [tree] into [destinationRoot], verifying its checksums and
-     * renaming it to a name the CLI lists.
-     */
+    /** Copies the termux-sync backup directory in [tree] into [destinationRoot]. */
     override fun importInto(
         tree: SafDocumentTree,
         destinationRoot: File,
@@ -122,31 +114,24 @@ class SafBackupTransfer(
         for (child in rootChildren) {
             if (!isSafeName(child.name)) return TransferResult.Failed("illegal file name: ${child.name}")
         }
-
         val byName = rootChildren.associateBy { it.name }
-        val sumsDocument = byName[SUMS_FILE]
-            ?: return TransferResult.Failed("$SUMS_FILE is missing in ${tree.displayName()}")
-        val sumsText = try {
-            readText(tree, sumsDocument)
+        val manifestDocument = byName[MANIFEST_FILE]
+            ?: return TransferResult.Failed("$MANIFEST_FILE is missing in ${tree.displayName()}")
+        val manifestText = try {
+            readText(tree, manifestDocument)
         } catch (e: InvalidBackupException) {
-            return TransferResult.Failed(e.message ?: "invalid checksums")
+            return TransferResult.Failed(e.message ?: "invalid manifest")
         }
-        val sums = try {
-            SafBackupManifest.parseSums(sumsText)
+        val manifest = try {
+            SafBackupManifest.parse(manifestText)
         } catch (e: InvalidBackupException) {
-            return TransferResult.Failed(e.message ?: "invalid checksums")
+            return TransferResult.Failed(e.message ?: "invalid manifest")
         }
-        for (entry in sums) {
+        for (entry in manifest.archives) {
             if (entry.name !in byName) return TransferResult.Failed("missing file: ${entry.name}")
         }
 
-        val manifest = byName[MANIFEST_FILE]?.let { readText(tree, it) }
-        val version = SafBackupManifest.formatVersion(manifest)
-        if (version != null && version != FORMAT_VERSION) {
-            return TransferResult.Failed("unsupported backup format: $version")
-        }
-
-        val needed = sums.sumOf { (byName.getValue(it.name).size ?: 0L).coerceAtLeast(0L) }
+        val needed = manifest.archives.sumOf { it.size }
         val required = needed + needed / 20 + FREE_SPACE_MARGIN
         val available = freeSpace(destinationRoot)
         if (available in 0 until required) {
@@ -155,62 +140,60 @@ class SafBackupTransfer(
             )
         }
 
-        val name = SafBackupName.collision(
-            SafBackupName.destination(
-                tree.displayName(),
-                SafBackupManifest.createdAt(manifest),
-                Instant.now(),
-            ),
-            takenNames + rootChildren.map { it.name }.toSet(),
+        val taken = takenNames + rootChildren.map { it.name } + destinationRoot.list().orEmpty().toSet()
+        val finalName = SafBackupName.collision(
+            SafBackupName.destination(manifest.name, manifest.createdAt, Instant.now()),
+            taken,
         )
+        val stagedManifest = if (finalName != manifest.name) {
+            val rewritten = runCatching { JSONObject(manifestText).put("name", finalName).toString() }
+                .getOrElse { return TransferResult.Failed("could not rewrite manifest: ${it.message}") }
+            try {
+                SafBackupManifest.parse(rewritten)
+            } catch (e: InvalidBackupException) {
+                return TransferResult.Failed(e.message ?: "invalid rewritten manifest")
+            }
+            rewritten.toByteArray(Charsets.UTF_8)
+        } else {
+            manifestText.toByteArray(Charsets.UTF_8)
+        }
 
         val staging = File(destinationRoot, "$TEMP_PREFIX${UUID.randomUUID()}")
         if (!staging.mkdirs()) return TransferResult.Failed("could not create ${staging.path}")
 
-        val toCopy = orderedCopySet(sums, byName, rootChildren, METADATA_FILES) { it.name }
         try {
-            for ((entry, document) in toCopy) {
+            for (entry in manifest.archives) {
                 if (cancellation()) return abortDirectory(staging)
+                val document = byName.getValue(entry.name)
                 val digest = tree.openInput(document).use { input ->
-                    File(staging, document.name).outputStream().use { output ->
-                        copy(input, output, document.name, document.size)
+                    File(staging, entry.name).outputStream().use { output ->
+                        copy(input, output, entry.name, document.size)
                     }
                 } ?: return abortDirectory(staging)
-                if (entry != null && digest != entry.sha256) {
-                    return abortDirectory(staging, "checksum mismatch: ${document.name}")
+                if (digest != entry.sha256) {
+                    return abortDirectory(staging, "checksum mismatch: ${entry.name}")
                 }
             }
-            // SHA256SUMS itself is part of the directory the CLI verifies later. Write the bytes
-            // that were parsed and verified, not a second read the provider could change.
-            File(staging, SUMS_FILE).writeText(sumsText)
+            val packages = byName[PACKAGES_FILE]
+            if (packages != null) {
+                if (cancellation()) return abortDirectory(staging)
+                tree.openInput(packages).use { input ->
+                    File(staging, PACKAGES_FILE).outputStream().use { output ->
+                        copy(input, output, PACKAGES_FILE, packages.size)
+                    }
+                } ?: return abortDirectory(staging)
+            }
+            File(staging, MANIFEST_FILE).writeBytes(stagedManifest)
         } catch (e: Exception) {
             return abortDirectory(staging, "import failed: ${e.message}")
         }
 
-        val destination = File(destinationRoot, name)
+        val destination = File(destinationRoot, finalName)
+        if (destination.exists()) return abortDirectory(staging, "${destination.path} already exists")
         if (!staging.renameTo(destination)) {
             return abortDirectory(staging, "could not move the import into ${destination.path}")
         }
-        return TransferResult.Success(name)
-    }
-
-    /**
-     * The summed files in sums order, followed by the metadata files the script also writes. An
-     * entry is null for metadata that is not covered by `SHA256SUMS`.
-     */
-    private fun <T> orderedCopySet(
-        sums: List<SumEntry>,
-        byName: Map<String, T>,
-        all: List<T>,
-        extras: Set<String>,
-        nameOf: (T) -> String,
-    ): List<Pair<SumEntry?, T>> {
-        val copied = sums.map { it to byName.getValue(it.name) }
-        val metadata = all.filter { item ->
-            val name = nameOf(item)
-            name in extras && sums.none { it.name == name }
-        }.map { null to it }
-        return copied + metadata
+        return TransferResult.Success(finalName)
     }
 
     private fun readText(tree: SafDocumentTree, document: SafDocumentTree.Document): String {
@@ -231,10 +214,6 @@ class SafBackupTransfer(
         }
     }
 
-    /**
-     * Copies [input] to [output] and returns the SHA-256 of the bytes written, or null when the
-     * user cancels mid-file.
-     */
     private fun copy(input: InputStream, output: OutputStream, name: String, size: Long?): String? {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(BUFFER_SIZE)
@@ -270,18 +249,15 @@ class SafBackupTransfer(
     }
 
     private fun isSafeName(name: String): Boolean =
-        name.isNotEmpty() && name != "." && name != ".." && '/' !in name && '\\' !in name
+        SafBackupName.isSafePlainName(name)
 
     private companion object {
-        const val SUMS_FILE = "SHA256SUMS"
         const val MANIFEST_FILE = "manifest.json"
         const val PACKAGES_FILE = "packages.txt"
         val METADATA_FILES = setOf(MANIFEST_FILE, PACKAGES_FILE)
-        const val FORMAT_VERSION = 1
         const val TEMP_PREFIX = ".tmp-import-"
         const val BUFFER_SIZE = 8 * 1024
         const val FREE_SPACE_MARGIN = 16L * 1024 * 1024
-        /** Checksum/manifest files are tiny; refuse a provider that streams gigabytes. */
         const val MAX_TEXT_BYTES = 1 * 1024 * 1024
     }
 }

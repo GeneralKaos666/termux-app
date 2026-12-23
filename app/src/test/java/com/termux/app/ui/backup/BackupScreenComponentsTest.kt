@@ -1,23 +1,24 @@
 package com.termux.app.ui.backup
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
+import com.termux.app.data.backup.DependencyStatus
 import com.termux.app.data.backup.ProvisionResult
+import com.termux.app.domain.backup.BackupCommand
 import com.termux.app.domain.backup.BackupEntry
-import com.termux.app.domain.backup.BackupKind
 import com.termux.app.domain.backup.BackupStatus
+import com.termux.app.domain.backup.RestorePlan
+import com.termux.app.domain.backup.BackupProgress
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,16 +33,18 @@ class BackupScreenComponentsTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun actions(): BackupActions = BackupActions(
+    private val entry = BackupEntry("termux_backup_1", "2026-12-10T07:00:04", 10, 2, "pre", "1.4.0", "gz")
+
+    private fun actions() = BackupActions(
         onCreate = {},
-        onVerify = {},
-        onDelete = {},
-        onPrune = {},
-        onUndoRestore = {},
         onRestore = {},
+        onConfirmRestore = {},
+        onDeclineRestore = {},
+        onConfirmAutorun = {},
+        onDeclineAutorun = {},
+        onDelete = {},
         onExport = {},
         onShare = {},
-        onConfirmRestore = { _, _, _ -> },
         onConfirmDelete = {},
         onDismissDialog = {},
         onCancelTransfer = {},
@@ -50,116 +53,190 @@ class BackupScreenComponentsTest {
         onRetry = {},
         onReinstallScript = {},
         onGrantStorage = {},
+        onInstallDependencies = {},
         onRestart = {},
         onRestartHandled = {},
     )
 
+    private fun state(
+        status: BackupStatus? = localStatus(),
+        entries: List<BackupEntry> = emptyList(),
+        dependency: DependencyStatus? = DependencyStatus.Ready,
+        result: RunResult? = null,
+        restorePlan: RestorePlan? = null,
+        autorunFiles: List<String>? = null,
+        confirmDelete: BackupEntry? = null,
+    ) = BackupUiState(
+        loading = false,
+        provision = ProvisionResult.UpToDate,
+        status = status,
+        entries = entries,
+        dependency = dependency,
+        result = result,
+        restorePlan = restorePlan,
+        autorunFiles = autorunFiles,
+        confirmDelete = confirmDelete,
+    )
+
+    private fun localStatus(backend: String = "local", target: String = "/home/termux-backups") =
+        BackupStatus(backend, target, true, true, 1, "gz", 5, 100)
+
     @Test
-    fun `tapping the backup switch label toggles the row`() {
-        var toggled = false
+    fun `create card sends only a label`() {
+        var created: BackupCommand.Backup? = null
         compose.setContent {
-            SwitchRow(
-                text = "Include home directory",
-                checked = false,
-                enabled = true,
-                onCheckedChange = { toggled = it },
-            )
+            BackupScreen(state(), actions().copy(onCreate = { created = it }), onBack = {})
         }
 
-        compose.onNodeWithText("Include home directory").performClick()
+        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasTestTag("backup_label_field"))
+        compose.onNodeWithTag("backup_label_field").performTextInput("pre-upgrade")
+        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasText("Create backup"))
+        compose.onNodeWithText("Create backup").performClick()
 
-        assertTrue(toggled)
+        assertEquals(BackupCommand.Backup("pre-upgrade"), created)
+        compose.onNodeWithText("Include home directory").assertDoesNotExist()
+        compose.onNodeWithText("Exclude secrets").assertDoesNotExist()
     }
 
     @Test
-    fun `partial restore result still offers undo`() {
+    fun `dependency card reports missing rich and installs`() {
+        var installed = false
         compose.setContent {
             BackupScreen(
-                state = BackupUiState(
-                    loading = false,
-                    provision = ProvisionResult.UpToDate,
-                    result = RunResult.Partial("packages failed"),
-                    undoSafety = "safety_pre_restore",
-                ),
-                actions = actions(),
+                state(dependency = DependencyStatus.MissingRich),
+                actions().copy(onInstallDependencies = { installed = true }),
                 onBack = {},
             )
         }
 
-        compose.onNodeWithText("Undo restore").assertExists()
+        compose.onNodeWithText("Python package 'rich' is missing.").assertExists()
+        compose.onNodeWithText("Install dependencies").performClick()
+        assertTrue(installed)
     }
 
     @Test
-    fun `prune asks for confirmation before running`() {
-        var prunedKeep: Int? = null
-        val backups = (1..3).map { index ->
-            BackupEntry(
-                name = "termux_backup_2026010${index}_000000",
-                kind = BackupKind.BACKUP,
-                createdAt = "2026-01-0${index}T00:00:00Z",
-                sizeBytes = 10,
-                packages = 2,
-            )
-        }
-        compose.setContent {
-            BackupScreen(
-                state = BackupUiState(
-                    loading = false,
-                    provision = ProvisionResult.UpToDate,
-                    status = BackupStatus("/r", true, true, 3, "gz", keep = 1, freeSpaceBytes = 100),
-                    entries = backups,
-                ),
-                actions = actions().copy(onPrune = { prunedKeep = it }),
-                onBack = {},
-            )
-        }
-
-        compose.onNodeWithTag(BackupListTag)
-            .performScrollToIndex(2)
-        compose.onNodeWithContentDescription("More backup actions")
-            .performClick()
-        compose.onNodeWithText("Prune").performClick()
-
-        compose.onNodeWithText("Prune old backups?").assertExists()
-        assertNull(prunedKeep)
-        compose.onNodeWithText("Delete older backups").performClick()
-
-        assertEquals(1, prunedKeep)
-    }
-
-    @Test
-    fun `prune removal count ignores safety archives and confirms nothing when keep covers all`() {
-        val entries = listOf(
-            BackupEntry("b1", BackupKind.BACKUP, "", 1, 1),
-            BackupEntry("b2", BackupKind.BACKUP, "", 1, 1),
-            BackupEntry("safety_pre_restore_1", BackupKind.SAFETY, "", 1, 1),
+    fun `restore plan dialog shows diff and calls confirm or decline`() {
+        var confirmed = false
+        var declined = false
+        val plan = RestorePlan(
+            "termux_backup_1", "2026-12-10T07:00:04", "pre", "local", 2, 1, 1, 0, true, 10,
+            "1.4.0", "1.4.0",
         )
-        assertEquals(0, pruneRemovalCount(entries, keep = 2))
-        assertEquals(1, pruneRemovalCount(entries, keep = 1))
-        assertEquals(0, pruneRemovalCount(entries, keep = 0))
+        compose.setContent {
+            BackupScreen(
+                state(restorePlan = plan),
+                actions().copy(onConfirmRestore = { confirmed = true }, onDeclineRestore = { declined = true }),
+                onBack = {},
+            )
+        }
+
+        compose.onNodeWithText("Restore termux_backup_1?").assertExists()
+        compose.onNodeWithText("To install: 1 · Already installed: 1 · Device only: 0").assertExists()
+        compose.onNodeWithText("Restore").performClick()
+        assertTrue(confirmed)
+        compose.onNodeWithText("Cancel").performClick()
+        assertTrue(declined)
     }
 
     @Test
-    fun `create label survives a status message appearing above it`() {
-        var state by mutableStateOf(
-            BackupUiState(
-                loading = false,
-                provision = ProvisionResult.UpToDate,
+    fun `autorun dialog lists files and calls confirm or decline`() {
+        var confirmed = false
+        var declined = false
+        compose.setContent {
+            BackupScreen(
+                state(autorunFiles = listOf("~/.bashrc", "\$PREFIX/etc/profile")),
+                actions().copy(onConfirmAutorun = { confirmed = true }, onDeclineAutorun = { declined = true }),
+                onBack = {},
+            )
+        }
+
+        compose.onNodeWithText("Replace auto-running files?").assertExists()
+        compose.onNodeWithText("~/.bashrc").assertExists()
+        compose.onNodeWithText("\$PREFIX/etc/profile").assertExists()
+        compose.onNodeWithText("Restore anyway").performClick()
+        assertTrue(confirmed)
+        compose.onNodeWithText("Cancel").performClick()
+        assertTrue(declined)
+    }
+
+    @Test
+    fun `partial result shows summary without undo`() {
+        compose.setContent {
+            BackupScreen(state(result = RunResult.Partial("Restored with warnings")), actions(), onBack = {})
+        }
+
+        compose.onNodeWithText("Restored with warnings").assertExists()
+        compose.onNodeWithText("Undo restore").assertDoesNotExist()
+    }
+
+    @Test
+    fun `remote status hides local fields and transfer actions`() {
+        compose.setContent {
+            BackupScreen(
+                state(status = localStatus("github", "me/backups (main)"), entries = listOf(entry)),
+                actions(),
+                onBack = {},
+            )
+        }
+
+        compose.onNodeWithText("Storage").assertExists()
+        compose.onNodeWithText("me/backups (main)").assertExists()
+        compose.onNodeWithText("Free space").assertDoesNotExist()
+        compose.onNodeWithText("Writable").assertDoesNotExist()
+        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasContentDescription("More actions for termux_backup_1"))
+        compose.onNodeWithContentDescription("More actions for termux_backup_1").performClick()
+        compose.onNodeWithText("Export…").assertDoesNotExist()
+        compose.onNodeWithText("Share as one file").assertDoesNotExist()
+    }
+
+    @Test
+    fun `local entry has export share delete but no verify and no prune`() {
+        compose.setContent {
+            BackupScreen(
+                state(entries = listOf(entry)),
+                actions(),
+                onBack = {},
+            )
+        }
+
+        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasContentDescription("More actions for termux_backup_1"))
+        compose.onNodeWithContentDescription("More actions for termux_backup_1").performClick()
+        compose.onNodeWithText("Export…").assertExists()
+        compose.onNodeWithText("Share as one file").assertExists()
+        compose.onNodeWithText("Delete").assertExists()
+        compose.onNodeWithText("Verify").assertDoesNotExist()
+        compose.onNodeWithText("Prune").assertDoesNotExist()
+    }
+
+    @Test
+    fun `delete and restart confirmations still render`() {
+        compose.setContent {
+            BackupScreen(
+                state(confirmDelete = entry),
+                actions(),
+                onBack = {},
+            )
+        }
+        compose.onNodeWithText("Delete termux_backup_1?").assertExists()
+        compose.onNodeWithText("Restart required").assertDoesNotExist()
+    }
+
+    @Test
+    fun `running card shows the stage label`() {
+        val progress = BackupProgress(
+            com.termux.app.domain.backup.BackupRunState.Running(
+                "backup", com.termux.app.domain.backup.BackupStage.ARCHIVE,
             ),
         )
         compose.setContent {
             BackupScreen(
-                state = state,
-                actions = actions(),
+                state().copy(run = progress),
+                actions(),
                 onBack = {},
             )
         }
-        compose.onNodeWithTag("backup_label_field").performTextInput("keep-me")
-        compose.waitForIdle()
 
-        state = state.copy(message = "Refresh failed", messageIsError = true)
-        compose.waitForIdle()
-
-        compose.onNodeWithTag("backup_label_field").assertTextContains("keep-me")
+        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasText("Archiving directories", substring = true))
+        compose.onNodeWithText("Running: Archiving directories").assertExists()
     }
 }

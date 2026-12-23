@@ -1,15 +1,14 @@
 package com.termux.app.ui.backup
 
+import com.termux.app.data.backup.DependencyStatus
 import com.termux.app.data.backup.ProvisionResult
 import com.termux.app.data.backup.TransferState
 import com.termux.app.domain.backup.BackupEntry
 import com.termux.app.domain.backup.BackupProgress
 import com.termux.app.domain.backup.BackupStatus
+import com.termux.app.domain.backup.RestorePlan
 
-/**
- * What the backup screen renders: whether it is still loading, what provisioning and `status`
- * reported, the backups found, the progress of a run, and the pending dialogs.
- */
+/** What the backup screen renders. */
 data class BackupUiState(
     val loading: Boolean = true,
     val provision: ProvisionResult? = null,
@@ -17,29 +16,19 @@ data class BackupUiState(
     val entries: List<BackupEntry> = emptyList(),
     val busy: Boolean = false,
     val message: String? = null,
-    /** True when [message] is a failure; informational messages use the normal text colour. */
     val messageIsError: Boolean = true,
     val run: BackupProgress? = null,
-    /** Entry whose restore is being confirmed, or null. */
-    val restoreDialog: BackupEntry? = null,
+    val dependency: DependencyStatus? = null,
+    val installingDependencies: Boolean = false,
+    /** A restore waiting for the RESTORE confirmation, or null. */
+    val restorePlan: RestorePlan? = null,
+    /** Auto-running files waiting for the AUTORUN confirmation, or null. */
+    val autorunFiles: List<String>? = null,
     /** Entry whose delete is being confirmed, or null. */
     val confirmDelete: BackupEntry? = null,
-    /** Result of the last finished command. */
     val result: RunResult? = null,
-    /** True when files were restored but packages failed (exit code 3). */
-    val partialSuccess: Boolean = false,
-    /** Name of the safety archive a restore made, so the screen can offer an undo. */
-    val undoSafety: String? = null,
-    /** True after a restore, so the screen offers a restart. */
     val restartRequired: Boolean = false,
-    /** Per-backup verification outcome, keyed by backup name. */
-    val verified: Map<String, Boolean> = emptyMap(),
-    /** State of the SAF export/import, when one has run. */
     val transfer: TransferState? = null,
-    /**
-     * Whether the screen may offer Cancel for the current run. An attached run can be stopped too:
-     * the lock records the pid and start time of the child this app started.
-     */
     val canCancelRun: Boolean = false,
 )
 
@@ -49,12 +38,12 @@ sealed interface RunResult {
     /** Finished successfully; [summary] is one human line. */
     data class Success(val summary: String) : RunResult
 
-    /** Files were restored but the package step failed. */
+    /** Completed with warnings (failed packages or archives). */
     data class Partial(val summary: String) : RunResult
 
-    /** The command failed; [lastError] is the last human line of the transcript. */
+    /** The command failed; [lastError] is a human message. */
     data class Failure(val exitCode: Int, val lastError: String) : RunResult
 
-    /** The user cancelled the run. */
+    /** The user cancelled the run or declined a restore gate. */
     data object Cancelled : RunResult
 }

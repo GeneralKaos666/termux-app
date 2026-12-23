@@ -44,26 +44,24 @@ data class RunLock(
 )
 
 /**
- * Starts `termux-backup` in a hidden terminal session, holds the single-run lock, and polls the
- * progress file into [state].
- *
- * @param configDir directory holding `progress.jsonl` and `run.lock`
- * @param scriptPath the provisioned script to execute
- * @param pidAlive process probe for stale-lock detection; tests pass a fake
- * @param scope scope used for the polling coroutine
+ * Starts `termux-sync` in a hidden terminal session, redirecting `--json-events` stdout to
+ * `events.jsonl`, holds the single-run lock, and polls the parsed events into [state].
  */
 class BackupRunner(
     private val configDir: File,
+    private val pythonPath: File,
     private val scriptPath: File,
     private val pidAlive: (Int) -> Boolean = ::defaultPidAlive,
     private val pidStart: (Int) -> String? = ::defaultPidStart,
+    private val signalGroup: (Int) -> Unit = ::defaultSignalGroup,
+    private val writeToPid: (Int, ByteArray) -> Boolean = { _, _ -> false },
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) : BackupSessionRunner {
 
-    private val progressFile: File = File(configDir, "progress.jsonl")
+    private val eventsFile: File = File(configDir, "events.jsonl")
     private val lockFile: File = File(configDir, "run.lock")
 
-    private val mutableState = MutableStateFlow(BackupProgressParser.parseFile(progressFile))
+    private val mutableState = MutableStateFlow(BackupProgressParser.parseFile(eventsFile))
     override val state: StateFlow<BackupProgress> = mutableState.asStateFlow()
 
     // Read by the polling coroutine on an IO thread and written by start()/cancel() on the caller's.
@@ -84,8 +82,6 @@ class BackupRunner(
     /** Clears a lock whose pid is dead or whose contents cannot be parsed. */
     override fun sweepStaleLock() {
         val lock = readLock() ?: run {
-            // Writes are atomic (temp + rename), so an unparsable file is a stale/corrupt lock,
-            // never a write in progress.
             if (lockFile.exists()) lockFile.delete()
             return
         }
@@ -93,17 +89,14 @@ class BackupRunner(
     }
 
     /**
-     * Re-reads the progress file for a screen that just opened. When the file shows a run in flight,
-     * polling resumes so the screen follows it instead of freezing at the first snapshot.
+     * Re-reads the events file for a screen that just opened. When the file shows a run in
+     * flight, polling resumes so the screen follows it instead of freezing at the first snapshot.
      */
     override fun attach(): BackupProgress {
         val progress = refresh()
         if (progress.state is BackupRunState.Running) {
             if (readLock() == null) {
-                // A live run always holds the lock; without one it died with the process that
-                // owned it, and polling it would never end.
-                val interrupted =
-                    BackupProgress(BackupRunState.Interrupted, progress.phasesSeen, progress.startedAt)
+                val interrupted = BackupProgress(BackupRunState.Interrupted)
                 mutableState.value = interrupted
                 attachedRun = false
                 return interrupted
@@ -116,13 +109,14 @@ class BackupRunner(
         return progress
     }
 
-    /** Re-reads the progress file and publishes the state, mapping a dead run to [BackupRunState.Interrupted]. */
+    /** Re-reads the events file and maps a dead live-looking run to [BackupRunState.Interrupted]. */
     override fun refresh(): BackupProgress {
-        val progress = BackupProgressParser.parseFile(progressFile)
-        val resolved = if (progress.state is BackupRunState.Running) {
+        val progress = BackupProgressParser.parseFile(eventsFile)
+        val state = progress.state
+        val resolved = if (state is BackupRunState.Running) {
             val lock = readLock()
             if (lock != null && !isLockLive(lock)) {
-                BackupProgress(BackupRunState.Interrupted, progress.phasesSeen, progress.startedAt)
+                progress.copy(state = BackupRunState.Interrupted, pendingGate = null)
             } else {
                 progress
             }
@@ -135,10 +129,6 @@ class BackupRunner(
 
     /**
      * Starts [command] unless another run holds a live lock.
-     *
-     * @param releaseSession called when the started session is abandoned, so the owner can drop the
-     *   count it took when creating it
-     * @param startSession creates the hidden session; returns the terminal session or null on failure
      */
     @Synchronized
     override fun start(
@@ -151,28 +141,58 @@ class BackupRunner(
             lockFile.delete()
         }
 
-        val argv = command.argv(scriptPath.path, progressFile.path)
-        // Android has no /usr/bin/env, so the script's "#!/usr/bin/env bash" shebang cannot exec it
-        // directly: execve resolves the interpreter, does not find it and reports ENOENT for the
-        // script. Hand the script to the Termux bash instead.
         val bash = File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "bash").absolutePath
+        val arguments = listOf(
+            "-c", REDIRECT_SCRIPT, "_", eventsFile.path, pythonPath.path, scriptPath.path,
+        ) + command.argv()
         val executionCommand = ExecutionCommand(
             TermuxShellManager.getNextShellId(),
             bash,
-            (listOf(scriptPath.path) + argv.drop(1)).toTypedArray(),
+            arguments.toTypedArray(),
             null,
             TermuxConstants.TERMUX_HOME_DIR_PATH,
             ExecutionCommand.Runner.TERMINAL_SESSION.getName(),
             false,
         ).apply { shellName = SUBCOMMAND_SHELL_NAME }
 
-        // Clear the previous snapshot and take the lock before the shell starts: the CLI rewrites
-        // the progress file as soon as it runs, and a second start must see the lock during the
-        // pid wait. The provisional pid (0) makes the lock live for a short grace period until the
-        // real pid is written.
-        progressFile.delete()
+        eventsFile.delete()
         writeLock(RunLock(command.subcommand, 0, java.time.Instant.now().toString(), null))
 
+        return startLocked(executionCommand, command.subcommand, releaseSession, startSession)
+    }
+
+    override fun startDependencyInstall(
+        releaseSession: (TerminalSession) -> Unit,
+        startSession: (ExecutionCommand, BackupSessionClient) -> TerminalSession?,
+    ): StartResult {
+        synchronized(this) {
+            readLock()?.let { lock ->
+                if (isLockLive(lock)) return StartResult.Refused("A backup is already running")
+                lockFile.delete()
+            }
+            eventsFile.delete()
+            val bash = File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "bash").absolutePath
+            val executionCommand = ExecutionCommand(
+                TermuxShellManager.getNextShellId(),
+                bash,
+                arrayOf("-c", INSTALL_COMMAND),
+                null,
+                TermuxConstants.TERMUX_HOME_DIR_PATH,
+                ExecutionCommand.Runner.TERMINAL_SESSION.getName(),
+                false,
+            ).apply { shellName = SUBCOMMAND_SHELL_NAME }
+
+            writeLock(RunLock(INSTALL_COMMAND_NAME, 0, java.time.Instant.now().toString(), null))
+            return startLocked(executionCommand, INSTALL_COMMAND_NAME, releaseSession, startSession)
+        }
+    }
+
+    private fun startLocked(
+        executionCommand: ExecutionCommand,
+        commandName: String,
+        releaseSession: (TerminalSession) -> Unit,
+        startSession: (ExecutionCommand, BackupSessionClient) -> TerminalSession?,
+    ): StartResult {
         val newClient = BackupSessionClient()
         val newSession = startSession(executionCommand, newClient)
             ?: run {
@@ -180,8 +200,6 @@ class BackupRunner(
                 return StartResult.Failed("Could not start the backup session")
             }
         if (!awaitShellPid(newClient)) {
-            // The pty never started, so finishIfRunning() is a no-op and this session will never
-            // report its finish: hand it back so its owner does not stay pinned to it.
             newSession.finishIfRunning()
             releaseSession(newSession)
             lockFile.delete()
@@ -192,84 +210,81 @@ class BackupRunner(
         client = newClient
         attachedRun = false
         val pid = newClient.shellPid
-        writeLock(RunLock(command.subcommand, pid, java.time.Instant.now().toString(), pidStart(pid)))
+        writeLock(RunLock(commandName, pid, java.time.Instant.now().toString(), pidStart(pid)))
         startPolling()
         return StartResult.Started
     }
 
-    /** Stops the running command and releases the lock. */
+    /** Stops the running command by killing its process group and releases the lock. */
     override fun cancel() {
         if (session == null) {
-            // A run attached from an earlier activity has no session here, but the lock names the
-            // child process this app started; kill it only when the recorded start time still
-            // matches, so a reused pid is never signalled.
             val lock = readLock() ?: return
             if (!isLockLive(lock)) {
                 lockFile.delete()
                 return
             }
             if (lock.pid > 0 && (lock.startTime == null || pidStart(lock.pid) == lock.startTime)) {
-                runCatching { android.os.Process.sendSignal(lock.pid, 9) }
+                runCatching { signalGroup(lock.pid) }
             }
-            progressFile.delete()
-            mutableState.value = mutableState.value.copy(state = BackupRunState.Interrupted)
-            // Keep the lock while the killed pid is still listed; start() removes it once it is
-            // gone. Delete it here when the process already disappeared.
-            val deadline = System.currentTimeMillis() + SHELL_PID_TIMEOUT_MS
-            while (System.currentTimeMillis() < deadline && pidAlive(lock.pid)) {
-                try {
-                    Thread.sleep(SHELL_PID_POLL_MS)
-                } catch (e: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    break
-                }
-            }
+            eventsFile.delete()
+            mutableState.value = mutableState.value.copy(state = BackupRunState.Interrupted, pendingGate = null)
+            waitUntilDead(lock.pid)
             if (!pidAlive(lock.pid)) lockFile.delete()
             attachedRun = false
             return
         }
         pollJob?.cancel()
         pollJob = null
-        // Keep the lock until the killed process is gone; start() removes it once the pid is dead.
-        // A cancelled run never writes `run_end`, so drop the snapshot instead of leaving a
-        // `Running` state that nothing will ever resolve.
         val pid = readLock()?.pid ?: client?.shellPid ?: 0
-        progressFile.delete()
-        mutableState.value = mutableState.value.copy(state = BackupRunState.Interrupted)
+        eventsFile.delete()
+        mutableState.value = mutableState.value.copy(state = BackupRunState.Interrupted, pendingGate = null)
+        if (pid > 0) runCatching { signalGroup(pid) }
         session?.finishIfRunning()
         session = null
         client = null
-        // A start issued right after Cancel must not see a lock whose process is already dying.
-        if (pid > 0) {
-            val deadline = System.currentTimeMillis() + SHELL_PID_TIMEOUT_MS
-            while (System.currentTimeMillis() < deadline && pidAlive(pid)) {
-                try {
-                    Thread.sleep(SHELL_PID_POLL_MS)
-                } catch (e: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    break
-                }
-            }
-        }
+        waitUntilDead(pid)
         if (pid <= 0 || !pidAlive(pid)) lockFile.delete()
         attachedRun = false
+    }
+
+    private fun waitUntilDead(pid: Int) {
+        if (pid <= 0) return
+        val deadline = System.currentTimeMillis() + SHELL_PID_TIMEOUT_MS
+        while (System.currentTimeMillis() < deadline && pidAlive(pid)) {
+            try {
+                Thread.sleep(SHELL_PID_POLL_MS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
+            }
+        }
     }
 
     override fun ownsRun(): Boolean = session != null
 
     override fun canCancel(): Boolean = session != null || attachedRun
 
-    /**
-     * Suspends until the started session ends and returns its transcript, or null on timeout or
-     * when no session was started. Cancelling the caller abandons the wait, so a screen that goes
-     * away does not pin an IO thread for the whole timeout.
-     */
     override suspend fun awaitResult(timeoutMs: Long): String? {
         if (closed) return null
         val active = client ?: return null
         withTimeoutOrNull(timeoutMs) { active.finished.await() }
         return active.transcript
     }
+
+    override fun sendConfirmation(token: String): Boolean {
+        if (token !in CONFIRM_TOKENS) return false
+        val bytes = "{\"confirm\":\"$token\"}\n".toByteArray(Charsets.UTF_8)
+        val owned = session
+        if (owned != null) {
+            owned.write(bytes, 0, bytes.size)
+            return true
+        }
+        val lock = readLock() ?: return false
+        if (lock.pid <= 0 || !isLockLive(lock)) return false
+        return writeToPid(lock.pid, bytes)
+    }
+
+    override fun exitStatus(): Int? = client?.exitStatus
 
     /** Stops the poll loop so a screen that goes away leaves no coroutine behind. */
     fun close() {
@@ -285,10 +300,14 @@ class BackupRunner(
             while (isActive) {
                 val progress = refresh()
                 val finished = active?.finished?.isCompleted == true
+                if (progress.state is BackupRunState.Unsupported) {
+                    val pid = readLock()?.pid ?: active?.shellPid ?: 0
+                    if (pid > 0) runCatching { signalGroup(pid) }
+                    lockFile.delete()
+                    attachedRun = false
+                    return@launch
+                }
                 if (active != null && finished) {
-                    // The script writes its final `run_end` just before the session exits, so a poll
-                    // that lands first still sees `Running`. Read once more before publishing the
-                    // final state, otherwise the last chunk is lost with the lock.
                     if (progress.state is BackupRunState.Running) refresh()
                     lockFile.delete()
                     attachedRun = false
@@ -304,10 +323,8 @@ class BackupRunner(
         }
     }
 
-    /** True when the lock's pid is alive and, when recorded, is still the same process. */
     private fun isLockLive(lock: RunLock): Boolean {
         if (lock.pid <= 0) {
-            // Provisional lock written while the session starts; live for a short grace period.
             val started = runCatching { java.time.Instant.parse(lock.startedAt).toEpochMilli() }.getOrNull()
                 ?: return false
             return System.currentTimeMillis() - started < PROVISIONAL_LOCK_TTL_MS
@@ -348,7 +365,6 @@ class BackupRunner(
                 put("started_at", lock.startedAt)
                 lock.startTime?.let { put("start_time", it) }
             }.toString()
-            // Atomic replace: a reader must never see a half-written lock and treat it as stale.
             val temporary = File(lockFile.parentFile, "${lockFile.name}.tmp")
             temporary.writeText(text)
             if (!temporary.renameTo(lockFile)) {
@@ -360,34 +376,31 @@ class BackupRunner(
 
     companion object {
         private const val SUBCOMMAND_SHELL_NAME = "backup"
+        private const val INSTALL_COMMAND_NAME = "install-dependencies"
+        private const val INSTALL_COMMAND =
+            "pkg install -y python python-pip && python3 -m pip install rich"
+        private const val REDIRECT_SCRIPT = "events=\"\$1\"; shift; exec \"\$@\" > \"\$events\""
+        private val CONFIRM_TOKENS = setOf("RESTORE", "AUTORUN", "CANCEL")
         private const val SHELL_PID_TIMEOUT_MS = 2_000L
         private const val SHELL_PID_POLL_MS = 20L
-        /** How long a pid-less provisional lock blocks a second start. */
         private const val PROVISIONAL_LOCK_TTL_MS = 60_000L
 
-        /**
-         * Whether the poll loop should run another iteration.
-         *
-         * A run this runner started ends with its session, because the progress file still holds
-         * the previous command's snapshot until the CLI overwrites it: reading `Finished` there
-         * would stop the loop before the new run reported anything. An attached run has no session
-         * of its own, so its file is the only source: it ends on `Finished` or `Interrupted`.
-         */
         internal fun keepsPolling(ownsRun: Boolean, runFinished: Boolean, state: BackupRunState): Boolean =
-            if (ownsRun) {
-                !runFinished
-            } else {
-                state is BackupRunState.Running
-            }
+            if (ownsRun) !runFinished else state is BackupRunState.Running
 
         /** Start time of [pid] from `/proc`, used to detect a reused pid. */
         fun defaultPidStart(pid: Int): String? {
             if (pid <= 0) return null
             return runCatching {
                 val stat = File("/proc/$pid/stat").readText()
-                // Fields after the parenthesised command name start at field 3; starttime is field 22.
                 stat.substringAfterLast(')').trim().split(' ')[19]
             }.getOrNull()
+        }
+
+        /** Sends SIGKILL to the process group led by [pid]. */
+        fun defaultSignalGroup(pid: Int) {
+            if (pid <= 0) return
+            runCatching { android.system.Os.kill(-pid, android.system.OsConstants.SIGKILL) }
         }
 
         /** True when [lockFile] names a live run; a stale lock must not block transfers forever. */
@@ -402,7 +415,6 @@ class BackupRunner(
                 )
             }.getOrNull() ?: return false
             if (lock.pid <= 0) {
-                // Provisional lock written while the session starts.
                 val started = runCatching { java.time.Instant.parse(lock.startedAt).toEpochMilli() }.getOrNull()
                     ?: return false
                 return System.currentTimeMillis() - started < PROVISIONAL_LOCK_TTL_MS
@@ -419,8 +431,6 @@ class BackupRunner(
                 android.system.Os.kill(pid, 0)
                 true
             } catch (e: android.system.ErrnoException) {
-                // EPERM means the process exists but belongs to another uid: still alive, not dead,
-                // so its lock must not be swept.
                 e.errno == android.system.OsConstants.EPERM
             }
         }

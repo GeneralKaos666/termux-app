@@ -6,14 +6,13 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
 /**
- * Backup directory names that come from a SAF picker. The CLI only lists directories whose names
- * start with `termux_backup_` or `safety_pre_restore_`, so an imported or exported directory is
- * renamed into one of those shapes.
+ * Backup names used by SAF export/import. termux-sync lists local directories whose `manifest.json`
+ * carries a plain safe name, so imported names must stay plain and collision renames must be
+ * written back into the staged manifest.
  */
 object SafBackupName {
 
     private const val BACKUP_PREFIX = "termux_backup_"
-    private const val SAFETY_PREFIX = "safety_pre_restore_"
     private const val FALLBACK = "backup"
     private const val MAX_LENGTH = 120
 
@@ -32,14 +31,17 @@ object SafBackupName {
         return bounded.ifEmpty { FALLBACK }
     }
 
+    /** True when [name] is a plain single path component safe for the CLI and manifest. */
+    fun isSafePlainName(name: String?): Boolean =
+        !name.isNullOrEmpty() && name != "." && name != ".." && '/' !in name && '\\' !in name
+
     /**
-     * Returns a directory name the CLI will list: the sanitised name when it already carries a
-     * backup prefix, otherwise a `termux_backup_` name stamped from [manifestCreatedAt] or [now].
+     * Returns a directory name safe for a backup: the manifest name when it is already safe,
+     * otherwise a `termux_backup_` stamp synthesized from [manifestDate] or [now].
      */
-    fun destination(displayName: String, manifestCreatedAt: String?, now: Instant): String {
-        val clean = sanitize(displayName)
-        if (clean.startsWith(BACKUP_PREFIX) || clean.startsWith(SAFETY_PREFIX)) return clean
-        val stamp = manifestCreatedAt?.let { parse(it) } ?: now
+    fun destination(manifestName: String?, manifestDate: String?, now: Instant): String {
+        if (isSafePlainName(manifestName) && manifestName!!.length <= MAX_LENGTH) return manifestName
+        val stamp = manifestDate?.let { parse(it) } ?: now
         return BACKUP_PREFIX + STAMP.format(stamp)
     }
 

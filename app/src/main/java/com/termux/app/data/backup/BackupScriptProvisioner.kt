@@ -6,34 +6,27 @@ import java.io.IOException
 import java.nio.file.Files
 import java.util.UUID
 
-/** Read access to the `termux-backup` assets packaged in the APK. */
+/** Read access to the `termux-sync` assets packaged in the APK. */
 interface BackupAssetSource {
-    /** Relative asset paths under the `termux-backup/` asset root, including `VERSION`. */
+    /** Relative asset paths under the `termux-sync/` asset root, including `VERSION`. */
     fun files(): List<String>
 
-    /** Reads the asset at [path], relative to the `termux-backup/` asset root. */
+    /** Reads the asset at [path], relative to the `termux-sync/` asset root. */
     fun read(path: String): ByteArray
 }
 
-/** [BackupAssetSource] backed by the APK assets rooted at `termux-backup/`. */
+/** [BackupAssetSource] backed by the APK assets rooted at `termux-sync/`. */
 class ApkAssetSource(private val context: Context) : BackupAssetSource {
 
-    override fun files(): List<String> {
-        val paths = mutableListOf<String>()
-        for (name in context.assets.list("termux-backup") ?: emptyArray()) {
-            if (name == "lib") {
-                for (script in context.assets.list("termux-backup/lib") ?: emptyArray()) {
-                    paths += "lib/$script"
-                }
-            } else {
-                paths += name
-            }
-        }
-        return paths
-    }
+    override fun files(): List<String> =
+        (context.assets.list(ASSET_ROOT) ?: emptyArray()).toList()
 
     override fun read(path: String): ByteArray =
-        context.assets.open("termux-backup/$path").use { it.readBytes() }
+        context.assets.open("$ASSET_ROOT/$path").use { it.readBytes() }
+
+    private companion object {
+        const val ASSET_ROOT = "termux-sync"
+    }
 }
 
 /** Outcome of [BackupScriptProvisioner.provision]. */
@@ -49,14 +42,13 @@ sealed interface ProvisionResult {
 }
 
 /**
- * Installs the `termux-backup` CLI scripts from APK assets into the Termux prefix.
+ * Installs the `termux-sync` tree from APK assets into the Termux prefix.
  *
- * The whole tree is staged in a temp directory — inside [installDir] when it already
- * exists, so an unwritable install dir fails the install, otherwise next to it — and
- * `.app-version` is written last inside the staged tree. The staged directory is then
- * swapped into place by rename, so a half-written copy can never replace a good
- * install. The `bin` symlink is refreshed only as an explicit effect of [provision],
- * never from [isCurrent] or [bundledVersion].
+ * The whole tree is staged in a temp directory — inside [installDir] when it already exists, so
+ * an unwritable install dir fails the install, otherwise next to it — and `.app-version` is
+ * written last inside the staged tree. The staged directory is then swapped into place by rename,
+ * so a half-written copy can never replace a good install. The `bin` symlink is refreshed only as
+ * an explicit effect of [provision], never from [isCurrent] or [bundledVersion].
  */
 class BackupScriptProvisioner(
     private val assets: BackupAssetSource,
@@ -75,7 +67,7 @@ class BackupScriptProvisioner(
         null
     }
 
-    /** True when the installed version matches the bundled one and the dispatcher is runnable. */
+    /** True when the installed version matches and the dispatcher and Python source are present. */
     fun isCurrent(): Boolean {
         val bundled = bundledVersion() ?: return false
         val dispatcher = File(installDir, DISPATCHER_ASSET)
@@ -83,16 +75,17 @@ class BackupScriptProvisioner(
             versionFile.exists() &&
                 versionFile.readText().trim() == bundled &&
                 dispatcher.exists() &&
-                dispatcher.canExecute()
+                dispatcher.canExecute() &&
+                File(installDir, PYTHON_ASSET).isFile
         } catch (_: IOException) {
             false
         }
     }
 
     /**
-     * Installs or refreshes the script tree, or reports [ProvisionResult.UpToDate]
-     * when [force] is false and the installed version matches the bundled one.
-     * Never throws: any failure is reported as [ProvisionResult.Failed].
+     * Installs or refreshes the tool tree, or reports [ProvisionResult.UpToDate] when [force] is
+     * false and the installed version matches. Never throws: any failure is reported as
+     * [ProvisionResult.Failed].
      */
     override fun provision(force: Boolean): ProvisionResult = synchronized(INSTALL_LOCK) {
         provisionLocked(force)
@@ -100,12 +93,13 @@ class BackupScriptProvisioner(
 
     private fun provisionLocked(force: Boolean): ProvisionResult {
         if (!force && isCurrent()) {
-            // The install itself is fine, but the bin link may have gone missing or
-            // stale (e.g. a deleted or repurposed $PREFIX/bin); re-assert it without
-            // rewriting the install so the command self-heals on the next provision.
+            // The install itself is fine, but the bin link may have gone missing or stale
+            // (e.g. a deleted or repurposed $PREFIX/bin); re-assert it without rewriting the
+            // install so the command self-heals on the next provision.
             return try {
                 binLink.absoluteFile.parentFile?.mkdirs()
                 refreshLink(File(installDir, DISPATCHER_ASSET).absolutePath)
+                cleanupLegacy()
                 ProvisionResult.UpToDate
             } catch (e: IOException) {
                 ProvisionResult.Failed("$binLink: ${e.message}")
@@ -116,7 +110,7 @@ class BackupScriptProvisioner(
         val version = bundledVersion()
             ?: return ProvisionResult.Failed("$installDir: cannot read bundled VERSION asset")
         return try {
-            installInto(version)
+            installInto(version).also { if (it is ProvisionResult.Installed) cleanupLegacy() }
         } catch (e: IOException) {
             ProvisionResult.Failed("$installDir: ${e.message}")
         } catch (e: SecurityException) {
@@ -179,6 +173,20 @@ class BackupScriptProvisioner(
         }
     }
 
+    /** Removes app-managed `termux-backup` files only; user folders/scripts are left untouched. */
+    private fun cleanupLegacy() {
+        runCatching {
+            val legacyDir = File(installDir.absoluteFile.parentFile, LEGACY_NAME)
+            val legacyLink = File(binLink.absoluteFile.parentFile, LEGACY_NAME)
+            if (Files.isSymbolicLink(legacyLink.toPath())) {
+                val expected = File(legacyDir, LEGACY_NAME).toPath().normalize()
+                val target = runCatching { Files.readSymbolicLink(legacyLink.toPath()).normalize() }.getOrNull()
+                if (target == expected) Files.deleteIfExists(legacyLink.toPath())
+            }
+            if (File(legacyDir, VERSION_FILE).isFile) legacyDir.deleteRecursively()
+        }
+    }
+
     /** Replaces [binLink] with a symlink to [target], removing any stale link first. */
     private fun refreshLink(target: String) {
         Files.deleteIfExists(binLink.toPath())
@@ -214,7 +222,9 @@ class BackupScriptProvisioner(
 
         const val VERSION_ASSET = "VERSION"
         const val VERSION_FILE = ".app-version"
-        const val DISPATCHER_ASSET = "termux-backup"
+        const val DISPATCHER_ASSET = "termux-sync"
+        const val PYTHON_ASSET = "termux-sync.py"
+        const val LEGACY_NAME = "termux-backup"
         const val STAGING_PREFIX = ".tmp-"
         const val OLD_PREFIX = ".old-"
         const val CLEANED_UP = ".deleted"

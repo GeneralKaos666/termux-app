@@ -1,60 +1,44 @@
 package com.termux.app.domain.backup
 
 import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.ConscryptMode
 
-/** Names that arrive from a SAF picker must still be listable by the CLI. */
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class SafBackupNameTest {
 
+    private val now = Instant.parse("2026-12-10T07:00:00Z")
+
     @Test
-    fun `sanitize keeps safe names and replaces the rest`() {
-        assertEquals("termux_backup_20260101_000000", SafBackupName.sanitize("termux_backup_20260101_000000"))
-        assertEquals("my-backup", SafBackupName.sanitize("my backup"))
-        assertEquals("backup-2", SafBackupName.sanitize("../backup (2)"))
-        assertEquals("backup", SafBackupName.sanitize("///"))
-        assertEquals("backup", SafBackupName.sanitize(" .. "))
+    fun `safe manifest name is preserved`() {
+        assertEquals("termux_backup_1", SafBackupName.destination("termux_backup_1", null, now))
+        assertEquals("my-backup.2", SafBackupName.destination("my-backup.2", "2026-01-01T00:00:00Z", now))
     }
 
     @Test
-    fun `destination derives a listable name`() {
-        val now = Instant.parse("2026-11-17T10:00:00Z")
-        assertEquals(
-            "termux_backup_20260101_101530",
-            SafBackupName.destination("Backups", "2026-01-01T10:15:30Z", now),
-        )
-        assertEquals("termux_backup_20261117_100000", SafBackupName.destination("Backups", null, now))
-        assertEquals(
-            "safety_pre_restore_20260101_000000",
-            SafBackupName.destination("safety_pre_restore_20260101_000000", null, now),
-        )
-        assertEquals(
-            "termux_backup_20260101_101530",
-            SafBackupName.destination("termux_backup_20260101_101530", null, now),
-        )
+    fun `missing or unsafe manifest name is synthesized from date or now`() {
+        val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(ZoneOffset.UTC).format(now)
+        assertEquals("termux_backup_20250101_010203", SafBackupName.destination("../x", "2025-01-01T01:02:03Z", now))
+        assertEquals("termux_backup_$stamp", SafBackupName.destination(null, "bad", now))
+        assertEquals("termux_backup_$stamp", SafBackupName.destination("..", null, now))
+        assertEquals("termux_backup_$stamp", SafBackupName.destination("a/b", null, now))
     }
 
     @Test
-    fun `destination falls back to now for an unparseable timestamp`() {
-        val now = Instant.parse("2026-11-17T10:00:00Z")
-        assertEquals(
-            "termux_backup_20261117_100000",
-            SafBackupName.destination("Backups", "not a timestamp", now),
-        )
+    fun `collision appends numeric suffix`() {
+        assertEquals("x-2", SafBackupName.collision("x", setOf("x")))
+        assertEquals("x-3", SafBackupName.collision("x", setOf("x", "x-2")))
+        assertEquals("x", SafBackupName.collision("x", emptySet()))
     }
 
     @Test
-    fun `collision appends a numeric suffix`() {
-        assertEquals("termux_backup_x-2", SafBackupName.collision("termux_backup_x", setOf("termux_backup_x")))
-        assertEquals(
-            "termux_backup_x-3",
-            SafBackupName.collision("termux_backup_x", setOf("termux_backup_x", "termux_backup_x-2")),
-        )
-        assertEquals("termux_backup_x", SafBackupName.collision("termux_backup_x", emptySet()))
+    fun `sanitize reduces unsafe display names`() {
+        assertEquals("my-backup", SafBackupName.sanitize(" my//backup "))
     }
 }

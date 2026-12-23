@@ -1,5 +1,4 @@
-// The warning is about where the user's backup root points, which the script reports as a path
-// starting with "/sdcard" or "/storage/".
+// Warnings are about backup paths starting with "/sdcard" or "/storage/".
 @file:SuppressLint("SdCardPath")
 
 package com.termux.app.ui.backup
@@ -11,29 +10,30 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.data.backup.DependencyStatus
 import com.termux.app.data.backup.TransferResult
 import com.termux.app.data.backup.TransferState
 import com.termux.app.domain.backup.BackupEntry
-import com.termux.app.domain.backup.BackupPhase
 import com.termux.app.domain.backup.BackupRunState
+import com.termux.app.domain.backup.BackupStage
 import com.termux.app.domain.backup.BackupStatus
+import com.termux.app.domain.backup.RestorePlan
 import com.termux.app.domain.backup.formatBytes
 import com.termux.app.ui.liveRegionPolite
 import com.termux.app.ui.theme.ShellConfirmDialog
@@ -58,49 +58,119 @@ internal fun entrySummary(entry: BackupEntry): String =
         pluralStringResource(R.plurals.backup_packages_value, entry.packages, entry.packages)
 
 @Composable
-internal fun RestoreDialog(
-    entry: BackupEntry,
-    onConfirm: (safety: Boolean, packages: Boolean) -> Unit,
+internal fun DependencyCard(
+    dependency: DependencyStatus,
+    installing: Boolean,
+    enabled: Boolean,
+    onInstall: () -> Unit,
+) {
+    BackupCard {
+        val message = when (dependency) {
+            DependencyStatus.MissingPython -> stringResource(R.string.backup_dependencies_missing_python)
+            DependencyStatus.MissingRich -> stringResource(R.string.backup_dependencies_missing_rich)
+            is DependencyStatus.Failed -> stringResource(R.string.backup_dependencies_failed, dependency.message)
+            DependencyStatus.Ready -> return@BackupCard
+        }
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.liveRegionPolite(),
+        )
+        if (installing) {
+            Text(
+                text = stringResource(R.string.backup_dependencies_installing),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        } else {
+            Button(onClick = onInstall, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.backup_install_dependencies_action))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RestorePlanDialog(
+    plan: RestorePlan,
+    onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var safety by rememberSaveable { mutableStateOf(true) }
-    var packages by rememberSaveable { mutableStateOf(true) }
-
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.backup_restore_dialog_title, entry.name)) },
+        title = { Text(stringResource(R.string.backup_restore_dialog_title, plan.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(entrySummary(entry))
-                Text(stringResource(R.string.backup_restore_targets))
-                SwitchRow(
-                    text = stringResource(R.string.backup_restore_safety),
-                    checked = safety,
-                    enabled = true,
-                    onCheckedChange = { safety = it },
+                Text(plan.date)
+                Text(
+                    pluralStringResource(
+                        R.plurals.backup_packages_value,
+                        plan.packages,
+                        plan.packages,
+                    ),
                 )
-                if (!safety) {
+                Text(formatBytes(plan.sizeBytes))
+                if (plan.diffAvailable &&
+                    plan.toInstall != null && plan.alreadyInstalled != null && plan.deviceOnly != null
+                ) {
                     Text(
-                        text = stringResource(R.string.backup_restore_safety_off),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        stringResource(
+                            R.string.backup_restore_plan_diff,
+                            plan.toInstall,
+                            plan.alreadyInstalled,
+                            plan.deviceOnly,
+                        ),
                     )
                 }
-                SwitchRow(
-                    text = stringResource(R.string.backup_restore_packages),
-                    checked = packages,
-                    enabled = true,
-                    onCheckedChange = { packages = it },
-                )
+                Text(stringResource(R.string.backup_restore_targets))
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(safety, packages) }) {
+            TextButton(onClick = onConfirm) {
                 Text(stringResource(R.string.backup_restore_action))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.backup_cancel_action)) }
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.backup_cancel_action))
+            }
+        },
+    )
+}
+
+@Composable
+internal fun AutorunDialog(
+    files: List<String>,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.backup_autorun_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.backup_autorun_dialog_message))
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    files.forEach { path ->
+                        Text(path, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.backup_autorun_confirm_action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.backup_cancel_action))
+            }
         },
     )
 }
@@ -183,25 +253,28 @@ internal fun StatusCard(
 ) {
     BackupCard(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (status == null) {
-            // The read failed or is still running: never leave the user with "unknown" and no way
-            // to try again.
             Text(stringResource(R.string.backup_unknown_value), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = onRetry, enabled = enabled) { Text(stringResource(R.string.backup_retry_action)) }
+            TextButton(onClick = onRetry, enabled = enabled) {
+                Text(stringResource(R.string.backup_retry_action))
+            }
             return@BackupCard
         }
-        LabeledValue(R.string.backup_directory_label, status.root)
+        LabeledValue(R.string.backup_status_backend_label, status.backend)
+        LabeledValue(R.string.backup_status_target_label, status.target)
         LabeledValue(R.string.backup_count_label, status.backups.toString())
-        LabeledValue(R.string.backup_free_space_label, formatBytes(status.freeSpaceBytes))
-        LabeledValue(R.string.backup_writable_label, yesNo(status.writable))
-        LabeledValue(R.string.backup_storage_label, yesNo(status.storageAccess))
-        if (status.root.startsWith("/sdcard") || status.root.startsWith("/storage/")) {
+        if (status.backend == "local") {
+            status.freeSpaceBytes?.let { LabeledValue(R.string.backup_free_space_label, formatBytes(it)) }
+            status.writable?.let { LabeledValue(R.string.backup_writable_label, yesNo(it)) }
+            status.storageAccess?.let { LabeledValue(R.string.backup_storage_label, yesNo(it)) }
+        }
+        if (status.backend == "local" && (status.target.startsWith("/sdcard") || status.target.startsWith("/storage/"))) {
             Text(
                 text = stringResource(R.string.backup_sdcard_warning),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (!status.storageAccess) {
+        if (status.backend == "local" && status.storageAccess == false) {
             Text(
                 text = stringResource(R.string.backup_storage_missing),
                 style = MaterialTheme.typography.bodySmall,
@@ -219,14 +292,14 @@ internal fun RunningCard(
     state: BackupUiState,
     canCancel: Boolean,
     onCancel: () -> Unit,
-    phaseLabel: (BackupPhase) -> String,
+    phaseLabel: (BackupStage) -> String,
 ) {
-    val phase = (state.run?.state as? BackupRunState.Running)?.phase?.let(phaseLabel) ?: ""
+    val running = state.run?.state as? BackupRunState.Running
+    val phase = running?.stage?.let(phaseLabel) ?: ""
     BackupCard {
         Text(
             text = stringResource(R.string.backup_phase_running, phase),
             style = MaterialTheme.typography.bodyMedium,
-            // Each phase change is progress worth announcing, not just a visual update.
             modifier = Modifier.liveRegionPolite(),
         )
         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())

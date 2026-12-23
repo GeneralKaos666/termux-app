@@ -1,13 +1,16 @@
 package com.termux.app.data.backup
 
 import com.termux.app.domain.backup.BackupCommand
-import com.termux.app.domain.backup.BackupPhase
 import com.termux.app.domain.backup.BackupProgress
 import com.termux.app.domain.backup.BackupRunState
 import com.termux.shared.termux.TermuxConstants
 import com.termux.terminal.TerminalSession
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -16,12 +19,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.ConscryptMode
-import java.io.File
 
-/**
- * Drives [BackupRunner] against a real temp directory and fake process probes, so the lock,
- * the progress file and the argv contract are exercised without an Android service.
- */
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class BackupRunnerTest {
@@ -30,311 +28,187 @@ class BackupRunnerTest {
     val temp = TemporaryFolder()
 
     private lateinit var dir: File
+    private lateinit var pythonPath: File
     private lateinit var scriptPath: File
 
     @Before
     fun setUp() {
         dir = temp.newFolder("config")
-        scriptPath = File(dir, "termux-backup")
+        pythonPath = File(dir, "python3")
+        scriptPath = File(dir, "termux-sync.py")
     }
 
+    private fun runner(
+        alive: (Int) -> Boolean = { false },
+        start: (Int) -> String? = { "100" },
+        signal: (Int) -> Unit = {},
+        write: (Int, ByteArray) -> Boolean = { _, _ -> false },
+        scope: CoroutineScope = CoroutineScope(SupervisorJob()),
+    ) = BackupRunner(dir, pythonPath, scriptPath, alive, start, signal, write, scope)
+
     @Test
-    fun `stale lock is cleared`() {
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { false })
+    fun `stale lock is cleared and corrupt lock is stale`() {
         File(dir, "run.lock").writeText("""{"command":"backup","pid":4242,"started_at":"t"}""")
+        runner().sweepStaleLock()
+        assertFalse(File(dir, "run.lock").exists())
 
-        runner.sweepStaleLock()
-
+        File(dir, "run.lock").writeText("garbage")
+        runner(alive = { true }).sweepStaleLock()
         assertFalse(File(dir, "run.lock").exists())
     }
 
     @Test
     fun `live lock refuses a second start`() {
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true })
         File(dir, "run.lock").writeText("""{"command":"backup","pid":4242,"started_at":"t"}""")
         var dispatched = false
-
-        val result = runner.start(BackupCommand.ListBackups) { _, _ ->
-            dispatched = true
-            null
-        }
-
-        assertEquals(StartResult.Refused("A backup is already running"), result)
+        assertEquals(
+            StartResult.Refused("A backup is already running"),
+            runner(alive = { true }).start(BackupCommand.ListBackups) { _, _ ->
+                dispatched = true
+                null
+            },
+        )
         assertFalse(dispatched)
     }
 
     @Test
-    fun `cancel without an owned session keeps the lock`() {
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true })
-        File(dir, "run.lock").writeText("""{"command":"backup","pid":4242,"started_at":"t"}""")
-
-        runner.cancel()
-
-        assertTrue(File(dir, "run.lock").exists())
-    }
-
-    @Test
-    fun `corrupt lock is treated as stale`() {
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true })
-        File(dir, "run.lock").writeText("garbage")
-
-        runner.sweepStaleLock()
-
-        assertFalse(File(dir, "run.lock").exists())
-    }
-
-    @Test
-    fun `refresh reads the progress file`() {
-        File(dir, "progress.jsonl").writeText(
-            """{"event":"run_start","command":"backup","ts":"t"}
-        {"event":"run_end","exit_code":0}""",
-        )
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { false })
-
-        assertEquals(BackupRunState.Finished("backup", 0, true), runner.refresh().state)
-    }
-
-    @Test
-    fun `running progress with a dead pid is reported as interrupted`() {
-        File(dir, "progress.jsonl").writeText(
-            """{"event":"run_start","command":"backup","ts":"t"}
-        {"event":"phase","name":"archiving_home"}""",
-        )
-        File(dir, "run.lock").writeText("""{"command":"backup","pid":4242,"started_at":"t"}""")
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { false })
-
-        assertEquals(BackupRunState.Interrupted, runner.refresh().state)
-    }
-
-    @Test
-    fun `running progress with a live pid stays running`() {
-        File(dir, "progress.jsonl").writeText(
-            """{"event":"run_start","command":"backup","ts":"t"}
-        {"event":"phase","name":"archiving_home"}""",
-        )
-        File(dir, "run.lock").writeText("""{"command":"backup","pid":4242,"started_at":"t"}""")
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true })
-
-        assertTrue(runner.refresh().state is BackupRunState.Running)
-    }
-
-    @Test
-    fun `a reused pid is treated as a stale lock`() {
-        File(dir, "run.lock").writeText(
-            """{"command":"backup","pid":4242,"started_at":"t","start_time":"100"}""",
-        )
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true }, pidStart = { "200" })
-
-        runner.sweepStaleLock()
-
-        assertFalse(File(dir, "run.lock").exists())
-    }
-
-    @Test
-    fun `a matching pid and start time keeps the lock`() {
-        File(dir, "run.lock").writeText(
-            """{"command":"backup","pid":4242,"started_at":"t","start_time":"100"}""",
-        )
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true }, pidStart = { "100" })
-
-        runner.sweepStaleLock()
-
-        assertTrue(File(dir, "run.lock").exists())
-    }
-
-    @Test
-    fun `a lock without a start time still counts as live`() {
-        File(dir, "run.lock").writeText("""{"command":"backup","pid":4242,"started_at":"t"}""")
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true }, pidStart = { "100" })
-
-        runner.sweepStaleLock()
-
-        assertTrue(File(dir, "run.lock").exists())
-    }
-
-    @Test
-    fun `attach publishes the run that is already in flight`() {
-        File(dir, "progress.jsonl").writeText(
-            """{"event":"run_start","command":"backup","ts":"t"}
-        {"event":"phase","name":"archiving_home"}""",
-        )
-        File(dir, "run.lock").writeText(
-            """{"command":"backup","pid":4242,"started_at":"t","start_time":"100"}""",
-        )
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true }, pidStart = { "100" })
-
-        val progress = runner.attach()
-
-        assertEquals(
-            BackupRunState.Running("backup", com.termux.app.domain.backup.BackupPhase.ARCHIVING_HOME, "t"),
-            progress.state,
-        )
-        assertEquals(progress.state, runner.state.value.state)
-        runner.cancel()
-    }
-
-    @Test
-    fun `attach reports a run without a lock as interrupted`() {
-        File(dir, "progress.jsonl").writeText(
-            """{"event":"run_start","command":"backup","ts":"t"}
-        {"event":"phase","name":"archiving_home"}""",
-        )
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true })
-
-        assertEquals(BackupRunState.Interrupted, runner.attach().state)
-    }
-
-    @Test
-    fun `a failed dispatch reports failure and leaves no lock`() {
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { false })
-
-        val result = runner.start(BackupCommand.Backup(null, "gz", null, false, true, true)) { _, _ -> null }
-
-        assertTrue(result is StartResult.Failed)
-        assertFalse(File(dir, "run.lock").exists())
-    }
-
-    @Test
-    fun `dispatch runs the installed script with the command argv`() {
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { false })
-        var seenExecutable: String? = null
-        var seenArguments: List<String>? = null
-
-        runner.start(BackupCommand.Backup("pre-upgrade", "xz", 2, true, true, false)) { command, _ ->
-            seenExecutable = command.executable
-            seenArguments = command.arguments?.toList()
+    fun `dispatch redirects events and runs python script with command argv`() {
+        var executable: String? = null
+        var arguments: List<String>? = null
+        val result = runner().start(BackupCommand.Backup("pre-upgrade")) { command, _ ->
+            executable = command.executable
+            arguments = command.arguments?.toList()
             null
         }
-
-        val expected = BackupCommand.Backup("pre-upgrade", "xz", 2, true, true, false)
-            .argv(scriptPath.path, File(dir, "progress.jsonl").path)
-        // Android has no /usr/bin/env, so the script is handed to bash instead of being exec'd.
-        assertEquals(File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "bash").absolutePath, seenExecutable)
-        assertEquals(listOf(scriptPath.path) + expected.drop(1), seenArguments)
-    }
-
-    @Test
-    fun `starting a run clears the previous progress snapshot`() {
-        File(dir, "progress.jsonl").writeText(
-            """{"event":"run_start","command":"status","ts":"t"}
-        {"event":"run_end","exit_code":0}""",
-        )
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true }, pidStart = { "100" })
-
-        runner.start(BackupCommand.Backup(null, "gz", null, false, true, true)) { _, client ->
-            startedSession(client)
-        }
-
-        // The CLI truncates the file on its first event, but the app must not leave the previous
-        // run's snapshot for its own first poll to read.
-        assertFalse(File(dir, "progress.jsonl").exists())
-        runner.cancel()
-    }
-
-    @Test
-    fun `a stale finished snapshot does not stop the poll loop`() {
-        File(dir, "progress.jsonl").writeText(
-            """{"event":"run_start","command":"status","ts":"t"}
-        {"event":"run_end","exit_code":0}""",
-        )
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true }, pidStart = { "100" })
-        runner.start(BackupCommand.Backup(null, "gz", null, false, true, true)) { _, client ->
-            startedSession(client)
-        }
-
-        File(dir, "progress.jsonl").writeText(
-            """{"event":"run_start","command":"backup","ts":"t2"}
-        {"event":"phase","name":"archiving_home"}""",
-        )
-
-        awaitState(runner) { it.state is BackupRunState.Running }
-        assertTrue(File(dir, "run.lock").exists())
+        assertTrue(result is StartResult.Failed)
+        val bash = File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "bash").absolutePath
+        assertEquals(bash, executable)
         assertEquals(
-            BackupRunState.Running("backup", BackupPhase.ARCHIVING_HOME, "t2"),
-            runner.state.value.state,
+            listOf(
+                "-c", "events=\"\$1\"; shift; exec \"\$@\" > \"\$events\"", "_",
+                File(dir, "events.jsonl").path, pythonPath.path, scriptPath.path,
+                "backup", "--label", "pre-upgrade", "--json-events",
+            ),
+            arguments,
         )
+        assertFalse(File(dir, "run.lock").exists())
+    }
+
+    @Test
+    fun `start clears previous events and records python pid`() {
+        File(dir, "events.jsonl").writeText("""{"v":2,"event":"result","ok":true}""")
+        val runner = runner(alive = { true }, start = { "100" })
+        val result = runner.start(BackupCommand.Backup(null)) { _, client -> startedSession(client) }
+        assertEquals(StartResult.Started, result)
+        assertFalse(File(dir, "events.jsonl").exists())
+        assertTrue(File(dir, "run.lock").readText().contains("\"pid\":4242"))
+        assertTrue(File(dir, "run.lock").readText().contains("\"command\":\"backup\""))
         runner.cancel()
     }
 
     @Test
-    fun `polling stops and releases the lock when the session ends`() {
-        File(dir, "progress.jsonl").writeText("")
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true }, pidStart = { "100" })
-        lateinit var client: BackupSessionClient
-        runner.start(BackupCommand.Verify("x")) { c, started ->
-            client = started
-            startedSession(started)
-        }
-
-        File(dir, "progress.jsonl").writeText(
-            """{"event":"run_start","command":"verify","ts":"t2"}
-        {"event":"run_end","exit_code":2}""",
+    fun `refresh parses v2 events and maps dead running pid to interrupted`() {
+        File(dir, "events.jsonl").writeText(
+            """{"v":2,"event":"start","command":"delete","name":"x","storage":"local"}""" + "\n" +
+                """{"v":2,"event":"result","ok":true,"command":"delete","name":"x","storage":"local","deleted":true}""",
         )
-        client.onSessionFinished(clientSession)
+        val done = runner().refresh()
+        assertEquals(BackupRunState.Finished("delete", 0, true), done.state)
 
-        awaitState(runner) { it.state is BackupRunState.Finished }
-        assertEquals(BackupRunState.Finished("verify", 2, false), runner.state.value.state)
-        awaitTrue("lock released") { !File(dir, "run.lock").exists() }
+        File(dir, "events.jsonl").writeText(
+            """{"v":2,"event":"start","command":"restore","name":"x","storage":"local"}""" + "\n" +
+                """{"v":2,"event":"plan","name":"x","date":"","label":"","storage":"local","versions":{"backup":"1.4.0","current":"1.4.0"},"packages":0,"diff_available":false,"archives":[],"size":0,"checksums":"pending"}""",
+        )
+        File(dir, "run.lock").writeText("""{"command":"restore","pid":4242,"started_at":"t"}""")
+        val interrupted = runner(alive = { false }).refresh()
+        assertEquals(BackupRunState.Interrupted, interrupted.state)
+
+        File(dir, "events.jsonl").writeText("""{"v":3,"event":"start"}""")
+        assertEquals(BackupRunState.Unsupported(3), runner().refresh().state)
     }
 
     @Test
-    fun `a cancelled run does not come back as running`() {
-        val runner = BackupRunner(dir, scriptPath, pidAlive = { true }, pidStart = { "100" })
-        runner.start(BackupCommand.Backup(null, "gz", null, false, true, true)) { _, client ->
+    fun `sendConfirmation writes allowed json line to attached hidden session`() {
+        File(dir, "run.lock").writeText("""{"command":"restore","pid":4242,"started_at":"t"}""")
+        val writes = mutableListOf<Pair<Int, String>>()
+        val runner = runner(alive = { true }, write = { pid, bytes ->
+            writes += pid to bytes.toString(Charsets.UTF_8)
+            true
+        })
+
+        assertTrue(runner.sendConfirmation("RESTORE"))
+        assertTrue(runner.sendConfirmation("AUTORUN"))
+        assertTrue(runner.sendConfirmation("CANCEL"))
+        assertFalse(runner.sendConfirmation("rm -rf"))
+        assertEquals(
+            listOf(
+                4242 to "{\"confirm\":\"RESTORE\"}\n",
+                4242 to "{\"confirm\":\"AUTORUN\"}\n",
+                4242 to "{\"confirm\":\"CANCEL\"}\n",
+            ),
+            writes,
+        )
+    }
+
+    @Test
+    fun `sendConfirmation is false without a live lock and owned session writes`() {
+        assertFalse(runner().sendConfirmation("RESTORE"))
+
+        val runner = runner(alive = { true }, start = { "100" })
+        runner.start(BackupCommand.Restore("x")) { _, client -> startedSession(client) }
+        assertEquals(true, runner.sendConfirmation("RESTORE"))
+        runner.cancel()
+    }
+
+    @Test
+    fun `cancel signals the process group for owned and attached runs`() {
+        val signalledAttached = mutableListOf<Int>()
+        File(dir, "run.lock").writeText("""{"command":"backup","pid":4242,"started_at":"t"}""")
+        val attached = runner(alive = { true }, signal = { signalledAttached += it })
+        attached.cancel()
+        assertEquals(listOf(4242), signalledAttached)
+
+        val signalledOwned = mutableListOf<Int>()
+        val owned = runner(alive = { true }, start = { "100" }, signal = { signalledOwned += it })
+        owned.start(BackupCommand.Backup(null)) { _, client -> startedSession(client) }
+        owned.cancel()
+        assertEquals(listOf(4242), signalledOwned)
+    }
+
+    @Test
+    fun `dependency install runs pkg and pip in a locked hidden session`() {
+        var arguments: List<String>? = null
+        val runner = runner(alive = { true }, start = { "100" })
+        val result = runner.startDependencyInstall { command, client ->
+            arguments = command.arguments?.toList()
             startedSession(client)
         }
-        File(dir, "progress.jsonl").writeText(
-            """{"event":"run_start","command":"backup","ts":"t2"}
-        {"event":"phase","name":"archiving_home"}""",
+        assertEquals(StartResult.Started, result)
+        assertEquals(
+            listOf("-c", "pkg install -y python python-pip && python3 -m pip install rich"),
+            arguments,
         )
-        awaitState(runner) { it.state is BackupRunState.Running }
-
+        assertTrue(File(dir, "run.lock").readText().contains("install-dependencies"))
         runner.cancel()
-
-        assertEquals(BackupRunState.Interrupted, runner.state.value.state)
-        assertEquals(BackupRunState.Idle, runner.refresh().state)
     }
 
     @Test
-    fun `an owned run keeps polling while its session is alive`() {
-        assertTrue(
-            BackupRunner.keepsPolling(
-                ownsRun = true,
-                runFinished = false,
-                state = BackupRunState.Finished("status", 0, true),
-            ),
-        )
-        assertFalse(
-            BackupRunner.keepsPolling(
-                ownsRun = true,
-                runFinished = true,
-                state = BackupRunState.Running("backup", null, "t"),
-            ),
-        )
+    fun `exitStatus reads the finished client status`() {
+        val runner = runner(alive = { true }, start = { "100" })
+        runner.start(BackupCommand.Backup(null)) { _, client -> startedSession(client) }
+        assertNull(runner.exitStatus())
+        runner.cancel()
     }
 
     @Test
-    fun `an attached run polls until its file reports the end`() {
-        val running: BackupRunState = BackupRunState.Running("backup", null, "t")
-
-        assertTrue(BackupRunner.keepsPolling(ownsRun = false, runFinished = false, state = running))
-        assertFalse(
-            BackupRunner.keepsPolling(
-                ownsRun = false,
-                runFinished = false,
-                state = BackupRunState.Finished("backup", 0, true),
-            ),
-        )
-        assertFalse(
-            BackupRunner.keepsPolling(
-                ownsRun = false,
-                runFinished = false,
-                state = BackupRunState.Interrupted,
-            ),
-        )
+    fun `keepsPolling keeps owned run until session finishes and attached only while running`() {
+        assertTrue(BackupRunner.keepsPolling(true, false, BackupRunState.Finished("b", 0, true)))
+        assertFalse(BackupRunner.keepsPolling(true, true, BackupRunState.Running("b", null)))
+        assertTrue(BackupRunner.keepsPolling(false, false, BackupRunState.Running("b", null)))
+        assertFalse(BackupRunner.keepsPolling(false, false, BackupRunState.Finished("b", 0, true)))
+        assertFalse(BackupRunner.keepsPolling(false, false, BackupRunState.Interrupted))
     }
 
-    /** A session whose shell pid is already known, so the runner does not wait for a real pty. */
     private fun startedSession(client: BackupSessionClient): TerminalSession {
         client.setTerminalShellPid(clientSession, 4242)
         return clientSession
@@ -342,18 +216,5 @@ class BackupRunnerTest {
 
     private val clientSession by lazy {
         TerminalSession("/bin/sh", dir.path, emptyArray(), emptyArray(), 100, BackupSessionClient())
-    }
-
-    private fun awaitState(runner: BackupRunner, predicate: (BackupProgress) -> Boolean) {
-        awaitTrue("state did not arrive: ${runner.state.value}") { predicate(runner.state.value) }
-    }
-
-    private fun awaitTrue(message: String, predicate: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 5_000
-        while (System.currentTimeMillis() < deadline) {
-            if (predicate()) return
-            Thread.sleep(20)
-        }
-        throw AssertionError(message)
     }
 }

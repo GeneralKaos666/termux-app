@@ -1,61 +1,58 @@
 package com.termux.app.ui.backup
 
+import com.termux.app.data.backup.BackupDependencyChecker
 import com.termux.app.data.backup.BackupProvisioner
 import com.termux.app.data.backup.BackupSessionClient
 import com.termux.app.data.backup.BackupSessionRunner
 import com.termux.app.data.backup.BackupSnapshotReader
+import com.termux.app.data.backup.DependencyStatus
 import com.termux.app.data.backup.ProvisionResult
 import com.termux.app.data.backup.StartResult
 import com.termux.app.data.backup.TransferResult
 import com.termux.app.data.backup.TransferState
 import com.termux.app.domain.backup.BackupCommand
 import com.termux.app.domain.backup.BackupEntry
-import com.termux.app.domain.backup.BackupJson
 import com.termux.app.domain.backup.BackupProgress
+import com.termux.app.domain.backup.BackupResult
 import com.termux.app.domain.backup.BackupRunState
+import com.termux.app.domain.backup.ConfirmationGate
 import com.termux.app.domain.backup.formatBytes
 import com.termux.shared.shell.command.ExecutionCommand
 import com.termux.terminal.TerminalSession
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * State owner for the backup screen: provisions the script, loads `status` and the backup list,
- * runs commands, and turns their transcripts into [RunResult]s.
- *
- * @param async runs a suspending block off the main thread; tests pass a synchronous executor
+ * State owner for the backup screen: provisions the tool, checks Python/rich, loads status and
+ * backups, runs termux-sync commands, handles restore confirmation gates, and maps events into
+ * [RunResult]s.
  */
 class BackupViewModel(
     private val provisioner: BackupProvisioner,
-    /** Reads the status and the list straight from disk; a shell session cannot be required for them. */
     private val snapshot: BackupSnapshotReader,
+    private val dependencies: BackupDependencyChecker,
     private val runner: BackupSessionRunner,
     private val startSession: (ExecutionCommand, BackupSessionClient) -> TerminalSession?,
     private val async: (suspend () -> Unit) -> Unit,
     private val strings: BackupStrings,
-    /** Releases the count a hidden session took, for one the runner had to abandon. */
     private val releaseSession: (TerminalSession) -> Unit = {},
 ) {
 
     private val mutableState = MutableStateFlow(BackupUiState())
     val state: StateFlow<BackupUiState> = mutableState.asStateFlow()
 
-    /**
-     * Commands whose `start`/`awaitResult` follow-up work has not returned yet. Counted because the
-     * poller publishes a terminal snapshot before the run's own reloads finish, so `busy` may only
-     * be cleared once nothing is running.
-     */
     private val inFlightCommands = AtomicInteger(0)
-
-    /** Synchronous gate: two taps must not dispatch two commands before `busy` is published. */
     private val commandInFlight = AtomicBoolean(false)
 
-    /** Provisions the script, then loads the status and the backup list. */
+    /** The gate already answered in this run, so polling cannot reopen its dialog. */
+    private var handledGate: ConfirmationGate? = null
+
+    /** Provisions the tool, checks dependencies, then loads status and the backup list. */
     fun open() {
         if (!commandInFlight.compareAndSet(false, true)) return
         mutableState.update { it.copy(loading = true, busy = true, message = null) }
@@ -64,7 +61,6 @@ class BackupViewModel(
                 val provision = provisioner.provision()
                 mutableState.update { it.copy(provision = provision, loading = false) }
                 if (provision is ProvisionResult.Failed) {
-                    // Not busy: the screen must still allow Reinstall to recover from a failed install.
                     mutableState.update {
                         it.copy(busy = false, message = provision.message, messageIsError = true)
                     }
@@ -72,15 +68,22 @@ class BackupViewModel(
                 }
                 runner.sweepStaleLock()
                 val progress = runner.attach()
-                mutableState.update { it.copy(run = progress, canCancelRun = runner.canCancel()) }
+                val dependency = probeDependencies()
+                handledGate = null
+                mutableState.update {
+                    it.copy(
+                        run = progress,
+                        canCancelRun = runner.canCancel(),
+                        dependency = dependency,
+                    )
+                }
                 if (progress.state is BackupRunState.Running) {
-                    // Status and list are disk reads, so they work during a run too; only the
-                    // controls stay disabled until the run finishes.
-                    reloadAll()
+                    publishGate(progress)
+                    loadAll()
                     mutableState.update { it.copy(busy = true) }
                     return@async
                 }
-                reloadAll()
+                loadAll()
                 mutableState.update { it.copy(busy = false, canCancelRun = false) }
             } finally {
                 commandInFlight.set(false)
@@ -88,29 +91,36 @@ class BackupViewModel(
         }
     }
 
-    /** Reloads the backup list. */
-    fun refreshList() = async { loadListNow() }
+    /** Reloads status and the backup list. */
+    fun refreshList() = async { loadAll() }
 
-    /** Runs [command] and reloads the list when it finishes. */
+    /** Runs [command] when dependencies are ready and reloads afterwards. */
     fun start(command: BackupCommand) {
         if (state.value.transfer?.running == true) {
-            // Informational, not a failure: the screen must not paint it as an error.
             mutableState.update { it.copy(message = strings.transferRunning(), messageIsError = false) }
             return
         }
+        if (state.value.dependency != DependencyStatus.Ready) return
         runCommand(command)
     }
 
-    /** Opens the restore confirmation for [entry]. */
+    /** Starts restoring [entry]; the CLI emits a plan and waits for the RESTORE gate. */
     fun onRestore(entry: BackupEntry) {
-        mutableState.update { it.copy(restoreDialog = entry) }
+        if (state.value.dependency != DependencyStatus.Ready) return
+        runCommand(BackupCommand.Restore(entry.name))
     }
 
-    /** Starts the restore the user confirmed. */
-    fun onConfirmRestore(entry: BackupEntry, safety: Boolean, packages: Boolean) {
-        mutableState.update { it.copy(restoreDialog = null) }
-        runCommand(BackupCommand.Restore(entry.name, safety = safety, packages = packages))
-    }
+    /** Confirms the plan and sends RESTORE to the waiting process. */
+    fun onConfirmRestore() = answerGate(ConfirmationGate.RESTORE, "RESTORE")
+
+    /** Declines the plan, sending CANCEL to the waiting process. */
+    fun onDeclineRestore() = answerGate(ConfirmationGate.RESTORE, "CANCEL")
+
+    /** Confirms replacing auto-running files and sends AUTORUN. */
+    fun onConfirmAutorun() = answerGate(ConfirmationGate.AUTORUN, "AUTORUN")
+
+    /** Declines replacing auto-running files, sending CANCEL. */
+    fun onDeclineAutorun() = answerGate(ConfirmationGate.AUTORUN, "CANCEL")
 
     /** Opens the delete confirmation for [entry]. */
     fun onDelete(entry: BackupEntry) {
@@ -120,24 +130,13 @@ class BackupViewModel(
     /** Deletes the backup the user confirmed. */
     fun onConfirmDelete(entry: BackupEntry) {
         mutableState.update { it.copy(confirmDelete = null) }
+        if (state.value.dependency != DependencyStatus.Ready) return
         runCommand(BackupCommand.Delete(entry.name))
     }
 
-    /** Runs `verify` for [entry] and records the verdict under its name. */
-    fun onVerify(entry: BackupEntry) = runCommand(BackupCommand.Verify(entry.name))
-
-    /** Restores the safety archive a completed restore made, undoing it. */
-    fun undoRestore() {
-        val safety = state.value.undoSafety ?: return
-        runCommand(BackupCommand.Restore(safety, safety = false, packages = true))
-    }
-
-    /** Prunes every backup but the newest [keep]. */
-    fun onPrune(keep: Int) = runCommand(BackupCommand.Prune(keep))
-
-    /** Closes whichever confirmation dialog is open. */
+    /** Closes the delete confirmation dialog. */
     fun onDismissDialog() {
-        mutableState.update { it.copy(restoreDialog = null, confirmDelete = null) }
+        mutableState.update { it.copy(confirmDelete = null) }
     }
 
     /** Clears the restart prompt once the user acted on it. */
@@ -145,19 +144,16 @@ class BackupViewModel(
         mutableState.update { it.copy(restartRequired = false) }
     }
 
-    /** Stops the running command, including one attached from another screen. */
+    /** Stops the running command or dependency install and releases the lock. */
     fun cancel() {
-        if (!runner.canCancel()) return
-        // Publish the cancellation before blocking on process teardown: the poller can wake the
-        // command's awaitResult while the runner is still killing the child, and it must see this
-        // result rather than reporting a missing exit code as a command failure.
+        if (!runner.canCancel() && !state.value.installingDependencies) return
+        val wasInstalling = state.value.installingDependencies
         mutableState.update {
             it.copy(result = RunResult.Cancelled, message = null, messageIsError = false)
         }
         async {
             runner.cancel()
-            // The runner published the cancelled outcome; re-reading the progress file would
-            // report the abandoned run again.
+            val dependency = if (wasInstalling) probeDependencies() else state.value.dependency
             mutableState.update {
                 it.copy(
                     run = runner.state.value,
@@ -166,12 +162,16 @@ class BackupViewModel(
                     messageIsError = false,
                     busy = false,
                     canCancelRun = false,
+                    installingDependencies = false,
+                    restorePlan = null,
+                    autorunFiles = null,
+                    dependency = dependency,
                 )
             }
         }
     }
 
-    /** Rewrites the installed script from the APK assets. */
+    /** Rewrites the installed tool from the APK assets. */
     fun reinstallScript() {
         if (!commandInFlight.compareAndSet(false, true)) return
         mutableState.update { it.copy(busy = true, message = null, messageIsError = true) }
@@ -179,7 +179,7 @@ class BackupViewModel(
             try {
                 val provision = provisioner.provision(force = true)
                 publishProvision(provision)
-                if (provision !is ProvisionResult.Failed) reloadAll()
+                if (provision !is ProvisionResult.Failed) loadAll()
             } finally {
                 clearCommandFlight()
             }
@@ -194,277 +194,87 @@ class BackupViewModel(
             transfer.result == null
         mutableState.update { it.copy(transfer = if (idle) null else transfer) }
         if (transfer.result is TransferResult.Success) {
-            async { reloadAll() }
+            async { loadAll() }
+        }
+    }
+
+    /** Installs Python/rich through the in-app button, then re-probes and reloads. */
+    fun onInstallDependencies() {
+        val dependency = state.value.dependency
+        if (dependency == null || dependency == DependencyStatus.Ready) return
+        if (state.value.busy || state.value.transfer?.running == true) return
+        if (!commandInFlight.compareAndSet(false, true)) return
+        mutableState.update {
+            it.copy(
+                busy = true,
+                installingDependencies = true,
+                message = null,
+                messageIsError = true,
+                result = null,
+                restorePlan = null,
+                autorunFiles = null,
+            )
+        }
+        async {
+            try {
+                when (val started = runner.startDependencyInstall(releaseSession, startSession)) {
+                    StartResult.Started -> {
+                        val transcript = runner.awaitResult()
+                        val exit = runner.exitStatus()
+                        if (exit != 0) {
+                            mutableState.update {
+                                it.copy(message = lastErrorLine(transcript), messageIsError = true)
+                            }
+                        }
+                    }
+                    is StartResult.Refused ->
+                        mutableState.update { it.copy(message = started.reason, messageIsError = true) }
+                    is StartResult.Failed ->
+                        mutableState.update { it.copy(message = started.message, messageIsError = true) }
+                }
+                val updated = probeDependencies()
+                mutableState.update { it.copy(dependency = updated) }
+                if (updated == DependencyStatus.Ready) loadAll()
+            } finally {
+                mutableState.update { it.copy(busy = false, installingDependencies = false) }
+                commandInFlight.set(false)
+            }
         }
     }
 
     /** Publishes a progress snapshot, called from the activity's collector. */
     fun onProgress(progress: BackupProgress) {
-        val terminal = when (progress.state) {
-            is BackupRunState.Finished, BackupRunState.Interrupted -> true
+        val state = progress.state
+        val terminal = when (state) {
+            is BackupRunState.Finished, BackupRunState.Interrupted, is BackupRunState.Unsupported -> true
             else -> false
         }
-        // A terminal snapshot arrives while the run's own reloads still hold the session, so the
-        // controls must stay disabled until `runCommand` returns.
+        if (!terminal) {
+            publishGate(progress)
+        }
         val idle = inFlightCommands.get() == 0
-        val attachedFinish = terminal && idle && state.value.result == null
-        val finished = progress.state as? BackupRunState.Finished
-        val attachedUndo = if (attachedFinish && finished?.command == "restore") progress.safety else null
-        val attachedResult = if (attachedFinish) attachedRestoreResult(finished, attachedUndo) else null
+        val attachedFinish = terminal && idle && mutableState.value.result == null
+        val classified = if (attachedFinish) classify(progress, null, null, null) else null
+        val attachedFailure = (classified?.first as? RunResult.Failure)?.lastError
         mutableState.update {
             it.copy(
                 run = progress,
                 busy = if (terminal && idle) false else it.busy,
                 canCancelRun = if (terminal) false else runner.canCancel(),
-                result = attachedResult ?: it.result,
-                partialSuccess = if (attachedFinish) attachedResult is RunResult.Partial else it.partialSuccess,
-                undoSafety = attachedUndo ?: it.undoSafety,
-                restartRequired = if (attachedFinish && finished?.command == "restore" &&
-                    (finished.ok || finished.exitCode == 3)
-                ) true else it.restartRequired,
-                // A run attached from another activity has no command coroutine to publish a
-                // result; say how it ended instead of leaving the screen silent.
-                message = if (attachedFinish && attachedResult == null) {
-                    when (val run = progress.state) {
-                        is BackupRunState.Finished ->
-                            if (run.ok) strings.done() else strings.commandFailed()
-                        BackupRunState.Interrupted -> strings.commandFailed()
-                        else -> it.message
-                    }
-                } else it.message,
-                messageIsError = if (attachedFinish && attachedResult == null &&
-                    (progress.state as? BackupRunState.Finished)?.ok != true
-                ) true else it.messageIsError,
+                result = classified?.first ?: it.result,
+                restartRequired = if (attachedFinish) classified?.second ?: it.restartRequired else it.restartRequired,
+                restorePlan = if (terminal) null else it.restorePlan,
+                autorunFiles = if (terminal) null else it.autorunFiles,
+                message = if (attachedFinish && attachedFailure != null) attachedFailure else it.message,
+                messageIsError = if (attachedFinish && attachedFailure != null) true else it.messageIsError,
             )
         }
-        // A run attached from another activity has no command coroutine to reload the screen, so
-        // publish its final disk state here. Skipped while our own command is still unwinding.
         if (attachedFinish) {
-            async { reloadAll() }
+            async { loadAll() }
         }
     }
 
-    /**
-     * Classifies an attached restore from the terminal snapshot. A safety archive names the
-     * restore's undo, but its presence does not turn a failed run into a success: exit 3 stays
-     * partial and any other non-zero exit stays a failure.
-     */
-    private fun attachedRestoreResult(
-        finished: BackupRunState.Finished?,
-        safety: String?,
-    ): RunResult? {
-        if (finished?.command != "restore") return null
-        return when {
-            finished.exitCode == 0 && safety != null ->
-                RunResult.Success(strings.restoredSafety(safety))
-            finished.exitCode == 3 -> RunResult.Partial(
-                if (safety != null) strings.restoredSafety(safety) else strings.restored(null, null),
-            )
-            finished.exitCode != 0 -> RunResult.Failure(finished.exitCode, strings.commandFailed())
-            else -> null
-        }
-    }
-
-    private fun runCommand(command: BackupCommand) {
-        // Two quick taps would otherwise both pass the `busy` check, which is only published from
-        // inside the async block, and both reach the runner before its lock is written.
-        if (!commandInFlight.compareAndSet(false, true)) return
-        mutableState.update {
-            it.copy(busy = true, message = null, result = null, undoSafety = null, partialSuccess = false)
-        }
-        async {
-            inFlightCommands.incrementAndGet()
-            try {
-                val outcome = try {
-                    execute(command)
-                } catch (e: CancellationException) {
-                    // The screen was destroyed; this is not a command failure. Let the scope unwind.
-                    throw e
-                } catch (e: Exception) {
-                    mutableState.update {
-                        it.copy(message = e.message ?: strings.commandFailed(), messageIsError = true)
-                    }
-                    Outcome(null, null)
-                }
-                if (outcome.exitCode != null) {
-                    finish(command, outcome)
-                    // A fresh backup is verified before the user is told it succeeded: a corrupt archive
-                    // is only useful to discover at creation, not when a restore is already running.
-                    if (command is BackupCommand.Backup && outcome.exitCode == 0) {
-                        createdName(outcome.transcript)?.let { name ->
-                            val verify = execute(BackupCommand.Verify(name))
-                            recordVerdict(name, verify)
-                        }
-                    }
-                } else if (state.value.result !is RunResult.Cancelled && state.value.message == null) {
-                    // Killed session, lost run_end or an await timeout: do not leave the screen
-                    // without a result.
-                    mutableState.update { it.copy(message = strings.commandFailed(), messageIsError = true) }
-                }
-                reloadAll()
-            } finally {
-                inFlightCommands.decrementAndGet()
-                clearCommandFlight()
-            }
-        }
-    }
-
-    /**
-     * Records the verdict of an automatic verify without touching [BackupUiState.result]: the create
-     * already reported success, and replacing its summary with "verified" would hide what happened.
-     */
-    private fun recordVerdict(name: String, outcome: Outcome) {
-        val valid = outcome.transcript
-            ?.let { runCatching { BackupJson.verified(jsonOf(it)).valid }.getOrNull() }
-            ?: return
-        mutableState.update {
-            // The created card stays a success, but a failed automatic verify must not be silent:
-            // it is the only warning before the user relies on a corrupt archive.
-            if (valid) it.copy(verified = it.verified + (name to true)) else it.copy(
-                verified = it.verified + (name to false),
-                message = strings.verified(name, false),
-                messageIsError = true,
-            )
-        }
-    }
-
-    /** The name of the backup the create reported, or null when its JSON is unreadable. */
-    private fun createdName(transcript: String?): String? = transcript
-        ?.let { runCatching { BackupJson.lastJsonLine(it) }.getOrNull() }
-        ?.let { line -> runCatching { BackupJson.created(line).name }.getOrNull() }
-        ?.takeIf { it.isNotBlank() }
-
-    private fun finish(command: BackupCommand, outcome: Outcome) {
-        val transcript = outcome.transcript
-        val exitCode = outcome.exitCode ?: return
-        val result = when {
-            exitCode == 3 -> RunResult.Partial(summaryFor(command, transcript))
-            exitCode == 0 -> RunResult.Success(summaryFor(command, transcript))
-            else -> RunResult.Failure(exitCode, failureMessage(command, transcript))
-        }
-        val verified = if (command is BackupCommand.Verify) {
-            val valid = runCatching { BackupJson.verified(jsonOf(transcript)).valid }.getOrNull()
-            if (valid != null) state.value.verified + (command.name to valid) else state.value.verified
-        } else {
-            state.value.verified
-        }
-        val safety = if (command is BackupCommand.Restore) {
-            transcript?.let { runCatching { BackupJson.restored(jsonOf(it)).safety }.getOrNull() }
-        } else {
-            null
-        }
-        mutableState.update {
-            it.copy(
-                result = result,
-                // Only the restore that just ran may offer an undo: a non-restore success must not
-                // resurrect an older safety archive.
-                undoSafety = if (command is BackupCommand.Restore) safety else null,
-                partialSuccess = result is RunResult.Partial,
-                restartRequired = command is BackupCommand.Restore && exitCode in setOf(0, 3),
-                verified = verified,
-            )
-        }
-    }
-
-    private fun summaryFor(command: BackupCommand, transcript: String?): String {
-        val json = transcript?.let { runCatching { BackupJson.lastJsonLine(it) }.getOrNull() }
-        return when (command) {
-            is BackupCommand.Backup -> json?.let {
-                runCatching {
-                    val created = BackupJson.created(it)
-                    strings.created(created.name, formatBytes(created.sizeBytes), created.packages)
-                }.getOrNull()
-            } ?: strings.created(null, null, null)
-            is BackupCommand.Restore -> json?.let {
-                runCatching {
-                    val restored = BackupJson.restored(it)
-                    strings.restored(restored.name, restored.safety)
-                }.getOrNull()
-            } ?: strings.restored(null, null)
-            is BackupCommand.Delete -> json?.let {
-                runCatching { strings.deleted(BackupJson.deleted(it).name) }.getOrNull()
-            } ?: strings.deleted(null)
-            is BackupCommand.Prune -> json?.let {
-                runCatching {
-                    val pruned = BackupJson.pruned(it)
-                    strings.pruned(pruned.removed, pruned.kept)
-                }.getOrNull()
-            } ?: strings.pruned(null, null)
-            is BackupCommand.Verify -> json?.let {
-                runCatching {
-                    val checked = BackupJson.verified(it)
-                    strings.verified(checked.name, checked.valid)
-                }.getOrNull()
-            } ?: strings.verified(null, null)
-            BackupCommand.ListBackups, BackupCommand.Status -> strings.done()
-        }
-    }
-
-    /**
-     * Runs [command] and returns its transcript and exit code, reporting refusals and start
-     * failures on the screen instead of throwing.
-     */
-    private suspend fun execute(command: BackupCommand): Outcome {
-        return when (val result = runner.start(command, releaseSession, startSession)) {
-            StartResult.Started -> {
-                val transcript = runner.awaitResult()
-                // A cancel already published `Cancelled`; re-reading the progress file would
-                // resurrect the killed run and overwrite that result with its exit code.
-                val cancelled = state.value.result is RunResult.Cancelled
-                Outcome(transcript, if (cancelled) null else exitCodeOf(runner.refresh()))
-            }
-            is StartResult.Refused -> {
-                mutableState.update { it.copy(message = result.reason, messageIsError = true) }
-                Outcome(null, null)
-            }
-            is StartResult.Failed -> {
-                mutableState.update { it.copy(message = result.message, messageIsError = true) }
-                Outcome(null, null)
-            }
-        }
-    }
-
-    private fun exitCodeOf(progress: BackupProgress): Int? = when (val run = progress.state) {
-        is BackupRunState.Finished -> run.exitCode
-        else -> null
-    }
-
-    /**
-     * Reads the status from disk. A failure is reported instead of leaving `status == null` with no
-     * explanation, which read as "unknown" and could not be retried.
-     */
-    private fun loadStatusNow() {
-        val status = runCatching { snapshot.status() }.getOrElse {
-            reportReadFailure()
-            return
-        }
-        mutableState.update { it.copy(status = status) }
-    }
-
-    /** Reads the backup list from disk, reporting a failure the same way. */
-    private fun loadListNow() {
-        val entries = runCatching { snapshot.list().entries }.getOrElse {
-            reportReadFailure()
-            return
-        }
-        mutableState.update { it.copy(entries = entries) }
-    }
-
-    private fun reportReadFailure() {
-        mutableState.update { it.copy(message = strings.readFailed(), messageIsError = true) }
-    }
-
-    private fun reloadAll() {
-        loadStatusNow()
-        loadListNow()
-    }
-
-    private fun clearCommandFlight() {
-        mutableState.update { it.copy(busy = false) }
-        commandInFlight.set(false)
-    }
-
-    /** Re-reads the status and the list after a failed read, repairing a failed install first. */
+    /** Re-reads the configuration/status/entries after a failed read, repairing provisioning. */
     fun retry() {
         if (!commandInFlight.compareAndSet(false, true)) return
         async {
@@ -478,12 +288,262 @@ class BackupViewModel(
                         return@async
                     }
                 }
-                reloadAll()
+                mutableState.update { it.copy(dependency = probeDependencies()) }
+                loadAll()
                 mutableState.update { it.copy(busy = false, loading = false) }
             } finally {
                 commandInFlight.set(false)
             }
         }
+    }
+
+    private fun probeDependencies(): DependencyStatus =
+        runCatching { dependencies.check() }.getOrElse {
+            DependencyStatus.Failed(it.message ?: strings.commandFailed())
+        }
+
+    private fun publishGate(progress: BackupProgress) {
+        val gate = progress.pendingGate ?: return
+        if (handledGate == gate) return
+        when (gate) {
+            ConfirmationGate.RESTORE -> {
+                val plan = progress.plan ?: return
+                if (mutableState.value.restorePlan == null) {
+                    mutableState.update { it.copy(restorePlan = plan) }
+                }
+            }
+            ConfirmationGate.AUTORUN -> {
+                val files = progress.autorunFiles
+                if (files.isNotEmpty() && mutableState.value.autorunFiles == null) {
+                    mutableState.update { it.copy(autorunFiles = files) }
+                }
+            }
+        }
+    }
+
+    private fun answerGate(gate: ConfirmationGate, token: String) {
+        val open = when (gate) {
+            ConfirmationGate.RESTORE -> mutableState.value.restorePlan != null
+            ConfirmationGate.AUTORUN -> mutableState.value.autorunFiles != null
+        }
+        if (!open) return
+        if (!runner.sendConfirmation(token)) {
+            mutableState.update { it.copy(message = strings.commandFailed(), messageIsError = true) }
+            return
+        }
+        handledGate = gate
+        mutableState.update {
+            when (gate) {
+                ConfirmationGate.RESTORE -> it.copy(restorePlan = null, message = null)
+                ConfirmationGate.AUTORUN -> it.copy(autorunFiles = null, message = null)
+            }
+        }
+    }
+
+    private fun runCommand(command: BackupCommand) {
+        if (!commandInFlight.compareAndSet(false, true)) return
+        handledGate = null
+        mutableState.update {
+            it.copy(
+                busy = true,
+                message = null,
+                result = null,
+                restorePlan = null,
+                autorunFiles = null,
+                restartRequired = false,
+            )
+        }
+        async {
+            inFlightCommands.incrementAndGet()
+            try {
+                val outcome = try {
+                    execute(command)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    mutableState.update {
+                        it.copy(message = e.message ?: strings.commandFailed(), messageIsError = true)
+                    }
+                    Outcome(null, null, null, started = false)
+                }
+                if (mutableState.value.result !is RunResult.Cancelled) {
+                    finish(command, outcome)
+                }
+                loadAll()
+            } finally {
+                inFlightCommands.decrementAndGet()
+                clearCommandFlight()
+            }
+        }
+    }
+
+    private fun finish(command: BackupCommand, outcome: Outcome) {
+        if (!outcome.started) return
+        val progress = outcome.progress
+        val classified = classify(progress, command, outcome.transcript, outcome.exitCode)
+            ?: (RunResult.Failure(outcome.exitCode ?: 1, lastErrorLine(outcome.transcript)) to false)
+        mutableState.update {
+            it.copy(
+                result = classified.first,
+                restartRequired = classified.second,
+                restorePlan = null,
+                autorunFiles = null,
+            )
+        }
+    }
+
+    /**
+     * Classifies a terminal snapshot or missing terminal event. Returns the result and whether a
+     * restart is required; null means no terminal outcome is available yet.
+     */
+    private fun classify(
+        progress: BackupProgress?,
+        command: BackupCommand?,
+        transcript: String?,
+        exitCode: Int?,
+    ): Pair<RunResult, Boolean>? {
+        val state = progress?.state
+        if (state is BackupRunState.Unsupported) {
+            return RunResult.Failure(2, strings.unsupportedProtocol(state.version)) to false
+        }
+        if (state is BackupRunState.Finished && state.cancelled) {
+            return RunResult.Cancelled to false
+        }
+        val error = progress?.error
+        if (error != null) {
+            val message = listOf(error.message, error.hint)
+                .filter { it.isNotBlank() }
+                .joinToString(" ")
+                .ifBlank { strings.commandFailed() }
+            return RunResult.Failure(error.exitCode, message) to false
+        }
+        val result = progress?.result
+        if (result != null) {
+            return summarize(command, result) to result.restartRequired
+        }
+        if (state is BackupRunState.Finished) {
+            return RunResult.Failure(state.exitCode, lastErrorLine(transcript)) to false
+        }
+        if (state is BackupRunState.Interrupted) {
+            return RunResult.Failure(1, strings.commandFailed()) to false
+        }
+        // Process ended without a terminal protocol event: report failure using the exit status.
+        if (progress != null || exitCode != null) {
+            return RunResult.Failure(exitCode ?: 1, lastErrorLine(transcript)) to false
+        }
+        return null
+    }
+
+    private fun summarize(command: BackupCommand?, result: BackupResult): RunResult {
+        val delete = result.deleted || result.command == "delete" || command is BackupCommand.Delete
+        if (delete) return RunResult.Success(strings.deleted(result.name.takeIf { it.isNotEmpty() }))
+        val restore = result.restartRequired || result.verified != null || command is BackupCommand.Restore
+        if (restore) {
+            return if (result.warnings) {
+                RunResult.Partial(
+                    strings.restoredPartial(
+                        result.name.takeIf { it.isNotEmpty() },
+                        result.packagesFailed.size,
+                        result.archivesFailed.size,
+                    ),
+                )
+            } else {
+                RunResult.Success(strings.restored(result.name.takeIf { it.isNotEmpty() }))
+            }
+        }
+        if (result.name.isNotEmpty()) {
+            return RunResult.Success(
+                strings.created(result.name, formatBytes(result.sizeBytes), result.packages),
+            )
+        }
+        return RunResult.Success(strings.done())
+    }
+
+    private suspend fun execute(command: BackupCommand): Outcome {
+        return when (val result = runner.start(command, releaseSession, startSession)) {
+            StartResult.Started -> {
+                val transcript = runner.awaitResult()
+                val progress = runner.refresh()
+                if (mutableState.value.result is RunResult.Cancelled &&
+                    progress.state !is BackupRunState.Finished
+                ) {
+                    return Outcome(progress, transcript, null, started = true)
+                }
+                val outcome = classify(progress, command, transcript, null)
+                val exit = when {
+                    progress.state is BackupRunState.Finished -> (progress.state as BackupRunState.Finished).exitCode
+                    progress.state is BackupRunState.Unsupported || progress.error != null || progress.result != null -> null
+                    outcome != null -> null
+                    else -> runner.exitStatus()
+                }
+                Outcome(progress, transcript, exit, started = true)
+            }
+            is StartResult.Refused -> {
+                mutableState.update { it.copy(message = result.reason, messageIsError = true) }
+                Outcome(null, null, null, started = false)
+            }
+            is StartResult.Failed -> {
+                mutableState.update { it.copy(message = result.message, messageIsError = true) }
+                Outcome(null, null, null, started = false)
+            }
+        }
+    }
+
+    private suspend fun loadAll() {
+        val config = try {
+            snapshot.config()
+        } catch (e: Exception) {
+            reportReadFailure()
+            return
+        }
+        if (config.storage == "local") {
+            val list = try {
+                snapshot.list() ?: com.termux.app.domain.backup.BackupList(config.localPath.path, emptyList())
+            } catch (e: Exception) {
+                reportReadFailure()
+                return
+            }
+            val status = try {
+                snapshot.status(list.entries.size)
+            } catch (e: Exception) {
+                reportReadFailure()
+                return
+            }
+            mutableState.update { it.copy(entries = list.entries, status = status) }
+            return
+        }
+        var entries = mutableState.value.entries
+        if (mutableState.value.dependency == DependencyStatus.Ready &&
+            mutableState.value.run?.state !is BackupRunState.Running
+        ) {
+            val outcome = execute(BackupCommand.ListBackups)
+            entries = outcome.progress?.entries ?: emptyList()
+            val progress = outcome.progress
+            val unsupported = progress?.state as? BackupRunState.Unsupported
+            if (unsupported != null) {
+                mutableState.update {
+                    it.copy(message = strings.unsupportedProtocol(unsupported.version), messageIsError = true)
+                }
+            }
+        } else if (mutableState.value.dependency != DependencyStatus.Ready) {
+            entries = emptyList()
+        }
+        val status = try {
+            snapshot.status(entries.size)
+        } catch (e: Exception) {
+            reportReadFailure()
+            return
+        }
+        mutableState.update { it.copy(entries = entries, status = status) }
+    }
+
+    private fun reportReadFailure() {
+        mutableState.update { it.copy(message = strings.readFailed(), messageIsError = true) }
+    }
+
+    private fun clearCommandFlight() {
+        mutableState.update { it.copy(busy = false) }
+        commandInFlight.set(false)
     }
 
     private fun publishProvision(provision: ProvisionResult) {
@@ -496,29 +556,8 @@ class BackupViewModel(
         }
     }
 
-    private fun jsonOf(transcript: String?): String =
-        transcript?.let { runCatching { BackupJson.lastJsonLine(it) }.getOrNull() } ?: ""
-
-    /**
-     * Message for a failed run. A failed `verify` reports its verdict as JSON only — `--json`
-     * suppresses the CLI's own "checksum mismatch" line — so the verdict names the backup instead
-     * of falling back to a generic failure.
-     */
-    private fun failureMessage(command: BackupCommand, transcript: String?): String {
-        if (command is BackupCommand.Verify) {
-            val verdict = transcript
-                ?.let { runCatching { BackupJson.verified(BackupJson.lastJsonLine(it)) }.getOrNull() }
-            if (verdict != null && !verdict.valid) {
-                return strings.verified(verdict.name, false)
-            }
-        }
-        return lastErrorLine(transcript)
-    }
-
-    /** Last human line of the transcript, for a failure message. */
+    /** Last human line of the transcript, ignoring JSON events and the session's exit marker. */
     private fun lastErrorLine(transcript: String?): String {
-        // The hidden session appends its own "[Process completed (code N) …]" line after the
-        // command's output, which would otherwise be reported instead of the command's error.
         val line = transcript.orEmpty()
             .split('\n')
             .map { it.trim().trimEnd('\r') }
@@ -528,5 +567,10 @@ class BackupViewModel(
         return line ?: strings.commandFailed()
     }
 
-    private class Outcome(val transcript: String?, val exitCode: Int?)
+    private class Outcome(
+        val progress: BackupProgress?,
+        val transcript: String?,
+        val exitCode: Int?,
+        val started: Boolean,
+    )
 }

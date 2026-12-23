@@ -702,6 +702,17 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
     }
 
     /**
+     * Writes [data] to the stdin of the hidden session whose shell pid is [shellPid]. Used to
+     * answer restore confirmation gates when a reopened screen attaches to another run.
+     */
+    @Synchronized
+    fun writeToHiddenSession(shellPid: Int, data: ByteArray): Boolean {
+        val target = hiddenSessions.firstOrNull { it.terminalSession.pid == shellPid } ?: return false
+        target.terminalSession.write(data, 0, data.size)
+        return true
+    }
+
+    /**
      * Drops a hidden session that reported its finish from the count and refreshes the notification.
      * Removes its tracking entry first, so a later [releaseHiddenSession] cannot decrement again, and
      * the first remover wins: a finish for a session that is no longer tracked is ignored.

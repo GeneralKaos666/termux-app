@@ -1,744 +1,528 @@
 package com.termux.app.ui.backup
 
+import com.termux.app.data.backup.BackupDependencyChecker
 import com.termux.app.data.backup.BackupProvisioner
+import com.termux.app.data.backup.BackupScriptProvisioner
 import com.termux.app.data.backup.BackupSessionClient
 import com.termux.app.data.backup.BackupSessionRunner
 import com.termux.app.data.backup.BackupSnapshotReader
+import com.termux.app.data.backup.BackupSyncConfig
+import com.termux.app.data.backup.DependencyStatus
 import com.termux.app.data.backup.ProvisionResult
 import com.termux.app.data.backup.StartResult
-import com.termux.app.data.backup.TransferState
 import com.termux.app.domain.backup.BackupCommand
-import com.termux.app.domain.backup.BackupProgress
-import com.termux.app.domain.backup.BackupRunState
-import com.termux.app.domain.backup.BackupStatus
-import com.termux.app.domain.backup.BackupPhase
 import com.termux.app.domain.backup.BackupEntry
-import com.termux.app.domain.backup.BackupKind
+import com.termux.app.domain.backup.BackupError
+import com.termux.app.domain.backup.BackupList
+import com.termux.app.domain.backup.BackupProgress
+import com.termux.app.domain.backup.BackupResult
+import com.termux.app.domain.backup.BackupRunState
+import com.termux.app.domain.backup.BackupStage
+import com.termux.app.domain.backup.BackupStatus
+import com.termux.app.domain.backup.ConfirmationGate
+import com.termux.app.domain.backup.RestorePlan
 import com.termux.shared.shell.command.ExecutionCommand
 import com.termux.terminal.TerminalSession
-import kotlinx.coroutines.CancellationException
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.ConscryptMode
 
-/**
- * Drives [BackupViewModel] with fake ports and a synchronous executor, so the state transitions are
- * deterministic without a coroutine test dispatcher dependency.
- */
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class BackupViewModelTest {
 
-    /** A backup root with one backup and one safety archive, the shape the reader lists. */
-    private val backupRoot: java.io.File = kotlin.io.path.createTempDirectory("backup-root").toFile().apply {
-        listOf("termux_backup_20260101_000000", "safety_pre_restore_20260102_000000").forEach { name ->
-            java.io.File(this, name).apply { mkdirs() }
-            java.io.File(this, "$name/SHA256SUMS").writeText("sums")
-            java.io.File(this, "$name/home.tar.gz").writeBytes(ByteArray(4))
-        }
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val entry = BackupEntry("termux_backup_1", "2026-12-10T07:00:04", 10, 2)
+
+    private fun plan() = RestorePlan(
+        "termux_backup_1", "2026-12-10T07:00:04", "pre", "local", 2, 1, 1, 0, true, 10, "1.4.0", "1.4.0",
+    )
+
+    private fun executable(name: String): File {
+        val file = File(temp.root, name)
+        file.writeText("#!/bin/sh\n")
+        Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString("rwx------"))
+        return file
     }
 
-    @After
-    fun deleteBackupRoot() {
-        backupRoot.deleteRecursively()
-    }
+    private class FakeSnapshot(
+        private val config: BackupSyncConfig,
+        private val statusFactory: (Int) -> BackupStatus,
+        private val entries: List<BackupEntry> = emptyList(),
+        private val isLocal: Boolean = config.storage == "local",
+    ) : BackupSnapshotReader(File("/unused"), File("/unused/config.json"), File("/unused/home"), { 0L }) {
+        var failReads = 0
+        var statusCalls = 0
 
-    private val statusJson =
-        """{"tool_version":"1.1.0","root":"/storage/termux-backups","writable":true,""" +
-            """"storage_access":true,"backups":2,"compression":"gz","keep":5,"free_space":4096}"""
+        override fun config(): BackupSyncConfig = config
 
-    private val listJson =
-        """{"root":"/storage/termux-backups","backups":[]}"""
-
-    private val createdJson =
-        """{"name":"termux_backup_20260103_000000","root":"/storage/termux-backups","size":12,"packages":3}"""
-
-    private val entry = BackupEntry(ENTRY_NAME, BackupKind.BACKUP, "2026-01-01T00:00:00Z", 10, 2)
-
-    private var snapshotReads = 0
-
-    private inner class CountingSnapshotReader(
-        root: java.io.File,
-        configFile: java.io.File,
-        freeSpace: (java.io.File) -> Long,
-    ) : BackupSnapshotReader(root, configFile, freeSpace) {
-        override fun status(): BackupStatus {
-            snapshotReads++
-            return super.status()
-        }
-    }
-
-    @Test
-    fun `open provisions then loads status and list`() {
-        val provisioner = FakeProvisioner(ProvisionResult.Installed("1.1.0"))
-        val runner = FakeRunner()
-        val viewModel = viewModel(provisioner, runner)
-
-        viewModel.open()
-
-        assertEquals("1.1.0", (viewModel.state.value.provision as ProvisionResult.Installed).version)
-        assertFalse(viewModel.state.value.loading)
-        assertEquals(backupRoot.path, viewModel.state.value.status?.root)
-        assertEquals(2, viewModel.state.value.entries.size)
-        // Sorted by name, like the script's glob: safety_pre_restore_* comes before termux_backup_*.
-        assertEquals(BackupKind.SAFETY, viewModel.state.value.entries[0].kind)
-    }
-
-    @Test
-    fun `provision failure disables actions and keeps the screen`() {
-        val provisioner = FakeProvisioner(ProvisionResult.Failed("/p/lib: read-only"))
-        val runner = FakeRunner()
-        val viewModel = viewModel(provisioner, runner)
-
-        viewModel.open()
-
-        // Not busy: Reinstall must remain available to recover from the failed install. The screen
-        // still disables command actions because `provision` is Failed.
-        assertFalse(viewModel.state.value.busy)
-        assertEquals("/p/lib: read-only", viewModel.state.value.message)
-        assertEquals(0, runner.startCount)
-        assertFalse(viewModel.state.value.loading)
-    }
-
-    @Test
-    fun `a run refreshes the list when it finishes`() {
-        val runner = FakeRunner(mapOf("backup" to createdJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
-
-        // The list is re-read from disk after the run, so the entries stay and busy clears.
-        assertEquals(2, viewModel.state.value.entries.size)
-        assertFalse(viewModel.state.value.busy)
-    }
-
-    @Test
-    fun `reinstall script forces provisioning`() {
-        val provisioner = FakeProvisioner(ProvisionResult.UpToDate)
-        val viewModel = viewModel(provisioner, FakeRunner())
-
-        viewModel.open()
-        viewModel.reinstallScript()
-
-        assertEquals(listOf(false, true), provisioner.forceCalls)
-    }
-
-    @Test
-    fun `refused run surfaces the reason`() {
-        val runner = FakeRunner(refuse = "A backup is already running")
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.start(BackupCommand.ListBackups)
-
-        assertEquals("A backup is already running", viewModel.state.value.message)
-    }
-
-    @Test
-    fun `a failed status read is reported and can be retried`() {
-        var failures = 1
-        val configFile = java.io.File(backupRoot, "../config")
-        val snapshot = object : BackupSnapshotReader(backupRoot, configFile, { 0L }) {
-            override fun status(): BackupStatus {
-                if (failures-- > 0) throw IllegalStateException("read error")
-                return super.status()
+        override fun list(): BackupList? {
+            if (failReads > 0) {
+                failReads--
+                throw IllegalStateException("read error")
             }
-        }
-        val viewModel = BackupViewModel(
-            provisioner = FakeProvisioner(ProvisionResult.UpToDate),
-            snapshot = snapshot,
-            runner = FakeRunner(),
-            startSession = { _, _ -> null },
-            async = { block -> runBlocking { block() } },
-            strings = FakeBackupStrings(),
-        )
-
-        viewModel.open()
-
-        // The screen must say something and offer a retry instead of showing "unknown".
-        assertEquals("MARKER read failed", viewModel.state.value.message)
-        assertNull(viewModel.state.value.status)
-
-        viewModel.retry()
-
-        assertNull(viewModel.state.value.message)
-        assertNotNull(viewModel.state.value.status)
-    }
-
-    @Test
-    fun `a created backup is verified without hiding the create result`() {
-        val verifyJson = """{"name":"termux_backup_20260103_000000","valid":true}"""
-        val runner = FakeRunner(mapOf("backup" to createdJson, "verify" to verifyJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
-
-        // The create still owns the result; the verdict is additive.
-        assertEquals(RunResult.Success("MARKER created"), viewModel.state.value.result)
-        assertEquals(true, viewModel.state.value.verified["termux_backup_20260103_000000"])
-        assertTrue(runner.commands.any { it is BackupCommand.Verify && it.name == "termux_backup_20260103_000000" })
-    }
-
-    @Test
-    fun `a failed automatic verify is reported as an error`() {
-        val verifyJson = """{"name":"termux_backup_20260103_000000","valid":false}"""
-        val runner = FakeRunner(mapOf("backup" to createdJson, "verify" to verifyJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
-
-        // The create result stays, but the failure must not be silent.
-        assertEquals(RunResult.Success("MARKER created"), viewModel.state.value.result)
-        assertEquals("MARKER verified", viewModel.state.value.message)
-        assertTrue(viewModel.state.value.messageIsError)
-        assertEquals(false, viewModel.state.value.verified["termux_backup_20260103_000000"])
-    }
-
-    @Test
-    fun `a failed create is not verified`() {
-        val runner = FakeRunner(mapOf("backup" to createdJson), exit = 2, fixedTranscript = "termux-backup: backup failed\n")
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
-
-        assertFalse(runner.commands.any { it is BackupCommand.Verify })
-    }
-
-    @Test
-    fun `a restore offers an undo of its safety archive`() {
-        val restoredJson =
-            """{"name":"termux_backup_20260101_000000","safety":"safety_pre_restore_20260104_000000"}"""
-        val runner = FakeRunner(mapOf("restore" to restoredJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.onConfirmRestore(entry, safety = true, packages = false)
-
-        assertEquals("safety_pre_restore_20260104_000000", viewModel.state.value.undoSafety)
-
-        viewModel.undoRestore()
-
-        val undo = runner.commands.filterIsInstance<BackupCommand.Restore>().last()
-        assertEquals("safety_pre_restore_20260104_000000", undo.name)
-        // Undo must not take another safety archive, or it could never be repeated.
-        assertFalse(undo.safety)
-    }
-
-    @Test
-    fun `restore confirmation maps toggles`() {
-        val runner = FakeRunner()
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-        runner.lastCommand = null
-
-        viewModel.onConfirmRestore(entry, safety = false, packages = true)
-
-        assertEquals(BackupCommand.Restore(ENTRY_NAME, safety = false, packages = true), runner.issued())
-        assertNull(viewModel.state.value.restoreDialog)
-    }
-
-    @Test
-    fun `verify success is shown inline`() {
-        val runner = FakeRunner(mapOf("verify" to """{"name":"$ENTRY_NAME","root":"/r","valid":true}""",
-            ),
-        )
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.onVerify(entry)
-
-        assertEquals(true, viewModel.state.value.verified[ENTRY_NAME])
-    }
-
-    @Test
-    fun `delete requires confirmation before the command`() {
-        val runner = FakeRunner(mapOf("delete" to """{"deleted":"$ENTRY_NAME","root":"/r"}""",
-            ),
-        )
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-        runner.lastCommand = null
-
-        viewModel.onDelete(entry)
-        assertNull(runner.lastCommand)
-        assertNotNull(viewModel.state.value.confirmDelete)
-
-        viewModel.onConfirmDelete(entry)
-        assertEquals(BackupCommand.Delete(ENTRY_NAME), runner.issued())
-        assertNull(viewModel.state.value.confirmDelete)
-    }
-
-    @Test
-    fun `prune sends the chosen keep count`() {
-        val runner = FakeRunner()
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-        runner.lastCommand = null
-
-        viewModel.onPrune(0)
-
-        assertEquals(BackupCommand.Prune(0), runner.issued())
-    }
-
-    @Test
-    fun `failure carries the last stderr line`() {
-        val runner = FakeRunner(
-            mapOf("status" to statusJson, "list" to listJson),
-            exit = 2,
-            fixedTranscript = "termux-backup: backup failed; no backup was kept\n",
-        )
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
-
-        val result = viewModel.state.value.result
-        assertTrue(result is RunResult.Failure)
-        assertEquals("termux-backup: backup failed; no backup was kept", (result as RunResult.Failure).lastError)
-    }
-
-    @Test
-    fun `a failed verify names the backup from the JSON verdict`() {
-        val runner = FakeRunner(mapOf("verify" to """{"name":"$ENTRY_NAME","root":"/r","valid":false}""",
-            ),
-            exit = 2,
-        )
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.onVerify(entry)
-
-        val result = viewModel.state.value.result
-        assertTrue(result is RunResult.Failure)
-        // The JSON verdict is the only human-readable outcome a failed verify prints.
-        assertEquals("MARKER verified", (result as RunResult.Failure).lastError)
-        assertEquals(false, viewModel.state.value.verified[ENTRY_NAME])
-    }
-
-    @Test
-    fun `failure ignores the session exit trailer`() {
-        val runner = FakeRunner(
-            mapOf("status" to statusJson, "list" to listJson),
-            exit = 2,
-            fixedTranscript = "termux-backup: checksum mismatch: demo\n" +
-                "[Process completed (code 2) - press Enter]\n",
-        )
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.start(BackupCommand.Verify("demo"))
-
-        val result = viewModel.state.value.result
-        assertTrue(result is RunResult.Failure)
-        assertEquals("termux-backup: checksum mismatch: demo", (result as RunResult.Failure).lastError)
-    }
-
-    @Test
-    fun `restore exit 3 is reported as partial success`() {
-        val runner = FakeRunner(mapOf("restore" to
-                    """{"name":"$ENTRY_NAME","root":"/r","safety":"safety_pre_restore_20260102_000000",""" +
-                    """"packages_installed":1,"packages_failed":2}""",
-            ),
-            exit = 3,
-        )
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.onConfirmRestore(entry, safety = true, packages = true)
-
-        assertTrue(viewModel.state.value.partialSuccess)
-        assertTrue(viewModel.state.value.result is RunResult.Partial)
-        assertTrue(viewModel.state.value.restartRequired)
-    }
-
-    @Test
-    fun `open attaches to a live run instead of reloading status and list`() {
-        val running = BackupProgress(
-            BackupRunState.Running("backup", BackupPhase.ARCHIVING_HOME, "2026-01-01T00:00:00Z"),
-            listOf(BackupPhase.ARCHIVING_HOME),
-            "2026-01-01T00:00:00Z",
-        )
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson), attachState = running)
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-
-        viewModel.open()
-
-        assertEquals(0, runner.startCount)
-        assertTrue(viewModel.state.value.busy)
-        assertEquals(running.state, viewModel.state.value.run?.state)
-    }
-
-    @Test
-    fun `a finished run clears the busy flag on a re-attached screen`() {
-        val running = BackupProgress(
-            BackupRunState.Running("backup", BackupPhase.ARCHIVING_HOME, "2026-01-01T00:00:00Z"),
-            listOf(BackupPhase.ARCHIVING_HOME),
-            "2026-01-01T00:00:00Z",
-        )
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson), attachState = running)
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-
-        viewModel.open()
-        assertTrue(viewModel.state.value.busy)
-
-        viewModel.onProgress(
-            BackupProgress(BackupRunState.Finished("backup", 0, true), listOf(BackupPhase.ARCHIVING_HOME), null),
-        )
-
-        assertFalse(viewModel.state.value.busy)
-        assertEquals(BackupRunState.Finished("backup", 0, true), viewModel.state.value.run?.state)
-    }
-
-    @Test
-    fun `an attached finished restore keeps its undo and restart prompt`() {
-        val safety = "safety_pre_restore_20260101_000000"
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.onProgress(
-            BackupProgress(BackupRunState.Finished("restore", 0, true), emptyList(), null, safety),
-        )
-
-        assertEquals(safety, viewModel.state.value.undoSafety)
-        assertTrue(viewModel.state.value.result is RunResult.Success)
-        assertTrue(viewModel.state.value.restartRequired)
-    }
-
-    @Test
-    fun `an attached partial restore is reported as partial with its safety archive`() {
-        val safety = "safety_pre_restore_20260101_000000"
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.onProgress(
-            BackupProgress(BackupRunState.Finished("restore", 3, false), emptyList(), null, safety),
-        )
-
-        val result = viewModel.state.value.result
-        assertTrue("exit 3 must be partial, got $result", result is RunResult.Partial)
-        assertEquals("MARKER restored", (result as RunResult.Partial).summary)
-        assertEquals(safety, viewModel.state.value.undoSafety)
-        assertTrue(viewModel.state.value.partialSuccess)
-        assertTrue(viewModel.state.value.restartRequired)
-    }
-
-    @Test
-    fun `an attached failed restore is reported as failure and not success`() {
-        val safety = "safety_pre_restore_20260101_000000"
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.onProgress(
-            BackupProgress(BackupRunState.Finished("restore", 2, false), emptyList(), null, safety),
-        )
-
-        val result = viewModel.state.value.result
-        assertTrue("exit 2 must fail, got $result", result is RunResult.Failure)
-        assertEquals(2, (result as RunResult.Failure).exitCode)
-        assertEquals(safety, viewModel.state.value.undoSafety)
-        assertFalse(viewModel.state.value.partialSuccess)
-        assertFalse(viewModel.state.value.restartRequired)
-    }
-
-    @Test
-    fun `an attached finished restore reloads status and list even with a result`() {
-        val safety = "safety_pre_restore_20260101_000000"
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-        val readsBefore = snapshotReads
-
-        viewModel.onProgress(
-            BackupProgress(BackupRunState.Finished("restore", 0, true), emptyList(), null, safety),
-        )
-
-        assertTrue(
-            "attached restore must reload status and list after publishing its result",
-            snapshotReads > readsBefore,
-        )
-    }
-
-    @Test
-    fun `a terminal snapshot does not clear busy while the command is in flight`() {
-        val runner = FakeRunner(mapOf("backup" to createdJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-        val busyDuringRun = mutableListOf<Boolean>()
-        runner.duringRun = {
-            // The poller publishes `Finished` as soon as the command's process exits, while the
-            // run's own status and list reloads are still holding the session.
-            viewModel.onProgress(
-                BackupProgress(BackupRunState.Finished("backup", 0, true), emptyList(), null),
-            )
-            busyDuringRun += viewModel.state.value.busy
+            return if (isLocal) BackupList(config.localPath.path, entries) else null
         }
 
-        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
-
-        assertTrue(busyDuringRun.isNotEmpty())
-        assertTrue(busyDuringRun.all { it })
-        assertFalse(viewModel.state.value.busy)
-    }
-
-    @Test
-    fun `open reports a run whose process is gone as interrupted`() {
-        val interrupted = BackupProgress(BackupRunState.Interrupted, emptyList(), "2026-01-01T00:00:00Z")
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson), attachState = interrupted)
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-
-        viewModel.open()
-
-        assertEquals(BackupRunState.Interrupted, viewModel.state.value.run?.state)
-        assertFalse(viewModel.state.value.busy)
-    }
-
-    @Test
-    fun `an idle transfer snapshot clears the transfer card state`() {
-        val runner = FakeRunner()
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.onTransfer(TransferState(running = true, operation = "import"))
-        assertNotNull(viewModel.state.value.transfer)
-
-        viewModel.onTransfer(TransferState())
-        assertNull(viewModel.state.value.transfer)
-    }
-
-    @Test
-    fun `start is refused while a transfer runs`() {
-        val runner = FakeRunner()
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-        val startsBefore = runner.startCount
-        viewModel.onTransfer(TransferState(running = true, operation = "import"))
-
-        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
-
-        assertEquals("MARKER transfer running", viewModel.state.value.message)
-        assertFalse(viewModel.state.value.messageIsError)
-        assertEquals(startsBefore, runner.startCount)
-    }
-
-    @Test
-    fun `a finished command reports the injected summary`() {
-        val runner = FakeRunner(mapOf("backup" to createdJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
-
-        val result = viewModel.state.value.result
-        assertTrue(result is RunResult.Success)
-        assertEquals("MARKER created", (result as RunResult.Success).summary)
-    }
-
-    @Test
-    fun `a completed run publishes its result from the run itself`() {
-        // No external finished callback exists any more: the run's own return value must set it.
-        val runner = FakeRunner(
-            mapOf("status" to statusJson, "list" to listJson),
-            exit = 2,
-            fixedTranscript = "termux-backup: boom\n",
-        )
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-
-        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
-
-        val result = viewModel.state.value.result
-        assertTrue(result is RunResult.Failure)
-        assertEquals(2, (result as RunResult.Failure).exitCode)
-        assertFalse(viewModel.state.value.busy)
-    }
-
-    @Test
-    fun `cancel during a run keeps the cancelled result`() {
-        val runner = FakeRunner(mapOf("backup" to createdJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-        runner.duringRun = { viewModel.cancel() }
-
-        viewModel.start(BackupCommand.Backup(null, "gz", null, false, true, true))
-
-        assertEquals(RunResult.Cancelled, viewModel.state.value.result)
-        assertEquals(BackupRunState.Interrupted, viewModel.state.value.run?.state)
-    }
-
-    @Test
-    fun `cancel publishes cancelled before the runner tears down and clears errors`() {
-        val safety = "safety_pre_restore_20260101_000000"
-        val runner = FakeRunner(mapOf("status" to statusJson, "list" to listJson))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-        viewModel.open()
-        viewModel.onProgress(
-            BackupProgress(BackupRunState.Finished("restore", 2, false), emptyList(), null, safety),
-        )
-        var resultDuringCancel: RunResult? = null
-        var messageDuringCancel: String? = null
-        runner.onCancel = {
-            resultDuringCancel = viewModel.state.value.result
-            messageDuringCancel = viewModel.state.value.message
-        }
-
-        viewModel.cancel()
-
-        assertEquals(RunResult.Cancelled, resultDuringCancel)
-        assertNull(messageDuringCancel)
-        assertEquals(RunResult.Cancelled, viewModel.state.value.result)
-        assertNull(viewModel.state.value.message)
-    }
-
-    @Test
-    fun `a cancelled run is not reported as a command failure`() {
-        // The screen was destroyed and the scope cancelled while the command was starting.
-        val runner = FakeRunner(startError = CancellationException("screen destroyed"))
-        val viewModel = viewModel(FakeProvisioner(ProvisionResult.UpToDate), runner)
-
-        try {
-            viewModel.onVerify(entry)
-            fail("the cancellation must propagate to the caller's scope")
-        } catch (expected: CancellationException) {
-            // expected
-        }
-
-        assertNull(viewModel.state.value.message)
-        assertFalse(viewModel.state.value.busy)
-    }
-
-    private fun viewModel(
-        provisioner: BackupProvisioner,
-        runner: BackupSessionRunner,
-        root: java.io.File = backupRoot,
-    ) =
-        BackupViewModel(
-            provisioner = provisioner,
-            snapshot = CountingSnapshotReader(root, java.io.File(root, "../config")) { 4096L },
-            runner = runner,
-            startSession = { _, _ -> null },
-            async = { block -> runBlocking { block() } },
-            strings = FakeBackupStrings(),
-        )
-
-    /** Proves the view model has no copy of its own: every message is a marker it must not know. */
-    private class FakeBackupStrings : BackupStrings {
-        override fun transferRunning() = "MARKER transfer running"
-        override fun created(name: String?, size: String?, packages: Int?) = "MARKER created"
-        override fun restored(name: String?, safety: String?) = "MARKER restored"
-        override fun deleted(name: String?) = "MARKER deleted"
-        override fun pruned(removed: Int?, kept: Int?) = "MARKER pruned"
-        override fun verified(name: String?, valid: Boolean?) = "MARKER verified"
-        override fun commandFailed() = "MARKER command failed"
-        override fun done() = "MARKER done"
-        override fun readFailed() = "MARKER read failed"
-        override fun phase(phase: com.termux.app.domain.backup.BackupPhase) = "MARKER phase"
-    }
-
-    private class FakeProvisioner(private val result: ProvisionResult) : BackupProvisioner {
-        val forceCalls = mutableListOf<Boolean>()
-
-        override fun provision(force: Boolean): ProvisionResult {
-            forceCalls += force
-            return result
+        override fun status(backups: Int): BackupStatus {
+            statusCalls++
+            if (failReads > 0) {
+                failReads--
+                throw IllegalStateException("read error")
+            }
+            return statusFactory(backups)
         }
     }
+
+    private fun localConfig(root: File) = BackupSyncConfig("local", root, "", "", "", "gz", 5)
+
+    private fun localStatus(backups: Int, root: File = File("/unused")) = BackupStatus(
+        backend = "local", target = root.path, writable = true, storageAccess = true,
+        backups = backups, compression = "gz", keep = 5, freeSpaceBytes = 100L,
+    )
 
     private inner class FakeRunner(
-        private val transcripts: Map<String, String> = emptyMap(),
-        private val refuse: String? = null,
-        private val exit: Int = 0,
-        private val fixedTranscript: String? = null,
-        private val startError: Throwable? = null,
-        private val attachState: BackupProgress = BackupProgress(BackupRunState.Idle, emptyList(), null),
+        private val responses: Map<String, BackupProgress> = emptyMap(),
+        var sendOk: Boolean = true,
+        var installStarted: StartResult = StartResult.Started,
+        var installExit: Int? = 0,
+        var installTranscript: String? = "install ok",
     ) : BackupSessionRunner {
-
-        private val mutableState = MutableStateFlow(
-            BackupProgress(BackupRunState.Idle, emptyList(), null),
-        )
-        override val state: StateFlow<BackupProgress> = mutableState
-        private var pending: String? = null
-
-        /** Runs inside `awaitResult`, so a test can act while the command is in flight. */
-        var duringRun: (() -> Unit)? = null
-        var onCancel: (() -> Unit)? = null
-
-        var startCount = 0
-        var listCount = 0
-        var statusCount = 0
-        var lastCommand: BackupCommand? = null
+        private val mutable = MutableStateFlow(BackupProgress.EMPTY)
+        override val state: StateFlow<BackupProgress> = mutable
+        var current = BackupProgress.EMPTY
         val commands = mutableListOf<BackupCommand>()
+        val sent = mutableListOf<String>()
+        var startCount = 0
+        var installCount = 0
+
+        override fun refresh(): BackupProgress {
+            mutable.value = current
+            return current
+        }
+
+        override fun attach(): BackupProgress = current
 
         override fun start(
             command: BackupCommand,
             releaseSession: (TerminalSession) -> Unit,
             startSession: (ExecutionCommand, BackupSessionClient) -> TerminalSession?,
         ): StartResult {
-            startError?.let { throw it }
             startCount++
-            lastCommand = command
             commands += command
-            when (command.subcommand) {
-                "list" -> listCount++
-                "status" -> statusCount++
-            }
-            refuse?.let { return StartResult.Refused(it) }
-            pending = fixedTranscript ?: transcripts[command.subcommand]
-            mutableState.value = BackupProgress(BackupRunState.Running(command.subcommand, null, null), emptyList(), null)
+            current = responses[command.subcommand] ?: BackupProgress.EMPTY
             return StartResult.Started
         }
 
-        override fun refresh(): BackupProgress {
-            val progress = BackupProgress(
-                BackupRunState.Finished(lastCommand?.subcommand ?: "", exit, exit == 0),
-                emptyList(),
-                null,
-            )
-            mutableState.value = progress
-            return progress
-        }
-
-        override fun attach(): BackupProgress {
-            mutableState.value = attachState
-            return attachState
-        }
-
         override fun cancel() {
-            onCancel?.invoke()
-            mutableState.value = mutableState.value.copy(state = BackupRunState.Interrupted)
-        }
-
-        override suspend fun awaitResult(timeoutMs: Long): String? {
-            duringRun?.invoke()
-            return pending
+            mutable.value = BackupProgress(BackupRunState.Interrupted)
         }
 
         override fun sweepStaleLock() = Unit
 
-        /** Last command issued by the user, ignoring the status/list reloads. */
-        fun issued(): BackupCommand? = commands.lastOrNull {
-            it !is BackupCommand.Status && it !is BackupCommand.ListBackups
+        override suspend fun awaitResult(timeoutMs: Long): String? = installTranscript
+
+        override fun sendConfirmation(token: String): Boolean {
+            if (!sendOk) return false
+            sent += token
+            return true
+        }
+
+        override fun exitStatus(): Int? = installExit
+
+        override fun startDependencyInstall(
+            releaseSession: (TerminalSession) -> Unit,
+            startSession: (ExecutionCommand, BackupSessionClient) -> TerminalSession?,
+        ): StartResult {
+            installCount++
+            return installStarted
         }
     }
 
-    private companion object {
-        const val ENTRY_NAME = "termux_backup_x"
+    private inner class SocketAsync {
+        private val queued = ArrayDeque<suspend () -> Unit>()
+
+        fun accept(block: suspend () -> Unit) {
+            queued.add(block)
+        }
+
+        fun flush() {
+            while (queued.isNotEmpty()) runBlocking { queued.removeFirst()() }
+        }
+    }
+
+    private inner class FakeProvisioner(private val result: ProvisionResult = ProvisionResult.UpToDate) : BackupProvisioner {
+        val forceCalls = mutableListOf<Boolean>()
+        override fun provision(force: Boolean): ProvisionResult {
+            forceCalls += force
+            return result
+        }
+    }
+
+    private fun viewModel(
+        snapshot: BackupSnapshotReader,
+        runner: BackupSessionRunner,
+        checker: BackupDependencyChecker,
+        async: SocketAsync,
+        provisioner: BackupProvisioner = FakeProvisioner(),
+        strings: BackupStrings = FakeStrings(),
+    ) = BackupViewModel(
+        provisioner = provisioner,
+        snapshot = snapshot,
+        dependencies = checker,
+        runner = runner,
+        startSession = { _, _ -> null },
+        async = { async.accept(it) },
+        strings = strings,
+    )
+
+    private fun readyChecker() = BackupDependencyChecker(executable("python-ready")) { true }
+
+    private class FakeStrings : BackupStrings {
+        override fun transferRunning() = "MARKER transfer running"
+        override fun created(name: String?, size: String?, packages: Int?) = "MARKER created $name"
+        override fun restored(name: String?) = "MARKER restored $name"
+        override fun restoredPartial(name: String?, packagesFailed: Int, archivesFailed: Int) =
+            "MARKER partial $name $packagesFailed $archivesFailed"
+        override fun deleted(name: String?) = "MARKER deleted $name"
+        override fun commandFailed() = "MARKER command failed"
+        override fun done() = "MARKER done"
+        override fun readFailed() = "MARKER read failed"
+        override fun unsupportedProtocol(version: Int) = "MARKER unsupported $version"
+        override fun phase(stage: BackupStage) = "MARKER phase ${stage.wire}"
+    }
+
+    @Test
+    fun `open loads local entries status and ready dependencies`() {
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) }, listOf(entry))
+        val async = SocketAsync()
+        val runner = FakeRunner()
+        val vm = viewModel(snapshot, runner, readyChecker(), async)
+
+        vm.open()
+        async.flush()
+
+        assertEquals(ProvisionResult.UpToDate, vm.state.value.provision)
+        assertEquals(1, vm.state.value.entries.size)
+        assertEquals(temp.root.path, vm.state.value.status?.target)
+        assertEquals(DependencyStatus.Ready, vm.state.value.dependency)
+        assertFalse(vm.state.value.loading)
+        assertFalse(vm.state.value.busy)
+        assertEquals(0, runner.startCount)
+    }
+
+    @Test
+    fun `missing dependency keeps local list and blocks CLI actions`() {
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) }, listOf(entry))
+        val async = SocketAsync()
+        val runner = FakeRunner()
+        val checker = BackupDependencyChecker(File(temp.root, "missing-python")) { true }
+        val vm = viewModel(snapshot, runner, checker, async)
+
+        vm.open()
+        async.flush()
+
+        assertEquals(DependencyStatus.MissingPython, vm.state.value.dependency)
+        assertEquals(1, vm.state.value.entries.size)
+        vm.start(BackupCommand.Backup(null))
+        async.flush()
+        assertEquals(0, runner.startCount)
+    }
+
+    @Test
+    fun `install dependencies re-probes and reloads`() {
+        var fakeProbe = true
+        val python = File(temp.root, "python")
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) }, listOf(entry))
+        val async = SocketAsync()
+        val runner = FakeRunner()
+        val checker = BackupDependencyChecker(python) { fakeProbe }
+        val vm = viewModel(snapshot, runner, checker, async)
+        vm.open()
+        async.flush()
+        assertEquals(DependencyStatus.MissingPython, vm.state.value.dependency)
+
+        Files.write(python.toPath(), byteArrayOf(1))
+        Files.setPosixFilePermissions(python.toPath(), PosixFilePermissions.fromString("rwx------"))
+        vm.onInstallDependencies()
+        assertTrue(vm.state.value.installingDependencies)
+        async.flush()
+
+        assertFalse(vm.state.value.busy)
+        assertFalse(vm.state.value.installingDependencies)
+        assertEquals(DependencyStatus.Ready, vm.state.value.dependency)
+        assertEquals(1, runner.installCount)
+    }
+
+    @Test
+    fun `install failure clears busy and reports transcript error`() {
+        val async = SocketAsync()
+        val runner = FakeRunner(installExit = 1, installTranscript = "MARKER install failed\n")
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) })
+        val checker = BackupDependencyChecker(File(temp.root, "missing-python")) { true }
+        val vm = viewModel(snapshot, runner, checker, async)
+        vm.open()
+        async.flush()
+
+        vm.onInstallDependencies()
+        async.flush()
+
+        assertEquals("MARKER install failed", vm.state.value.message)
+        assertFalse(vm.state.value.busy)
+        assertFalse(vm.state.value.installingDependencies)
+        assertEquals(DependencyStatus.MissingPython, vm.state.value.dependency)
+    }
+
+    @Test
+    fun `backup result creates summary without automatic verify`() {
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) }, listOf(entry))
+        val async = SocketAsync()
+        val runner = FakeRunner(
+            responses = mapOf(
+                "backup" to BackupProgress(
+                    BackupRunState.Finished("backup", 0, true),
+                    result = BackupResult(name = "termux_backup_2", sizeBytes = 12, packages = 3),
+                ),
+            ),
+        )
+        val vm = viewModel(snapshot, runner, readyChecker(), async)
+        vm.open()
+        async.flush()
+
+        vm.start(BackupCommand.Backup("pre"))
+        async.flush()
+
+        assertEquals(RunResult.Success("MARKER created termux_backup_2"), vm.state.value.result)
+        assertEquals(listOf("backup"), runner.commands.map { it.subcommand })
+        assertFalse(vm.state.value.busy)
+    }
+
+    @Test
+    fun `restore plan gate opens once and confirm sends RESTORE`() {
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) }, listOf(entry))
+        val async = SocketAsync()
+        val planProgress = BackupProgress(
+            BackupRunState.Running("restore", BackupStage.VERIFY),
+            plan = plan(),
+            pendingGate = ConfirmationGate.RESTORE,
+        )
+        val runner = FakeRunner(
+            responses = mapOf(
+                "restore" to BackupProgress(
+                    BackupRunState.Finished("restore", 0, true),
+                    result = BackupResult(name = "termux_backup_1", packages = 2, packagesInstalled = 2, restartRequired = true),
+                ),
+            ),
+        )
+        val vm = viewModel(snapshot, runner, readyChecker(), async)
+        vm.open()
+        async.flush()
+
+        vm.start(BackupCommand.Restore(entry.name))
+        vm.onProgress(planProgress)
+        assertEquals(plan(), vm.state.value.restorePlan)
+
+        vm.onConfirmRestore()
+        assertEquals(listOf("RESTORE"), runner.sent)
+        assertNull(vm.state.value.restorePlan)
+
+        vm.onProgress(planProgress)
+        assertNull(vm.state.value.restorePlan)
+        async.flush()
+        assertEquals(RunResult.Success("MARKER restored termux_backup_1"), vm.state.value.result)
+        assertTrue(vm.state.value.restartRequired)
+    }
+
+    @Test
+    fun `autorun gate confirms and declines send AUTORUN and CANCEL`() {
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) })
+        val async = SocketAsync()
+        val runner = FakeRunner()
+        val vm = viewModel(snapshot, runner, readyChecker(), async)
+        vm.open()
+        async.flush()
+
+        val autorunProgress = BackupProgress(
+            BackupRunState.Running("restore", BackupStage.VERIFY),
+            autorunFiles = listOf("~/.bashrc", "\$PREFIX/etc/profile"),
+            pendingGate = ConfirmationGate.AUTORUN,
+        )
+        vm.start(BackupCommand.Restore(entry.name))
+        vm.onProgress(autorunProgress)
+        assertEquals(listOf("~/.bashrc", "\$PREFIX/etc/profile"), vm.state.value.autorunFiles)
+        vm.onConfirmAutorun()
+        assertEquals(listOf("AUTORUN"), runner.sent)
+        assertNull(vm.state.value.autorunFiles)
+
+        val runner2 = FakeRunner()
+        val vm2 = viewModel(snapshot, runner2, readyChecker(), async)
+        vm2.open()
+        async.flush()
+        vm2.start(BackupCommand.Restore(entry.name))
+        vm2.onProgress(autorunProgress)
+        vm2.onDeclineAutorun()
+        assertEquals(listOf("CANCEL"), runner2.sent)
+        assertNull(vm2.state.value.autorunFiles)
+    }
+
+    @Test
+    fun `confirmation write failure reports error and keeps dialog`() {
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) })
+        val async = SocketAsync()
+        val runner = FakeRunner(sendOk = false)
+        val vm = viewModel(snapshot, runner, readyChecker(), async)
+        vm.open()
+        async.flush()
+
+        val planProgress = BackupProgress(
+            BackupRunState.Running("restore", BackupStage.VERIFY),
+            plan = plan(),
+            pendingGate = ConfirmationGate.RESTORE,
+        )
+        vm.start(BackupCommand.Restore(entry.name))
+        vm.onProgress(planProgress)
+        vm.onConfirmRestore()
+
+        assertEquals("MARKER command failed", vm.state.value.message)
+        assertNotNull(vm.state.value.restorePlan)
+    }
+
+    @Test
+    fun `declined restore is cancelled and partial warnings requests restart`() {
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) })
+        val async = SocketAsync()
+        val runner = FakeRunner()
+        val vm = viewModel(snapshot, runner, readyChecker(), async)
+        vm.open()
+        async.flush()
+
+        vm.onProgress(
+            BackupProgress(
+                BackupRunState.Finished("restore", 0, false, cancelled = true),
+                cancelledReason = "declined",
+            ),
+        )
+        assertEquals(RunResult.Cancelled, vm.state.value.result)
+        assertFalse(vm.state.value.restartRequired)
+
+        val runner2 = FakeRunner(
+            responses = mapOf(
+                "restore" to BackupProgress(
+                    BackupRunState.Finished("restore", 0, true),
+                    result = BackupResult(
+                        name = "termux_backup_1", packages = 2, packagesInstalled = 1,
+                        packagesFailed = listOf("pkg-a"), archivesFailed = listOf("usr_etc.tar.gz"),
+                        warnings = true, restartRequired = true,
+                    ),
+                ),
+            ),
+        )
+        val vm2 = viewModel(snapshot, runner2, readyChecker(), async)
+        vm2.open()
+        async.flush()
+        vm2.start(BackupCommand.Restore(entry.name))
+        async.flush()
+        assertEquals(RunResult.Partial("MARKER partial termux_backup_1 1 1"), vm2.state.value.result)
+        assertTrue(vm2.state.value.restartRequired)
+    }
+
+    @Test
+    fun `error and unsupported protocol become failure results`() {
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) })
+        val async = SocketAsync()
+        val runner = FakeRunner(
+            responses = mapOf(
+                "delete" to BackupProgress(
+                    BackupRunState.Finished("delete", 1, false),
+                    error = BackupError("Upload failed", "Check token", 1),
+                ),
+                "backup" to BackupProgress(BackupRunState.Unsupported(3)),
+            ),
+        )
+        val vm = viewModel(snapshot, runner, readyChecker(), async)
+        vm.open()
+        async.flush()
+
+        vm.start(BackupCommand.Delete("x"))
+        async.flush()
+        assertEquals(RunResult.Failure(1, "Upload failed Check token"), vm.state.value.result)
+
+        vm.start(BackupCommand.Backup(null))
+        async.flush()
+        assertEquals(RunResult.Failure(2, "MARKER unsupported 3"), vm.state.value.result)
+    }
+
+    @Test
+    fun `remote backend lists through CLI and has no local fields`() {
+        val cfg = BackupSyncConfig("github", File(temp.root, "termux-backups"), "", "me/backups", "main", "gz", 5)
+        val remoteStatus = BackupStatus("github", "me/backups (main)", null, null, 1, "gz", 5, null)
+        val snapshot = FakeSnapshot(cfg, { remoteStatus }, entries = emptyList(), isLocal = false)
+        val async = SocketAsync()
+        val runner = FakeRunner(
+            responses = mapOf(
+                "list" to BackupProgress(
+                    BackupRunState.Finished("", 0, true),
+                    entries = listOf(entry),
+                    result = BackupResult(count = 1),
+                ),
+            ),
+        )
+        val vm = viewModel(snapshot, runner, readyChecker(), async)
+        vm.open()
+        async.flush()
+
+        assertEquals(listOf(entry), vm.state.value.entries)
+        assertEquals("github", vm.state.value.status?.backend)
+        assertNull(vm.state.value.status?.freeSpaceBytes)
+        assertEquals(listOf("list"), runner.commands.map { it.subcommand })
+    }
+
+    @Test
+    fun `read failure is reported and retry reloads`() {
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) }, listOf(entry))
+        snapshot.failReads = 1
+        val async = SocketAsync()
+        val vm = viewModel(snapshot, FakeRunner(), readyChecker(), async)
+
+        vm.open()
+        async.flush()
+        assertEquals("MARKER read failed", vm.state.value.message)
+        assertNull(vm.state.value.status)
+
+        vm.retry()
+        async.flush()
+        assertNull(vm.state.value.message)
+        assertNotNull(vm.state.value.status)
+    }
+
+    @Test
+    fun `reinstall script forces provisioning`() {
+        val provisioner = FakeProvisioner()
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) }, listOf(entry))
+        val async = SocketAsync()
+        val vm = viewModel(snapshot, FakeRunner(), readyChecker(), async, provisioner)
+        vm.open()
+        async.flush()
+
+        vm.reinstallScript()
+        async.flush()
+
+        assertEquals(listOf(false, true), provisioner.forceCalls)
     }
 }
