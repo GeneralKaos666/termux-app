@@ -628,29 +628,40 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         val newRows = TerminalSizePolicy.rows(
             viewHeight, renderer.mFontLineSpacingAndAscent, renderer.mFontLineSpacing,
         )
+        val newCellWidth = renderer.getFontWidth().toInt()
+        val newCellHeight = renderer.getFontLineSpacing()
+        val currentEmulator = mEmulator
+        val gridChanged = currentEmulator == null ||
+            newColumns != currentEmulator.mColumns || newRows != currentEmulator.mRows
+        val cellSizeChanged = currentEmulator == null ||
+            newCellWidth != currentEmulator.getCellWidthPixels() ||
+            newCellHeight != currentEmulator.getCellHeightPixels()
 
-        if (mEmulator == null || (newColumns != mEmulator!!.mColumns || newRows != mEmulator!!.mRows)) {
-            // Selection rows are grid coordinates; a reflow would silently move what Copy takes.
-            selection.stop(force = true)
-            mTermSession!!.updateSize(newColumns, newRows, renderer.getFontWidth().toInt(), renderer.getFontLineSpacing())
+        if (gridChanged || cellSizeChanged) {
+            if (gridChanged) {
+                // Selection rows are grid coordinates; a reflow would silently move what Copy takes.
+                selection.stop(force = true)
+            }
+            mTermSession!!.updateSize(newColumns, newRows, newCellWidth, newCellHeight)
             mEmulator = mTermSession!!.emulator
             resetDirtyRepaintState()
             mClient.onEmulatorSet()
 
             cursorBlink.emulator = mEmulator
 
-            // Restore cached top row value if session/emulator was switched back from a
-            // different session or after activity restart. The top row value also needs to be
-            // maintained after opening/closing soft keyboard.
-            val emulator = mEmulator
-            val topRow = if (emulator != null) {
-                TerminalSizePolicy.restoredTopRow(emulator.topRow, emulator.screen.activeTranscriptRows)
-            } else {
-                0
+            if (gridChanged) {
+                // Restore cached top row value if session/emulator was switched back from a
+                // different session or after activity restart. The top row value also needs to be
+                // maintained after opening/closing soft keyboard.
+                val emulator = mEmulator
+                val topRow = if (emulator != null) {
+                    TerminalSizePolicy.restoredTopRow(emulator.topRow, emulator.screen.activeTranscriptRows)
+                } else {
+                    0
+                }
+                setTopRow(topRow)
+                scrollTo(0, 0)
             }
-            setTopRow(topRow)
-
-            scrollTo(0, 0)
             invalidate()
             mAnimator.reconcileAnimations()
         }
