@@ -10,11 +10,13 @@ import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
 import android.webkit.MimeTypeMap
+import androidx.annotation.VisibleForTesting
 import com.termux.R
 import com.termux.shared.termux.TermuxConstants
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.nio.file.Files
 import java.util.Collections
 import java.util.LinkedList
 import java.util.Locale
@@ -37,6 +39,7 @@ class TermuxDocumentsProvider : DocumentsProvider() {
     private var rootOverride: File? = null
 
     /** Overrides the provider root in JVM tests; production always uses [BASE_DIR]. */
+    @VisibleForTesting
     fun setRootForTest(root: File?) {
         rootOverride = root
     }
@@ -80,6 +83,7 @@ class TermuxDocumentsProvider : DocumentsProvider() {
         val children = parent.listFiles()
         if (children != null) {
             for (file in children) {
+                if (isSymbolicLink(file)) continue
                 if (isInsideRoot(rootPath, file)) includeFile(result, null, file)
             }
         }
@@ -170,6 +174,9 @@ class TermuxDocumentsProvider : DocumentsProvider() {
         val maxSearchResults = 50
         while (pending.isNotEmpty() && result.getCount() < maxSearchResults) {
             val file = pending.removeFirst()
+            // Symlinks are skipped consistently: canonical document ids would otherwise collapse a
+            // link and its target into duplicate rows, and a dangling link has no valid target.
+            if (isSymbolicLink(file)) continue
             // Avoid directories outside the search root linked with symlinks (to avoid e.g. search
             // through the whole SD card). The comparison is by canonical path and includes the
             // separator, so a sibling that only shares the root's prefix is not inside it.
@@ -206,6 +213,14 @@ class TermuxDocumentsProvider : DocumentsProvider() {
         return candidateCanonicalPath == rootCanonicalPath ||
             candidateCanonicalPath.startsWith(prefix)
     }
+
+    /** True for a symbolic link itself, including one whose target does not exist. */
+    private fun isSymbolicLink(file: File): Boolean =
+        try {
+            Files.isSymbolicLink(file.toPath())
+        } catch (e: Exception) {
+            false
+        }
 
     /**
      * True when [candidate] is [rootCanonicalPath] itself or a path under it. The separator keeps a
@@ -331,13 +346,16 @@ class TermuxDocumentsProvider : DocumentsProvider() {
     @Throws(FileNotFoundException::class)
     private fun includeFile(result: MatrixCursor, docId: String?, file: File?) {
         val f: File
+        val doc: String
         if (docId == null) {
             val supplied = requireNotNull(file) { "file is required when docId is null" }
-            f = getFileForDocId(getDocIdForFile(supplied))
+            // Listing rows are validated by canonical containment only; no existence round-trip.
+            doc = getDocIdForFile(supplied)
+            f = File(doc)
         } else {
             f = getFileForDocId(docId)
+            doc = getDocIdForFile(f)
         }
-        val doc = getDocIdForFile(f)
 
         var flags = 0
         if (f.isDirectory()) {

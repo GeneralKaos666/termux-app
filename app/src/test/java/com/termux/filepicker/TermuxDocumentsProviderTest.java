@@ -87,6 +87,48 @@ public class TermuxDocumentsProviderTest {
     }
 
     @Test
+    public void testChildDocumentsSkipsDanglingSymlink() throws Exception {
+        file("plain.txt");
+        symlink("dangling.txt", new File(root, "missing.txt"));
+
+        List<String> names = names(provider.queryChildDocuments(root.getAbsolutePath(), null, (String) null));
+
+        assertTrue(names.toString(), names.contains("plain.txt"));
+        assertFalse("dangling symlink must not break or appear in listing",
+            names.contains("dangling.txt"));
+    }
+
+    @Test
+    public void testChildDocumentsDoesNotDuplicateSymlinkToInsideFile() throws Exception {
+        File target = file("target.txt");
+        symlink("link.txt", target);
+
+        List<String> names = names(provider.queryChildDocuments(root.getAbsolutePath(), null, (String) null));
+
+        assertEquals("symlink entries are skipped consistently", "[target.txt]", names.toString());
+    }
+
+    @Test
+    public void testSearchSkipsDanglingSymlink() throws Exception {
+        file("other.txt");
+        symlink("dangling-notes.txt", new File(root, "missing.txt"));
+
+        List<String> names = names(provider.querySearchDocuments(root.getAbsolutePath(), "dangling", null));
+
+        assertTrue("dangling symlink must not break search: " + names, names.isEmpty());
+    }
+
+    @Test
+    public void testSearchDoesNotDuplicateSymlinkToInsideFile() throws Exception {
+        File target = file("findme.txt");
+        symlink("findme-link.txt", target);
+
+        List<String> names = names(provider.querySearchDocuments(root.getAbsolutePath(), "findme", null));
+
+        assertEquals("symlink entries are skipped consistently", "[findme.txt]", names.toString());
+    }
+
+    @Test
     public void testIsChildDocumentAcceptsDescendants() {
         String parent = root.getAbsolutePath();
         String child = new File(root, "notes.txt").getAbsolutePath();
@@ -314,6 +356,16 @@ public class TermuxDocumentsProviderTest {
         return file;
     }
 
+    private File symlink(String linkName, File target) throws IOException {
+        File link = new File(root, linkName);
+        try {
+            Files.createSymbolicLink(link.toPath(), target.toPath());
+        } catch (IOException | UnsupportedOperationException e) {
+            assumeTrue("filesystem cannot create symlinks: " + e, false);
+        }
+        return link;
+    }
+
     private File dir(String name) {
         File dir = new File(root, name);
         assertTrue("could not create " + dir, dir.mkdir());
@@ -344,12 +396,14 @@ public class TermuxDocumentsProviderTest {
     }
 
     private static void deleteRecursively(File file) throws IOException {
-        if (file == null || !file.exists()) return;
+        if (file == null) return;
         File[] children = file.listFiles();
         if (children != null) {
             for (File child : children) deleteRecursively(child);
         }
-        if (!file.delete()) throw new IOException("could not delete " + file);
+        if (!file.delete() && (file.exists() || Files.isSymbolicLink(file.toPath()))) {
+            throw new IOException("could not delete " + file);
+        }
     }
 
 }
