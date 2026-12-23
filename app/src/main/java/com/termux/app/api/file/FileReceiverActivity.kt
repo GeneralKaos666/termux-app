@@ -4,10 +4,14 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import android.provider.OpenableColumns
 import android.util.Patterns
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.termux.R
 import com.termux.app.TermuxService
@@ -26,8 +30,10 @@ import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE
 import com.termux.shared.termux.interact.TextInputDialogUtils
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -38,6 +44,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.util.regex.Pattern
+import kotlin.coroutines.resume
 
 class FileReceiverActivity : AppCompatActivity() {
 
@@ -57,6 +64,15 @@ class FileReceiverActivity : AppCompatActivity() {
 
     /** `onResume` runs again after every dialog, so the launch intent must be handled only once. */
     private val mIntentGate = ReceivedIntentGate()
+
+    /** Test seams for the real foreground service start, received directory, size cap and thread. */
+    internal var serviceStarter: (Intent) -> Unit = { startForegroundService(it) }
+    internal var receiveDirectory: File = File(TERMUX_RECEIVEDIR)
+    internal var maxReceivedBytes: Long = MAX_RECEIVED_BYTES
+    internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    internal var contentOpener: (Uri, String?) -> SharedContent = { uri, subject ->
+        openSharedContent(uri, subject)
+    }
 
     override fun onResume() {
         super.onResume()
@@ -101,40 +117,7 @@ class FileReceiverActivity : AppCompatActivity() {
             if (UriScheme.SCHEME_CONTENT == scheme) {
                 handleContentUri(dataUri, sharedTitle)
             } else if (UriScheme.SCHEME_FILE == scheme) {
-                Logger.logVerbose(
-                    LOG_TAG,
-                    "uri: \"$dataUri\", path: \"${dataUri.path}\", fragment: \"${dataUri.fragment}\"",
-                )
-
-                // Get full path including fragment (anything after last "#")
-                val path = UriUtils.getUriFilePathWithFragment(dataUri)
-                if (DataUtils.isNullOrEmpty(path)) {
-                    showErrorDialogAndQuit(getString(R.string.file_receiver_error_invalid_path))
-                    return
-                }
-
-                val file = try {
-                    File(path!!).canonicalFile
-                } catch (e: IOException) {
-                    showErrorDialogAndQuit(
-                        getString(R.string.file_receiver_error_resolve_path, e.message),
-                    )
-                    return
-                }
-
-                // A file:// URI comes from another app and is read with this app's privileges, so
-                // never let it point into /data, where all app-private storage lives.
-                if (file.path.startsWith("/data/") || file.path.startsWith("/data_mirror/")) {
-                    showErrorDialogAndQuit(getString(R.string.file_receiver_error_private_storage))
-                    return
-                }
-
-                try {
-                    val inputStream = FileInputStream(file)
-                    promptNameAndSave(inputStream, file.name)
-                } catch (e: FileNotFoundException) {
-                    showErrorDialogAndQuit(getString(R.string.file_receiver_error_open_file, e.message))
-                }
+                handleFileUri(dataUri)
             } else {
                 showErrorDialogAndQuit(getString(R.string.file_receiver_error_unable_receive))
             }
@@ -155,22 +138,128 @@ class FileReceiverActivity : AppCompatActivity() {
     fun handleContentUri(uri: Uri, subjectFromIntent: String?) {
         // The provider is chosen by another app. Its query and open can block on IPC or disk, so
         // resolve both off the main thread and only then show the name dialog.
-        lifecycleScope.launch {
-            val opened = runCatching {
-                withContext(Dispatchers.IO) { openSharedContent(uri, subjectFromIntent) }
-            }
-            if (isFinishing || isDestroyed) {
-                opened.getOrNull()?.stream?.let { runCatching { it.close() } }
-                return@launch
-            }
-            opened.onSuccess { promptNameAndSave(it.stream, it.fileName) }
-                .onFailure {
-                    showErrorDialogAndQuit(getString(R.string.file_receiver_error_handle_shared, it.message))
-                }
+        loadSharedContent(
+            errorFormatter = { getString(R.string.file_receiver_error_handle_shared, it.message) },
+        ) {
+            contentOpener(uri, subjectFromIntent)
         }
     }
 
-    private class SharedContent(val stream: InputStream, val fileName: String?)
+    private fun handleFileUri(uri: Uri) {
+        // Canonicalising and opening a local file can also block on disk, so keep it off the main
+        // thread like shared content.
+        loadSharedContent(
+            errorFormatter = { it.message ?: getString(R.string.file_receiver_error_unable_receive) },
+        ) {
+            openSharedLocalFile(uri)
+        }
+    }
+
+    private fun loadSharedContent(
+        errorFormatter: (Throwable) -> String,
+        open: () -> SharedContent,
+    ) {
+        lifecycleScope.launch {
+            val opened = runCatching {
+                withContext(ioDispatcher) { open() }
+            }
+            var handedOff = false
+            try {
+                if (isFinishing || isDestroyed) return@launch
+                awaitResumedOrFinish()
+                if (isFinishing || isDestroyed) return@launch
+                opened.onSuccess {
+                    handedOff = true
+                    promptNameAndSave(it.stream, it.fileName)
+                }.onFailure {
+                    showErrorDialogAndQuit(errorFormatter(it))
+                }
+            } finally {
+                // A share that never reached the dialog (paused, finished or failed) must not leak
+                // the provider's content descriptor.
+                if (!handedOff) opened.getOrNull()?.stream?.let { runCatching { it.close() } }
+            }
+        }
+    }
+
+    /** Waits until this activity is visible again, or returns immediately once it is gone. */
+    private suspend fun awaitResumedOrFinish() {
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (lifecycle.currentState == Lifecycle.State.DESTROYED) return
+        suspendCancellableCoroutine { continuation ->
+            val observer = object : LifecycleEventObserver {
+                override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+                    val state = source.lifecycle.currentState
+                    if (state.isAtLeast(Lifecycle.State.RESUMED) ||
+                        state == Lifecycle.State.DESTROYED
+                    ) {
+                        lifecycle.removeObserver(this)
+                        if (continuation.isActive) continuation.resume(Unit)
+                    }
+                }
+            }
+            lifecycle.addObserver(observer)
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+                lifecycle.currentState == Lifecycle.State.DESTROYED
+            ) {
+                lifecycle.removeObserver(observer)
+                if (continuation.isActive) continuation.resume(Unit)
+            }
+            continuation.invokeOnCancellation { lifecycle.removeObserver(observer) }
+        }
+    }
+
+    internal class SharedContent(val stream: InputStream, val fileName: String?)
+
+    private fun openSharedLocalFile(uri: Uri): SharedContent {
+        Logger.logVerbose(
+            LOG_TAG,
+            "uri: \"$uri\", path: \"${uri.path}\", fragment: \"${uri.fragment}\"",
+        )
+
+        // Get full path including fragment (anything after last "#")
+        val path = UriUtils.getUriFilePathWithFragment(uri)
+        if (DataUtils.isNullOrEmpty(path)) {
+            throw SharedFileException(getString(R.string.file_receiver_error_invalid_path))
+        }
+
+        val file = try {
+            File(path!!).canonicalFile
+        } catch (e: IOException) {
+            throw SharedFileException(getString(R.string.file_receiver_error_resolve_path, e.message))
+        }
+
+        // A file:// URI comes from another app and is read with this app's privileges, so never
+        // let it point into app-private storage, /dev, /proc or any non-regular file.
+        if (file.path.startsWith("/data/") || file.path.startsWith("/data_mirror/")) {
+            throw SharedFileException(getString(R.string.file_receiver_error_private_storage))
+        }
+        if (!isSharedRegularFile(file)) {
+            throw SharedFileException(getString(R.string.file_receiver_error_not_shared_file))
+        }
+
+        val inputStream = try {
+            FileInputStream(file)
+        } catch (e: FileNotFoundException) {
+            throw SharedFileException(getString(R.string.file_receiver_error_open_file, e.message))
+        }
+        return SharedContent(inputStream, file.name)
+    }
+
+    private class SharedFileException(message: String) : Exception(message)
+
+    /** True for an existing regular file inside primary shared storage. */
+    private fun isSharedRegularFile(file: File): Boolean {
+        val path = file.path
+        if (path == "/dev" || path.startsWith("/dev/") || path == "/proc" || path.startsWith("/proc/")) {
+            return false
+        }
+        if (!file.isFile) return false
+        val storageRoot = runCatching {
+            Environment.getExternalStorageDirectory().canonicalPath
+        }.getOrNull() ?: return false
+        return path == storageRoot || path.startsWith(storageRoot + File.separator)
+    }
 
     private fun openSharedContent(uri: Uri, subjectFromIntent: String?): SharedContent {
         Logger.logVerbose(
@@ -260,16 +349,21 @@ class FileReceiverActivity : AppCompatActivity() {
     fun saveStreamWithNameAsync(inputStream: InputStream, attachmentFileName: String?, onResult: (File?) -> Unit) {
         mSaveInProgress = true
         lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) { copyStreamToFile(inputStream, attachmentFileName) }
-            mSaveInProgress = false
-            // The activity may be gone while the copy runs; do not touch its UI then.
-            if (isFinishing || isDestroyed) return@launch
-            when (result) {
-                is SaveResult.Saved -> onResult(result.file)
-                is SaveResult.Failed -> {
-                    showErrorDialogAndQuit(result.message)
-                    onResult(null)
+            try {
+                val result = withContext(ioDispatcher) { copyStreamToFile(inputStream, attachmentFileName) }
+                // The copy can outlive the visible activity. Wait for RESUMED so starting the
+                // foreground service or showing a dialog is never attempted from the background.
+                awaitResumedOrFinish()
+                if (isFinishing || isDestroyed) return@launch
+                when (result) {
+                    is SaveResult.Saved -> onResult(result.file)
+                    is SaveResult.Failed -> {
+                        showErrorDialogAndQuit(result.message)
+                        onResult(null)
+                    }
                 }
+            } finally {
+                mSaveInProgress = false
             }
         }
     }
@@ -284,7 +378,7 @@ class FileReceiverActivity : AppCompatActivity() {
         // The stream is closed on every path, including a rejected name or directory: once the copy
         // has started, the dialog's dismiss listener leaves the stream alone.
         inputStream.use { input ->
-            val receiveDir = File(TERMUX_RECEIVEDIR)
+            val receiveDir = receiveDirectory
 
             val fileName = safeReceivedFileName(attachmentFileName)
             if (fileName == null) {
@@ -303,19 +397,31 @@ class FileReceiverActivity : AppCompatActivity() {
             }
 
             try {
+                var total = 0L
+                var oversized = false
                 FileOutputStream(outFile).use { f ->
                     val buffer = ByteArray(4096)
                     while (true) {
                         val readBytes = input.read(buffer)
                         if (readBytes <= 0) break
+                        total += readBytes
+                        if (total > maxReceivedBytes) {
+                            oversized = true
+                            break
+                        }
                         f.write(buffer, 0, readBytes)
                     }
+                }
+                if (oversized) {
+                    outFile.delete()
+                    return SaveResult.Failed(getString(R.string.file_receiver_error_file_too_large))
                 }
                 return SaveResult.Saved(outFile)
             } catch (e: Exception) {
                 // SecurityException when a provider revokes access mid-read, and any other runtime
                 // failure, used to escape the coroutine and crash the app.
                 Logger.logStackTraceWithMessage(LOG_TAG, "Error saving file", e)
+                outFile.delete()
                 return SaveResult.Failed(getString(R.string.file_receiver_error_save_file, e))
             }
         }
@@ -343,10 +449,16 @@ class FileReceiverActivity : AppCompatActivity() {
 
     /**
      * Starts [intent] as a foreground service; a background [startService] from this activity
-     * would be refused.
+     * would be refused. The OS can still refuse a foreground start, so log instead of crashing.
      */
-    private fun startServiceCompat(intent: Intent) {
-        startForegroundService(intent)
+    internal fun startServiceCompat(intent: Intent): Boolean {
+        return try {
+            serviceStarter(intent)
+            true
+        } catch (e: IllegalStateException) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to start foreground service", e)
+            false
+        }
     }
 
     companion object {
@@ -357,6 +469,9 @@ class FileReceiverActivity : AppCompatActivity() {
         private const val API_TAG = TermuxConstants.TERMUX_APP_NAME + "FileReceiver"
 
         private const val LOG_TAG = "FileReceiverActivity"
+
+        /** Caps a received share like the 32 MiB background picture limit. */
+        internal const val MAX_RECEIVED_BYTES: Long = 32L * 1024 * 1024
 
         @JvmStatic
         fun isSharedTextAnUrl(sharedText: String?): Boolean {

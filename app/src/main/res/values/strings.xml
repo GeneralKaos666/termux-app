@@ -1039,6 +1039,8 @@
     <string name="file_receiver_error_invalid_path">File path from data uri is null, empty or invalid.</string>
     <string name="file_receiver_error_resolve_path">Cannot resolve file path: %1$s.</string>
     <string name="file_receiver_error_private_storage">Cannot receive a file from app-private storage.</string>
+    <string name="file_receiver_error_not_shared_file">Cannot receive a file that is not a regular file in shared storage.</string>
+    <string name="file_receiver_error_file_too_large">File is too large to receive.</string>
     <string name="file_receiver_error_open_file">Cannot open file: %1$s.</string>
     <string name="file_receiver_error_unable_receive">Unable to receive any file or URL.</string>
     <string name="file_receiver_error_handle_shared">Unable to handle shared content:\n\n%1$s</string>
