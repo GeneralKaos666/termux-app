@@ -406,6 +406,37 @@ class AppearanceStoreTest {
     }
 
     @Test
+    fun `injectable copy failure leaves colors preferences and font unchanged`() {
+        colorsFile.writeText("foreground=#101010\nbackground=#202020\ncursor=#303030\n")
+        val originalColors = colorsFile.readText()
+        fontFile.writeBytes(ttfBytes())
+        val originalFont = fontFile.readBytes().toList()
+        val preferences = FakePreferences(
+            storedFontSize = 17,
+            storedCursorStyle = CursorStyle.BAR.value,
+            storedCursorBlinkRate = 450,
+            storedLigatures = false,
+        )
+        val source = temp.newFile("MyFont.ttf").apply { writeBytes(ttfBytes()) }
+        val store = AppearanceStore(colorsFile, fontFile, preferences) { _, target ->
+            target.outputStream().use { it.write(0x6a) }
+            throw IOException("simulated install failure")
+        }
+
+        val result = store.write(appearance(), fontSource = source)
+
+        assertEquals(FontError.COPY_FAILED, result.fontError)
+        assertTrue(result.fontInstalled)
+        assertEquals(originalColors, colorsFile.readText())
+        assertEquals(originalFont, fontFile.readBytes().toList())
+        assertEquals(17, preferences.storedFontSize)
+        assertEquals(CursorStyle.BAR.value, preferences.storedCursorStyle)
+        assertEquals(450, preferences.storedCursorBlinkRate)
+        assertFalse(preferences.storedLigatures)
+        assertEquals(setOf("colors.properties", "font.ttf"), colorsFile.parentFile!!.list()!!.toSet())
+    }
+
+    @Test
     fun `write reports a missing candidate file`() {
         val store = store()
 

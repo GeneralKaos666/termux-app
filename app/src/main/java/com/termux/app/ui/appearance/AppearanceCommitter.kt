@@ -2,8 +2,11 @@ package com.termux.app.ui.appearance
 
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.appearance.BackgroundImageStore
+import com.termux.app.data.appearance.StagedAppearanceWrite
 import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.app.domain.appearance.FontValidator
+import com.termux.app.domain.appearance.TerminalBackgroundMode
+import com.termux.app.domain.appearance.WallpaperFit
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
@@ -13,7 +16,7 @@ import com.termux.app.domain.customization.statusindicator.sanitized as sanitize
 import com.termux.app.domain.customization.sanitized
 import java.io.File
 
-/** Writes the non-terminal customization stores during one Appearance Apply. */
+/** Writes and restores the non-terminal customization stores during one Appearance Apply. */
 internal interface AppearanceCustomizationWriter {
     fun writeChrome(settings: ChromeThemeSettings)
     fun writeLayout(settings: LayoutSettings)
@@ -21,13 +24,15 @@ internal interface AppearanceCustomizationWriter {
     fun writeComponents(customization: ComponentCustomization): Boolean
     fun writeShowExtraKeysHandle(show: Boolean)
     fun writeStatusIndicator(settings: StatusIndicatorSettings)
+    fun restore(snapshot: AppearanceSnapshot, showExtraKeysHandle: Boolean)
 }
 
 /**
  * Commits every staged Appearance value in one Apply.
  *
- * Returns the committed snapshot on success or `null` when any write fails; callers keep the draft
- * dirty so retrying is safe because each underlying write is idempotent.
+ * All fallible assets and the terminal store are staged before any live write. Every persisted
+ * value is restored on failure, and the background image is installed last once every other write
+ * has succeeded. Returns the committed snapshot on success or `null` when any write fails.
  */
 internal class AppearanceCommitter(
     private val store: AppearanceStore,
@@ -44,55 +49,80 @@ internal class AppearanceCommitter(
         val pendingBackgroundImage: File?,
         val removeBackgroundImage: Boolean,
         val previousImagePath: String?,
+        val previous: AppearanceSnapshot,
     )
 
     fun commit(request: Request): AppearanceSnapshot? {
         val preferences = displayPreferences ?: return null
+        val previousDisplay = captureDisplay(preferences)
         var stagedBackground: File? = null
-        return try {
-            // Validate and stage the fallible assets before touching any persisted state.
+        var stagedWrite: StagedAppearanceWrite? = null
+        var customizationStarted = false
+        var displayStarted = false
+        var completed = false
+        var rolledBack = false
+
+        fun rollback() {
+            if (completed || rolledBack) return
+            rolledBack = true
+            if (displayStarted) previousDisplay.restoreTo(preferences)
+            if (customizationStarted) {
+                runCatching {
+                    writer.restore(request.previous, request.previous.showExtraKeysHandle)
+                }
+            }
+            runCatching { stagedWrite?.rollback() }
+            backgroundImageStore.discard(stagedBackground)
+            stagedBackground = null
+        }
+
+        try {
+            // Validate and stage all fallible assets before touching any persisted state.
             val fontError = request.fontSource?.let(FontValidator::validate)
             if (fontError != null) return null
+            stagedWrite = store.stage(request.snapshot.terminal, request.fontSource) ?: return null
             if (request.pendingBackgroundImage != null) {
                 stagedBackground = request.pendingBackgroundImage.inputStream().use { input ->
                     backgroundImageStore.stageFrom(input, isDecodableImage)
                 } ?: return null
             }
-            var committedImagePath = if (request.removeBackgroundImage) {
-                null
-            } else {
-                request.previousImagePath
+            val pendingImagePath = stagedBackground?.let { backgroundImageStore.targetPath() }
+            var committedImagePath = when {
+                request.removeBackgroundImage -> null
+                pendingImagePath != null -> pendingImagePath
+                else -> request.previousImagePath
             }
 
             val chrome = request.snapshot.chrome.sanitized()
             val layout = request.snapshot.layout.sanitized()
             val components = request.snapshot.components.sanitized()
             val statusIndicator = request.snapshot.statusIndicator.sanitizedStatusIndicator()
-            // Customization stores have no rollback API, so check the only replace call that can
-            // reject first, and persist customizations before mutating files and preferences.
-            if (!writer.writeComponents(components)) return null
+            customizationStarted = true
+            if (!writer.writeComponents(components)) {
+                rollback()
+                return null
+            }
             writer.writeChrome(chrome)
             writer.writeLayout(layout)
             writer.writeInterfaceTransparency(request.snapshot.display.interfaceTransparency)
             writer.writeShowExtraKeysHandle(request.snapshot.showExtraKeysHandle)
             writer.writeStatusIndicator(statusIndicator)
 
-            val writeResult = store.write(request.snapshot.terminal, request.fontSource)
-            if (writeResult.fontError != null) return null
-
-            stagedBackground?.let { staged ->
-                committedImagePath = backgroundImageStore.install(staged)
-                    ?: return null
-                stagedBackground = null
+            val writeResult = stagedWrite.commit()
+            if (writeResult.fontError != null) {
+                rollback()
+                return null
             }
             if (request.removeInstalledFont && request.fontSource == null) {
-                if (!store.removeFont()) return null
-            }
-            if (request.removeBackgroundImage) {
-                backgroundImageStore.remove(request.previousImagePath)
+                if (!store.removeFont()) {
+                    rollback()
+                    return null
+                }
             }
 
+            val committedTerminal = store.read()
             val display = request.snapshot.display
+            displayStarted = true
             preferences.setMode(display.mode)
             preferences.setImagePath(committedImagePath)
             preferences.setDim(display.dim)
@@ -105,8 +135,24 @@ internal class AppearanceCommitter(
             preferences.setTintColor(display.tintColor)
             preferences.setTintAlpha(display.tintAlpha)
 
-            AppearanceSnapshot(
-                terminal = store.read(),
+            // Background install/remove is last: every other commit step has succeeded, and the
+            // previous picture stays in place until this final move.
+            val pendingBackground = stagedBackground
+            if (pendingBackground != null) {
+                val installed = backgroundImageStore.install(pendingBackground)
+                if (installed == null) {
+                    rollback()
+                    return null
+                }
+                stagedBackground = null
+                committedImagePath = installed
+            } else if (request.removeBackgroundImage) {
+                backgroundImageStore.remove(request.previousImagePath)
+            }
+
+            completed = true
+            return AppearanceSnapshot(
+                terminal = committedTerminal,
                 display = display.copy(
                     imagePath = committedImagePath,
                     imagePresent = committedImagePath != null,
@@ -118,9 +164,55 @@ internal class AppearanceCommitter(
                 statusIndicator = statusIndicator,
             )
         } catch (_: Throwable) {
-            null
+            rollback()
+            return null
         } finally {
+            if (!completed) rollback()
             backgroundImageStore.discard(stagedBackground)
+            stagedBackground = null
+        }
+    }
+
+    private fun captureDisplay(preferences: DisplayPreferences): DisplayPreferenceSnapshot =
+        DisplayPreferenceSnapshot(
+            mode = preferences.getMode(),
+            imagePath = preferences.getImagePath(),
+            dim = preferences.getDim(),
+            blur = preferences.getBlur(),
+            opacity = preferences.getOpacity(),
+            marginEnabled = preferences.isMarginEnabled(),
+            linkActionSheet = preferences.isLinkActionSheetEnabled(),
+            interfaceTransparency = preferences.getInterfaceTransparency(),
+            fit = preferences.getFit(),
+            tintColor = preferences.getTintColor(),
+            tintAlpha = preferences.getTintAlpha(),
+        )
+
+    private data class DisplayPreferenceSnapshot(
+        val mode: String?,
+        val imagePath: String?,
+        val dim: Int,
+        val blur: Int,
+        val opacity: Int,
+        val marginEnabled: Boolean,
+        val linkActionSheet: Boolean,
+        val interfaceTransparency: Int,
+        val fit: WallpaperFit,
+        val tintColor: Int,
+        val tintAlpha: Int,
+    ) {
+        fun restoreTo(preferences: DisplayPreferences) {
+            runCatching { preferences.setMode(mode ?: TerminalBackgroundMode.SOLID) }
+            runCatching { preferences.setImagePath(imagePath) }
+            runCatching { preferences.setDim(dim) }
+            runCatching { preferences.setBlur(blur) }
+            runCatching { preferences.setOpacity(opacity) }
+            runCatching { preferences.setMarginEnabled(marginEnabled) }
+            runCatching { preferences.setLinkActionSheetEnabled(linkActionSheet) }
+            runCatching { preferences.setInterfaceTransparency(interfaceTransparency) }
+            runCatching { preferences.setFit(fit) }
+            runCatching { preferences.setTintColor(tintColor) }
+            runCatching { preferences.setTintAlpha(tintAlpha) }
         }
     }
 }

@@ -3,6 +3,7 @@ package com.termux.app.ui.appearance
 import com.termux.app.data.appearance.AppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.data.appearance.BackgroundImageStore
+import com.termux.app.data.appearance.StagedAppearanceWrite
 import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.TerminalAppearance
@@ -35,8 +36,15 @@ class AppearanceCommitterTest {
         var cursorStyleValue: Int? = null
         var cursorBlinkValue: Int? = null
         var ligaturesValue = true
+        var failNextFontSizeWrite = false
         override fun getFontSize(): Int = fontSizeValue
-        override fun setFontSize(size: Int) { fontSizeValue = size }
+        override fun setFontSize(size: Int) {
+            if (failNextFontSizeWrite) {
+                failNextFontSizeWrite = false
+                throw IOException("font size write failed")
+            }
+            fontSizeValue = size
+        }
         override fun getCursorStyleOverride(): Int? = cursorStyleValue
         override fun getDefaultCursorStyle(): Int? = null
         override fun setCursorStyle(style: Int?) { cursorStyleValue = style }
@@ -48,6 +56,7 @@ class AppearanceCommitterTest {
 
     private class FakeDisplayPreferences : DisplayPreferences {
         var writes = 0
+        var failAt: String? = null
         var modeValue: String? = "solid"
         var imagePathValue: String? = null
         var dimValue = 60
@@ -59,66 +68,87 @@ class AppearanceCommitterTest {
         var fitValue = WallpaperFit.CROP
         var tintColorValue = 0xff000000.toInt()
         var tintAlphaValue = 0
+        private fun failIf(name: String) {
+            if (failAt == name) {
+                failAt = null
+                throw IOException("display write failed: $name")
+            }
+        }
         override fun getMode(): String? = modeValue
-        override fun setMode(value: String) { writes++; modeValue = value }
+        override fun setMode(value: String) { failIf("mode"); writes++; modeValue = value }
         override fun getImagePath(): String? = imagePathValue
-        override fun setImagePath(value: String?) { writes++; imagePathValue = value }
+        override fun setImagePath(value: String?) { failIf("imagePath"); writes++; imagePathValue = value }
         override fun getDim(): Int = dimValue
-        override fun setDim(value: Int) { writes++; dimValue = value }
+        override fun setDim(value: Int) { failIf("dim"); writes++; dimValue = value }
         override fun getBlur(): Int = blurValue
-        override fun setBlur(value: Int) { writes++; blurValue = value }
+        override fun setBlur(value: Int) { failIf("blur"); writes++; blurValue = value }
         override fun getOpacity(): Int = opacityValue
-        override fun setOpacity(value: Int) { writes++; opacityValue = value }
+        override fun setOpacity(value: Int) { failIf("opacity"); writes++; opacityValue = value }
         override fun isMarginEnabled(): Boolean = marginEnabledValue
-        override fun setMarginEnabled(value: Boolean) { writes++; marginEnabledValue = value }
+        override fun setMarginEnabled(value: Boolean) { failIf("margin"); writes++; marginEnabledValue = value }
         override fun isLinkActionSheetEnabled(): Boolean = linkActionSheetValue
-        override fun setLinkActionSheetEnabled(value: Boolean) { writes++; linkActionSheetValue = value }
+        override fun setLinkActionSheetEnabled(value: Boolean) { failIf("link"); writes++; linkActionSheetValue = value }
         override fun getInterfaceTransparency(): Int = interfaceTransparencyValue
-        override fun setInterfaceTransparency(value: Int) { writes++; interfaceTransparencyValue = value }
+        override fun setInterfaceTransparency(value: Int) { failIf("transparency"); writes++; interfaceTransparencyValue = value }
         override fun imageExists(path: String): Boolean = File(path).isFile
         override fun getFit(): WallpaperFit = fitValue
-        override fun setFit(value: WallpaperFit) { writes++; fitValue = value }
+        override fun setFit(value: WallpaperFit) { failIf("fit"); writes++; fitValue = value }
         override fun getTintColor(): Int = tintColorValue
-        override fun setTintColor(value: Int) { writes++; tintColorValue = value }
+        override fun setTintColor(value: Int) { failIf("tintColor"); writes++; tintColorValue = value }
         override fun getTintAlpha(): Int = tintAlphaValue
-        override fun setTintAlpha(value: Int) { writes++; tintAlphaValue = value }
+        override fun setTintAlpha(value: Int) { failIf("tintAlpha"); writes++; tintAlphaValue = value }
     }
 
     private class FakeWriter(
         private val fail: Boolean = false,
         private val componentsOk: Boolean = true,
+        private val failAt: String? = null,
+        initial: AppearanceSnapshot? = null,
     ) : AppearanceCustomizationWriter {
-        var chrome: ChromeThemeSettings? = null
-        var layout: LayoutSettings? = null
-        var transparency: Int? = null
-        var components: ComponentCustomization? = null
-        var showExtraKeysHandle: Boolean? = null
-        var statusIndicator: StatusIndicatorSettings? = null
+        var restores = 0
+        var chrome: ChromeThemeSettings? = initial?.chrome
+        var layout: LayoutSettings? = initial?.layout
+        var transparency: Int? = initial?.display?.interfaceTransparency
+        var components: ComponentCustomization? = initial?.components
+        var showExtraKeysHandle: Boolean? = initial?.showExtraKeysHandle
+        var statusIndicator: StatusIndicatorSettings? = initial?.statusIndicator
+        private fun failIf(name: String) {
+            if (fail || failAt == name) throw IOException("writer failed")
+        }
         override fun writeChrome(settings: ChromeThemeSettings) {
-            if (fail) throw IOException("writer failed")
+            failIf("chrome")
             chrome = settings
         }
         override fun writeLayout(settings: LayoutSettings) {
-            if (fail) throw IOException("writer failed")
+            failIf("layout")
             layout = settings
         }
         override fun writeInterfaceTransparency(percent: Int) {
-            if (fail) throw IOException("writer failed")
+            failIf("transparency")
             transparency = percent
         }
         override fun writeComponents(customization: ComponentCustomization): Boolean {
-            if (fail) throw IOException("writer failed")
+            failIf("components")
             if (!componentsOk) return false
             components = customization
             return true
         }
         override fun writeShowExtraKeysHandle(show: Boolean) {
-            if (fail) throw IOException("writer failed")
+            failIf("showExtraKeysHandle")
             showExtraKeysHandle = show
         }
         override fun writeStatusIndicator(settings: StatusIndicatorSettings) {
-            if (fail) throw IOException("writer failed")
+            failIf("statusIndicator")
             statusIndicator = settings
+        }
+        override fun restore(snapshot: AppearanceSnapshot, showExtraKeysHandle: Boolean) {
+            restores++
+            chrome = snapshot.chrome
+            layout = snapshot.layout
+            transparency = snapshot.display.interfaceTransparency
+            components = snapshot.components
+            this.showExtraKeysHandle = showExtraKeysHandle
+            statusIndicator = snapshot.statusIndicator
         }
     }
 
@@ -186,6 +216,7 @@ class AppearanceCommitterTest {
                 pendingBackgroundImage = candidate,
                 removeBackgroundImage = false,
                 previousImagePath = null,
+                previous = snapshot(),
             ),
         )
 
@@ -229,6 +260,7 @@ class AppearanceCommitterTest {
                 pendingBackgroundImage = null,
                 removeBackgroundImage = false,
                 previousImagePath = null,
+                previous = snapshot(),
             ),
         )
 
@@ -255,6 +287,7 @@ class AppearanceCommitterTest {
                 pendingBackgroundImage = null,
                 removeBackgroundImage = false,
                 previousImagePath = null,
+                previous = snapshot(),
             ),
         )
 
@@ -279,6 +312,7 @@ class AppearanceCommitterTest {
                 pendingBackgroundImage = null,
                 removeBackgroundImage = true,
                 previousImagePath = active.absolutePath,
+                previous = snapshot(),
             ),
         )
 
@@ -304,6 +338,7 @@ class AppearanceCommitterTest {
                 pendingBackgroundImage = candidate,
                 removeBackgroundImage = false,
                 previousImagePath = null,
+                previous = snapshot(),
             ),
         )
 
@@ -320,7 +355,7 @@ class AppearanceCommitterTest {
             File(temp.root, "font.ttf"),
             FakeAppearancePreferences(),
         ) {
-            override fun write(appearance: TerminalAppearance, fontSource: File?): com.termux.app.data.appearance.AppearanceWriteResult {
+            override fun stage(appearance: TerminalAppearance, fontSource: File?): StagedAppearanceWrite? {
                 throw IOException("disk full")
             }
         }
@@ -333,6 +368,7 @@ class AppearanceCommitterTest {
                 pendingBackgroundImage = null,
                 removeBackgroundImage = false,
                 previousImagePath = null,
+                previous = snapshot(),
             ),
         )
 
@@ -351,6 +387,7 @@ class AppearanceCommitterTest {
                 pendingBackgroundImage = null,
                 removeBackgroundImage = false,
                 previousImagePath = null,
+                previous = snapshot(),
             ),
         )
         assertNull(committed)
@@ -374,6 +411,7 @@ class AppearanceCommitterTest {
                 pendingBackgroundImage = null,
                 removeBackgroundImage = true,
                 previousImagePath = active.absolutePath,
+                previous = snapshot(),
             ),
         )
         assertNull(committed)
@@ -394,6 +432,7 @@ class AppearanceCommitterTest {
                 pendingBackgroundImage = null,
                 removeBackgroundImage = false,
                 previousImagePath = null,
+                previous = snapshot(),
             ),
         )
         assertNotNull(committed)
@@ -407,6 +446,7 @@ class AppearanceCommitterTest {
                 pendingBackgroundImage = null,
                 removeBackgroundImage = false,
                 previousImagePath = null,
+                previous = snapshot(),
             ),
         )
         assertNull(rejected)
@@ -437,6 +477,7 @@ class AppearanceCommitterTest {
                 pendingBackgroundImage = candidate,
                 removeBackgroundImage = false,
                 previousImagePath = active.absolutePath,
+                previous = snapshot(),
             ),
         )
 
@@ -465,12 +506,301 @@ class AppearanceCommitterTest {
                 pendingBackgroundImage = null,
                 removeBackgroundImage = false,
                 previousImagePath = null,
+                previous = snapshot(),
             ),
         )
 
         assertNull(committed)
         assertNull("nothing may be written when preferences are unavailable", writer.components)
         assertFalse("colors file must not be written", colorsFile.exists())
+    }
+
+    @Test
+    fun `font copy failure leaves colors preferences and customization stores unchanged`() {
+        val dir = temp.newFolder("font-copy-failure")
+        val colorsFile = File(dir, "colors.properties").apply { writeText("foreground=#112233\n") }
+        val originalColors = colorsFile.readText()
+        val fontFile = File(dir, "font.ttf").apply { writeBytes(ttfBytes()) }
+        val originalFont = fontFile.readBytes().toList()
+        val appearancePrefs = FakeAppearancePreferences().apply {
+            fontSizeValue = 13
+            cursorStyleValue = 2
+            cursorBlinkValue = 500
+            ligaturesValue = false
+        }
+        val displayPrefs = FakeDisplayPreferences().apply {
+            modeValue = "image"
+            imagePathValue = "/pictures/old.jpg"
+            dimValue = 40
+            blurValue = 7
+            opacityValue = 80
+            marginEnabledValue = true
+            linkActionSheetValue = false
+            interfaceTransparencyValue = 65
+            fitValue = WallpaperFit.FIT
+            tintColorValue = 0xff010203.toInt()
+            tintAlphaValue = 12
+        }
+        val previous = snapshot().copy(showExtraKeysHandle = false)
+        val writer = FakeWriter(initial = previous)
+        val source = temp.newFile("copy-fail.ttf").apply { writeBytes(ttfBytes()) }
+        val store = AppearanceStore(colorsFile, fontFile, appearancePrefs) { _, target ->
+            target.outputStream().use { it.write(0x6a) }
+            throw IOException("copy failed")
+        }
+
+        val committed = committer(store, displayPrefs, writer).commit(
+            AppearanceCommitter.Request(
+                snapshot = snapshot(),
+                fontSource = source,
+                removeInstalledFont = false,
+                pendingBackgroundImage = null,
+                removeBackgroundImage = false,
+                previousImagePath = "/pictures/old.jpg",
+                previous = previous,
+            ),
+        )
+
+        assertNull(committed)
+        assertEquals(originalColors, colorsFile.readText())
+        assertEquals(13, appearancePrefs.fontSizeValue)
+        assertEquals(2, appearancePrefs.cursorStyleValue)
+        assertEquals(500, appearancePrefs.cursorBlinkValue)
+        assertFalse(appearancePrefs.ligaturesValue)
+        assertEquals(originalFont, fontFile.readBytes().toList())
+        assertEquals(setOf("colors.properties", "font.ttf"), dir.list()!!.toSet())
+        assertEquals(0, displayPrefs.writes)
+        assertEquals(previous.chrome, writer.chrome)
+        assertEquals(previous.layout, writer.layout)
+        assertEquals(previous.display.interfaceTransparency, writer.transparency)
+        assertEquals(previous.components, writer.components)
+        assertEquals(previous.showExtraKeysHandle, writer.showExtraKeysHandle)
+        assertEquals(previous.statusIndicator, writer.statusIndicator)
+    }
+
+    @Test
+    fun `writer failure at each write restores prior customization stores`() {
+        val previous = snapshot(
+            display = snapshot().display.copy(interfaceTransparency = 35),
+            chrome = ChromeThemeSettings(accent = 0xff111111.toInt()),
+            layout = LayoutSettings(cornerRadiusDp = 9),
+        ).copy(
+            showExtraKeysHandle = false,
+            statusIndicator = StatusIndicatorSettings(template = "previous"),
+        )
+        val target = previous.copy(
+            display = previous.display.copy(interfaceTransparency = 80),
+            chrome = ChromeThemeSettings(accent = 0xff222222.toInt()),
+            layout = LayoutSettings(cornerRadiusDp = 16),
+            showExtraKeysHandle = true,
+            statusIndicator = StatusIndicatorSettings(template = "target"),
+        )
+        val failPoints = listOf(
+            "components",
+            "chrome",
+            "layout",
+            "transparency",
+            "showExtraKeysHandle",
+            "statusIndicator",
+        )
+
+        failPoints.forEach { failAt ->
+            val dir = temp.newFolder("writer-$failAt")
+            val colorsFile = File(dir, "colors.properties")
+            val store = AppearanceStore(colorsFile, File(dir, "font.ttf"), FakeAppearancePreferences())
+            val displayPrefs = FakeDisplayPreferences()
+            val writer = FakeWriter(failAt = failAt, initial = previous)
+
+            val committed = committer(store, displayPrefs, writer).commit(
+                AppearanceCommitter.Request(
+                    snapshot = target,
+                    fontSource = null,
+                    removeInstalledFont = false,
+                    pendingBackgroundImage = null,
+                    removeBackgroundImage = false,
+                    previousImagePath = null,
+                    previous = previous,
+                ),
+            )
+
+            assertNull("expected failure at $failAt", committed)
+            assertEquals("chrome after $failAt", previous.chrome, writer.chrome)
+            assertEquals("layout after $failAt", previous.layout, writer.layout)
+            assertEquals(
+                "transparency after $failAt",
+                previous.display.interfaceTransparency,
+                writer.transparency,
+            )
+            assertEquals("components after $failAt", previous.components, writer.components)
+            assertEquals("handle after $failAt", previous.showExtraKeysHandle, writer.showExtraKeysHandle)
+            assertEquals("status after $failAt", previous.statusIndicator, writer.statusIndicator)
+            assertTrue("restore called for $failAt", writer.restores >= 1)
+            assertEquals("display untouched for $failAt", 0, displayPrefs.writes)
+            assertFalse("colors untouched for $failAt", colorsFile.exists())
+        }
+    }
+
+    @Test
+    fun `terminal commit failure rolls back customization and display preferences`() {
+        val dir = temp.newFolder("terminal-failure")
+        val colorsFile = File(dir, "colors.properties").apply { writeText("foreground=#010203\n") }
+        val originalColors = colorsFile.readText()
+        val fontFile = File(dir, "font.ttf").apply { writeBytes(ttfBytes()) }
+        val originalFont = fontFile.readBytes().toList()
+        val appearancePrefs = FakeAppearancePreferences().apply {
+            fontSizeValue = 14
+            cursorStyleValue = 1
+            cursorBlinkValue = 300
+            ligaturesValue = true
+            failNextFontSizeWrite = true
+        }
+        val displayPrefs = FakeDisplayPreferences().apply {
+            modeValue = "solid"
+            dimValue = 55
+            blurValue = 2
+            opacityValue = 90
+            marginEnabledValue = false
+            linkActionSheetValue = true
+            interfaceTransparencyValue = 45
+            fitValue = WallpaperFit.CROP
+            tintColorValue = 0xff000000.toInt()
+            tintAlphaValue = 0
+        }
+        val previous = snapshot(
+            display = snapshot().display.copy(
+                interfaceTransparency = 45,
+                dim = 55,
+                blur = 2,
+                opacity = 90,
+            ),
+            chrome = ChromeThemeSettings(accent = 0xff111111.toInt()),
+            layout = LayoutSettings(cornerRadiusDp = 5),
+        ).copy(
+            showExtraKeysHandle = false,
+            statusIndicator = StatusIndicatorSettings(template = "previous"),
+        )
+        val target = previous.copy(
+            terminal = previous.terminal.copy(
+                colors = previous.terminal.colors.copy(
+                    foreground = 0xff445566.toInt(),
+                    background = 0xffffffff.toInt(),
+                ),
+                fontSize = 22,
+            ),
+            display = previous.display.copy(
+                interfaceTransparency = 85,
+                dim = 15,
+                blur = 9,
+                opacity = 70,
+            ),
+            chrome = ChromeThemeSettings(accent = 0xffabcdef.toInt()),
+            layout = LayoutSettings(cornerRadiusDp = 12),
+            showExtraKeysHandle = true,
+            statusIndicator = StatusIndicatorSettings(template = "target"),
+        )
+        val writer = FakeWriter(initial = previous)
+        val store = AppearanceStore(colorsFile, fontFile, appearancePrefs)
+
+        val committed = committer(store, displayPrefs, writer).commit(
+            AppearanceCommitter.Request(
+                snapshot = target,
+                fontSource = null,
+                removeInstalledFont = false,
+                pendingBackgroundImage = null,
+                removeBackgroundImage = false,
+                previousImagePath = null,
+                previous = previous,
+            ),
+        )
+
+        assertNull(committed)
+        assertEquals(originalColors, colorsFile.readText())
+        assertEquals(originalFont, fontFile.readBytes().toList())
+        assertEquals(14, appearancePrefs.fontSizeValue)
+        assertEquals(1, appearancePrefs.cursorStyleValue)
+        assertEquals(300, appearancePrefs.cursorBlinkValue)
+        assertTrue(appearancePrefs.ligaturesValue)
+        assertEquals(previous.chrome, writer.chrome)
+        assertEquals(previous.layout, writer.layout)
+        assertEquals(previous.display.interfaceTransparency, writer.transparency)
+        assertEquals(previous.components, writer.components)
+        assertEquals(previous.showExtraKeysHandle, writer.showExtraKeysHandle)
+        assertEquals(previous.statusIndicator, writer.statusIndicator)
+        assertTrue(writer.restores >= 1)
+        assertEquals("solid", displayPrefs.modeValue)
+        assertEquals(55, displayPrefs.dimValue)
+        assertEquals(2, displayPrefs.blurValue)
+        assertEquals(90, displayPrefs.opacityValue)
+        assertEquals(45, displayPrefs.interfaceTransparencyValue)
+    }
+
+    @Test
+    fun `background install happens only after other commits can succeed`() {
+        val dir = temp.newFolder("background-last")
+        val backgroundDir = File(dir, "backgrounds").apply { mkdirs() }
+        val active = File(backgroundDir, BackgroundImageStore.DEFAULT_FILE_NAME).apply {
+            writeBytes(byteArrayOf(9, 8, 7))
+        }
+        val candidate = File(dir, "new.jpg").apply { writeBytes(byteArrayOf(1, 2)) }
+        val colorsFile = File(dir, "colors.properties").apply { writeText("foreground=#010203\n") }
+        val originalColors = colorsFile.readText()
+        val displayPrefs = FakeDisplayPreferences().apply {
+            modeValue = "image"
+            imagePathValue = active.absolutePath
+            dimValue = 55
+            tintAlphaValue = 4
+            failAt = "tintAlpha"
+        }
+        val previous = snapshot(
+            display = snapshot().display.copy(
+                mode = "image",
+                imagePresent = true,
+                imagePath = active.absolutePath,
+                dim = 55,
+                interfaceTransparency = 45,
+            ),
+            chrome = ChromeThemeSettings(accent = 0xff111111.toInt()),
+        ).copy(statusIndicator = StatusIndicatorSettings(template = "previous"))
+        val target = previous.copy(
+            display = previous.display.copy(
+                dim = 20,
+                blur = 5,
+                opacity = 75,
+                interfaceTransparency = 80,
+            ),
+            chrome = ChromeThemeSettings(accent = 0xff222222.toInt()),
+        )
+        val writer = FakeWriter(initial = previous)
+        val store = AppearanceStore(colorsFile, File(dir, "font.ttf"), FakeAppearancePreferences())
+
+        val committed = AppearanceCommitter(
+            store = store,
+            displayPreferences = displayPrefs,
+            writer = writer,
+            backgroundImageStore = BackgroundImageStore(backgroundDir),
+            isDecodableImage = { true },
+        ).commit(
+            AppearanceCommitter.Request(
+                snapshot = target,
+                fontSource = null,
+                removeInstalledFont = false,
+                pendingBackgroundImage = candidate,
+                removeBackgroundImage = false,
+                previousImagePath = active.absolutePath,
+                previous = previous,
+            ),
+        )
+
+        assertNull(committed)
+        assertArrayEquals(byteArrayOf(9, 8, 7), active.readBytes())
+        assertEquals(listOf(BackgroundImageStore.DEFAULT_FILE_NAME), backgroundDir.list()?.toList())
+        assertEquals(originalColors, colorsFile.readText())
+        assertEquals("image", displayPrefs.modeValue)
+        assertEquals(active.absolutePath, displayPrefs.imagePathValue)
+        assertEquals(55, displayPrefs.dimValue)
+        assertEquals(4, displayPrefs.tintAlphaValue)
+        assertEquals(previous.chrome, writer.chrome)
+        assertTrue(writer.restores >= 1)
     }
 
     private fun backgroundDir(): String = temp.root.resolve("background").absolutePath

@@ -79,6 +79,9 @@ class BackgroundImageStore(
         }
     }
 
+    /** The absolute path the next installed copy will occupy. */
+    fun targetPath(): String = File(directory, fileName).absolutePath
+
     /** Deletes a staged copy that will not be installed. */
     fun discard(staged: File?) {
         staged?.delete()

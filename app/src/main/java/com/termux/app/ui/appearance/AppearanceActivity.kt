@@ -212,13 +212,15 @@ class AppearanceActivity : ComponentActivity() {
             Toast.makeText(this, R.string.studio_validation_failed, Toast.LENGTH_LONG).show()
             return
         }
+        val previousSnapshot = state.applied
         val request = AppearanceCommitter.Request(
             snapshot = expectedSnapshot.copy(components = resolvedComponents),
             fontSource = expectedFont,
             removeInstalledFont = expectedRemoveFont,
             pendingBackgroundImage = expectedBackground,
             removeBackgroundImage = expectedRemoveBackground,
-            previousImagePath = state.applied.display.imagePath,
+            previousImagePath = previousSnapshot.display.imagePath,
+            previous = previousSnapshot,
         )
         val repository = (application as TermuxApplication).customizationRepository
         val writer = object : AppearanceCustomizationWriter {
@@ -233,6 +235,14 @@ class AppearanceActivity : ComponentActivity() {
             }
             override fun writeStatusIndicator(settings: StatusIndicatorSettings) =
                 repository.updateStatusIndicator(settings)
+            override fun restore(snapshot: AppearanceSnapshot, showExtraKeysHandle: Boolean) {
+                repository.updateChrome(snapshot.chrome)
+                repository.updateLayout(snapshot.layout)
+                repository.updateChromeTransparency(snapshot.display.interfaceTransparency)
+                CustomizationProvider.componentRepository?.replace(snapshot.components)
+                sharedPreferences?.setShowExtraKeysHandle(showExtraKeysHandle)
+                repository.updateStatusIndicator(snapshot.statusIndicator)
+            }
         }
         val committer = AppearanceCommitter(
             store = store(),
