@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.media.AudioAttributes
 import android.media.SoundPool
-import android.text.TextUtils
 import com.termux.R
 import com.termux.app.TermuxActivity
 import com.termux.app.TermuxService
@@ -491,25 +490,6 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
         // The top sessions bar shows the active session and scrolls it into view on its own; just
         // rebuild its snapshot. Config may be stale, e.g. the current-session flag not updated.
         termuxSessionListNotifyUpdated()
-    }
-
-
-    fun toToastTitle(session: TerminalSession?): String? {
-        val service = mActivity.getTermuxService() ?: return null
-
-        val indexOfSession = service.getIndexOfSession(session)
-        if (indexOfSession < 0) return null
-        val toastTitle = StringBuilder("[" + (indexOfSession + 1) + "]")
-        if (!TextUtils.isEmpty(session!!.mSessionName)) {
-            toastTitle.append(" ").append(session.mSessionName)
-        }
-        val title = session.title
-        if (!TextUtils.isEmpty(title)) {
-            // Space to "[${NR}] or newline after session name:
-            toastTitle.append(if (session.mSessionName == null) " " else "\n")
-            toastTitle.append(title)
-        }
-        return toastTitle.toString()
     }
 
 

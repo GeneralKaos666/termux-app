@@ -16,7 +16,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,9 +49,11 @@ fun ScreenScaffold(
 ) {
     val backdrop = secondaryScreenBackdrop(MaterialTheme.colorScheme)
     val view = LocalView.current
-    SideEffect {
-        // The window shows through before Compose draws and behind scrolled content.
+    DisposableEffect(backdrop) {
+        // The window shows through before Compose draws and behind scrolled content. Keyed on
+        // backdrop so unrelated recompositions keep the same window drawable.
         (view.context as? Activity)?.window?.setBackgroundDrawable(backdrop.toArgb().toDrawable())
+        onDispose {}
     }
     Column(
         modifier = modifier

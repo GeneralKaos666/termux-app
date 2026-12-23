@@ -10,12 +10,6 @@ import com.termux.app.ui.materialIcon
 /** Bundled vector glyphs for the status indicator card. */
 internal object StatusIndicatorGlyphs {
 
-    private val Bell: ImageVector = materialIcon(
-        "Bell",
-        "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4" +
-            "c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z",
-    )
-
     private val Hash: ImageVector = materialIcon(
         "Hash",
         "M20 10V8h-4V4h-2v4h-4V4H8v4H4v2h4v4H4v2h4v4h2v-4h4v4h2v-4h4v-2h-4v-4h4zm-6 4h-4v-4h4v4z",
@@ -72,7 +66,7 @@ internal object StatusIndicatorGlyphs {
         StatusIndicatorIconGlyph.TERMINAL -> ShellIcons.TerminalWindow
         StatusIndicatorIconGlyph.PROMPT -> ShellIcons.ChevronRight
         StatusIndicatorIconGlyph.HASH -> Hash
-        StatusIndicatorIconGlyph.BELL -> Bell
+        StatusIndicatorIconGlyph.BELL -> ShellIcons.Bell
         StatusIndicatorIconGlyph.SPARKLE -> Sparkle
     }
 
@@ -85,7 +79,7 @@ internal object StatusIndicatorGlyphs {
     }
 
     private fun standardEvent(event: StatusIndicatorEvent): ImageVector = when (event) {
-        StatusIndicatorEvent.BELL -> Bell
+        StatusIndicatorEvent.BELL -> ShellIcons.Bell
         StatusIndicatorEvent.CLOSED -> ShellIcons.Close
         StatusIndicatorEvent.CREATED -> ShellIcons.Add
         StatusIndicatorEvent.SWITCH -> ShellIcons.SwapHoriz

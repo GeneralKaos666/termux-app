@@ -445,12 +445,6 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
             executeTermuxTaskCommand(executionCommand)
         else if (Runner.TERMINAL_SESSION.equalsRunner(executionCommand.runner))
             executeTermuxSessionCommand(executionCommand)
-        else {
-            val errmsg = getString(R.string.error_termux_service_unsupported_execution_command_runner, executionCommand.runner)
-            executionCommand.setStateFailed(Errno.ERRNO_FAILED.code, errmsg)
-            TermuxPluginUtils.processPluginExecutionCommandError(this, LOG_TAG, executionCommand, false)
-            finishPendingPluginCommand(executionCommand)
-        }
     }
 
 

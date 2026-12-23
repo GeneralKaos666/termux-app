@@ -66,6 +66,22 @@ internal object ShellIcons {
         "M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z",
     )
 
+    /** The Material "notifications" bell glyph shared by the status indicator and session bar. */
+    val Bell: ImageVector = materialIcon(
+        "Bell",
+        "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4" +
+            "c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z",
+    )
+
+    /** The Material "keyboard" glyph shared by the session bar and floating window header. */
+    val Keyboard: ImageVector = materialIcon(
+        "Keyboard",
+        "M20 5H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2z" +
+            "m-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2z" +
+            "m0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2z" +
+            "m0-3h-2V8h2v2z",
+    )
+
     /** The Material "chevron_right" glyph. */
     val ChevronRight: ImageVector = materialIcon(
         "ChevronRight",

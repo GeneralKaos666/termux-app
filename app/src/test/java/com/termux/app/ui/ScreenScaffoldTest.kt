@@ -1,15 +1,26 @@
 package com.termux.app.ui
 
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.ConscryptMode
 
 @RunWith(RobolectricTestRunner::class)
@@ -17,7 +28,7 @@ import org.robolectric.annotation.ConscryptMode
 class ScreenScaffoldTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
     fun `title and back stay outside the body and back runs the callback`() {
@@ -32,5 +43,52 @@ class ScreenScaffoldTest {
         compose.onNodeWithText("Body").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         assertTrue(back)
+    }
+
+    @Test
+    fun `unrelated recomposition keeps the window backdrop`() {
+        var title by mutableStateOf("Screen")
+        compose.setContent {
+            MaterialTheme(colorScheme = darkColorScheme(background = Color(0xFF101010))) {
+                ScreenScaffold(title = title, onBack = {}) { body ->
+                    Text("Body", modifier = body)
+                }
+            }
+        }
+        compose.waitForIdle()
+        val first = shadowOf(compose.activity.window).backgroundDrawable
+
+        title = "Changed"
+        compose.waitForIdle()
+
+        assertSame(
+            "recomposition replaced the window background drawable",
+            first,
+            shadowOf(compose.activity.window).backgroundDrawable,
+        )
+    }
+
+    @Test
+    fun `changing the scheme backdrop updates the window background`() {
+        var light by mutableStateOf(true)
+        compose.setContent {
+            val scheme = if (light) {
+                lightColorScheme(background = Color(0xFFFFFFFF))
+            } else {
+                darkColorScheme(background = Color(0xFF000000))
+            }
+            MaterialTheme(colorScheme = scheme) {
+                ScreenScaffold(title = "Screen", onBack = {}) { body ->
+                    Text("Body", modifier = body)
+                }
+            }
+        }
+        compose.waitForIdle()
+        val first = shadowOf(compose.activity.window).backgroundDrawable
+
+        light = false
+        compose.waitForIdle()
+
+        assertNotSame(first, shadowOf(compose.activity.window).backgroundDrawable)
     }
 }

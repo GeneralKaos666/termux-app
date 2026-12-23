@@ -4,6 +4,7 @@ import com.termux.app.domain.customization.component.SessionBarAction
 import com.termux.app.domain.customization.component.SessionBarControl
 import com.termux.app.domain.customization.component.SessionBarIcon
 import com.termux.app.domain.customization.component.SessionBarSlot
+import com.termux.app.ui.ShellIcons
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +36,13 @@ class SessionBarIconsTest {
             SessionIcons.Plus,
             SessionBarIcons.forControl(collapseControl(SessionBarIcon.PLUS), SessionIcons.ChevronDown),
         )
+    }
+
+    @Test
+    fun `bell and keyboard share the canonical shell vectors`() {
+        assertSame(ShellIcons.Bell, SessionBarIcons.from(SessionBarIcon.BELL))
+        assertSame(ShellIcons.Keyboard, SessionBarIcons.from(SessionBarIcon.KEYBOARD))
+        assertSame(ShellIcons.Keyboard, SessionBarIcons.forControl(collapseControl(SessionBarIcon.KEYBOARD)))
     }
 
     @Test

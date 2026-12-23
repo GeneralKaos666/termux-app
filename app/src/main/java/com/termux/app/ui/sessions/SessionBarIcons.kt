@@ -19,13 +19,7 @@ internal object SessionBarIcons {
         "M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z",
     )
 
-    val Keyboard: ImageVector = materialIcon(
-        "Keyboard",
-        "M20 5H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2z" +
-            "m-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2z" +
-            "m0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2z" +
-            "m0-3h-2V8h2v2z",
-    )
+    val Keyboard: ImageVector = ShellIcons.Keyboard
 
     val Settings: ImageVector = materialIcon(
         "Settings",
@@ -82,12 +76,6 @@ internal object SessionBarIcons {
         "M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z",
     )
 
-    private val Bell: ImageVector = materialIcon(
-        "Bell",
-        "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4" +
-            "c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z",
-    )
-
     private val Link: ImageVector = materialIcon(
         "Link",
         "M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7" +
@@ -135,7 +123,7 @@ internal object SessionBarIcons {
         SessionBarIcon.REFRESH -> Refresh
         SessionBarIcon.HOME -> Home
         SessionBarIcon.STAR -> Star
-        SessionBarIcon.BELL -> Bell
+        SessionBarIcon.BELL -> ShellIcons.Bell
         SessionBarIcon.LINK -> Link
         SessionBarIcon.LOCK -> Lock
         SessionBarIcon.DOWNLOAD -> Download
