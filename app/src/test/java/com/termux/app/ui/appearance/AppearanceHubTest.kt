@@ -4,6 +4,7 @@ import android.os.Looper
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasAnyAncestor
@@ -40,8 +41,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.shadows.ShadowToast
 import java.io.File
 import java.time.Duration
 
@@ -95,9 +98,10 @@ class AppearanceHubTest {
     }
 
     @Test
-    fun `discard restores all drafts and disables the bar`() {
+    fun `discard restores all drafts and disables the bar after confirmation`() {
+        var backs = 0
         val controller = controller()
-        setScreen(controller)
+        setScreen(controller, onBack = { backs++ })
         controller.state.setForeground(0xFF123456.toInt())
         controller.state.chrome = controller.state.chrome.copy(accent = 0xFF00FF00.toInt())
         controller.state.layout = controller.state.layout.copy(cornerRadiusDp = 3)
@@ -105,12 +109,73 @@ class AppearanceHubTest {
         compose.waitForIdle()
         compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).performClick()
         compose.waitForIdle()
+
+        compose.onNodeWithText("Discard changes?").assertExists()
+        compose.onNodeWithText("Your staged appearance changes will be lost.").assertExists()
+        assertTrue(controller.hasUnsavedChanges)
+        assertEquals(0, backs)
+        compose.onNodeWithTag(AppearanceTags.CANCEL_DISCARD).performClick()
+        compose.waitForIdle()
+        assertTrue(controller.hasUnsavedChanges)
+
+        compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).performClick()
+        compose.onNodeWithTag(AppearanceTags.CONFIRM_DISCARD).performClick()
+        compose.waitForIdle()
         assertFalse(controller.hasUnsavedChanges)
         assertEquals(ChromeThemeSettings(), controller.state.chrome)
         assertEquals(LayoutSettings(), controller.state.layout)
         assertEquals(60, controller.state.display.dim)
+        assertEquals("discard keeps the user on the appearance screen", 0, backs)
         compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertDoesNotExist()
         compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).assertDoesNotExist()
+    }
+
+    @Test
+    fun `apply bar shows saving progress and disables actions while in flight`() {
+        val controller = controller()
+        controller.state.setForeground(0xFF123456.toInt())
+        controller.state.markApplySaving()
+        controller.state.markBusy(true)
+        setScreen(controller)
+
+        compose.onNodeWithTag(AppearanceTags.APPLY_PROGRESS).assertExists()
+        compose.onNodeWithText("Saving…").assertExists()
+        compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsNotEnabled()
+        compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `apply failure appears inline in the bar and retries apply`() {
+        var applies = 0
+        val controller = controller()
+        controller.state.setForeground(0xFF123456.toInt())
+        controller.state.markApplyFailed()
+        setScreen(controller, onApply = { applies++ })
+
+        compose.onNodeWithTag(AppearanceTags.APPLY_ERROR).assertExists()
+        compose.onNodeWithText("The appearance could not be saved").assertExists()
+        compose.onNodeWithText("Retry").assertIsEnabled().performClick()
+
+        assertEquals(1, applies)
+    }
+
+    @Test
+    fun `back while saving explains that the current change must finish`() {
+        var backs = 0
+        val controller = controller()
+        controller.state.setForeground(0xFF123456.toInt())
+        controller.state.markApplySaving()
+        controller.state.markBusy(true)
+        setScreen(controller, onBack = { backs++ })
+
+        compose.onNodeWithTag(AppearanceTags.BACK).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(0, backs)
+        assertEquals(
+            "Wait for the current change to finish before leaving",
+            ShadowToast.getTextOfLatestToast(),
+        )
     }
 
     @Test
@@ -225,10 +290,32 @@ class AppearanceHubTest {
     @Test
     fun `terminal tab owns spacing and links controls`() {
         setScreen(controller(), initialTab = AppearanceTab.TERMINAL)
+        compose.onNodeWithText("Link handling").performScrollTo().assertExists()
+        compose.onNodeWithText("Ask before opening links").assertDoesNotExist()
+        compose.onNodeWithText("Link handling").performClick()
+        compose.onNodeWithText("Ask first").assertExists()
         compose.onNodeWithText("Ask before opening links").performScrollTo().assertExists()
         compose.onNodeWithText("Margins & padding").performScrollTo().performClick()
         compose.onNodeWithText("Keyboard margin adjustment").assertExists()
         compose.onNodeWithText("Terminal padding").assertExists()
+    }
+
+    @Test
+    fun `staged link toggle updates its summary and changed badge`() {
+        val controller = controller()
+        setScreen(controller, initialTab = AppearanceTab.TERMINAL)
+        controller.state.display = controller.state.display.copy(linkActionSheet = false)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Open directly").performScrollTo().assertExists()
+        assertTrue(compose.onAllNodesWithText("Changed").fetchSemanticsNodes().isNotEmpty())
+
+        compose.onNodeWithText("Link handling").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(AppearanceTags.DISPLAY_LINK_ACTION_SHEET)
+            .performScrollTo()
+            .performClick()
+        assertTrue(controller.state.display.linkActionSheet)
     }
 
     @Test
@@ -282,6 +369,7 @@ class AppearanceHubTest {
         compose.onNodeWithText("Margins & padding").performScrollTo().performClick()
         compose.onNodeWithTag(AppearanceTags.DISPLAY_MARGIN).performScrollTo().performClick()
         assertEquals(!initialMargin, controller.state.display.marginEnabled)
+        compose.onNodeWithText("Link handling").performScrollTo().performClick()
         compose.onNodeWithText("Ask before opening links").performScrollTo()
         compose.onNode(hasText("Custom padding") and hasClickAction())
             .performScrollTo()
@@ -459,6 +547,7 @@ class AppearanceHubTest {
         compose.waitForIdle()
         compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertIsEnabled()
         compose.onNodeWithTag(AppearanceTags.ACTION_DISCARD).performClick()
+        compose.onNodeWithTag(AppearanceTags.CONFIRM_DISCARD).performClick()
         compose.waitForIdle()
         assertFalse(controller.hasUnsavedChanges)
         compose.onNodeWithTag(AppearanceTags.ACTION_APPLY).assertDoesNotExist()

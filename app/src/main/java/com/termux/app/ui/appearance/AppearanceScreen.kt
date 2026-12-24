@@ -1,5 +1,6 @@
 package com.termux.app.ui.appearance
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -228,6 +230,7 @@ private fun AppearanceApplyBarScope(
         hasChanges = hasChanges,
         changedSections = changedSections,
         busy = state.busy,
+        applyPhase = state.applyPhase,
         onDiscard = onDiscard,
         onApply = onApply,
     )
@@ -309,6 +312,8 @@ object AppearanceTags {
     const val ACTION_CHOOSE_FONT = "appearance_action_choose_font"
     const val ACTION_APPLY = "appearance_action_apply"
     const val ACTION_DISCARD = "appearance_action_discard"
+    const val APPLY_PROGRESS = "appearance_apply_progress"
+    const val APPLY_ERROR = "appearance_apply_error"
     const val UNSAVED_CHANGES = "appearance_unsaved_changes"
     const val BACK = "appearance_back"
     const val CONFIRM_DISCARD = "appearance_confirm_discard"
@@ -338,6 +343,12 @@ internal fun effectiveBackgroundMode(display: DisplaySettings, imageModeRequeste
     display.mode == BACKGROUND_MODE_IMAGE && display.imagePresent -> BACKGROUND_MODE_IMAGE
     display.mode == BACKGROUND_MODE_IMAGE -> BACKGROUND_MODE_SOLID
     else -> display.mode
+}
+
+/** Which action confirms leaving or clearing the staged draft. */
+private enum class DiscardRequest {
+    LEAVE_SCREEN,
+    DISCARD_ONLY,
 }
 
 /**
@@ -374,10 +385,11 @@ internal fun AppearanceScreen(
 ) {
     onScreenComposition()
     val state = controller.state
+    val context = LocalContext.current
     var tabIndex by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
     var studioTabIndex by rememberSaveable { mutableIntStateOf(initialStudioTab.ordinal) }
     var colorTarget by remember { mutableStateOf<ColorTarget?>(null) }
-    var confirmDiscard by remember { mutableStateOf(false) }
+    var discardRequest by remember { mutableStateOf<DiscardRequest?>(null) }
     // Kept above the tab switch: tapping Image launches the picker, and the request must survive a
     // look at another tab while the picker is open.
     var imageModeRequested by rememberSaveable { mutableStateOf(false) }
@@ -385,8 +397,13 @@ internal fun AppearanceScreen(
 
     val onBackRequest: () -> Unit = {
         when {
-            state.busy -> Unit
-            controller.hasUnsavedChanges -> confirmDiscard = true
+            state.busy -> Toast.makeText(
+                context,
+                R.string.appearance_busy_back_blocked,
+                Toast.LENGTH_SHORT,
+            ).show()
+
+            controller.hasUnsavedChanges -> discardRequest = DiscardRequest.LEAVE_SCREEN
             else -> onBack()
         }
     }
@@ -527,7 +544,11 @@ internal fun AppearanceScreen(
         }
         AppearanceApplyBarScope(
             controller = controller,
-            onDiscard = controller::discard,
+            onDiscard = {
+                if (!state.busy && controller.hasUnsavedChanges) {
+                    discardRequest = DiscardRequest.DISCARD_ONLY
+                }
+            },
             onApply = onApply,
         )
     }
@@ -553,17 +574,17 @@ internal fun AppearanceScreen(
         )
     }
 
-    if (confirmDiscard) {
+    discardRequest?.let { request ->
         AppearanceConfirmDialog(
             title = R.string.appearance_discard_title,
             message = R.string.appearance_discard_message,
             confirmLabel = R.string.appearance_action_discard,
             onConfirm = {
-                confirmDiscard = false
+                discardRequest = null
                 controller.discard()
-                onBack()
+                if (request == DiscardRequest.LEAVE_SCREEN) onBack()
             },
-            onDismiss = { confirmDiscard = false },
+            onDismiss = { discardRequest = null },
             confirmModifier = Modifier.testTag(AppearanceTags.CONFIRM_DISCARD),
             dismissModifier = Modifier.testTag(AppearanceTags.CANCEL_DISCARD),
         )
@@ -603,6 +624,7 @@ private fun TerminalTab(
         mutableStateOf(initialCategory == TerminalCategory.BACKGROUND)
     }
     var spacingExpanded by rememberSaveable { mutableStateOf(initialCategory == TerminalCategory.SPACING) }
+    var linksExpanded by rememberSaveable { mutableStateOf(initialCategory == TerminalCategory.LINKS) }
     var selectedColorIndex by remember { mutableStateOf<Int?>(null) }
     var paletteDialog by remember { mutableStateOf(false) }
     var tintPicker by remember { mutableStateOf(false) }
@@ -699,6 +721,14 @@ private fun TerminalTab(
         layout.marginMode != applied.layout.marginMode ||
         layout.marginHorizontalDp != applied.layout.marginHorizontalDp ||
         layout.marginVerticalDp != applied.layout.marginVerticalDp
+    val linksSummary = stringResource(
+        if (display.linkActionSheet) {
+            R.string.appearance_links_summary_on
+        } else {
+            R.string.appearance_links_summary_off
+        },
+    )
+    val linksChanged = display.linkActionSheet != appliedDisplay.linkActionSheet
 
     Column(modifier = modifier.fillMaxWidth()) {
         PreviewPane(
@@ -962,14 +992,21 @@ private fun TerminalTab(
                 }
             }
 
-            TargetAnchor(targetKey, "leaf.display.links")
-            SectionTitle(stringResource(R.string.appearance_links))
-            ToggleRow(
-                title = R.string.termux_terminal_view_link_action_sheet_title,
-                summary = R.string.termux_terminal_view_link_action_sheet_summary,
-                checked = display.linkActionSheet,
-                tag = AppearanceTags.DISPLAY_LINK_ACTION_SHEET,
-            ) { state.display = state.display.copy(linkActionSheet = it) }
+            CollapsibleSection(
+                title = stringResource(R.string.appearance_links),
+                summary = linksSummary,
+                expanded = linksExpanded,
+                onToggle = { linksExpanded = !linksExpanded },
+                changed = linksChanged,
+            ) {
+                TargetAnchor(targetKey, "leaf.display.links")
+                ToggleRow(
+                    title = R.string.termux_terminal_view_link_action_sheet_title,
+                    summary = R.string.termux_terminal_view_link_action_sheet_summary,
+                    checked = display.linkActionSheet,
+                    tag = AppearanceTags.DISPLAY_LINK_ACTION_SHEET,
+                ) { state.display = state.display.copy(linkActionSheet = it) }
+            }
 
             AppearanceResetButton(R.string.appearance_reset_terminal_button) { confirmReset = true }
             Spacer(Modifier.height(16.dp))
@@ -1015,7 +1052,7 @@ private fun TerminalTab(
     }
 }
 
-private enum class TerminalCategory { SCHEME, COLOURS, TEXT, CURSOR, BACKGROUND, SPACING }
+private enum class TerminalCategory { SCHEME, COLOURS, TEXT, CURSOR, BACKGROUND, SPACING, LINKS }
 
 private fun terminalCategoryFor(targetKey: String?): TerminalCategory? = when (targetKey) {
     "leaf.display.scheme" -> TerminalCategory.SCHEME
@@ -1024,6 +1061,7 @@ private fun terminalCategoryFor(targetKey: String?): TerminalCategory? = when (t
     "leaf.display.cursor" -> TerminalCategory.CURSOR
     "leaf.terminal.fit", "leaf.terminal.tint" -> TerminalCategory.BACKGROUND
     "leaf.display.margin", "leaf.layout.margins" -> TerminalCategory.SPACING
+    "leaf.display.links" -> TerminalCategory.LINKS
     else -> null
 }
 
@@ -1033,13 +1071,6 @@ private fun AppearanceTab.labelRes(): Int = when (this) {
     AppearanceTab.LAYOUT -> R.string.appearance_tab_layout
     AppearanceTab.STATUS_INDICATOR -> R.string.appearance_tab_status_indicator
     AppearanceTab.BAR_KEYS -> R.string.appearance_tab_bar_keys
-}
-
-@Composable
-internal fun SectionTitle(text: String) {
-    Spacer(Modifier.height(12.dp))
-    Text(text = text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-    Spacer(Modifier.height(4.dp))
 }
 
 /**

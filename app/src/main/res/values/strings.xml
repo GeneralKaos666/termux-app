@@ -191,6 +191,8 @@
     <string name="appearance_summary_corners">%1$s · %2$d%3$s</string>
     <string name="appearance_background_image_error">Failed to read the selected image</string>
     <string name="appearance_apply_error">The appearance could not be saved</string>
+    <string name="appearance_apply_saving">Saving…</string>
+    <string name="appearance_busy_back_blocked">Wait for the current change to finish before leaving</string>
     <string name="appearance_group_dark">Dark</string>
     <string name="appearance_group_light">Light</string>
     <string name="appearance_low_contrast">Low contrast</string>
@@ -246,6 +248,7 @@
     <string name="appearance_background_tint_alpha">Tint opacity</string>
     <string name="appearance_background_tint_alpha_summary" formatted="false">Overlay strength from 0% to 100%.</string>
     <string name="appearance_action_apply">Apply</string>
+    <string name="appearance_action_retry">Retry</string>
     <string name="appearance_action_confirm">OK</string>
     <string name="appearance_action_cancel">Cancel</string>
     <string name="appearance_action_discard">Discard all</string>
@@ -258,6 +261,8 @@
     <string name="appearance_tabs_menu">All appearance tabs</string>
     <string name="appearance_terminal_spacing">Margins &amp; padding</string>
     <string name="appearance_links">Link handling</string>
+    <string name="appearance_links_summary_on">Ask first</string>
+    <string name="appearance_links_summary_off">Open directly</string>
     <string name="appearance_chrome_source">Theme source</string>
     <string name="appearance_chrome_source_follow">Match terminal</string>
     <string name="appearance_chrome_source_bundled">Built-in palettes</string>
@@ -444,7 +449,7 @@
     <string name="appearance_reset_status_indicator_message">Restores default status indicator triggers, content, position and look. Tap Apply to save.</string>
 
     <string name="appearance_discard_title">Discard changes?</string>
-    <string name="appearance_discard_message">You have unsaved appearance changes.</string>
+    <string name="appearance_discard_message">Your staged appearance changes will be lost.</string>
 
     <string name="studio_tab_session_bar">Session bar</string>
     <string name="studio_tab_extra_keys">Extra keys</string>

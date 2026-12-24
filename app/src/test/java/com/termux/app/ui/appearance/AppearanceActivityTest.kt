@@ -103,6 +103,31 @@ class AppearanceActivityTest {
     }
 
     @Test
+    fun `failed apply leaves an inline retry state and keeps the screen open`() {
+        val controller = Robolectric.buildActivity(AppearanceActivity::class.java).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val activity = controller.get()
+        val missingCandidate = File(activity.cacheDir, "missing-image.jpg")
+        activity.controller.stageBackgroundImage(missingCandidate)
+
+        activity.applyAppearance()
+        val deadline = System.currentTimeMillis() + 3_000
+        while (
+            System.currentTimeMillis() < deadline &&
+            (activity.controller.state.busy || activity.controller.state.applyPhase != ApplyPhase.FAILED)
+        ) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(ApplyPhase.FAILED, activity.controller.state.applyPhase)
+        assertFalse("failed apply must leave the screen open", activity.isFinishing)
+        assertTrue("draft stays dirty for retry", activity.controller.hasUnsavedChanges)
+        assertFalse("busy clears after failure", activity.controller.state.busy)
+    }
+
+    @Test
     fun `stored hidden extra-keys chevron loads into the appearance draft`() {
         val appPreferences = TermuxAppSharedPreferences.build(RuntimeEnvironment.getApplication())!!
         val before = appPreferences.shouldShowExtraKeysHandle()

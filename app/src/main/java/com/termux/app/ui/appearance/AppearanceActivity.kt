@@ -264,6 +264,7 @@ class AppearanceActivity : ComponentActivity() {
             isDecodableImage = ::isDecodableImage,
         )
 
+        state.markApplySaving()
         state.markBusy(true)
         applyInFlight = true
         lifecycleScope.launch {
@@ -271,7 +272,7 @@ class AppearanceActivity : ComponentActivity() {
                 try {
                     val committed = withContext(Dispatchers.IO) { committer.commit(request) }
                     if (committed == null) {
-                        Toast.makeText(this@AppearanceActivity, R.string.appearance_apply_error, Toast.LENGTH_LONG).show()
+                        state.markApplyFailed()
                         return@withContext
                     }
                     val keepDraft = state.hasDraftChangedSince(expectedSnapshot, consumed)
@@ -285,7 +286,7 @@ class AppearanceActivity : ComponentActivity() {
                     repository.refreshTerminalColors()
                     if (!keepDraft && !isFinishing && !isDestroyed) finish()
                 } catch (e: Exception) {
-                    Toast.makeText(this@AppearanceActivity, R.string.appearance_apply_error, Toast.LENGTH_LONG).show()
+                    state.markApplyFailed()
                 } finally {
                     applyInFlight = false
                     state.markBusy(false)

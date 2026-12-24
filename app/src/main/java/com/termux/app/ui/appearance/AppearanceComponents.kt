@@ -28,10 +28,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -166,12 +168,13 @@ internal fun AppearanceApplyBar(
     hasChanges: Boolean,
     changedSections: Int,
     busy: Boolean,
+    applyPhase: ApplyPhase,
     onDiscard: () -> Unit,
     onApply: () -> Unit,
 ) {
     val animationsEnabled = LocalShellAnimationsEnabled.current
     AnimatedVisibility(
-        visible = hasChanges,
+        visible = hasChanges || applyPhase != ApplyPhase.IDLE,
         enter = if (animationsEnabled) {
             slideInVertically(tween(ShellMotion.MEDIUM_MS, easing = ShellEaseOut)) { it } +
                 fadeIn(tween(ShellMotion.SHORT_MS))
@@ -198,19 +201,50 @@ internal fun AppearanceApplyBar(
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.appearance_unsaved_sections,
-                            changedSections.coerceAtLeast(1),
-                            changedSections.coerceAtLeast(1),
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 8.dp)
-                            .testTag(AppearanceTags.UNSAVED_CHANGES),
-                    )
+                    when (applyPhase) {
+                        ApplyPhase.SAVING -> Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 8.dp)
+                                .testTag(AppearanceTags.APPLY_PROGRESS),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.appearance_apply_saving),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        ApplyPhase.FAILED -> Text(
+                            text = stringResource(R.string.appearance_apply_error),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 8.dp)
+                                .testTag(AppearanceTags.APPLY_ERROR),
+                        )
+
+                        ApplyPhase.IDLE -> Text(
+                            text = pluralStringResource(
+                                R.plurals.appearance_unsaved_sections,
+                                changedSections.coerceAtLeast(1),
+                                changedSections.coerceAtLeast(1),
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 8.dp)
+                                .testTag(AppearanceTags.UNSAVED_CHANGES),
+                        )
+                    }
                     TextButton(
                         onClick = onDiscard,
                         enabled = !busy,
@@ -223,7 +257,15 @@ internal fun AppearanceApplyBar(
                         enabled = !busy,
                         modifier = Modifier.testTag(AppearanceTags.ACTION_APPLY),
                     ) {
-                        Text(stringResource(R.string.appearance_action_apply))
+                        Text(
+                            stringResource(
+                                if (applyPhase == ApplyPhase.FAILED) {
+                                    R.string.appearance_action_retry
+                                } else {
+                                    R.string.appearance_action_apply
+                                },
+                            ),
+                        )
                     }
                 }
             }

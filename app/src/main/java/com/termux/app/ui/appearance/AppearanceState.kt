@@ -64,6 +64,13 @@ internal fun readDisplaySettings(preferences: DisplayPreferences?): DisplaySetti
     )
 }
 
+/** The persisted outcome of the most recent Apply request. */
+enum class ApplyPhase {
+    IDLE,
+    SAVING,
+    FAILED,
+}
+
 /**
  * Compose-observable staged appearance edits shared by every tab.
  *
@@ -129,8 +136,20 @@ class AppearanceState(
     var busy: Boolean by mutableStateOf(false)
         private set
 
+    /** Tracks saving progress and the inline failure state shown by the apply bar. */
+    var applyPhase: ApplyPhase by mutableStateOf(ApplyPhase.IDLE)
+        private set
+
     fun markBusy(value: Boolean) {
         busy = value
+    }
+
+    fun markApplySaving() {
+        applyPhase = ApplyPhase.SAVING
+    }
+
+    fun markApplyFailed() {
+        applyPhase = ApplyPhase.FAILED
     }
 
     fun stagePendingFont(source: File?) {
@@ -253,6 +272,7 @@ class AppearanceState(
         removeInstalledFont = false
         pendingBackgroundImage = null
         removeBackgroundImagePending = false
+        applyPhase = ApplyPhase.IDLE
     }
 
     /** True when the draft or pending flags changed since [captured] and [consumed] were snapshotted. */
@@ -276,6 +296,7 @@ class AppearanceState(
         consumed: AppearanceConsumed = AppearanceConsumed(),
     ) {
         this.applied = applied
+        applyPhase = ApplyPhase.IDLE
         if (pendingFontSource == consumed.fontSource) pendingFontSource = null
         if (removeInstalledFont == consumed.removeInstalledFont) removeInstalledFont = false
         if (pendingBackgroundImage == consumed.backgroundImage) pendingBackgroundImage = null

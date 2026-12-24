@@ -487,6 +487,22 @@ class AppearanceStateTest {
     }
 
     @Test
+    fun `apply phase tracks saving and failure then clears on publish or discard`() {
+        val state = state()
+        assertEquals(ApplyPhase.IDLE, state.applyPhase)
+        state.markApplySaving()
+        assertEquals(ApplyPhase.SAVING, state.applyPhase)
+        state.markApplyFailed()
+        assertEquals(ApplyPhase.FAILED, state.applyPhase)
+        state.markApplyFailed()
+        state.discard()
+        assertEquals(ApplyPhase.IDLE, state.applyPhase)
+        state.markApplyFailed()
+        state.publishApplied(state.applied, keepDraft = false)
+        assertEquals(ApplyPhase.IDLE, state.applyPhase)
+    }
+
+    @Test
     fun `component edits share the draft dirty state and discard restores them`() {
         val saved = ComponentCustomization(
             extraKeys = ExtraKeysCustomization(
