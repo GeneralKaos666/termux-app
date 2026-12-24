@@ -308,20 +308,22 @@ internal fun CollapsibleSection(
     )
     val animationsEnabled = LocalShellAnimationsEnabled.current
     val shape = MaterialTheme.shapes.medium
-    Surface(
+    // Draw the shape with background/border instead of clipping the container. A clip layer on a
+    // tall collapsible body (the theme gallery is > 8000 px with many user presets) hits Compose's
+    // generic-outline path-op precision limit: taps below 8192 px from the top would stop working.
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            .padding(vertical = 4.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, shape)
+            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shape),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
+                    .clip(shape)
                     .clickable(onClick = onToggle)
                     .semantics {
                         role = Role.Button

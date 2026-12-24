@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.height
 import com.termux.app.data.appearance.AppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
@@ -38,6 +40,7 @@ import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.TerminalBackgroundMode
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
+import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.MarginMode
 import com.termux.app.domain.customization.component.ComponentCustomization
@@ -57,6 +60,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.shadows.ShadowToast
 import java.io.File
@@ -468,6 +472,38 @@ class AppearanceHubTest {
         compose.onNodeWithText("Controls").performClick()
         compose.onNodeWithTag(StudioTags.PREVIEW)
             .assert(hasAnyAncestor(hasScrollAction()))
+    }
+
+    @Test
+    @Config(qualifiers = "w440dp-h973dp-442dpi")
+    fun `cut-corner collapsible gallery stays clickable below the 8192px clip limit`() {
+        val presets = (0 until 144).map { index ->
+            ColorSchemePreset(
+                name = "preset-%03d".format(index),
+                colors = ColorSchemes.TERMUX_DEFAULT.colors.copy(
+                    background = 0xFF000000.toInt() or
+                        (index shl 16) or
+                        (((index * 3) % 100) shl 8) or
+                        ((index * 5) % 100),
+                ),
+            )
+        }
+        val controller = controller(
+            initialChrome = ChromeThemeSettings(source = ChromeThemeSource.BUNDLED),
+            initialLayout = LayoutSettings(cornerStyle = CornerStyle.CUT),
+        )
+        setScreen(
+            controller,
+            initialTab = AppearanceTab.INTERFACE,
+            initialTargetKey = "leaf.chrome.theme",
+            customPresets = presets,
+        )
+        val target = "preset-143"
+        compose.onNodeWithText(target).performScrollTo()
+        compose.waitForIdle()
+        compose.onNodeWithText(target).performTouchInput { click() }
+        compose.waitForIdle()
+        assertEquals(target, controller.state.chrome.presetName)
     }
 
     @Test
