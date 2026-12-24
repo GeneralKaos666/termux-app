@@ -6,4 +6,5 @@ data class SessionSnapshot(
     val terminalTitle: String?,
     val running: Boolean,
     val exitStatus: Int,
+    val busy: Boolean = false,
 )

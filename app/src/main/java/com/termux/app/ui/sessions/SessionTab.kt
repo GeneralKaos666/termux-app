@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -52,11 +53,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.termux.R
 import com.termux.app.domain.sessions.SessionItem
-import com.termux.app.domain.sessions.SessionState
+import com.termux.app.domain.sessions.SessionStatus
 import com.termux.app.domain.sessions.TabBounds
 import com.termux.app.domain.sessions.dropIndex
-import com.termux.app.domain.sessions.sessionState
+import com.termux.app.domain.sessions.sessionStatus
 import com.termux.app.domain.customization.component.ResolvedPartStyle
+import com.termux.app.domain.customization.component.SessionStatusCustomization
+import com.termux.app.ui.theme.LocalComponentCustomization
 import com.termux.app.ui.fillColor
 import com.termux.app.ui.partContentColor
 import com.termux.app.ui.partOutline
@@ -84,6 +87,7 @@ internal fun SessionTab(
     onDragStateChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     density: SessionBarDensity = SessionBarDensity.REGULAR,
+    statusCustomization: SessionStatusCustomization = LocalComponentCustomization.current.sessionBar.status,
     activeStyle: ResolvedPartStyle = LocalResolvedComponentStyles.current.sessionBar.tabActive,
     inactiveStyle: ResolvedPartStyle = LocalResolvedComponentStyles.current.sessionBar.tabInactive,
 ) {
@@ -94,12 +98,13 @@ internal fun SessionTab(
     val tabStyle = if (item.active) activeStyle else inactiveStyle
     val tabShape = tabStyle.partShape()
 
-    val state = sessionState(item.running, item.exitCode)
-    val stateLabel = stringResource(
-        when (state) {
-            SessionState.RUNNING -> R.string.session_state_running
-            SessionState.EXITED_SUCCESS -> R.string.session_state_exited
-            SessionState.EXITED_ERROR -> R.string.session_state_exited_error
+    val status = sessionStatus(item.running, item.exitCode, item.busy, unseen)
+    val baseStateLabel = stringResource(
+        when {
+            !item.running && item.exitCode != 0 -> R.string.session_state_exited_error
+            !item.running -> R.string.session_state_exited
+            item.busy -> R.string.session_state_busy
+            else -> R.string.session_state_idle
         }
     )
 
@@ -119,7 +124,7 @@ internal fun SessionTab(
 
     val menuLabel = stringResource(R.string.action_session_menu)
     val unseenLabel = stringResource(R.string.session_unseen_output)
-    val spokenState = if (unseen) "$stateLabel, $unseenLabel" else stateLabel
+    val spokenState = if (unseen) "$baseStateLabel, $unseenLabel" else baseStateLabel
 
     val titleStyle = MaterialTheme.typography.titleSmall
     val measuredTitleWidth = with(localDensity) {
@@ -254,7 +259,11 @@ internal fun SessionTab(
                 .padding(horizontal = horizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SessionStateDot(state, unseen)
+            SessionStateDot(
+                status = status,
+                customization = statusCustomization,
+                modifier = Modifier.testTag(SessionsBarTags.statusIcon(item.id)),
+            )
             Spacer(Modifier.width(6.dp))
             // Wide enough for the measured title. Longer text is ellipsized instead of widening
             // the tab, and the subtitle fits this same width without affecting it.

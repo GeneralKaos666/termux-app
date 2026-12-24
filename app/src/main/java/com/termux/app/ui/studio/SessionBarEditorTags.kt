@@ -2,6 +2,8 @@ package com.termux.app.ui.studio
 
 import com.termux.app.domain.customization.component.ComponentPart
 import com.termux.app.domain.customization.component.SessionBarIcon
+import com.termux.app.domain.customization.component.SessionStatusGlyph
+import com.termux.app.domain.sessions.SessionStatus
 import com.termux.R
 
 /** The seven styleable session-bar parts, in editor order. */
@@ -27,6 +29,7 @@ internal object StudioEditorTags {
     const val CONTROL_DONE = "studio_editor_control_done"
     const val CONTROL_STYLE_RESET = "studio_editor_control_style_reset"
     const val BEHAVIOR_FIXED = "studio_editor_behavior_fixed"
+    const val STATUS_RESET_ALL = "studio_editor_status_reset_all"
 
     fun part(part: SessionBarStylePart): String = "studio_editor_part_${part.name.lowercase()}"
 
@@ -76,4 +79,16 @@ internal object StudioEditorTags {
     fun behavior(kind: String): String = "studio_editor_behavior_$kind"
 
     fun snippet(id: String): String = "studio_editor_snippet_$id"
+
+    fun statusRow(status: SessionStatus): String =
+        "studio_editor_status_${status.name.lowercase()}"
+
+    fun statusGlyph(status: SessionStatus, glyph: SessionStatusGlyph?): String =
+        "studio_editor_status_${status.name.lowercase()}_glyph_${glyph?.name?.lowercase() ?: "default"}"
+
+    fun statusColor(status: SessionStatus): String =
+        "studio_editor_status_${status.name.lowercase()}_color"
+
+    fun statusReset(status: SessionStatus): String =
+        "studio_editor_status_${status.name.lowercase()}_reset"
 }

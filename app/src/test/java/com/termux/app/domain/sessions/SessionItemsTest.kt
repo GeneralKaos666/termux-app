@@ -69,4 +69,24 @@ class SessionItemsTest {
         assertEquals(null, items[1].subtitle)
         assertTrue(items[1].unseenOutput)
     }
+
+    @Test
+    fun `busy snapshot is projected onto the item`() {
+        val items = sessionItems(
+            listOf(SessionSnapshot("a", null, true, 0, busy = true)),
+            listOf(7),
+            0,
+        )
+        assertTrue(items.single().busy)
+    }
+
+    @Test
+    fun `session status derives idle busy unseen exited and error`() {
+        assertEquals(SessionStatus.IDLE, sessionStatus(running = true, exitCode = 0, busy = false, unseen = false))
+        assertEquals(SessionStatus.BUSY, sessionStatus(running = true, exitCode = 0, busy = true, unseen = false))
+        assertEquals(SessionStatus.UNSEEN, sessionStatus(running = true, exitCode = 0, busy = true, unseen = true))
+        assertEquals(SessionStatus.EXITED_SUCCESS, sessionStatus(running = false, exitCode = 0, busy = false, unseen = false))
+        assertEquals(SessionStatus.EXITED_ERROR, sessionStatus(running = false, exitCode = 1, busy = false, unseen = false))
+        assertEquals(SessionStatus.EXITED_SUCCESS, sessionStatus(running = false, exitCode = 0, busy = true, unseen = true))
+    }
 }

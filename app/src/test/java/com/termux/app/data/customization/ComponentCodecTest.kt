@@ -13,6 +13,9 @@ import com.termux.app.domain.customization.component.SessionBarCustomization
 import com.termux.app.domain.customization.component.SessionBarIcon
 import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
+import com.termux.app.domain.customization.component.SessionStatusAppearance
+import com.termux.app.domain.customization.component.SessionStatusCustomization
+import com.termux.app.domain.customization.component.SessionStatusGlyph
 import com.termux.shared.logger.Logger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -77,12 +80,34 @@ class ComponentCodecTest {
                     icon = SessionBarIcon.SNIPPET,
                 ),
             ),
+            status = SessionStatusCustomization(
+                idle = SessionStatusAppearance(SessionStatusGlyph.PAUSE, 0xFF112233.toInt()),
+                busy = SessionStatusAppearance(SessionStatusGlyph.PLAY, 0xFF445566.toInt()),
+                unseen = SessionStatusAppearance(SessionStatusGlyph.BELL, 0xFF778899.toInt()),
+                exited = SessionStatusAppearance(SessionStatusGlyph.CHECK, 0xFF99AABB.toInt()),
+                error = SessionStatusAppearance(SessionStatusGlyph.CROSS, 0xFFCCDDEE.toInt()),
+            ),
         )
 
         assertEquals(
             customization,
             ComponentCodec.decodeSessionBar(ComponentCodec.encodeSessionBar(customization)),
         )
+    }
+
+    @Test
+    fun `old session bar json without status decodes defaults`() {
+        val decoded = ComponentCodec.decodeSessionBar("""{"style":{},"controls":null}""")
+        assertEquals(SessionStatusCustomization(), decoded.status)
+    }
+
+    @Test
+    fun `unknown status glyph decodes as default and colour is forced opaque`() {
+        val decoded = ComponentCodec.decodeSessionBar(
+            """{"status":{"busy":{"glyph":"nope","color":1193046}}}""",
+        )
+        assertNull(decoded.status.busy.glyph)
+        assertEquals(0xFF123456.toInt(), decoded.status.busy.color)
     }
 
     @Test

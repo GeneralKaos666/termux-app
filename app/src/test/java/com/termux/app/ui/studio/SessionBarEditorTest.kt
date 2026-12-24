@@ -21,6 +21,9 @@ import com.termux.app.domain.customization.component.SessionBarCustomization
 import com.termux.app.domain.customization.component.SessionBarIcon
 import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
+import com.termux.app.domain.customization.component.SessionStatusCustomization
+import com.termux.app.domain.customization.component.SessionStatusGlyph
+import com.termux.app.domain.sessions.SessionStatus
 import com.termux.app.domain.customization.component.validateComponentCustomization
 import com.termux.app.domain.snippets.Snippet
 import com.termux.R
@@ -60,6 +63,58 @@ class SessionBarEditorTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun `status icon picker updates glyph colour and resets the row`() {
+        val state = StudioState(ComponentCustomization())
+        show(state)
+
+        compose.onNodeWithTag(StudioEditorTags.statusRow(SessionStatus.BUSY))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(StudioEditorTags.statusGlyph(SessionStatus.BUSY, SessionStatusGlyph.TERMINAL))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        assertEquals(SessionStatusGlyph.TERMINAL, state.draft.sessionBar.status.busy.glyph)
+
+        compose.onNodeWithTag(StudioEditorTags.statusColor(SessionStatus.BUSY))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("OK").performClick()
+        compose.waitForIdle()
+        assertNotNull(state.draft.sessionBar.status.busy.color)
+
+        compose.onNodeWithTag(StudioEditorTags.statusReset(SessionStatus.BUSY))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        assertEquals(SessionStatusCustomization(), state.draft.sessionBar.status)
+    }
+
+    @Test
+    fun `status icon reset all clears every state`() {
+        val state = StudioState(
+            ComponentCustomization(
+                sessionBar = SessionBarCustomization(
+                    status = SessionStatusCustomization(
+                        idle = SessionStatusCustomization().idle.copy(
+                            glyph = SessionStatusGlyph.PAUSE,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        show(state)
+
+        compose.onNodeWithTag(StudioEditorTags.STATUS_RESET_ALL)
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        assertEquals(SessionStatusCustomization(), state.draft.sessionBar.status)
     }
 
     @Test

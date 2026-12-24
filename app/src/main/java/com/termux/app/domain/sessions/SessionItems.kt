@@ -26,6 +26,7 @@ fun sessionItems(
             exitCode = snapshot.exitStatus,
             active = index == activeIndex,
         ).copy(
+            busy = snapshot.busy,
             subtitle = contexts[id],
             unseenOutput = id in unseen,
         )

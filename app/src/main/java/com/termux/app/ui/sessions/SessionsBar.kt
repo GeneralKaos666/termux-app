@@ -86,6 +86,9 @@ object SessionsBarTags {
 
     /** Tag for a configurable session-bar control. */
     fun control(id: String): String = CONTROL_PREFIX + id
+
+    /** Tag for one session tab's status icon. */
+    fun statusIcon(id: Int): String = "sessions_status_$id"
 }
 
 /**
@@ -382,6 +385,7 @@ fun SessionsBar(
                             snapshotTabBounds = snapshotTabBounds,
                             animationsEnabled = animationsEnabled,
                             density = density,
+                            statusCustomization = customization.status,
                             activeStyle = resolvedStyles.tabActive,
                             inactiveStyle = resolvedStyles.tabInactive,
                             onDragStateChanged = { dragging ->

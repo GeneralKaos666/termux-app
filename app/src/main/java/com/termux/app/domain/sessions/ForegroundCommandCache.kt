@@ -10,18 +10,17 @@ internal class ForegroundCommandCache(
     private val clock: () -> Long,
     private val read: (Int) -> String? = { readForegroundCommand(it) },
 ) {
-    private var pid = -1
-    private var value: String? = null
-    private var readAt = Long.MIN_VALUE
+    private data class Entry(val value: String?, val readAt: Long)
+
+    private val entries = HashMap<Int, Entry>()
 
     @Synchronized
     fun command(pid: Int): String? {
         val now = clock()
-        if (pid == this.pid && now - readAt < ttlMillis) return value
+        val cached = entries[pid]
+        if (cached != null && now - cached.readAt < ttlMillis) return cached.value
         val fresh = read(pid)
-        this.pid = pid
-        value = fresh
-        readAt = now
+        entries[pid] = Entry(fresh, now)
         return fresh
     }
 }

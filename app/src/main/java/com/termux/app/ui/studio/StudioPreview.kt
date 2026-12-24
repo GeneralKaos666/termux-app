@@ -51,6 +51,7 @@ private val previewSessions = listOf(
         running = true,
         exitCode = 0,
         active = false,
+        busy = true,
         unseenOutput = true,
     ),
     SessionItem(
@@ -59,8 +60,10 @@ private val previewSessions = listOf(
         running = true,
         exitCode = 0,
         active = false,
+        busy = true,
     ),
     SessionItem(id = 4, title = "vim", running = false, exitCode = 1, active = false),
+    SessionItem(id = 5, title = "done", running = false, exitCode = 0, active = false),
 )
 
 @Composable

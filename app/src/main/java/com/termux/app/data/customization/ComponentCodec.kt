@@ -13,6 +13,9 @@ import com.termux.app.domain.customization.component.SessionBarCustomization
 import com.termux.app.domain.customization.component.SessionBarIcon
 import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
+import com.termux.app.domain.customization.component.SessionStatusAppearance
+import com.termux.app.domain.customization.component.SessionStatusCustomization
+import com.termux.app.domain.customization.component.SessionStatusGlyph
 import com.termux.app.domain.customization.component.sanitized
 import com.termux.shared.logger.Logger
 import org.json.JSONArray
@@ -51,6 +54,7 @@ object ComponentCodec {
         } else {
             root.put("controls", JSONArray().apply { controls.forEach { put(encodeControl(it)) } })
         }
+        root.put("status", encodeSessionStatus(value.status))
         return root.toString()
     }
 
@@ -67,6 +71,7 @@ object ComponentCodec {
                         }
                     }
                 },
+                status = decodeSessionStatus(root.optJSONObject("status")),
             )
         }.getOrElse {
             Logger.logDebug(LOG_TAG, "Ignoring unreadable session bar preferences; using defaults")
@@ -159,6 +164,35 @@ object ComponentCodec {
         collapse = obj?.optJSONObject("collapse").toPartStyle(),
         newSession = obj?.optJSONObject("new_session").toPartStyle(),
         actionButton = obj?.optJSONObject("action_button").toPartStyle(),
+    )
+
+    private fun encodeStatusAppearance(appearance: SessionStatusAppearance): JSONObject = JSONObject().apply {
+        appearance.glyph?.let { put("glyph", it.name.lowercase()) }
+        appearance.color?.let { put("color", it) }
+    }
+
+    private fun JSONObject?.toStatusAppearance(): SessionStatusAppearance {
+        if (this == null) return SessionStatusAppearance()
+        return SessionStatusAppearance(
+            glyph = parseEnum(optStringOrNull("glyph"), SessionStatusGlyph.entries),
+            color = optIntOrNull("color"),
+        )
+    }
+
+    private fun encodeSessionStatus(status: SessionStatusCustomization): JSONObject = JSONObject().apply {
+        put("idle", encodeStatusAppearance(status.idle))
+        put("busy", encodeStatusAppearance(status.busy))
+        put("unseen", encodeStatusAppearance(status.unseen))
+        put("exited", encodeStatusAppearance(status.exited))
+        put("error", encodeStatusAppearance(status.error))
+    }
+
+    private fun decodeSessionStatus(obj: JSONObject?): SessionStatusCustomization = SessionStatusCustomization(
+        idle = obj?.optJSONObject("idle").toStatusAppearance(),
+        busy = obj?.optJSONObject("busy").toStatusAppearance(),
+        unseen = obj?.optJSONObject("unseen").toStatusAppearance(),
+        exited = obj?.optJSONObject("exited").toStatusAppearance(),
+        error = obj?.optJSONObject("error").toStatusAppearance(),
     )
 
     private fun encodeExtraKeysStyle(style: ExtraKeysStyle): JSONObject = JSONObject().apply {

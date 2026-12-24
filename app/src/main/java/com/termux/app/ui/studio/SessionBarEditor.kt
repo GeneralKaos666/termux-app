@@ -26,6 +26,7 @@ import com.termux.app.domain.customization.component.SessionBarAction
 import com.termux.app.domain.customization.component.SessionBarControl
 import com.termux.app.domain.customization.component.SessionBarSlot
 import com.termux.app.domain.customization.component.SessionBarStyle
+import com.termux.app.domain.customization.component.SessionStatusCustomization
 import com.termux.app.domain.customization.component.ValidationIssue
 import com.termux.app.domain.customization.component.legacySessionBarControls
 import com.termux.app.domain.snippets.Snippet
@@ -60,6 +61,12 @@ internal fun SessionBarEditor(
     fun updateStyle(transform: (SessionBarStyle) -> SessionBarStyle) {
         state.update {
             it.copy(sessionBar = it.sessionBar.copy(style = transform(it.sessionBar.style)))
+        }
+    }
+
+    fun updateStatus(next: SessionStatusCustomization) {
+        state.update {
+            it.copy(sessionBar = it.sessionBar.copy(status = next))
         }
     }
 
@@ -98,6 +105,14 @@ internal fun SessionBarEditor(
             )
             HorizontalDivider()
         }
+
+        Spacer(Modifier.height(12.dp))
+        SessionStatusIconsEditor(
+            status = customization.status,
+            onStatusChange = ::updateStatus,
+            onPickColor = onPickColor,
+        )
+        HorizontalDivider()
 
         Spacer(Modifier.height(12.dp))
         Text(

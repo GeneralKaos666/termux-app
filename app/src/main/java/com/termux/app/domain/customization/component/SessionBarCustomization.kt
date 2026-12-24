@@ -66,6 +66,38 @@ data class SessionBarStyle(
     val actionButton: PartStyle = PartStyle(),
 )
 
+/** Bundled glyph choices for the session-tab status icon. */
+enum class SessionStatusGlyph {
+    DOT,
+    RING,
+    RING_DOT,
+    SQUARE,
+    DIAMOND,
+    TERMINAL,
+    PROMPT,
+    PLAY,
+    PAUSE,
+    BELL,
+    SPARKLE,
+    CHECK,
+    CROSS,
+}
+
+/** User overrides for one status icon; null follows the semantic default. */
+data class SessionStatusAppearance(
+    val glyph: SessionStatusGlyph? = null,
+    val color: Int? = null,
+)
+
+/** Per-state status-icon overrides for the session tabs. */
+data class SessionStatusCustomization(
+    val idle: SessionStatusAppearance = SessionStatusAppearance(),
+    val busy: SessionStatusAppearance = SessionStatusAppearance(),
+    val unseen: SessionStatusAppearance = SessionStatusAppearance(),
+    val exited: SessionStatusAppearance = SessionStatusAppearance(),
+    val error: SessionStatusAppearance = SessionStatusAppearance(),
+)
+
 /** Stable ids of the seeded built-in controls, shared by the composer and tag mapping. */
 object SessionBarBuiltInIds {
     const val COLLAPSE = "builtin.collapse"
@@ -74,10 +106,11 @@ object SessionBarBuiltInIds {
     const val OPEN_PALETTE = "builtin.palette"
 }
 
-/** Session-bar style and contents; null controls mean the legacy layout seed. */
+/** Session-bar style, contents and per-state tab status icons; null controls mean the legacy seed. */
 data class SessionBarCustomization(
     val style: SessionBarStyle = SessionBarStyle(),
     val controls: List<SessionBarControl>? = null,
+    val status: SessionStatusCustomization = SessionStatusCustomization(),
 )
 
 /** Built-in control layout used before a saved layout exists. */

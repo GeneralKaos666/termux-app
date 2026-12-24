@@ -59,6 +59,7 @@ import com.termux.app.domain.customization.paletteShortcutEnabled
 import com.termux.app.domain.customization.resolveMargins
 import com.termux.app.domain.customization.nightModeName
 import com.termux.app.domain.customization.scaledExtraKeysHeight
+import com.termux.app.domain.sessions.SessionActivityTracker
 import com.termux.app.domain.sessions.SessionIdAllocator
 import com.termux.app.terminal.applyChromeNightMode
 import com.termux.app.domain.sessions.SessionOutputTracker
@@ -233,6 +234,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
     /** Stable-id marks for sessions that produced output while they were not the active tab. */
     private val mSessionOutputTracker = SessionOutputTracker()
+
+    /** Recent terminal output per session, used for the busy status icon. */
+    private val mSessionActivityTracker = SessionActivityTracker()
 
     /**
      * The foreground-command label last computed for a session, keyed by its stable id and the pid it
@@ -1109,6 +1113,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                 mSessionLabelRequests.remove(id)
                 mSessionLabelReadAt.remove(id)
                 mSessionOutputTracker.remove(id)
+                mSessionActivityTracker.remove(id)
                 termuxSession.getTerminalSession()?.let { mSessionIds.forget(it) }
             }
         }
@@ -1134,44 +1139,47 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             mSessionsById[stableId] = termuxSession
             val isActive = terminalSession === currentSession
 
-            val activePid = if (isActive) terminalSession.getPid() else 0
+            val running = terminalSession.isRunning()
+            val labelPid = if (running) terminalSession.getPid() else 0
             val cached = mSessionLabels[stableId]
-            val subtitle = if (cached != null && cached.first == activePid) cached.second else null
+            val foregroundCommand = if (cached != null && cached.first == labelPid) cached.second else null
             val now = SystemClock.elapsedRealtime()
             val readAt = mSessionLabelReadAt[stableId]
-            val stale = shouldReadForegroundLabel(cached, activePid, readAt, now)
-            if (isActive && stale && mSessionLabelRequests.add(stableId)) {
+            val stale = shouldReadForegroundLabel(cached, labelPid, readAt, now)
+            if (stale && mSessionLabelRequests.add(stableId)) {
                 // `/proc/<pid>/stat` is file I/O; never read it on the frame path.
                 lifecycleScope.launch {
-                    val label = withContext(Dispatchers.IO) { mForegroundCommands.command(activePid) }
+                    val label = withContext(Dispatchers.IO) { mForegroundCommands.command(labelPid) }
                     mSessionLabelRequests.remove(stableId)
                     if (isDestroyed) return@launch
                     mSessionLabelReadAt[stableId] = SystemClock.elapsedRealtime()
                     val previous = mSessionLabels[stableId]
-                    mSessionLabels[stableId] = activePid to label
+                    mSessionLabels[stableId] = labelPid to label
                     // Only a changed label needs a repaint; a timed re-read of the same command
                     // must not make the bar refresh itself forever.
-                    if (previous?.second != label) refreshSessionsBar()
+                    if (previous != (labelPid to label)) refreshSessionsBar()
                 }
             }
             // Nothing else refreshes the bar while a command runs quietly, so keep one poll going
-            // for the active session; it stops on its own once the activity is not visible.
-            if (isActive && activePid > 0) scheduleSessionLabelRefresh()
+            // for running sessions; it stops on its own once the activity is not visible.
+            if (labelPid > 0) scheduleSessionLabelRefresh()
 
+            val busy = foregroundCommand != null || mSessionActivityTracker.isActive(stableId)
             rows.add(
                 SessionRow(
                     snapshot = SessionSnapshot(
                         terminalSession.mSessionName,
                         terminalSession.getTitle(),
-                        terminalSession.isRunning(),
+                        running,
                         terminalSession.getExitStatus(),
+                        busy = busy,
                     ),
                     stableId = stableId,
                     active = isActive,
                     subtitle = tabSubtitle(
                         terminalSession.getCwd(),
                         TermuxConstants.TERMUX_HOME_DIR_PATH,
-                        subtitle,
+                        if (isActive) foregroundCommand else null,
                     ),
                 ),
             )
@@ -1230,16 +1238,23 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         mSessionLabelRequests.remove(id)
         mSessionLabelReadAt.remove(id)
         mSessionOutputTracker.remove(id)
+        mSessionActivityTracker.remove(id)
     }
 
     /**
-     * Records output from [session] for the sessions bar. Skipped for the active tab, and for an id
-     * that is already marked, so a chatty background session costs one state write, not one per
-     * chunk.
+     * Records output from [session] for the sessions bar. Every session feeds the recent-activity
+     * tracker so the status icon can show work; only a non-active session gets the unseen mark, and
+     * an already-marked one skips the extra state write.
      */
     fun recordSessionOutput(session: TerminalSession) {
-        if (mSessionsState == null || session == getCurrentSession()) return
+        if (mSessionsState == null) return
         val id = mSessionIds.idFor(session)
+        val becameActive = mSessionActivityTracker.recordOutput(id)
+        if (becameActive) {
+            scheduleSessionLabelRefresh()
+            refreshSessionsBar()
+        }
+        if (session == getCurrentSession()) return
         if (mSessionOutputTracker.hasUnseen(id)) return
         mSessionOutputTracker.recordOutput(id, false)
         mSessionsState?.markUnseen(id)
@@ -1271,6 +1286,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
 
     private fun closeSessionById(id: Int) {
         mSessionOutputTracker.remove(id)
+        mSessionActivityTracker.remove(id)
         val client = mTermuxTerminalSessionActivityClient ?: return
         val termuxSession = getTermuxSessionById(id) ?: return
         val session: TerminalSession = termuxSession.getTerminalSession() ?: return

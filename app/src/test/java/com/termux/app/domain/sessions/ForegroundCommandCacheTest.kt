@@ -51,4 +51,21 @@ class ForegroundCommandCacheTest {
         assertNull(cache.command(10))
         assertEquals(1, reads)
     }
+
+    @Test
+    fun `commands for several sessions are cached independently`() {
+        var reads = 0
+        var now = 0L
+        val cache = ForegroundCommandCache(ttlMillis = 1000L, clock = { now }) { pid ->
+            reads++
+            if (pid == 10) "vim" else "top"
+        }
+
+        assertEquals("vim", cache.command(10))
+        assertEquals("top", cache.command(11))
+        now = 900L
+        assertEquals("vim", cache.command(10))
+        assertEquals("top", cache.command(11))
+        assertEquals(2, reads)
+    }
 }

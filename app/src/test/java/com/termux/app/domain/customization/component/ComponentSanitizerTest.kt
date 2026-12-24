@@ -137,6 +137,16 @@ class ComponentSanitizerTest {
         assertEquals(listOf("valid"), out.map(SessionBarControl::id))
         assertEquals(SessionBarAction.InsertSnippet("snippet-1", true), out.single().action)
     }
+    @Test fun `session status colours are forced opaque and glyphs survive`() {
+        val out = SessionBarCustomization(
+            status = SessionStatusCustomization(
+                busy = SessionStatusAppearance(SessionStatusGlyph.PLAY, 0x00123456),
+            ),
+        ).sanitized()
+        assertEquals(SessionStatusGlyph.PLAY, out.status.busy.glyph)
+        assertEquals(0xFF123456.toInt(), out.status.busy.color)
+        assertEquals(SessionStatusAppearance(), out.status.idle)
+    }
     @Test fun `default controls keep the built-in layout`() {
         assertEquals(listOf("builtin.collapse", "builtin.new-session", "builtin.float", "builtin.palette"),
             defaultSessionBarControls().map { it.id })

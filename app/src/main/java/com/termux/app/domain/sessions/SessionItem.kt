@@ -14,6 +14,7 @@ package com.termux.app.domain.sessions
  * @property running Whether the session process is still running.
  * @property exitCode Exit code of the session process; only meaningful when [running] is false.
  * @property active Whether this session is currently attached to the terminal view.
+ * @property busy True when a foreground command is running or the session emitted output recently.
  * @property subtitle Optional second line: working directory and foreground command, already
  *   shortened for the tab. Null means the tab shows its title alone.
  * @property unseenOutput True when the session produced output while it was not the active tab.
@@ -24,23 +25,36 @@ data class SessionItem(
     val running: Boolean,
     val exitCode: Int,
     val active: Boolean,
+    val busy: Boolean = false,
     val subtitle: String? = null,
     val unseenOutput: Boolean = false,
 )
 
-/** Coarse state of a session, used to pick the tab's status dot color. */
+/** Legacy status used while the session-tab renderer moves to [SessionStatus]. */
 enum class SessionState { RUNNING, EXITED_SUCCESS, EXITED_ERROR }
 
-/**
- * Maps a session's running/exit-code pair to its [SessionState]. This is the tab-state logic that
- * used to live in `TermuxSessionsListViewController` (running sessions are shown normally, finished
- * sessions with a non-zero exit are a failure).
- */
+/** Legacy state derivation kept for callers not yet migrated to [sessionStatus]. */
 fun sessionState(running: Boolean, exitCode: Int): SessionState =
     when {
         running -> SessionState.RUNNING
         exitCode == 0 -> SessionState.EXITED_SUCCESS
         else -> SessionState.EXITED_ERROR
+    }
+
+/** Coarse state of a session, used to pick the tab's status icon, glyph and color. */
+enum class SessionStatus { IDLE, BUSY, UNSEEN, EXITED_SUCCESS, EXITED_ERROR }
+
+/**
+ * Maps a session's lifecycle, recent activity and unseen-output flag to its [SessionStatus].
+ * Exited states win over activity flags; among running sessions unseen output wins over busy.
+ */
+fun sessionStatus(running: Boolean, exitCode: Int, busy: Boolean, unseen: Boolean): SessionStatus =
+    when {
+        !running && exitCode != 0 -> SessionStatus.EXITED_ERROR
+        !running -> SessionStatus.EXITED_SUCCESS
+        unseen -> SessionStatus.UNSEEN
+        busy -> SessionStatus.BUSY
+        else -> SessionStatus.IDLE
     }
 
 /**

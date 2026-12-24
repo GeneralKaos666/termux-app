@@ -117,10 +117,23 @@ private fun List<SessionBarControl>.capEnabled(): List<SessionBarControl> {
 internal fun List<SessionBarControl>.sanitizedControls(): List<SessionBarControl> =
     mapNotNull { it.sanitized() }.capEnabled()
 
-/** Sanitizes session-bar styles and controls; null controls stay null. */
+private fun SessionStatusAppearance.sanitized(): SessionStatusAppearance = copy(
+    color = color?.opaque(),
+)
+
+private fun SessionStatusCustomization.sanitized(): SessionStatusCustomization = SessionStatusCustomization(
+    idle = idle.sanitized(),
+    busy = busy.sanitized(),
+    unseen = unseen.sanitized(),
+    exited = exited.sanitized(),
+    error = error.sanitized(),
+)
+
+/** Sanitizes session-bar styles, controls and status icons; null controls stay null. */
 fun SessionBarCustomization.sanitized(): SessionBarCustomization = copy(
     style = style.sanitized(),
     controls = controls?.sanitizedControls(),
+    status = status.sanitized(),
 )
 
 private fun ExtraKeysStyle.sanitized(): ExtraKeysStyle = ExtraKeysStyle(
