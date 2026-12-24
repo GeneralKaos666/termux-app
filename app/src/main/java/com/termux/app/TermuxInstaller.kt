@@ -265,6 +265,15 @@ class TermuxInstaller private constructor() {
             whenDone: Runnable,
             showDialogs: Boolean,
         ) {
+            // Recreating the activity mid-install reattaches to the running install before any
+            // environment checks. The install already passed them when it started, and the
+            // recreated caller must not fail setup (and clear its progress UI) just because the
+            // filesystem or primary-user check is temporarily unavailable.
+            if (installState.isInstalling()) {
+                installState.attach(activity, listener, whenDone)
+                return
+            }
+
             val bootstrapErrorMessage: String
             val filesDirectoryAccessibleError: Error?
 

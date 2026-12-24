@@ -95,6 +95,32 @@ class TermuxInstallerTest {
     }
 
     @Test
+    fun `reattaching to a running install bypasses environment checks`() {
+        val state = TermuxInstaller.installState
+        state.reset()
+        try {
+            val oldActivity = activity()
+            val deniedActivity = Robolectric.buildActivity(DeniedFilesActivity::class.java).create().get()
+            val stages = mutableListOf<BootstrapStage>()
+            val listener = recordingListener(stages)
+            assertTrue(state.attach(oldActivity, recordingListener(mutableListOf()), Runnable {}))
+            state.updateStage(BootstrapStage.EXTRACTING)
+
+            TermuxInstaller.setupBootstrapIfNeeded(
+                deniedActivity,
+                listener,
+                Runnable {},
+                showDialogs = false,
+            )
+
+            assertSame(deniedActivity, state.currentCaller()?.activity)
+            assertEquals(listOf(BootstrapStage.EXTRACTING), stages)
+        } finally {
+            state.reset()
+        }
+    }
+
+    @Test
     fun `failure reason is delivered to the latest caller`() {
         val state = BootstrapInstallState()
         val oldActivity = activity()
@@ -163,5 +189,9 @@ class TermuxInstallerTest {
     @Test
     fun `a blank failure message has no reason`() {
         assertEquals(null, TermuxInstaller.bootstrapFailureReason("  \n  "))
+    }
+
+    private class DeniedFilesActivity : Activity() {
+        override fun getFilesDir(): java.io.File = throw SecurityException("files directory unavailable")
     }
 }
