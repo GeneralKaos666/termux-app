@@ -108,10 +108,10 @@ android {
 dependencies {
     // Legacy callers of FileUtils.deleteFilesOlderThanXDays(String, String, IOFileFilter, ...)
     // provide commons-io themselves; it must never enter the runtime dependency graph.
-    compileOnly "commons-io:commons-io:2.5"
+    compileOnly "commons-io:commons-io:2.22.0"
 
     testImplementation libs.junit
-    testImplementation "commons-io:commons-io:2.5"
+    testImplementation "commons-io:commons-io:2.22.0"
     androidTestImplementation libs.androidx.test.runner
     androidTestImplementation libs.androidx.test.ext.junit
     androidTestImplementation libs.listenablefuture
