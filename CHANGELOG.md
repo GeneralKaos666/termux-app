@@ -3,6 +3,15 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.6.1] - 2026-12-23
+
+### Added
+
+- Customizable session-tab status icons with per-state glyph and colour pickers
+  in Appearance → Bar & keys → Session bar. Tabs distinguish idle, working,
+  unseen output, exited and failed states from live foreground commands and
+  recent terminal output.
+
 ## [3.6.0] - 2026-12-22
 
 ### Added
