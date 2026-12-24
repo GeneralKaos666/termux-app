@@ -262,8 +262,10 @@ class TerminalRenderer(
 
             var column = 0
             while (column < columns) {
+                val exhausted = currentCharIndex >= charsUsedInLine
                 val charAtIndex = if (currentCharIndex < line.size) line[currentCharIndex] else ' '
-                val charIsHighsurrogate = Character.isHighSurrogate(charAtIndex)
+                val charIsHighsurrogate = !exhausted && Character.isHighSurrogate(charAtIndex) &&
+                    currentCharIndex + 1 < line.size
                 val charsForCodePoint = if (charIsHighsurrogate) 2 else 1
                 val codePoint =
                     if (charIsHighsurrogate) Character.toCodePoint(charAtIndex, line[currentCharIndex + 1]) else charAtIndex.code
@@ -272,10 +274,13 @@ class TerminalRenderer(
                 val underlineColor = rowSnapshot.underlineColors[column]
                 // The emulator stores a whole grapheme cluster in the cell of its base code point, so advance by
                 // the cluster: a ZWJ sequence, a flag or a skin toned emoji occupies its base code point's width in
-                // total, and its continuation code points take none.
-                val clusterEnd = GraphemeClusters.clusterEnd(line, currentCharIndex, charsUsedInLine)
+                // total, and its continuation code points take none. Once the packed text is exhausted, the
+                // remaining columns are blank one-column cells and must not be read past spaceUsed.
+                val clusterEnd = if (exhausted) currentCharIndex else
+                    GraphemeClusters.clusterEnd(line, currentCharIndex, charsUsedInLine)
                 val clusterChars = clusterEnd - currentCharIndex
-                val clusterColumns = GraphemeClusters.clusterWidth(line, currentCharIndex, charsUsedInLine)
+                val clusterColumns = if (exhausted) 1 else
+                    GraphemeClusters.clusterWidth(line, currentCharIndex, charsUsedInLine)
                 // A cell always occupies at least one column, even when its base code point is
                 // zero width (a combining mark leading a row, for example). Advancing by the cluster
                 // width alone would leave `column` stalled and walk past the end of the row.
@@ -291,7 +296,9 @@ class TerminalRenderer(
                 // characters such as smileys which android font renders as wide.
                 // If this is detected, we draw the cluster scaled to match its cells.
                 val measuredCodePointWidth =
-                    if (charsForCodePoint == clusterChars && codePoint < asciiMeasures.size) {
+                    if (clusterChars == 0) {
+                        asciiMeasures[' '.code]
+                    } else if (charsForCodePoint == clusterChars && codePoint < asciiMeasures.size) {
                         asciiMeasures[codePoint]
                     } else {
                         mTextPaint.measureText(line, currentCharIndex, clusterChars)
@@ -328,7 +335,7 @@ class TerminalRenderer(
                                 info = rowSnapshot.placeholderInfo[column],
                             ),
                         )
-                        column += columnAdvance
+                        column = minOf(column + columnAdvance, columns)
                         currentCharIndex = clusterEnd
                         lastRunStyle = style
                         lastRunLinkId = linkId
@@ -349,7 +356,7 @@ class TerminalRenderer(
                     lastRunStartIndex = currentCharIndex
                     lastRunFontWidthMismatch = fontWidthMismatch
                 }
-                column += columnAdvance
+                column = minOf(column + columnAdvance, columns)
                 currentCharIndex = clusterEnd
             }
 

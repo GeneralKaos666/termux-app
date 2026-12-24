@@ -73,6 +73,28 @@ class SnapshotGlyphTest {
     }
 
     @Test
+    fun snapshotWidthsMatchEngineWidthsForAstralSymbol() {
+        val emu = emulator()
+        val symbol = String(Character.toChars(0x1F100))
+        emu.feed(symbol + "a")
+
+        val row = emu.screen.snapshotRow(0)
+        val packed = String(row.text, 0, row.spaceUsed)
+        assertTrue("packed row must keep the symbol and the following cell", packed.startsWith(symbol + "a"))
+        assertEquals("engine reports U+1F100 as two columns", 2, GraphemeClusters.clusterWidth(row.text, 0, row.spaceUsed))
+
+        var columns = 0
+        var index = 0
+        while (columns < 10) {
+            assertTrue("column $columns must read inside the packed text", index < row.spaceUsed)
+            columns += GraphemeClusters.clusterWidth(row.text, index, row.spaceUsed).coerceAtLeast(1)
+            index = GraphemeClusters.clusterEnd(row.text, index, row.spaceUsed)
+        }
+        assertEquals(10, columns)
+        assertTrue("the walk must not read past spaceUsed", index <= row.spaceUsed)
+    }
+
+    @Test
     fun shortRowPadsByColumnsNotChars() {
         val emu = emulator(columns = 5)
         // Five columns in ten chars: each combining cluster takes one column but two chars, and

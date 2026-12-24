@@ -95,6 +95,12 @@ public class TerminalRendererGlyphTest {
                 0f, 0f, -1f, -1f);
     }
 
+    private String drawnText() {
+        StringBuilder builder = new StringBuilder();
+        for (String event : mCanvas.events) builder.append(event);
+        return builder.toString();
+    }
+
     @Test
     public void rendersAstralAndClusterGlyphs() {
         enter(GLYPHS);
@@ -133,6 +139,30 @@ public class TerminalRendererGlyphTest {
         assertTrue("the row must keep its text, got: " + drawn, drawn.contains("x"));
         assertTrue("every cell after the zero-width base must stay in order, got: " + drawn,
                 drawn.contains("y".repeat(17)));
+    }
+
+    @Test
+    public void rendersWideAstralSymbolWithoutLocalWidthEntry() {
+        String symbol = new String(Character.toChars(0x1F100));
+        enter(symbol + "a");
+        render(0, 1);
+
+        String drawn = drawnText();
+        int symbolIndex = drawn.indexOf(symbol);
+        assertTrue("the astral symbol must be drawn, got: " + drawn, symbolIndex >= 0);
+        int aIndex = drawn.indexOf('a', symbolIndex + symbol.length());
+        assertTrue("the cell after the symbol must still be drawn, got: " + drawn, aIndex > symbolIndex);
+    }
+
+    @Test
+    public void zwjEndingCellDoesNotConsumeNextCell() {
+        String sequence = "\uD83D\uDC68\u200Da";
+        enter(sequence);
+        render(0, 1);
+
+        String drawn = drawnText();
+        assertTrue("the row must keep the ZWJ cluster and following cell, got: " + drawn,
+                drawn.contains(sequence));
     }
 
     /**

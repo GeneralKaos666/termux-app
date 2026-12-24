@@ -38,9 +38,26 @@ public class GraphemeClustersTest extends TestCase {
 
 	public void testIsContinuationOfZwj() {
 		assertTrue(GraphemeClusters.isContinuation(ZWJ, EMOJI_WOMAN));
-		assertTrue(GraphemeClusters.isContinuation(ZWJ, 'a'));
+		assertFalse(GraphemeClusters.isContinuation(ZWJ, 'a'));
 		// Without the ZWJ in front, a wide emoji is not a continuation:
 		assertFalse(GraphemeClusters.isContinuation(EMOJI_MAN, EMOJI_WOMAN));
+	}
+
+	public void testBaseWidthMatchesEngineForAstralSymbols() {
+		assertEquals(2, GraphemeClusters.baseWidth(0x1F100));
+		assertEquals(2, GraphemeClusters.baseWidth(0x1F000));
+		assertEquals(2, GraphemeClusters.baseWidth(0x1FAFF));
+	}
+
+	public void testClusterWidthVariationSelectorUsesEngineEligibility() {
+		char[] asciiWithEmojiSelector = charsOf('a', VS16);
+		assertEquals(1, GraphemeClusters.clusterWidth(asciiWithEmojiSelector, 0, asciiWithEmojiSelector.length));
+
+		char[] heartWithEmojiSelector = charsOf(0x2764, VS16);
+		assertEquals(2, GraphemeClusters.clusterWidth(heartWithEmojiSelector, 0, heartWithEmojiSelector.length));
+
+		char[] checkMarkWithTextSelector = charsOf(0x2705, VS15);
+		assertEquals(1, GraphemeClusters.clusterWidth(checkMarkWithTextSelector, 0, checkMarkWithTextSelector.length));
 	}
 
 	public void testIsContinuationOfRegionalIndicator() {

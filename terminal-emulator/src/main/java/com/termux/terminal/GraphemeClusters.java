@@ -1,5 +1,7 @@
 package com.termux.terminal;
 
+import com.johnan.terminal.core.UnicodeWidth;
+
 /**
  * Grapheme cluster awareness for the terminal cell model.
  *
@@ -11,16 +13,15 @@ package com.termux.terminal;
  *
  * A code point is a <em>continuation</em> of the preceding one when:
  * <ul>
- *     <li>the preceding code point is {@link #ZWJ} (and this one is not a blank cell base); or</li>
+ *     <li>the preceding code point is {@link #ZWJ} and this one is extended pictographic; or</li>
  *     <li>the preceding code point is a regional indicator and this one is too (a flag); or</li>
- *     <li>this code point is a skin tone modifier; or</li>
- *     <li>this code point is a variation selector; or</li>
- *     <li>this code point has a display width of zero by itself.</li>
+ *     <li>this code point is an emoji modifier; or</li>
+ *     <li>this code point is a grapheme extend code point; or</li>
+ *     <li>this code point has a display width of zero by itself in the engine.</li>
  * </ul>
  *
- * {@link TerminalBuffer#getWidthForWrite(int, int, int)} and {@link TerminalRow#setChar} must use
- * {@link #isContinuation(int, int)} for the same input so that the cursor and the stored cells can
- * never disagree about whether a code point advances the cursor.
+ * The rules and widths come from the terminal-core engine, so the cursor, the stored cells and
+ * the renderer can never disagree about whether a code point advances the cursor.
  *
  * <p>{@link #clusterEnd} and {@link #clusterWidth} are public because the renderer in
  * {@code :terminal-view} must walk a row's cells with the same rules as the write path: advancing
@@ -35,26 +36,19 @@ public final class GraphemeClusters {
     /** Variation selector-15 (text presentation). */
     static final int VS15 = 0xFE0E;
 
+    private static final UnicodeWidth UNICODE_WIDTH = UnicodeWidth.INSTANCE;
+
     private GraphemeClusters() {
     }
 
     /** @return whether the code point is a regional indicator (the two halves of a flag). */
     static boolean isRegionalIndicator(int codePoint) {
-        return codePoint >= 0x1F1E6 && codePoint <= 0x1F1FF;
+        return UNICODE_WIDTH.isRegionalIndicator(codePoint);
     }
 
     /** @return whether the code point is an emoji skin tone modifier. */
     static boolean isSkinToneModifier(int codePoint) {
-        return codePoint >= 0x1F3FB && codePoint <= 0x1F3FF;
-    }
-
-    /**
-     * @return whether the code point is a variation selector. U+FE0E/U+FE0F are already zero width
-     * in {@link WcWidth}, but the supplementary variation selectors U+E0100..U+E01EF are not, so
-     * they must be recognised here to keep them from taking a column.
-     */
-    static boolean isVariationSelector(int codePoint) {
-        return codePoint == VS15 || codePoint == VS16 || (codePoint >= 0xE0100 && codePoint <= 0xE01EF);
+        return UNICODE_WIDTH.isEmojiModifier(codePoint);
     }
 
     /**
@@ -62,31 +56,21 @@ public final class GraphemeClusters {
      * regional indicator is two columns wide, like the flag it can become.
      */
     static int baseWidth(int codePoint) {
-        return isRegionalIndicator(codePoint) ? 2 : WcWidth.width(codePoint);
+        return isRegionalIndicator(codePoint) ? 2 : UNICODE_WIDTH.wcwidth(codePoint);
     }
 
     /**
      * @return whether {@code codePoint} continues the cluster of {@code precedingCodePoint} instead
      * of starting a new cell.
-     * <p>
-     * A space is excluded after {@link #ZWJ}: the unused tail of a row is space filled, so a space
-     * is the filler that follows the last code point of a cluster and can never continue an emoji
-     * sequence. Without the exclusion a ZWJ terminated cluster would absorb the next cell's blank
-     * base and corrupt the cluster walk.
-     * <p>
-     * Known limitation: after a ZWJ, a <em>non</em> space base code point in the same row is still
-     * treated as a continuation (the accepted lookback heuristic). In practice a stream such as
-     * {@code MAN ZWJ} followed by a separate {@code 'a'} cell renders as one cluster
-     * {@code MAN ZWJ a} in a single cell, instead of the joiner being ignored.
      */
     static boolean isContinuation(int precedingCodePoint, int codePoint) {
-        if (precedingCodePoint == ZWJ) return codePoint != ' ';
+        if (precedingCodePoint == ZWJ && UNICODE_WIDTH.isExtendedPictographic(codePoint)) return true;
         if (isRegionalIndicator(precedingCodePoint) && isRegionalIndicator(codePoint)) return true;
         if (isSkinToneModifier(codePoint)) return true;
-        if (isVariationSelector(codePoint)) return true;
+        if (UNICODE_WIDTH.isGraphemeExtend(codePoint)) return true;
         // Combining characters and the other zero width code points (including ZWJ) modify the
         // preceding cell instead of taking a column of their own.
-        return WcWidth.width(codePoint) <= 0;
+        return UNICODE_WIDTH.wcwidth(codePoint) <= 0;
     }
 
     /**
@@ -124,11 +108,11 @@ public final class GraphemeClusters {
             else if (codePoint == VS16) emojiPresentation = true;
             i += Character.charCount(codePoint);
         }
-        // Match the engine's variation-selector rule: VS16 promotes a narrow base to two columns,
-        // VS15 demotes a wide base to one. Without this the renderer advances one column over a
-        // glyph that draws two (or two over one), shifting the rest of the row.
-        if (emojiPresentation && width == 1) return 2;
-        if (textPresentation && width == 2) return 1;
+        // Match the engine's variation-selector rule: VS16 promotes an eligible narrow base to two
+        // columns, VS15 demotes an eligible wide base to one. Without this the renderer advances
+        // one column over a glyph that draws two (or two over one), shifting the rest of the row.
+        if (emojiPresentation && UNICODE_WIDTH.canPromoteWithVs16(base)) return 2;
+        if (textPresentation && UNICODE_WIDTH.canDemoteWithVs15(base)) return 1;
         return width;
     }
 
