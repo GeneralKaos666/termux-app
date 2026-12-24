@@ -208,8 +208,9 @@ class AppearanceActivity : ComponentActivity() {
             clearedExtraKeysPages = expectedClearedPages,
         )
         val resolvedComponents = state.studio.materialize(expectedSnapshot.layout, sourceSnapshot)
-        if (validateComponentCustomization(resolvedComponents).isNotEmpty()) {
-            Toast.makeText(this, R.string.studio_validation_failed, Toast.LENGTH_LONG).show()
+        val componentIssues = validateComponentCustomization(resolvedComponents)
+        if (componentIssues.isNotEmpty()) {
+            state.markComponentValidationIssues(componentIssues)
             return
         }
         val previousSnapshot = state.applied

@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.ui.keys.QuickActionIcons
@@ -350,15 +352,10 @@ internal fun CollapsibleSection(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (swatches.isNotEmpty()) {
-                            Row(modifier = Modifier.padding(end = 8.dp)) {
-                                swatches.take(8).forEach { color ->
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .background(Color(color)),
-                                    )
-                                }
-                            }
+                            AnsiSwatchStrip(
+                                colors = swatches.take(8),
+                                modifier = Modifier.padding(end = 8.dp),
+                            )
                         }
                         Text(
                             text = summary,
@@ -382,6 +379,44 @@ internal fun CollapsibleSection(
                     content = content,
                 )
             }
+        }
+    }
+}
+
+/**
+ * A row of ANSI colour swatches with a neutral frame and 1dp inset, so near-black colours remain
+ * visible against dark surfaces. Use [fillWidth] for equal-width strips in preset cards.
+ */
+@Composable
+internal fun AnsiSwatchStrip(
+    colors: List<Int>,
+    modifier: Modifier = Modifier,
+    swatchHeight: Dp = 8.dp,
+    swatchWidth: Dp = swatchHeight,
+    fillWidth: Boolean = false,
+) {
+    val shape = RoundedCornerShape(2.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(1.dp)
+            .testTag(AppearanceTags.SWATCH_STRIP),
+    ) {
+        colors.forEach { color ->
+            Box(
+                modifier = if (fillWidth) {
+                    Modifier
+                        .weight(1f)
+                        .height(swatchHeight)
+                        .background(Color(color))
+                } else {
+                    Modifier
+                        .size(width = swatchWidth, height = swatchHeight)
+                        .background(Color(color))
+                },
+            )
         }
     }
 }

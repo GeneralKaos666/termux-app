@@ -19,6 +19,8 @@ import com.termux.app.domain.customization.component.ComponentCustomization
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.app.domain.customization.component.ExtraKeySpec
+import com.termux.app.domain.customization.component.ValidationIssue
+import com.termux.app.domain.customization.component.ValidationKind
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorEventGlyphSet
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorIconGlyph
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
@@ -111,17 +113,17 @@ class AppearanceStateTest {
         state.display = state.display.copy(dim = 10)
         state.statusIndicator = state.statusIndicator.copy(enabled = false)
 
-        assertEquals(5, state.changedSectionCount())
+        assertEquals(6, state.changedSectionCount())
         state.discard()
         assertEquals(0, state.changedSectionCount())
     }
 
     @Test
-    fun `colors count as one changed section`() {
+    fun `colors count scheme and custom colour sections separately`() {
         val state = state()
         state.setForeground(0xff112233.toInt())
 
-        assertEquals(1, state.changedSectionCount())
+        assertEquals(2, state.changedSectionCount())
         assertTrue(state.isDirty)
     }
 
@@ -184,7 +186,7 @@ class AppearanceStateTest {
             eventGlyphSet = StatusIndicatorEventGlyphSet.ALTERNATE,
         )
 
-        assertEquals(3, state.changedSectionCount())
+        assertEquals(4, state.changedSectionCount())
         assertTrue(state.isDirty)
     }
 
@@ -500,6 +502,28 @@ class AppearanceStateTest {
         state.markApplyFailed()
         state.publishApplied(state.applied, keepDraft = false)
         assertEquals(ApplyPhase.IDLE, state.applyPhase)
+    }
+
+    @Test
+    fun `component validation alert records each request and clears on discard`() {
+        val state = state()
+        val issues = listOf(
+            ValidationIssue("extraKeys.page1.row.0.key.0", ValidationKind.EMPTY_KEY_VALUE),
+            ValidationIssue("extraKeys.page1", ValidationKind.EMPTY_ROW),
+        )
+        assertNull(state.componentValidationAlert)
+
+        state.markComponentValidationIssues(issues)
+        val first = state.componentValidationAlert
+        assertTrue(first != null)
+        assertEquals("extraKeys.page1.row.0.key.0", first!!.firstPath)
+        assertEquals(2, first.issueCount)
+
+        state.markComponentValidationIssues(issues)
+        assertTrue(state.componentValidationAlert!!.requestId > first.requestId)
+
+        state.discard()
+        assertNull(state.componentValidationAlert)
     }
 
     @Test

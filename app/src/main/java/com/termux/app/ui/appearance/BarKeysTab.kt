@@ -1,10 +1,13 @@
 package com.termux.app.ui.appearance
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -16,19 +19,24 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.data.keys.EXTRA_KEYS_PAGE_1
 import com.termux.app.data.keys.ExtraKeysSourceSnapshot
+import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.ValidationIssue
 import com.termux.app.domain.customization.component.resolveComponentStyles
 import com.termux.app.domain.customization.component.validateComponentCustomization
 import com.termux.app.domain.customization.extraKeysPageCount
@@ -46,6 +54,7 @@ import com.termux.app.ui.theme.LocalChromePalette
 import com.termux.app.ui.theme.LocalComponentCustomization
 import com.termux.app.ui.theme.LocalResolvedComponentStyles
 import com.termux.app.ui.theme.ShellConfirmDialog
+import kotlinx.coroutines.delay
 
 private data class BarKeysColorRequest(
     val initialColor: Int,
@@ -65,6 +74,7 @@ internal fun BarKeysTab(
     snippets: List<Snippet> = emptyList(),
     sourceSnapshot: ExtraKeysSourceSnapshot = DefaultExtraKeysSourceSnapshot,
     extraKeysToolbarHeightScale: Float = 1f,
+    validationAlert: ComponentValidationAlert? = null,
 ) {
     val studio = state.studio
     val draft = studio.draft
@@ -135,20 +145,32 @@ internal fun BarKeysTab(
                 ) {
                     AppearanceTabIntro(R.string.appearance_tab_bar_keys_intro)
                     if (issues.isNotEmpty()) {
-                        Text(
-                            text = stringResource(R.string.studio_validation_heading),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                        issues.forEach { issue ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                text = "${validationLocation(issue, draft)}: ${validationMessage(issue)}",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = stringResource(R.string.studio_validation_heading),
+                                style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 2.dp)
-                                    .testTag(StudioTags.validationIssue(issue.path)),
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = pluralStringResource(
+                                    R.plurals.studio_validation_issue_count,
+                                    issues.size,
+                                    issues.size,
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.testTag(StudioTags.VALIDATION_COUNT),
+                            )
+                        }
+                        issues.forEach { issue ->
+                            ValidationIssueRow(
+                                issue = issue,
+                                draft = draft,
+                                validationAlert = validationAlert,
                             )
                         }
                     }
@@ -225,6 +247,31 @@ internal fun BarKeysTab(
             },
         )
     }
+}
+
+@Composable
+private fun ValidationIssueRow(
+    issue: ValidationIssue,
+    draft: ComponentCustomization,
+    validationAlert: ComponentValidationAlert?,
+) {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(validationAlert?.requestId, issue.path) {
+        if (validationAlert != null && validationAlert.firstPath == issue.path) {
+            delay(80)
+            requester.bringIntoView()
+        }
+    }
+    Text(
+        text = "${validationLocation(issue, draft)}: ${validationMessage(issue)}",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
+            .bringIntoViewRequester(requester)
+            .testTag(StudioTags.validationIssue(issue.path)),
+    )
 }
 
 private fun StudioTab.labelRes(): Int = when (this) {

@@ -121,6 +121,30 @@ class AppearanceDisplayScreenTest {
     }
 
     @Test
+    fun `solid mode hides picture-only controls and drops opacity from the summary`() {
+        showScreen(ScreenDisplayPreferences(modeValue = "solid"))
+
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_DIM).assertDoesNotExist()
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_BLUR).assertDoesNotExist()
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_OPACITY).assertDoesNotExist()
+        compose.onNodeWithTag("background_tint_alpha").assertDoesNotExist()
+        compose.onNodeWithText("Picture fit").assertDoesNotExist()
+        compose.onNodeWithText("Solid colour · opacity 100%").assertDoesNotExist()
+    }
+
+    @Test
+    fun `wallpaper mode keeps picture-only controls and shows opacity`() {
+        showScreen(ScreenDisplayPreferences(modeValue = "wallpaper"))
+
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_DIM).assertExists()
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_BLUR).assertExists()
+        compose.onNodeWithTag(AppearanceTags.BACKGROUND_OPACITY).assertExists()
+        compose.onNodeWithTag("background_tint_alpha").assertExists()
+        compose.onNodeWithText("Picture fit").assertExists()
+        compose.onNodeWithText("System wallpaper · opacity 100%").assertExists()
+    }
+
+    @Test
     fun `solid mode hides the image controls`() {
         showScreen(ScreenDisplayPreferences(modeValue = "solid"))
 
@@ -208,7 +232,7 @@ class AppearanceDisplayScreenTest {
 
     @Test
     fun `the picture sliders show the existing summaries`() {
-        showScreen(ScreenDisplayPreferences())
+        showScreen(ScreenDisplayPreferences(modeValue = "wallpaper"))
 
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_DIM)
             .performScrollTo()
@@ -218,7 +242,7 @@ class AppearanceDisplayScreenTest {
 
     @Test
     fun `an unchanged slider release does not mark dirty`() {
-        val controller = showScreen(ScreenDisplayPreferences())
+        val controller = showScreen(ScreenDisplayPreferences(modeValue = "wallpaper"))
 
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_DIM)
             .performScrollTo()
@@ -229,7 +253,7 @@ class AppearanceDisplayScreenTest {
 
     @Test
     fun `a slider exposes its label to accessibility`() {
-        showScreen(ScreenDisplayPreferences())
+        showScreen(ScreenDisplayPreferences(modeValue = "wallpaper"))
 
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_DIM)
             .performScrollTo()
@@ -238,7 +262,7 @@ class AppearanceDisplayScreenTest {
 
     @Test
     fun `background sliders expose the XML ranges`() {
-        showScreen(ScreenDisplayPreferences())
+        showScreen(ScreenDisplayPreferences(modeValue = "wallpaper"))
 
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_DIM)
             .assertRangeInfoEquals(ProgressBarRangeInfo(60f, 0f..90f))
@@ -254,7 +278,7 @@ class AppearanceDisplayScreenTest {
 
     @Test
     fun `tapping a slider value opens exact entry and stages the typed value`() {
-        val controller = showScreen(ScreenDisplayPreferences())
+        val controller = showScreen(ScreenDisplayPreferences(modeValue = "wallpaper"))
         compose.onNodeWithTag(AppearanceTags.BACKGROUND_DIM)
             .performScrollTo()
             .assertExists()

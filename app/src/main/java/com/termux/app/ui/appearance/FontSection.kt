@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -125,6 +126,9 @@ internal fun previewBackdrop(display: DisplaySettings?, backgroundMode: String):
         },
     )
 
+/** Maximum session lines drawn in the terminal preview; shorter screens keep more room for controls. */
+internal fun previewLineCap(screenHeightDp: Int): Int = if (screenHeightDp < 600) 4 else 8
+
 /**
  * Sample terminal output rendered with the staged colours, cursor, typeface, background and
  * margin settings.
@@ -163,6 +167,7 @@ internal fun PreviewPane(
         10
     }
     val description = stringResource(R.string.appearance_preview_terminal_label)
+    val lineCap = previewLineCap(LocalConfiguration.current.screenHeightDp)
 
     BoxWithConstraints(
         modifier = Modifier
@@ -287,7 +292,7 @@ internal fun PreviewPane(
                             fontWeight = weight,
                         )
                     } else {
-                        previewLines.forEach { line ->
+                        previewLines.take(lineCap).forEach { line ->
                             Text(
                                 text = line,
                                 color = Color(colors.foreground),

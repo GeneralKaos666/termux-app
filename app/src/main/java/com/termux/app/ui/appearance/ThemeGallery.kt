@@ -160,17 +160,12 @@ private fun PresetCard(
                 role = Role.RadioButton
             },
     ) {
-        Row(modifier = Modifier.fillMaxWidth().height(16.dp)) {
-            val swatches = minOf(8, ANSI_COLOR_COUNT)
-            repeat(swatches) { index ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(16.dp)
-                        .background(Color(preset.colors.ansi[index])),
-                )
-            }
-        }
+        AnsiSwatchStrip(
+            colors = preset.colors.ansi.take(minOf(8, ANSI_COLOR_COUNT)),
+            modifier = Modifier.fillMaxWidth(),
+            swatchHeight = 14.dp,
+            fillWidth = true,
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()

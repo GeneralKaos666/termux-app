@@ -1,6 +1,7 @@
 package com.termux.app.ui.appearance
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -52,5 +53,23 @@ class ThemeGalleryTest {
 
         val samples = compose.onAllNodesWithText("Aa").fetchSemanticsNodes()
         assertTrue(samples.isNotEmpty())
+    }
+
+    @Test
+    fun `preset swatch strips sit inside a framed swatch container`() {
+        compose.setContent {
+            TermuxShellTheme {
+                ThemeGallery(
+                    selected = ColorSchemes.TERMUX_DEFAULT.colors,
+                    onSelect = {},
+                )
+            }
+        }
+
+        val strips = compose.onAllNodesWithTag(
+            AppearanceTags.SWATCH_STRIP,
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes()
+        assertTrue("preset swatch strips need a frame", strips.isNotEmpty())
     }
 }

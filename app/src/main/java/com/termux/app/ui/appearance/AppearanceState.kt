@@ -18,6 +18,7 @@ import com.termux.app.domain.appearance.sanitizeFontWeight
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.ValidationIssue
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.ui.ShellChromeState
 import com.termux.app.ui.studio.StudioState
@@ -70,6 +71,13 @@ enum class ApplyPhase {
     SAVING,
     FAILED,
 }
+
+/** One Apply validation failure request: where to scroll and how many issues to count. */
+data class ComponentValidationAlert(
+    val firstPath: String,
+    val issueCount: Int,
+    val requestId: Long,
+)
 
 /**
  * Compose-observable staged appearance edits shared by every tab.
@@ -140,6 +148,12 @@ class AppearanceState(
     var applyPhase: ApplyPhase by mutableStateOf(ApplyPhase.IDLE)
         private set
 
+    /** Set when Apply is blocked by invalid Controls components, so the screen can jump to them. */
+    var componentValidationAlert: ComponentValidationAlert? by mutableStateOf(null)
+        private set
+
+    private var validationRequestId = 0L
+
     fun markBusy(value: Boolean) {
         busy = value
     }
@@ -150,6 +164,16 @@ class AppearanceState(
 
     fun markApplyFailed() {
         applyPhase = ApplyPhase.FAILED
+    }
+
+    fun markComponentValidationIssues(issues: List<ValidationIssue>) {
+        val first = issues.firstOrNull() ?: return
+        validationRequestId += 1
+        componentValidationAlert = ComponentValidationAlert(
+            firstPath = first.path,
+            issueCount = issues.size,
+            requestId = validationRequestId,
+        )
     }
 
     fun stagePendingFont(source: File?) {
@@ -273,6 +297,7 @@ class AppearanceState(
         pendingBackgroundImage = null
         removeBackgroundImagePending = false
         applyPhase = ApplyPhase.IDLE
+        componentValidationAlert = null
     }
 
     /** True when the draft or pending flags changed since [captured] and [consumed] were snapshotted. */
@@ -297,6 +322,7 @@ class AppearanceState(
     ) {
         this.applied = applied
         applyPhase = ApplyPhase.IDLE
+        componentValidationAlert = null
         if (pendingFontSource == consumed.fontSource) pendingFontSource = null
         if (removeInstalledFont == consumed.removeInstalledFont) removeInstalledFont = false
         if (pendingBackgroundImage == consumed.backgroundImage) pendingBackgroundImage = null
@@ -388,8 +414,10 @@ class AppearanceState(
     fun changedSectionCount(): Int {
         val appliedDisplay = applied.display
         val terminal = applied.terminal
+        val colorsChanged = draft.colors != terminal.colors
         val count = listOf(
-            draft.colors != terminal.colors || draft.cursorIsDerived != terminal.cursorIsDerived,
+            colorsChanged,
+            colorsChanged || draft.cursorIsDerived != terminal.cursorIsDerived,
             draft.fontPath != terminal.fontPath ||
                 draft.fontSize != terminal.fontSize ||
                 draft.fontWeight != terminal.fontWeight ||

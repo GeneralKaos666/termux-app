@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -32,6 +33,10 @@ import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.customization.MarginMode
 import com.termux.app.domain.customization.component.ComponentCustomization
+import com.termux.app.domain.customization.component.ExtraKeysCustomization
+import com.termux.app.domain.customization.component.ExtraKeysPage
+import com.termux.app.domain.customization.component.validateComponentCustomization
+import com.termux.app.ui.studio.StudioTags
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,12 +77,14 @@ class AppearanceHubTest {
     }
 
     @Test
-    fun `title bar menu reaches Controls when the tab row overflows`() {
-        val controller = controller()
-        setScreen(controller)
+    fun `all five tabs are visible from the row without an overflow menu`() {
+        setScreen(controller())
 
-        compose.onNodeWithContentDescription("All appearance tabs").performClick()
-        compose.onNodeWithTag("appearance_tab_menu_bar_keys").performClick()
+        listOf("Terminal", "App theme", "Layout", "Status indicator", "Controls").forEach { label ->
+            compose.onNodeWithText(label).assertIsDisplayed()
+        }
+        compose.onNodeWithContentDescription("All appearance tabs").assertDoesNotExist()
+        compose.onNodeWithText("Controls").performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("Session bar").assertIsDisplayed()
@@ -239,8 +246,12 @@ class AppearanceHubTest {
         compose.onNodeWithText("Background #000000 · foreground #ffffff").assertExists()
         compose.onNodeWithText("14 · Regular · Monospace (default)").assertExists()
         compose.onNodeWithText("Style: Default · blink: Default").assertExists()
-        compose.onNodeWithText("Solid colour · opacity 100%").assertExists()
+        compose.onNodeWithText("Solid colour · opacity 100%").assertDoesNotExist()
         compose.onNodeWithText("Keyboard margin: off · padding: Use termux.properties").assertExists()
+        assertTrue(
+            compose.onAllNodesWithTag(AppearanceTags.SWATCH_STRIP, useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
         compose.onNodeWithText("Import").assertDoesNotExist()
         compose.onNodeWithText("Choose font").assertDoesNotExist()
     }
@@ -417,7 +428,11 @@ class AppearanceHubTest {
 
     @Test
     fun `appearance previews scroll with their controls`() {
-        setScreen(controller(), initialTab = AppearanceTab.INTERFACE)
+        setScreen(controller(), initialTab = AppearanceTab.TERMINAL)
+        compose.onNodeWithTag(AppearanceTags.PREVIEW_TERMINAL)
+            .assert(hasAnyAncestor(hasScrollAction()))
+
+        compose.onNodeWithText("App theme").performClick()
         compose.onNodeWithTag(AppearanceTags.PREVIEW_CHROME)
             .assert(hasAnyAncestor(hasScrollAction()))
 
@@ -427,6 +442,10 @@ class AppearanceHubTest {
 
         compose.onNodeWithText("Status indicator").performClick()
         compose.onNodeWithTag(StatusIndicatorTags.PREVIEW)
+            .assert(hasAnyAncestor(hasScrollAction()))
+
+        compose.onNodeWithText("Controls").performClick()
+        compose.onNodeWithTag(StudioTags.PREVIEW)
             .assert(hasAnyAncestor(hasScrollAction()))
     }
 
@@ -595,10 +614,30 @@ class AppearanceHubTest {
         controller.state.layout = controller.state.layout.copy(cornerRadiusDp = 3)
         compose.waitForIdle()
 
-        compose.onNodeWithText("2 sections changed").assertExists()
-        assertTrue(compose.onAllNodesWithText("Changed").fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithText("3 sections changed").assertExists()
+        assertTrue(compose.onAllNodesWithText("Changed").fetchSemanticsNodes().size >= 2)
         compose.onNodeWithText("Layout").performClick()
         assertTrue(compose.onAllNodesWithText("Changed").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun `validation alert jumps to the failing controls sub-tab and shows the issue count`() {
+        val invalid = ComponentCustomization(
+            extraKeys = ExtraKeysCustomization(page1 = ExtraKeysPage(listOf(emptyList()))),
+        )
+        val controller = controller(initialComponents = invalid)
+        setScreen(controller, initialTab = AppearanceTab.TERMINAL)
+        val issues = validateComponentCustomization(controller.state.studio.draft)
+        controller.state.markComponentValidationIssues(issues)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1000)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000))
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(StudioTags.TAB_EXTRA_KEYS).assertIsSelected()
+        compose.onNodeWithTag(StudioTags.VALIDATION_COUNT).assertExists()
+        compose.onNodeWithText("1 issue").assertExists()
+        compose.onNodeWithTag(StudioTags.validationIssue("extraKeys.page1")).assertIsDisplayed()
     }
 
     @Test

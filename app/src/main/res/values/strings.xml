@@ -181,6 +181,7 @@
     <string name="appearance_summary_text">%1$d · %2$s · %3$s</string>
     <string name="appearance_summary_cursor">Style: %1$s · blink: %2$s</string>
     <string name="appearance_summary_background">%1$s · opacity %2$d%%</string>
+    <string name="appearance_summary_background_solid">%1$s</string>
     <string name="appearance_summary_spacing_on">Keyboard margin: on · padding: %1$s</string>
     <string name="appearance_summary_spacing_off">Keyboard margin: off · padding: %1$s</string>
     <string name="appearance_summary_transparency">%1$d%% transparent</string>
@@ -258,7 +259,6 @@
     <string name="appearance_tab_chrome">App theme</string>
     <string name="appearance_tab_layout">Layout</string>
     <string name="appearance_tab_bar_keys">Controls</string>
-    <string name="appearance_tabs_menu">All appearance tabs</string>
     <string name="appearance_terminal_spacing">Margins &amp; padding</string>
     <string name="appearance_links">Link handling</string>
     <string name="appearance_links_summary_on">Ask first</string>
@@ -457,8 +457,11 @@
     <string name="studio_extra_keys_title">Extra keys</string>
     <string name="studio_session_bar_summary">Session bar controls and style</string>
     <string name="studio_extra_keys_summary">Extra keys layout and style</string>
-    <string name="studio_validation_failed">Fix the issues before saving.</string>
     <string name="studio_validation_heading">Fix before saving</string>
+    <plurals name="studio_validation_issue_count">
+        <item quantity="one">%1$d issue</item>
+        <item quantity="other">%1$d issues</item>
+    </plurals>
     <string name="studio_validation_empty_payload">Enter a command, text, or snippet.</string>
     <string name="studio_validation_empty_key_value">Enter a key or macro value.</string>
     <string name="studio_validation_empty_row">Add a key or remove this row.</string>

@@ -29,7 +29,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.ConscryptMode
-import org.robolectric.shadows.ShadowToast
 import java.io.File
 
 /**
@@ -58,7 +57,7 @@ class AppearanceActivityTest {
     }
 
     @Test
-    fun `invalid empty extra keys row blocks apply before any write`() {
+    fun `invalid empty extra keys row blocks apply and records validation focus`() {
         val controller = Robolectric.buildActivity(AppearanceActivity::class.java).setup()
         shadowOf(Looper.getMainLooper()).idle()
         val activity = controller.get()
@@ -88,10 +87,10 @@ class AppearanceActivityTest {
 
         assertFalse("invalid apply must leave the screen open", activity.isFinishing)
         assertTrue("draft stays dirty for correction", activity.controller.hasUnsavedChanges)
-        assertEquals(
-            activity.getString(R.string.studio_validation_failed),
-            ShadowToast.getTextOfLatestToast(),
-        )
+        val alert = activity.controller.state.componentValidationAlert
+        assertNotNull("invalid apply must focus the failing controls", alert)
+        assertEquals(1, alert!!.issueCount)
+        assertEquals("extraKeys.page1", alert.firstPath)
         assertArrayEquals(colorsBefore, colorsFile.takeIf { it.isFile }?.readBytes())
         assertArrayEquals(fontBefore, fontFile.takeIf { it.isFile }?.readBytes())
         assertEquals(backgroundBefore, appPreferences.terminalBackground)

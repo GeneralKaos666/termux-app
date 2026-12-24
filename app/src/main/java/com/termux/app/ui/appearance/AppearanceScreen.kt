@@ -13,7 +13,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,16 +20,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +44,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.data.appearance.AppearanceStore
@@ -73,8 +69,6 @@ import com.termux.app.domain.snippets.Snippet
 import com.termux.app.data.WallpaperSource
 import com.termux.app.data.keys.ExtraKeysSourceSnapshot
 import com.termux.app.ui.ScreenScaffold
-import com.termux.app.ui.ShellIcons
-import com.termux.app.ui.sessions.SessionIcons
 import com.termux.app.ui.studio.DefaultExtraKeysSourceSnapshot
 import com.termux.app.ui.studio.StudioTab
 import com.termux.app.ui.theme.LocalShellAnimationsEnabled
@@ -236,40 +230,6 @@ private fun AppearanceApplyBarScope(
     )
 }
 
-/** The title-bar menu that keeps every appearance tab reachable when the tab row scrolls. */
-@Composable
-private fun AppearanceTabsMenu(
-    selected: AppearanceTab,
-    onSelect: (AppearanceTab) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(
-                imageVector = SessionIcons.MoreVert,
-                contentDescription = stringResource(R.string.appearance_tabs_menu),
-            )
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            AppearanceTab.entries.forEach { entry ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(entry.labelRes())) },
-                    onClick = {
-                        expanded = false
-                        onSelect(entry)
-                    },
-                    leadingIcon = if (entry == selected) {
-                        { Icon(ShellIcons.Check, contentDescription = null) }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.testTag("appearance_tab_menu_${entry.name.lowercase()}"),
-                )
-            }
-        }
-    }
-}
-
 /** Which colour the picker is currently editing. */
 private sealed interface ColorTarget {
     fun current(colors: TerminalColorSet): Int
@@ -314,6 +274,7 @@ object AppearanceTags {
     const val ACTION_DISCARD = "appearance_action_discard"
     const val APPLY_PROGRESS = "appearance_apply_progress"
     const val APPLY_ERROR = "appearance_apply_error"
+    const val SWATCH_STRIP = "appearance_swatch_strip"
     const val UNSAVED_CHANGES = "appearance_unsaved_changes"
     const val BACK = "appearance_back"
     const val CONFIRM_DISCARD = "appearance_confirm_discard"
@@ -394,6 +355,18 @@ internal fun AppearanceScreen(
     // look at another tab while the picker is open.
     var imageModeRequested by rememberSaveable { mutableStateOf(false) }
     val tab = AppearanceTab.entries[tabIndex.coerceIn(AppearanceTab.entries.indices)]
+    val validationAlert = state.componentValidationAlert
+    LaunchedEffect(validationAlert) {
+        if (validationAlert != null) {
+            val targetStudioTab = if (validationAlert.firstPath.startsWith("sessionBar.")) {
+                StudioTab.SESSION_BAR
+            } else {
+                StudioTab.EXTRA_KEYS
+            }
+            tabIndex = AppearanceTab.BAR_KEYS.ordinal
+            studioTabIndex = targetStudioTab.ordinal
+        }
+    }
 
     val onBackRequest: () -> Unit = {
         when {
@@ -413,25 +386,22 @@ internal fun AppearanceScreen(
         title = stringResource(R.string.title_activity_appearance),
         onBack = onBackRequest,
         backTestTag = AppearanceTags.BACK,
-        actions = {
-            AppearanceTabsMenu(
-                selected = tab,
-                onSelect = { tabIndex = it.ordinal },
-            )
-        },
     ) { bodyModifier ->
     Column(modifier = bodyModifier) {
-        val tabScrollState = rememberScrollState()
-        SecondaryScrollableTabRow(
-            selectedTabIndex = tab.ordinal,
-            scrollState = tabScrollState,
-            edgePadding = 12.dp,
-        ) {
+        SecondaryTabRow(selectedTabIndex = tab.ordinal) {
             AppearanceTab.entries.forEach { entry ->
                 Tab(
                     selected = entry == tab,
                     onClick = { tabIndex = entry.ordinal },
-                    text = { Text(stringResource(entry.labelRes())) },
+                    text = {
+                        Text(
+                            text = stringResource(entry.labelRes()),
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                 )
             }
         }
@@ -538,6 +508,7 @@ internal fun AppearanceScreen(
                 snippets = studioSnippets,
                 sourceSnapshot = extraKeysSourceSnapshot,
                 extraKeysToolbarHeightScale = extraKeysToolbarHeightScale,
+                validationAlert = validationAlert,
             )
         }
         }
@@ -674,11 +645,15 @@ private fun TerminalTab(
             else -> R.string.termux_terminal_view_terminal_background_entry_solid
         },
     )
-    val backgroundSummary = stringResource(
-        R.string.appearance_summary_background,
-        backgroundModeLabel,
-        display.opacity,
-    )
+    val backgroundSummary = if (backgroundMode == BACKGROUND_MODE_SOLID) {
+        stringResource(R.string.appearance_summary_background_solid, backgroundModeLabel)
+    } else {
+        stringResource(
+            R.string.appearance_summary_background,
+            backgroundModeLabel,
+            display.opacity,
+        )
+    }
     val paddingLabel = stringResource(
         if (layout.marginMode == MarginMode.FOLLOW_PROPERTIES) {
             R.string.appearance_layout_follow_properties
@@ -730,7 +705,11 @@ private fun TerminalTab(
     )
     val linksChanged = display.linkActionSheet != appliedDisplay.linkActionSheet
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState),
+    ) {
         PreviewPane(
             appearance = draft,
             cursorStyle = controller.previewCursorStyle,
@@ -745,8 +724,7 @@ private fun TerminalTab(
 
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(scrollState)
+                .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             AppearanceTabIntro(R.string.appearance_tab_terminal_intro)
@@ -885,66 +863,68 @@ private fun TerminalTab(
                     )
                 }
 
-                TargetAnchor(targetKey, "leaf.terminal.fit")
-                Text(
-                    text = stringResource(R.string.appearance_background_fit),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = display.fit == WallpaperFit.CROP,
-                        onClick = { state.display = state.display.copy(fit = WallpaperFit.CROP) },
-                        label = { Text(stringResource(R.string.appearance_background_fit_crop)) },
+                if (backgroundMode != BACKGROUND_MODE_SOLID) {
+                    TargetAnchor(targetKey, "leaf.terminal.fit")
+                    Text(
+                        text = stringResource(R.string.appearance_background_fit),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
-                    FilterChip(
-                        selected = display.fit == WallpaperFit.FIT,
-                        onClick = { state.display = state.display.copy(fit = WallpaperFit.FIT) },
-                        label = { Text(stringResource(R.string.appearance_background_fit_fit)) },
-                    )
-                    FilterChip(
-                        selected = display.fit == WallpaperFit.FILL,
-                        onClick = { state.display = state.display.copy(fit = WallpaperFit.FILL) },
-                        label = { Text(stringResource(R.string.appearance_background_fit_fill)) },
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = display.fit == WallpaperFit.CROP,
+                            onClick = { state.display = state.display.copy(fit = WallpaperFit.CROP) },
+                            label = { Text(stringResource(R.string.appearance_background_fit_crop)) },
+                        )
+                        FilterChip(
+                            selected = display.fit == WallpaperFit.FIT,
+                            onClick = { state.display = state.display.copy(fit = WallpaperFit.FIT) },
+                            label = { Text(stringResource(R.string.appearance_background_fit_fit)) },
+                        )
+                        FilterChip(
+                            selected = display.fit == WallpaperFit.FILL,
+                            onClick = { state.display = state.display.copy(fit = WallpaperFit.FILL) },
+                            label = { Text(stringResource(R.string.appearance_background_fit_fill)) },
+                        )
+                    }
+                    TargetAnchor(targetKey, "leaf.terminal.tint")
+                    ColorRow(
+                        stringResource(R.string.appearance_background_tint),
+                        display.tintColor,
+                        chevronTag = "appearance_background_tint_chevron",
+                    ) {
+                        tintPicker = true
+                    }
+                    LabeledSlider(
+                        tag = "background_tint_alpha",
+                        title = R.string.appearance_background_tint_alpha,
+                        summary = R.string.appearance_background_tint_alpha_summary,
+                        value = display.tintAlpha,
+                        range = 0..100,
+                    ) { state.display = state.display.copy(tintAlpha = it) }
+                    LabeledSlider(
+                        tag = AppearanceTags.BACKGROUND_DIM,
+                        title = R.string.termux_terminal_view_terminal_background_dim_title,
+                        summary = R.string.termux_terminal_view_terminal_background_dim_summary,
+                        value = display.dim,
+                        range = DIM_RANGE,
+                    ) { state.display = state.display.copy(dim = it) }
+                    LabeledSlider(
+                        tag = AppearanceTags.BACKGROUND_BLUR,
+                        title = R.string.termux_terminal_view_terminal_background_blur_title,
+                        summary = R.string.termux_terminal_view_terminal_background_blur_summary,
+                        value = display.blur,
+                        range = BLUR_RANGE,
+                    ) { state.display = state.display.copy(blur = it) }
+                    LabeledSlider(
+                        tag = AppearanceTags.BACKGROUND_OPACITY,
+                        title = R.string.termux_terminal_view_terminal_background_opacity_title,
+                        summary = R.string.termux_terminal_view_terminal_background_opacity_summary,
+                        value = display.opacity,
+                        range = OPACITY_RANGE,
+                    ) { state.display = state.display.copy(opacity = it) }
                 }
-                TargetAnchor(targetKey, "leaf.terminal.tint")
-                ColorRow(
-                    stringResource(R.string.appearance_background_tint),
-                    display.tintColor,
-                    chevronTag = "appearance_background_tint_chevron",
-                ) {
-                    tintPicker = true
-                }
-                LabeledSlider(
-                    tag = "background_tint_alpha",
-                    title = R.string.appearance_background_tint_alpha,
-                    summary = R.string.appearance_background_tint_alpha_summary,
-                    value = display.tintAlpha,
-                    range = 0..100,
-                ) { state.display = state.display.copy(tintAlpha = it) }
-                LabeledSlider(
-                    tag = AppearanceTags.BACKGROUND_DIM,
-                    title = R.string.termux_terminal_view_terminal_background_dim_title,
-                    summary = R.string.termux_terminal_view_terminal_background_dim_summary,
-                    value = display.dim,
-                    range = DIM_RANGE,
-                ) { state.display = state.display.copy(dim = it) }
-                LabeledSlider(
-                    tag = AppearanceTags.BACKGROUND_BLUR,
-                    title = R.string.termux_terminal_view_terminal_background_blur_title,
-                    summary = R.string.termux_terminal_view_terminal_background_blur_summary,
-                    value = display.blur,
-                    range = BLUR_RANGE,
-                ) { state.display = state.display.copy(blur = it) }
-                LabeledSlider(
-                    tag = AppearanceTags.BACKGROUND_OPACITY,
-                    title = R.string.termux_terminal_view_terminal_background_opacity_title,
-                    summary = R.string.termux_terminal_view_terminal_background_opacity_summary,
-                    value = display.opacity,
-                    range = OPACITY_RANGE,
-                ) { state.display = state.display.copy(opacity = it) }
             }
 
             CollapsibleSection(

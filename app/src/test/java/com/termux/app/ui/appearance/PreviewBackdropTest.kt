@@ -83,6 +83,12 @@ class PreviewBackdropTest {
     }
 
     @Test
+    fun `terminal preview line cap shrinks on short screens`() {
+        assertEquals(4, previewLineCap(480))
+        assertEquals(8, previewLineCap(800))
+    }
+
+    @Test
     fun `effective background mode falls back to solid when the image is absent`() {
         assertEquals(
             TerminalBackgroundMode.SOLID,
