@@ -87,7 +87,7 @@ class AppearanceDisplayScreenTest {
 
     private fun showScreen(
         display: ScreenDisplayPreferences,
-        expandedSections: List<String> = listOf("Terminal background", "Margins & padding"),
+        expandedSections: List<String> = listOf("Terminal background", "Terminal padding"),
         onPickBackgroundImage: () -> Unit = {},
     ): AppearanceController {
         val store = AppearanceStore(

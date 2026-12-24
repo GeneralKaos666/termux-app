@@ -178,7 +178,7 @@
     <string name="appearance_scheme_custom">Custom scheme</string>
     <string name="appearance_summary_pair">%1$s · %2$s</string>
     <string name="appearance_summary_custom_colours">Background %1$s · foreground %2$s</string>
-    <string name="appearance_summary_text">%1$d · %2$s · %3$s</string>
+    <string name="appearance_summary_text">%1$s · %2$s · %3$s</string>
     <string name="appearance_summary_cursor">Style: %1$s · blink: %2$s</string>
     <string name="appearance_summary_background">%1$s · opacity %2$d%%</string>
     <string name="appearance_summary_background_solid">%1$s</string>
@@ -259,7 +259,8 @@
     <string name="appearance_tab_chrome">App theme</string>
     <string name="appearance_tab_layout">Layout</string>
     <string name="appearance_tab_bar_keys">Controls</string>
-    <string name="appearance_terminal_spacing">Margins &amp; padding</string>
+    <string name="appearance_terminal_spacing">Terminal padding</string>
+    <string name="appearance_layout_padding_source">Padding source</string>
     <string name="appearance_links">Link handling</string>
     <string name="appearance_links_summary_on">Ask first</string>
     <string name="appearance_links_summary_off">Open directly</string>
@@ -317,10 +318,10 @@
     <string name="appearance_layout_margins">Terminal padding</string>
     <string name="appearance_layout_follow_properties">Use termux.properties</string>
     <string name="appearance_layout_override">Custom padding</string>
-    <string name="appearance_layout_margin_horizontal">Horizontal margin</string>
-    <string name="appearance_layout_margin_horizontal_summary">Pixels in dp, 0–64.</string>
-    <string name="appearance_layout_margin_vertical">Vertical margin</string>
-    <string name="appearance_layout_margin_vertical_summary">Pixels in dp, 0–64.</string>
+    <string name="appearance_layout_margin_horizontal">Horizontal padding</string>
+    <string name="appearance_layout_margin_horizontal_summary">0–64 dp.</string>
+    <string name="appearance_layout_margin_vertical">Vertical padding</string>
+    <string name="appearance_layout_margin_vertical_summary">0–64 dp.</string>
     <string name="appearance_layout_palette">Command palette</string>
     <string name="appearance_layout_palette_trigger">Open from</string>
     <string name="appearance_layout_palette_bar">Session bar</string>
@@ -346,6 +347,7 @@
     <string name="appearance_layout_reset">Restore layout defaults</string>
     <!-- Quoted so the leading space survives; appended straight after the number in the slider. -->
     <string name="appearance_unit_dp">" dp"</string>
+    <string name="appearance_unit_px">" px"</string>
     <string name="appearance_unit_ms">" ms"</string>
 
     <string name="appearance_tab_status_indicator">Status indicator</string>
@@ -962,8 +964,8 @@
     <string name="first_run_next_steps">After the install, try:</string>
     <string name="termux_display_snippets_title">Snippets</string>
     <string name="termux_display_snippets_summary">Save commands to insert from the command palette or session bar</string>
-    <string name="appearance_import">Import</string>
-    <string name="appearance_export">Export</string>
+    <string name="appearance_import">Import iTerm colours</string>
+    <string name="appearance_export">Export iTerm colours</string>
     <string name="appearance_import_error">That file is not a complete iTerm colour preset.</string>
     <string name="appearance_export_error">The colour preset could not be written.</string>
     <string name="link_action_open">Open</string>

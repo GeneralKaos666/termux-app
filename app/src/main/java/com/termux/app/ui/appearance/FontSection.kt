@@ -500,7 +500,10 @@ internal fun FontSizeRow(size: Int, range: IntRange, onChange: (Int) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.appearance_font_size), modifier = Modifier.weight(1f))
-        Text(size.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            size.toString() + stringResource(R.string.appearance_unit_px),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     val minSize = range.first.toFloat()
     val maxSize = range.last.toFloat()

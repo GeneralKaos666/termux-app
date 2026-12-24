@@ -622,9 +622,10 @@ private fun TerminalTab(
         colorToHex(draft.colors.foreground),
     )
     val fontName = draft.fontPath?.let(::File)?.name ?: stringResource(R.string.appearance_font_none)
+    val fontSizeText = "${draft.fontSize}${stringResource(R.string.appearance_unit_px)}"
     val textSummary = stringResource(
         R.string.appearance_summary_text,
-        draft.fontSize,
+        fontSizeText,
         stringResource(fontWeightLabelRes(draft.fontWeight)),
         fontName,
     )
@@ -938,7 +939,7 @@ private fun TerminalTab(
                 TargetAnchor(targetKey, "leaf.layout.margins")
                 MarginRow(display.marginEnabled) { state.display = state.display.copy(marginEnabled = it) }
                 Text(
-                    text = stringResource(R.string.appearance_layout_margins),
+                    text = stringResource(R.string.appearance_layout_padding_source),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(top = 8.dp),
                 )

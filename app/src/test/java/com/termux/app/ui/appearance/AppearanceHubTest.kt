@@ -1,7 +1,13 @@
 package com.termux.app.ui.appearance
 
 import android.os.Looper
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,6 +17,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -21,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.height
 import com.termux.app.data.appearance.AppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.domain.appearance.ColorSchemePreset
@@ -37,6 +45,7 @@ import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ExtraKeysPage
 import com.termux.app.domain.customization.component.validateComponentCustomization
 import com.termux.app.ui.studio.StudioTags
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -241,10 +250,10 @@ class AppearanceHubTest {
         compose.onNodeWithText("Font & text").assertExists()
         compose.onNodeWithText("Cursor").assertExists()
         compose.onNodeWithText("Terminal background").assertExists()
-        compose.onNodeWithText("Margins & padding").assertExists()
+        compose.onNodeWithText("Terminal padding").assertExists()
         compose.onNodeWithText("Link handling").assertExists()
         compose.onNodeWithText("Background #000000 · foreground #ffffff").assertExists()
-        compose.onNodeWithText("14 · Regular · Monospace (default)").assertExists()
+        compose.onNodeWithText("14 px · Regular · Monospace (default)").assertExists()
         compose.onNodeWithText("Style: Default · blink: Default").assertExists()
         compose.onNodeWithText("Solid colour · opacity 100%").assertDoesNotExist()
         compose.onNodeWithText("Keyboard margin: off · padding: Use termux.properties").assertExists()
@@ -252,7 +261,8 @@ class AppearanceHubTest {
             compose.onAllNodesWithTag(AppearanceTags.SWATCH_STRIP, useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty(),
         )
-        compose.onNodeWithText("Import").assertDoesNotExist()
+        compose.onNodeWithText("Import iTerm colours").assertDoesNotExist()
+        compose.onNodeWithText("Export iTerm colours").assertDoesNotExist()
         compose.onNodeWithText("Choose font").assertDoesNotExist()
     }
 
@@ -263,7 +273,8 @@ class AppearanceHubTest {
         compose.onNodeWithText("Nord").assertDoesNotExist()
         compose.onNodeWithText("Colour scheme").performClick()
         compose.onNodeWithText("Nord").assertExists()
-        compose.onNodeWithText("Import").assertExists()
+        compose.onNodeWithText("Import iTerm colours").assertExists()
+        compose.onNodeWithText("Export iTerm colours").assertExists()
         compose.onNodeWithText("App theme").performClick()
         compose.onNodeWithText("Terminal").performClick()
         compose.onNodeWithText("Nord").assertExists()
@@ -306,9 +317,14 @@ class AppearanceHubTest {
         compose.onNodeWithText("Link handling").performClick()
         compose.onNodeWithText("Ask first").assertExists()
         compose.onNodeWithText("Ask before opening links").performScrollTo().assertExists()
-        compose.onNodeWithText("Margins & padding").performScrollTo().performClick()
+        compose.onNodeWithText("Terminal padding").performScrollTo().performClick()
         compose.onNodeWithText("Keyboard margin adjustment").assertExists()
-        compose.onNodeWithText("Terminal padding").assertExists()
+        compose.onNodeWithText("Padding source").assertExists()
+        compose.onNode(hasText("Custom padding") and hasClickAction())
+            .performScrollTo()
+            .performClick()
+        compose.onNodeWithText("Horizontal padding").assertExists()
+        compose.onNodeWithText("Vertical padding").assertExists()
     }
 
     @Test
@@ -377,7 +393,7 @@ class AppearanceHubTest {
         val initialMargin = controller.state.display.marginEnabled
         setScreen(controller, initialTab = AppearanceTab.TERMINAL)
 
-        compose.onNodeWithText("Margins & padding").performScrollTo().performClick()
+        compose.onNodeWithText("Terminal padding").performScrollTo().performClick()
         compose.onNodeWithTag(AppearanceTags.DISPLAY_MARGIN).performScrollTo().performClick()
         assertEquals(!initialMargin, controller.state.display.marginEnabled)
         compose.onNodeWithText("Link handling").performScrollTo().performClick()
@@ -387,6 +403,11 @@ class AppearanceHubTest {
             .assertIsDisplayed()
             .performClick()
         assertEquals(MarginMode.OVERRIDE, controller.state.layout.marginMode)
+        compose.waitForIdle()
+        assertEquals(
+            2,
+            compose.onAllNodesWithText("0–64 dp.").fetchSemanticsNodes().size,
+        )
         assertTrue(controller.hasUnsavedChanges)
 
         compose.onNodeWithText("App theme").performClick()
@@ -638,6 +659,91 @@ class AppearanceHubTest {
         compose.onNodeWithTag(StudioTags.VALIDATION_COUNT).assertExists()
         compose.onNodeWithText("1 issue").assertExists()
         compose.onNodeWithTag(StudioTags.validationIssue("extraKeys.page1")).assertIsDisplayed()
+    }
+
+    @Test
+    fun `collapsible section animates expansion when motion is enabled`() {
+        var expanded by mutableStateOf(false)
+        compose.setContent {
+            TermuxShellTheme {
+                CollapsibleSection(
+                    title = "Animated",
+                    summary = "Summary",
+                    expanded = expanded,
+                    onToggle = { expanded = !expanded },
+                    modifier = Modifier.testTag("collapsible_test"),
+                ) {
+                    Text("Section body")
+                }
+            }
+        }
+        compose.waitForIdle()
+        val collapsedHeight = compose.onNodeWithTag("collapsible_test")
+            .getUnclippedBoundsInRoot().height
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Animated").performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        var midHeight = collapsedHeight
+        var frames = 0
+        while (midHeight <= collapsedHeight && frames < 20) {
+            compose.mainClock.advanceTimeBy(16)
+            shadowOf(Looper.getMainLooper()).idle()
+            midHeight = compose.onNodeWithTag("collapsible_test")
+                .getUnclippedBoundsInRoot().height
+            frames++
+        }
+        compose.mainClock.advanceTimeBy(500)
+        shadowOf(Looper.getMainLooper()).idle()
+        val openHeight = compose.onNodeWithTag("collapsible_test")
+            .getUnclippedBoundsInRoot().height
+
+        assertTrue(
+            "expected expansion to be in progress (collapsed=$collapsedHeight mid=$midHeight open=$openHeight)",
+            midHeight > collapsedHeight,
+        )
+        assertTrue("expected expansion to finish taller", openHeight > midHeight)
+    }
+
+    @Test
+    fun `collapsible section opens instantly when motion is disabled`() {
+        var expanded by mutableStateOf(false)
+        compose.setContent {
+            TermuxShellTheme {
+                CompositionLocalProvider(LocalShellAnimationsEnabled provides false) {
+                    CollapsibleSection(
+                        title = "Animated",
+                        summary = "Summary",
+                        expanded = expanded,
+                        onToggle = { expanded = !expanded },
+                        modifier = Modifier.testTag("collapsible_test"),
+                    ) {
+                        Text("Section body")
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val collapsedHeight = compose.onNodeWithTag("collapsible_test")
+            .getUnclippedBoundsInRoot().height
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Animated").performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        var openHeight = collapsedHeight
+        var frames = 0
+        while (openHeight <= collapsedHeight && frames < 20) {
+            compose.mainClock.advanceTimeBy(16)
+            shadowOf(Looper.getMainLooper()).idle()
+            openHeight = compose.onNodeWithTag("collapsible_test")
+                .getUnclippedBoundsInRoot().height
+            frames++
+        }
+        compose.mainClock.advanceTimeBy(500)
+        shadowOf(Looper.getMainLooper()).idle()
+        val laterHeight = compose.onNodeWithTag("collapsible_test")
+            .getUnclippedBoundsInRoot().height
+
+        assertTrue(openHeight > collapsedHeight)
+        assertEquals(openHeight, laterHeight)
     }
 
     @Test

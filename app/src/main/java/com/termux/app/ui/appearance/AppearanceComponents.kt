@@ -5,8 +5,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
@@ -304,6 +306,7 @@ internal fun CollapsibleSection(
     val stateText = stringResource(
         if (expanded) R.string.appearance_section_expanded else R.string.appearance_section_collapsed,
     )
+    val animationsEnabled = LocalShellAnimationsEnabled.current
     val shape = MaterialTheme.shapes.medium
     Surface(
         modifier = modifier
@@ -372,12 +375,30 @@ internal fun CollapsibleSection(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (expanded) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(
-                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
-                    content = content,
-                )
+            AnimatedVisibility(
+                visible = expanded,
+                enter = if (animationsEnabled) {
+                    expandVertically(
+                        animationSpec = tween(ShellMotion.SHORT_MS, easing = ShellEaseOut),
+                    ) + fadeIn(tween(ShellMotion.SHORT_MS, easing = ShellEaseOut))
+                } else {
+                    EnterTransition.None
+                },
+                exit = if (animationsEnabled) {
+                    shrinkVertically(
+                        animationSpec = tween(ShellMotion.SHORT_MS, easing = ShellEaseOut),
+                    ) + fadeOut(tween(ShellMotion.SHORT_MS, easing = ShellEaseOut))
+                } else {
+                    ExitTransition.None
+                },
+            ) {
+                Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Column(
+                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
+                        content = content,
+                    )
+                }
             }
         }
     }

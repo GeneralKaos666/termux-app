@@ -7,9 +7,9 @@ chrome around it.
 
 - A terminal emulator for Android power users. It should read as a tool that is
   already running, not as a landing page.
-- The shell is always dark because the terminal is always dark. There is no light
-  shell theme. A light surface would break the visual continuity between the
-  terminal and its chrome.
+- The shell defaults to dark to match the terminal, but honours Appearance › App
+  theme › Brightness: Light, Dark or System. The selected brightness applies to
+  all shell chrome, dialogs and secondary screens.
 - Identity comes from restraint: black surfaces, neutral greys, monospace only
   where text is actually terminal output. Colour is reserved for terminal content
   and for state that needs attention.
@@ -31,9 +31,9 @@ switch access. Dense information is expected; decoration is not.
   dark surface unless it clears 4.5:1.
 - ANSI colours belong to the terminal and to terminal previews. They are content,
   not shell chrome, and must not become the shell accent.
-- On API 31 and above the Compose chrome may follow the user's Material You dark
-  palette. The monochrome fallback is the canonical Termux look; dynamic colour
-  is a user preference on top of it, not a rebrand.
+- On API 31 and above the Compose chrome may follow the user's Material You palette.
+  The monochrome fallback is the canonical Termux look; dynamic colour is a user
+  preference on top of it, not a rebrand.
 
 ## Typography
 
@@ -73,8 +73,9 @@ switch access. Dense information is expected; decoration is not.
 - Badges are functional status only ("Low contrast", "In use"), never decoration.
 - Icons are Material glyphs chosen for meaning. No mixed text glyphs where an
   icon exists.
-- Dialogs and secondary activities follow the dark shell. A forced light dialog
-  over a black terminal is a defect.
+- Dialogs and secondary activities follow the shell brightness selected in
+  Appearance. A forced light dialog over a dark shell, or a forced dark dialog over
+  a light shell, is a defect.
 
 ## Accessibility
 
