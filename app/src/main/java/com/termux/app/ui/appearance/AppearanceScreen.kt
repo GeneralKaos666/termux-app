@@ -137,7 +137,11 @@ class AppearanceController(
      * default when the staged appearance follows the properties file.
      */
     val previewCursorStyle: CursorStyle
-        get() = state.draft.cursorStyle ?: store.defaultCursorStyle()
+        get() = state.draft.cursorStyle ?: defaultCursorStyle
+
+    /** The shape shown by the Default cursor option when `termux.properties` governs. */
+    val defaultCursorStyle: CursorStyle
+        get() = store.defaultCursorStyle()
 
     /** Stages [source] as the font to install on the next Apply. */
     fun chooseFont(source: File) {
@@ -829,7 +833,10 @@ private fun TerminalTab(
                 changed = cursorChanged,
             ) {
                 TargetAnchor(targetKey, "leaf.display.cursor")
-                CursorStyleRow(draft.cursorStyle) { state.setCursorStyle(it) }
+                CursorStyleRow(
+                    style = draft.cursorStyle,
+                    defaultStyle = controller.defaultCursorStyle,
+                ) { state.setCursorStyle(it) }
                 BlinkRow(draft.cursorBlinkRate) { state.setCursorBlinkRate(it) }
             }
 

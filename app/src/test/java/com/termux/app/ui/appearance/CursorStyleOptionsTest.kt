@@ -1,20 +1,26 @@
 package com.termux.app.ui.appearance
 
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.termux.R
 import com.termux.app.domain.appearance.CursorStyle
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w360dp-h640dp", fontScale = 1.3f)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class CursorStyleOptionsTest {
 
@@ -47,13 +53,67 @@ class CursorStyleOptionsTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("Hollow block").performScrollTo().performClick()
+        compose.onNodeWithText("Hollow block").performClick()
         assertEquals(CursorStyle.HOLLOW_BLOCK, selected)
 
-        compose.onNodeWithText("Double underline").performScrollTo().performClick()
+        compose.onNodeWithText("Double underline").performClick()
         assertEquals(CursorStyle.DOUBLE_UNDERLINE, selected)
 
-        compose.onNodeWithText("Hollow bar").performScrollTo().performClick()
+        compose.onNodeWithText("Hollow bar").performClick()
         assertEquals(CursorStyle.HOLLOW_BAR, selected)
+    }
+
+    @Test
+    fun `all cursor styles stay visible without horizontal scrolling at 360dp`() {
+        compose.setContent {
+            TermuxShellTheme {
+                CursorStyleRow(style = null, onSelect = {})
+            }
+        }
+        compose.waitForIdle()
+
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        listOf(
+            "Default",
+            "Block",
+            "Underline",
+            "Bar",
+            "Hollow block",
+            "Double underline",
+            "Hollow bar",
+        ).forEach { label ->
+            val bounds = compose.onNodeWithText(label).getUnclippedBoundsInRoot()
+            assertTrue(
+                "$label starts outside the 360dp viewport: $bounds",
+                bounds.left >= root.left,
+            )
+            assertTrue(
+                "$label ends outside the 360dp viewport: $bounds / $root",
+                bounds.right <= root.right,
+            )
+        }
+    }
+
+    @Test
+    fun `every cursor style chip draws a shape preview`() {
+        compose.setContent {
+            TermuxShellTheme {
+                CursorStyleRow(style = null, onSelect = {})
+            }
+        }
+        compose.waitForIdle()
+
+        listOf(
+            "default",
+            "block",
+            "underline",
+            "bar",
+            "hollow_block",
+            "double_underline",
+            "hollow_bar",
+        ).forEach { option ->
+            compose.onNodeWithTag("cursor_style_preview_$option", useUnmergedTree = true)
+                .assertIsDisplayed()
+        }
     }
 }

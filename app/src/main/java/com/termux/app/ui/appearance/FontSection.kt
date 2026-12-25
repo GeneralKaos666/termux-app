@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -421,22 +422,106 @@ internal fun Cursor(style: CursorStyle, color: Color, fontSize: Int) {
     }
 }
 
+/** Compact cursor silhouette shown inside its style chip. */
 @Composable
-internal fun CursorStyleRow(style: CursorStyle?, onSelect: (CursorStyle?) -> Unit) {
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+private fun CursorStyleGlyph(
+    style: CursorStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.size(width = 12.dp, height = 18.dp),
+        contentAlignment = Alignment.Center,
     ) {
+        when (style) {
+            CursorStyle.BLOCK -> Box(
+                Modifier
+                    .width(8.dp)
+                    .height(16.dp)
+                    .background(color),
+            )
+            CursorStyle.UNDERLINE -> Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .width(8.dp)
+                    .height(2.dp)
+                    .background(color),
+            )
+            CursorStyle.BAR -> Box(
+                Modifier
+                    .width(2.dp)
+                    .height(16.dp)
+                    .background(color),
+            )
+            CursorStyle.HOLLOW_BLOCK -> Box(
+                Modifier
+                    .width(8.dp)
+                    .height(16.dp)
+                    .border(1.dp, color, RectangleShape),
+            )
+            CursorStyle.DOUBLE_UNDERLINE -> Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .width(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(color),
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(color),
+                )
+            }
+            CursorStyle.HOLLOW_BAR -> Box(
+                Modifier
+                    .width(4.dp)
+                    .height(16.dp)
+                    .border(1.dp, color, RectangleShape),
+            )
+        }
+    }
+}
+
+internal fun cursorStylePreviewTag(option: CursorStyle?): String =
+    "cursor_style_preview_${option?.name?.lowercase() ?: "default"}"
+
+@Composable
+internal fun CursorStyleRow(
+    style: CursorStyle?,
+    defaultStyle: CursorStyle = CursorStyle.BLOCK,
+    onSelect: (CursorStyle?) -> Unit,
+) {
+    ChipRow {
         FilterChip(
             selected = style == null,
             onClick = { onSelect(null) },
             label = { Text(stringResource(R.string.appearance_cursor_style_default)) },
+            leadingIcon = {
+                CursorStyleGlyph(
+                    style = defaultStyle,
+                    color = LocalContentColor.current,
+                    modifier = Modifier.testTag(cursorStylePreviewTag(null)),
+                )
+            },
         )
         CursorStyle.entries.forEach { candidate ->
             FilterChip(
                 selected = candidate == style,
                 onClick = { onSelect(candidate) },
                 label = { Text(stringResource(cursorStyleLabel(candidate))) },
+                leadingIcon = {
+                    CursorStyleGlyph(
+                        style = candidate,
+                        color = LocalContentColor.current,
+                        modifier = Modifier.testTag(cursorStylePreviewTag(candidate)),
+                    )
+                },
             )
         }
     }
