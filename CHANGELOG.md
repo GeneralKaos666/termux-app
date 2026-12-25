@@ -3,6 +3,12 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.6.3] - 2026-12-24
+
+### Fixed
+
+- Segmented buttons, slider value chips, anchor selectors and remaining Appearance and Studio buttons now follow the cut or rounded corner style.
+
 ## [3.6.2] - 2026-12-24
 
 ### Added
