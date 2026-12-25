@@ -260,8 +260,8 @@ internal fun AppThemePreview(
     chrome: ChromeThemeSettings,
     display: DisplaySettings,
     terminalColors: TerminalColorSet,
-    customPresets: List<ColorSchemePreset> = emptyList(),
     modifier: Modifier = Modifier,
+    customPresets: List<ColorSchemePreset> = emptyList(),
 ) {
     val preset = ColorSchemes.byName(chrome.presetName)
         ?: customPresets.firstOrNull { it.name == chrome.presetName }

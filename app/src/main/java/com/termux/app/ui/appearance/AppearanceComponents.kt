@@ -132,7 +132,7 @@ internal fun AppearanceConfirmDialog(
     confirmLabel: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    confirmModifier: Modifier = Modifier,
+    modifier: Modifier = Modifier,
     dismissModifier: Modifier = Modifier,
 ) {
     ShellConfirmDialog(
@@ -142,7 +142,7 @@ internal fun AppearanceConfirmDialog(
         dismissLabel = stringResource(R.string.appearance_action_cancel),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
-        confirmModifier = confirmModifier,
+        confirmModifier = modifier,
         dismissModifier = dismissModifier,
     )
 }
@@ -150,8 +150,8 @@ internal fun AppearanceConfirmDialog(
 @Composable
 internal fun AppearanceResetButton(
     label: Int,
-    enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Spacer(Modifier.height(16.dp))

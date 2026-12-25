@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,8 +56,8 @@ import com.termux.app.ui.keys.QuickActionIcons
 internal fun ColorRow(
     label: String,
     color: Int,
-    chevronTag: String? = null,
     modifier: Modifier = Modifier,
+    chevronTag: String? = null,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
@@ -200,7 +201,7 @@ internal fun Palette256Dialog(
     onSelect: (Int) -> Unit,
 ) {
     var inspected by remember(selectedIndex) {
-        mutableStateOf((selectedIndex ?: 0).coerceIn(0, INDEXED_COLOR_COUNT - 1))
+        mutableIntStateOf((selectedIndex ?: 0).coerceIn(0, INDEXED_COLOR_COUNT - 1))
     }
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -556,7 +556,7 @@ internal fun AppearanceScreen(
                 if (request == DiscardRequest.LEAVE_SCREEN) onBack()
             },
             onDismiss = { discardRequest = null },
-            confirmModifier = Modifier.testTag(AppearanceTags.CONFIRM_DISCARD),
+            modifier = Modifier.testTag(AppearanceTags.CONFIRM_DISCARD),
             dismissModifier = Modifier.testTag(AppearanceTags.CANCEL_DISCARD),
         )
     }

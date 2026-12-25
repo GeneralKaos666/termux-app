@@ -40,8 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -167,7 +167,9 @@ internal fun PreviewPane(
         10
     }
     val description = stringResource(R.string.appearance_preview_terminal_label)
-    val lineCap = previewLineCap(LocalConfiguration.current.screenHeightDp)
+    val lineCap = previewLineCap(
+        with(density) { LocalWindowInfo.current.containerSize.height.toDp().value.toInt() },
+    )
 
     BoxWithConstraints(
         modifier = Modifier

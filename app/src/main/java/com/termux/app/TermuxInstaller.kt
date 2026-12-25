@@ -1,5 +1,6 @@
 package com.termux.app
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.app.ProgressDialog
@@ -188,6 +189,7 @@ class TermuxInstaller private constructor() {
         private const val LOG_TAG = "TermuxInstaller"
 
         /** Shared state of the in-flight install and the current caller. */
+        @SuppressLint("StaticFieldLeak")
         internal val installState = BootstrapInstallState()
 
         /** A listener that ignores every stage, used by callers that do not show progress. */

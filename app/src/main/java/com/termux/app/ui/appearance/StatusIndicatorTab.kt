@@ -132,9 +132,9 @@ private fun eventGlyphSetLabelRes(glyphSet: StatusIndicatorEventGlyphSet): Int =
 internal fun StatusIndicatorTab(
     settings: StatusIndicatorSettings,
     onChange: (StatusIndicatorSettings) -> Unit,
+    modifier: Modifier = Modifier,
     legacyMasterOff: Boolean = false,
     applied: StatusIndicatorSettings? = null,
-    modifier: Modifier = Modifier,
 ) {
     val controlsEnabled = !legacyMasterOff
     var triggersExpanded by rememberSaveable { mutableStateOf(false) }

@@ -1,5 +1,6 @@
 package com.termux.app.ui.theme
 
+import android.annotation.SuppressLint
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -7,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 /** Shared confirmation dialog used by dialogs that only need a title, message and two actions. */
+@SuppressLint("ModifierParameter")
 @Composable
 internal fun ShellConfirmDialog(
     title: String,

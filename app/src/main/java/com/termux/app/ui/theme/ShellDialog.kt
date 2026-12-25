@@ -3,7 +3,6 @@ package com.termux.app.ui.theme
 import android.app.Dialog
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckedTextView
@@ -12,6 +11,7 @@ import android.widget.ImageView
 import android.widget.RadioButton
 import android.widget.TextView
 import androidx.appcompat.R
+import androidx.core.graphics.drawable.toDrawable
 
 /**
  * Paints a platform/AppCompat dialog with the chrome scheme.
@@ -30,7 +30,7 @@ object ShellDialogTheming {
             val density = dialog.context.resources.displayMetrics.density
             // The decor carries the shaped surface; the window behind it must not paint a square
             // rectangle into the cut or rounded corners.
-            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window.setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             decor.background = layout.cornerDrawable(colors.surface, density)
             // AppCompat's dialog window background is a nine-patch with 24dp horizontal and 80dp
             // vertical transparent shadow insets. They become decor padding, so painting the decor
