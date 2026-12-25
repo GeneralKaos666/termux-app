@@ -18,6 +18,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.ConscryptMode
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class PreviewBackdropTest {
 
@@ -118,11 +121,14 @@ class PreviewPaneTest {
 
     @Test
     fun `wallpaper preview loads the system wallpaper source`() {
-        var calls = 0
+        val calls = AtomicInteger()
+        val loaded = CountDownLatch(1)
         val source = object : WallpaperSource {
             override fun systemWallpaper(): android.graphics.Bitmap {
-                calls++
-                return android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888)
+                val bitmap = android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888)
+                calls.incrementAndGet()
+                loaded.countDown()
+                return bitmap
             }
 
             override fun customImage(path: String?): android.graphics.Bitmap? = null
@@ -166,7 +172,11 @@ class PreviewPaneTest {
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle()
         compose.waitForIdle()
 
-        org.junit.Assert.assertTrue("wallpaper source was not read", calls > 0)
+        org.junit.Assert.assertTrue(
+            "wallpaper source was not read",
+            loaded.await(5, TimeUnit.SECONDS),
+        )
+        org.junit.Assert.assertTrue("wallpaper source was not read", calls.get() > 0)
     }
 
     @Test

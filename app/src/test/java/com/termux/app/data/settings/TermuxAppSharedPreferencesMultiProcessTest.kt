@@ -1,5 +1,8 @@
 package com.termux.app.data.settings
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
@@ -8,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.ConscryptMode
 
 @RunWith(RobolectricTestRunner::class)
@@ -21,6 +25,35 @@ class TermuxAppSharedPreferencesMultiProcessTest {
             mapOf(TermuxConstants.TERMUX_PACKAGE_NAME to (privateStore to multiProcessStore)),
         )
         return context to (privateStore to multiProcessStore)
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `fresh preferences open the multi-process store before the private store`() {
+        val openedModes = mutableListOf<Int>()
+        val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+            override fun getApplicationContext(): Context = this
+
+            override fun createPackageContext(packageName: String, flags: Int): Context =
+                object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+                    override fun getApplicationContext(): Context = this
+
+                    override fun getPackageName(): String = packageName
+
+                    override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences {
+                        openedModes += mode
+                        return RecordingSharedPreferences()
+                    }
+                }
+        }
+
+        TermuxAppSharedPreferences.build(context)
+
+        assertEquals(
+            "the multi-process open must come first so a fresh preference file is not loaded twice",
+            listOf(Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS, Context.MODE_PRIVATE),
+            openedModes,
+        )
     }
 
     @Test

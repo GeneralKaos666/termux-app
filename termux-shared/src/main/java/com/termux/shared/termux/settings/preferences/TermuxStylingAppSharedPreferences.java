@@ -1,6 +1,7 @@
 package com.termux.shared.termux.settings.preferences;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -17,12 +18,20 @@ public class TermuxStylingAppSharedPreferences extends AppSharedPreferences {
 
     private static final String LOG_TAG = "TermuxStylingAppSharedPreferences";
 
+    // Open the multi-process store first; opening it after the private store starts a duplicate
+    // background load on Android that can overwrite freshly written values.
     private TermuxStylingAppSharedPreferences(@NonNull Context context) {
+        this(context,
+            SharedPreferenceUtils.getPrivateAndMultiProcessSharedPreferences(context,
+                TermuxConstants.TERMUX_STYLING_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION));
+    }
+
+    private TermuxStylingAppSharedPreferences(@NonNull Context context,
+                                              @NonNull SharedPreferences multiProcessSharedPreferences) {
         super(context,
             SharedPreferenceUtils.getPrivateSharedPreferences(context,
                 TermuxConstants.TERMUX_STYLING_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION),
-            SharedPreferenceUtils.getPrivateAndMultiProcessSharedPreferences(context,
-                TermuxConstants.TERMUX_STYLING_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION));
+            multiProcessSharedPreferences);
     }
 
     /**
