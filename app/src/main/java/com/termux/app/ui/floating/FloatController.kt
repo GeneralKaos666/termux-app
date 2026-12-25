@@ -9,12 +9,14 @@ import com.termux.app.domain.customization.BubbleSize
 import com.termux.app.domain.customization.bubbleDiameterDp
 import com.termux.app.domain.floating.FloatWindowGeometry
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.view.ViewPropertyAnimator
 import android.view.WindowManager
 import android.widget.Toast
@@ -71,6 +73,7 @@ class FloatController @JvmOverloads constructor(
     private val fontSize: Int,
     private val canDrawOverlays: () -> Boolean = { Settings.canDrawOverlays(context) },
     private val onSessionStateChanged: () -> Unit = {},
+    private val animationsEnabled: () -> Boolean = { ValueAnimator.areAnimatorsEnabled() },
 ) : FloatSessionClient.Listener {
 
     /** The dedicated float session, exposed for the test to observe the listener clearing it. */
@@ -325,7 +328,7 @@ class FloatController @JvmOverloads constructor(
     /** Plays the window shrink/fade, then runs [after]. */
     private fun animateWindowOut(after: () -> Unit) {
         val view = windowOverlay?.view
-        if (view == null || !view.isAttachedToWindow) {
+        if (view == null || !shouldAnimateWindowExit(view, animationsEnabled())) {
             after()
             return
         }
@@ -486,6 +489,13 @@ class FloatController @JvmOverloads constructor(
         const val MIN_HEIGHT_DP = 200
     }
 }
+
+/**
+ * Whether the collapsed window should play its shrink/fade before removal. Detached views and
+ * devices with system animations off ("remove animations", animator scale 0) remove immediately.
+ */
+internal fun shouldAnimateWindowExit(view: View?, animationsEnabled: Boolean): Boolean =
+    animationsEnabled && view != null && view.isAttachedToWindow
 
 /**
  * Applies a drag [delta] to a position and clamps the result so the view stays fully on screen.

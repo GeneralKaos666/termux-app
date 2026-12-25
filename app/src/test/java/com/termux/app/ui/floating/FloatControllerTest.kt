@@ -205,6 +205,17 @@ class FloatControllerTest {
         assertNull(overlay.findViewTreeSavedStateRegistryOwner())
     }
 
+    @Test
+    fun `window exit animation is skipped when system animations are disabled`() {
+        val attached = object : View(context()) {
+            override fun isAttachedToWindow(): Boolean = true
+        }
+
+        assertTrue(shouldAnimateWindowExit(attached, animationsEnabled = true))
+        assertFalse(shouldAnimateWindowExit(attached, animationsEnabled = false))
+        assertFalse(shouldAnimateWindowExit(null, animationsEnabled = true))
+    }
+
     /** The overlay views the controller handed to the window manager, in add order. */
     private fun addedViews(context: Context): List<View> {
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager

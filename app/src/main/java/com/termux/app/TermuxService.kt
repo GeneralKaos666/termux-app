@@ -769,7 +769,12 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
         if (floatController == null) {
             val preferences = TermuxAppSharedPreferences.build(this)
             val fontSize = if (preferences != null) preferences.fontSize else FloatController.DEFAULT_FONT_SIZE
-            floatController = FloatController(this, this, fontSize) { updateNotification() }
+            floatController = FloatController(
+                this,
+                this,
+                fontSize,
+                onSessionStateChanged = { updateNotification() },
+            )
             mFloatController = floatController
         }
         return floatController
