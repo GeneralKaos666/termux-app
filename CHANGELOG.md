@@ -3,6 +3,20 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.6.2] - 2026-12-24
+
+### Added
+
+- Hollow block, double underline and hollow bar cursor styles.
+- Cut/rounded corner consistency for the status indicator and reset buttons.
+- Transparent extra-keys page dots above the toolbar without using terminal space.
+
+### Fixed
+
+- Terminal width, resize, colour reset, paste, selection and cursor/image invalidation.
+- File copy/move, symlink, report rotation and cross-process notifications.
+- Background session, float, wallpaper, installer retry and appearance defaults.
+
 ## [3.6.1] - 2026-12-23
 
 ### Added
