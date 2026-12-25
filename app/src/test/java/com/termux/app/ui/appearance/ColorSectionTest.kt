@@ -107,6 +107,41 @@ class ColorSectionTest {
     }
 
     @Test
+    fun `ansi swatches keep 8dp gaps between adjacent targets`() {
+        compose.setContent {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                AnsiSwatches(
+                    colors = ColorSchemes.TERMUX_DEFAULT.colors,
+                    selectedIndex = null,
+                    onSelect = {},
+                )
+            }
+        }
+
+        val first = compose.onNodeWithTag("ansi_swatch_0").getUnclippedBoundsInRoot()
+        val second = compose.onNodeWithTag("ansi_swatch_1").getUnclippedBoundsInRoot()
+        val gap = second.left - first.right
+        assertTrue("ANSI swatch gap was $gap, expected at least 8dp", gap.value >= 7.9f)
+    }
+
+    @Test
+    fun `palette dialog swatches keep 8dp gaps between adjacent targets`() {
+        compose.setContent {
+            Palette256Dialog(
+                colors = ColorSchemes.TERMUX_DEFAULT.colors,
+                selectedIndex = null,
+                onDismiss = {},
+                onSelect = {},
+            )
+        }
+
+        val first = compose.onNodeWithTag("palette_swatch_16").getUnclippedBoundsInRoot()
+        val second = compose.onNodeWithTag("palette_swatch_17").getUnclippedBoundsInRoot()
+        val gap = second.left - first.right
+        assertTrue("256-colour swatch gap was $gap, expected at least 8dp", gap.value >= 7.9f)
+    }
+
+    @Test
     fun `color row is a 48dp button with a chevron and click callback`() {
         var clicked = false
         compose.setContent {
