@@ -31,6 +31,12 @@ object TerminalGeometry {
         return Math.round(clamped * fontWidth)
     }
 
+    /** Last visible row for a viewport starting at `topRow` and showing `rows` rows. */
+    @JvmStatic
+    fun visibleSelectionEndRow(topRow: Int, rows: Int): Int {
+        return topRow + rows - 1
+    }
+
     /** Top edge of `row`, relative to the current scroll position. */
     @JvmStatic
     fun pointY(row: Int, topRow: Int, lineSpacing: Float): Int {

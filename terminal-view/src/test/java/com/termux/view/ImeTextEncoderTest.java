@@ -44,6 +44,13 @@ public class ImeTextEncoderTest {
     }
 
     @Test
+    public void nulStaysNulWithoutControl() {
+        List<ImeTextEncoder.KeyStroke> strokes = ImeTextEncoder.encode("\0", false);
+        assertEquals(1, strokes.size());
+        assertStroke(0, false, strokes.get(0));
+    }
+
+    @Test
     public void escapeIsPassedThroughWithoutControl() {
         assertStroke(27, false, ImeTextEncoder.encode("\u001b", false).get(0));
     }

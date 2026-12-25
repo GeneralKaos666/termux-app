@@ -180,8 +180,9 @@ class TerminalGestureHandler(context: Context, private val host: Host) {
             if (event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
                 if (action == MotionEvent.ACTION_DOWN) host.showContextMenu()
                 return true
-            } else if (event.isButtonPressed(MotionEvent.BUTTON_TERTIARY)) {
+            } else if (shouldPasteOnTertiaryButton(action, event.buttonState)) {
                 host.pasteFromClipboard()
+                return true
             } else if (emulator.isMouseTrackingActive) { // BUTTON_PRIMARY.
                 when (event.action) {
                     MotionEvent.ACTION_DOWN,
@@ -231,5 +232,13 @@ class TerminalGestureHandler(context: Context, private val host: Host) {
             return true
         }
         return false
+    }
+
+    companion object {
+        /** Middle button pastes on press only; drag/up events carrying the same button state do not. */
+        internal fun shouldPasteOnTertiaryButton(action: Int, buttonState: Int): Boolean {
+            return action == MotionEvent.ACTION_DOWN &&
+                (buttonState and MotionEvent.BUTTON_TERTIARY) != 0
+        }
     }
 }

@@ -334,7 +334,7 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
                 terminalView.setTopRow(topRow)
             }
 
-            mSelX1 = getValidCurX(screen, mSelY1, mSelX1)
+            mSelX1 = clampSelectionColumn(getValidCurX(screen, mSelY1, mSelX1), emulator.mColumns)
         } else {
             mSelX2 = terminalView.getCursorX(x.toFloat())
             mSelY2 = terminalView.getCursorY(y.toFloat())
@@ -373,7 +373,7 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
                 terminalView.setTopRow(topRow)
             }
 
-            mSelX2 = getValidCurX(screen, mSelY2, mSelX2)
+            mSelX2 = clampSelectionColumn(getValidCurX(screen, mSelY2, mSelX2), emulator.mColumns)
         }
 
         terminalView.invalidate()
@@ -487,6 +487,13 @@ class TextSelectionCursorController(private val terminalView: TerminalView) : Cu
                 i = next
             }
             return cx
+        }
+
+        /** Keeps a selection column inside the grid, including when dragged past either edge. */
+        @JvmStatic
+        fun clampSelectionColumn(column: Int, columns: Int): Int {
+            if (columns <= 0) return 0
+            return column.coerceIn(0, columns - 1)
         }
     }
 }

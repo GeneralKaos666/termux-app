@@ -48,7 +48,9 @@ object ImeTextEncoder {
             }
 
             var ctrlHeld = false
-            if (codePoint <= 31 && codePoint != 27) {
+            // NUL is itself a C0 control the terminal expects verbatim, unlike the letter keys
+            // below that the IME encodes as control-modified input.
+            if (codePoint != 0 && codePoint <= 31 && codePoint != 27) {
                 if (codePoint == '\n'.code) {
                     // The AOSP keyboard and descendants seems to send \n as text when the enter key is pressed,
                     // instead of a key event like most other keyboard apps. A terminal expects \r for the enter

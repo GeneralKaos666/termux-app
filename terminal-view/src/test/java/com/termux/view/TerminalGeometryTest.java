@@ -40,6 +40,11 @@ public class TerminalGeometryTest {
     }
 
     @Test
+    public void visibleSelectionEndRowIsTheLastVisibleRow() {
+        assertEquals(20, TerminalGeometry.visibleSelectionEndRow(-3, 24));
+    }
+
+    @Test
     public void pointYIsRelativeToTheTopRow() {
         assertEquals(0, TerminalGeometry.pointY(0, 0, 20f));
         assertEquals(20, TerminalGeometry.pointY(1, 0, 20f));

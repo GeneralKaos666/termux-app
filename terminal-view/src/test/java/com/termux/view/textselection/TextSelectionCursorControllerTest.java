@@ -55,4 +55,11 @@ public class TextSelectionCursorControllerTest extends TestCase {
         assertEquals(7, TextSelectionCursorController.validCursorColumn(null, 7));
     }
 
+    public void testClampSelectionColumnKeepsInsideGrid() {
+        assertEquals(19, TextSelectionCursorController.clampSelectionColumn(25, 20));
+        assertEquals(0, TextSelectionCursorController.clampSelectionColumn(-1, 20));
+        assertEquals(19, TextSelectionCursorController.clampSelectionColumn(19, 20));
+        assertEquals(0, TextSelectionCursorController.clampSelectionColumn(0, 20));
+    }
+
 }

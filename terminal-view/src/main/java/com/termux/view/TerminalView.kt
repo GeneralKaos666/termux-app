@@ -797,7 +797,13 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     private fun getText(): CharSequence? {
         val emulator = mEmulator ?: return null
-        return emulator.screen.getSelectedText(0, mViewport.topRow, emulator.mColumns, mViewport.topRow + emulator.mRows)
+        val topRow = mViewport.topRow
+        return emulator.screen.getSelectedText(
+            0,
+            topRow,
+            emulator.mColumns,
+            TerminalGeometry.visibleSelectionEndRow(topRow, emulator.mRows),
+        )
     }
 
     fun getCursorX(x: Float): Int {
@@ -1067,8 +1073,9 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             return
         }
         val glow = cursorGlowRadius()
-        val left = Math.min(oldCol, newCol) * mRenderer!!.mFontWidth - glow
-        val right = (Math.max(oldCol, newCol) + 1f) * mRenderer!!.mFontWidth + glow
+        // Cover the wide-glyph partner and one neighbouring cell each side of the glide range.
+        val left = (Math.min(oldCol, newCol) - 1f) * mRenderer!!.mFontWidth - glow
+        val right = (Math.max(oldCol, newCol) + 2f) * mRenderer!!.mFontWidth + glow
         val top = mRenderer!!.mFontLineSpacingAndAscent +
             (Math.min(oldRow, newRow) - mViewport.topRow) * mRenderer!!.mFontLineSpacing - glow
         val bottom = mRenderer!!.mFontLineSpacingAndAscent +

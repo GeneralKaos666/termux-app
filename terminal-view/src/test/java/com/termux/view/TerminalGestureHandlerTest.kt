@@ -1,5 +1,6 @@
 package com.termux.view
 
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -103,6 +104,22 @@ class TerminalGestureHandlerTest {
     private fun event(action: Int, time: Long, x: Float, y: Float): MotionEvent =
         MotionEvent.obtain(0, time, action, x, y, 0)
 
+    private fun mouseEvent(action: Int, buttonState: Int): MotionEvent {
+        val props = arrayOf(MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = MotionEvent.TOOL_TYPE_MOUSE
+        })
+        val coords = arrayOf(MotionEvent.PointerCoords().apply {
+            x = 100f
+            y = 100f
+            pressure = 1f
+            size = 1f
+        })
+        return MotionEvent.obtain(
+            0, 0, action, 1, props, coords, 0, buttonState, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0,
+        )
+    }
+
     private fun tap() {
         handler.onTouchEvent(event(MotionEvent.ACTION_DOWN, 0, 100f, 100f))
         shadowOf(context.mainLooper).idleFor(Duration.ofMillis(200))
@@ -162,6 +179,35 @@ class TerminalGestureHandlerTest {
 
         assertEquals("stopSelection", events.last())
         assertTrue(client.events.isEmpty())
+    }
+
+    @Test
+    fun tertiaryButtonPastesOnlyOnDown() {
+        assertTrue(TerminalGestureHandler.shouldPasteOnTertiaryButton(
+            MotionEvent.ACTION_DOWN, MotionEvent.BUTTON_TERTIARY,
+        ))
+        assertTrue(TerminalGestureHandler.shouldPasteOnTertiaryButton(
+            MotionEvent.ACTION_DOWN, MotionEvent.BUTTON_TERTIARY or MotionEvent.BUTTON_PRIMARY,
+        ))
+        assertFalse(TerminalGestureHandler.shouldPasteOnTertiaryButton(MotionEvent.ACTION_DOWN, 0))
+        assertFalse(TerminalGestureHandler.shouldPasteOnTertiaryButton(
+            MotionEvent.ACTION_DOWN, MotionEvent.BUTTON_PRIMARY,
+        ))
+        assertFalse(TerminalGestureHandler.shouldPasteOnTertiaryButton(
+            MotionEvent.ACTION_MOVE, MotionEvent.BUTTON_TERTIARY,
+        ))
+        assertFalse(TerminalGestureHandler.shouldPasteOnTertiaryButton(
+            MotionEvent.ACTION_UP, MotionEvent.BUTTON_TERTIARY,
+        ))
+    }
+
+    @Test
+    fun motionWithTertiaryButtonStateDoesNotPaste() {
+        val move = mouseEvent(MotionEvent.ACTION_MOVE, MotionEvent.BUTTON_TERTIARY)
+
+        handler.onTouchEvent(move)
+
+        assertFalse(events.contains("paste"))
     }
 
     @Test
