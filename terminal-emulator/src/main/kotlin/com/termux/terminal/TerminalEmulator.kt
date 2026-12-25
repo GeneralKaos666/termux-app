@@ -33,12 +33,18 @@ class TerminalEmulator(
         const val TERMINAL_CURSOR_STYLE_BLOCK = 0
         const val TERMINAL_CURSOR_STYLE_UNDERLINE = 1
         const val TERMINAL_CURSOR_STYLE_BAR = 2
+        const val TERMINAL_CURSOR_STYLE_HOLLOW_BLOCK = 3
+        const val TERMINAL_CURSOR_STYLE_DOUBLE_UNDERLINE = 4
+        const val TERMINAL_CURSOR_STYLE_HOLLOW_BAR = 5
         const val DEFAULT_TERMINAL_CURSOR_STYLE = TERMINAL_CURSOR_STYLE_BLOCK
         @JvmField
         val TERMINAL_CURSOR_STYLES_LIST = arrayOf(
             TERMINAL_CURSOR_STYLE_BLOCK,
             TERMINAL_CURSOR_STYLE_UNDERLINE,
             TERMINAL_CURSOR_STYLE_BAR,
+            TERMINAL_CURSOR_STYLE_HOLLOW_BLOCK,
+            TERMINAL_CURSOR_STYLE_DOUBLE_UNDERLINE,
+            TERMINAL_CURSOR_STYLE_HOLLOW_BAR,
         )
 
         /** Preserves the companion getter compiled callers used before the field was restored. */

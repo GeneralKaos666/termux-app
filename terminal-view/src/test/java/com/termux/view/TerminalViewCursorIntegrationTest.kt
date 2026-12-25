@@ -50,6 +50,43 @@ class TerminalViewCursorIntegrationTest {
         assertTrue("a bar cursor move starts the glide", view.cursorBlink.easing)
     }
 
+    private fun styledView(style: Int): Pair<TerminalView, TerminalEmulator> {
+        val view = TerminalView(RuntimeEnvironment.getApplication(), null)
+        val emulator = TerminalEmulator(ViewStubOutput(), 20, 6, 10, 20, 0, null)
+        emulator.setCursorStyle(style)
+        view.mEmulator = emulator
+        view.cursorBlink.emulator = emulator
+        view.mRenderer = TerminalRenderer(14, Typeface.MONOSPACE)
+        return view to emulator
+    }
+
+    @Test
+    fun cursorMoveStartsEasingForDoubleUnderlineAndHollowBar() {
+        val canvas = Canvas(Bitmap.createBitmap(200, 120, Bitmap.Config.ARGB_8888))
+        for (style in listOf(
+            TerminalEmulator.TERMINAL_CURSOR_STYLE_DOUBLE_UNDERLINE,
+            TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BAR,
+        )) {
+            val (view, emulator) = styledView(style)
+            view.draw(canvas)
+            append(emulator, "abc")
+            view.draw(canvas)
+
+            assertTrue("cursor style $style should glide", view.cursorBlink.easing)
+        }
+    }
+
+    @Test
+    fun hollowBlockCursorSnapsInsteadOfEasing() {
+        val (view, emulator) = styledView(TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BLOCK)
+        val canvas = Canvas(Bitmap.createBitmap(200, 120, Bitmap.Config.ARGB_8888))
+        view.draw(canvas)
+        append(emulator, "abc")
+        view.draw(canvas)
+
+        assertFalse("a hollow block stays on its cell", view.cursorBlink.easing)
+    }
+
     @Test
     fun cursorOnlyFrameKeepsDirtyRowsForTheNextScreenUpdate() {
         val view = TerminalView(RuntimeEnvironment.getApplication(), null)

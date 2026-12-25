@@ -1,6 +1,7 @@
 package com.termux.view;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Canvas;
@@ -131,6 +132,21 @@ public class TerminalRendererCursorTest {
             cursorAlpha, 0f, -1f, -1f);
     }
 
+    /** Cursor-coloured rects drawn since the last canvas clear, in draw order. */
+    private List<float[]> cursorRects() {
+        List<float[]> out = new ArrayList<>();
+        for (float[] rect : mCanvas.rects) {
+            if ((int) rect[4] == mCursorColor) out.add(rect);
+        }
+        return out;
+    }
+
+    private void clearCanvas() {
+        mCanvas.rects.clear();
+        mCanvas.glyphs.clear();
+        mCanvas.order.clear();
+    }
+
     /** The same blend the renderer uses for a fading block cursor's colours. */
     private static int blend(int from, int to, float factor) {
         int r = (int) (((from >> 16) & 0xFF) + ((((to >> 16) & 0xFF) - ((from >> 16) & 0xFF)) * factor) + 0.5f);
@@ -242,6 +258,88 @@ public class TerminalRendererCursorTest {
         render(1f, 0f, 0f, 5.5f);
         assertTrue("the block cursor must stay on its true cell", mCanvas.rects.size() >= 2);
         for (float[] rect : mCanvas.rects) assertEquals(0f, rect[0], 0.01f);
+    }
+
+    @Test
+    public void hollowBlockCursorDrawsFourEdgesWithoutInvertingGlyph() {
+        mTerminal.setCursorStyle(TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BLOCK);
+        render(1f, 0f, -1f, -1f);
+
+        List<float[]> cursorRects = cursorRects();
+        assertEquals("a hollow block is an outline of four edges", 4, cursorRects.size());
+        for (float[] rect : cursorRects) {
+            assertEquals(255f, rect[5], 0.01f);
+            assertTrue("outline must stay inside the cell: " + rect[0] + ".." + rect[2],
+                rect[0] >= 0f && rect[2] <= CELL_WIDTH + 0.01f);
+            assertFalse("the cell centre must stay open",
+                rect[0] <= CELL_WIDTH / 2f && rect[2] >= CELL_WIDTH / 2f
+                    && rect[1] <= 15f && rect[3] >= 15f);
+        }
+        assertEquals("a hollow block must not invert the glyph", mDefaultForeground, glyphColorAtX(0f));
+    }
+
+    @Test
+    public void hollowBlockCursorFadesOnlyItsOutline() {
+        mTerminal.setCursorStyle(TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BLOCK);
+        render(0.5f, 0f, -1f, -1f);
+
+        List<float[]> cursorRects = cursorRects();
+        assertEquals(4, cursorRects.size());
+        for (float[] rect : cursorRects) {
+            assertEquals(128f, rect[5], 1f);
+        }
+        assertEquals("hollow block must not blend the glyph while fading", mDefaultForeground, glyphColorAtX(0f));
+    }
+
+    @Test
+    public void doubleUnderlineCursorDrawsTwoBottomBarsAndEases() {
+        mTerminal.setCursorStyle(TerminalEmulator.TERMINAL_CURSOR_STYLE_DOUBLE_UNDERLINE);
+        render(1f, 0f, -1f, -1f);
+
+        List<float[]> cursorRects = cursorRects();
+        assertEquals("double underline draws two bars", 2, cursorRects.size());
+        for (float[] rect : cursorRects) {
+            assertEquals(255f, rect[5], 0.01f);
+            assertEquals(0f, rect[0], 0.01f);
+            assertEquals(CELL_WIDTH, rect[2], 0.01f);
+            assertTrue("double underline bars live near the cell bottom: " + rect[1] + ".." + rect[3],
+                rect[1] >= 15f && rect[3] <= 25.01f);
+        }
+        assertEquals("double underline keeps glyph text normal", mDefaultForeground, glyphColorAtX(0f));
+
+        clearCanvas();
+        render(1f, 0f, 0f, 5.5f);
+        cursorRects = cursorRects();
+        assertEquals(2, cursorRects.size());
+        for (float[] rect : cursorRects) {
+            assertEquals("eased double underline follows the eased column", 55f, rect[0], 0.01f);
+        }
+    }
+
+    @Test
+    public void hollowBarCursorDrawsLeftOutlineAndEases() {
+        mTerminal.setCursorStyle(TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BAR);
+        render(1f, 0f, -1f, -1f);
+
+        List<float[]> cursorRects = cursorRects();
+        assertEquals("a hollow bar is an outline of four edges", 4, cursorRects.size());
+        for (float[] rect : cursorRects) {
+            assertEquals(255f, rect[5], 0.01f);
+            assertTrue("hollow bar stays in the left quarter cell: " + rect[0] + ".." + rect[2],
+                rect[0] >= 0f && rect[2] <= CELL_WIDTH / 4f + 0.01f);
+            assertTrue("hollow bar spans the cell height: " + rect[1] + ".." + rect[3],
+                rect[1] >= 5f && rect[3] <= 25.01f);
+        }
+        assertEquals("hollow bar keeps glyph text normal", mDefaultForeground, glyphColorAtX(0f));
+
+        clearCanvas();
+        render(1f, 0f, 0f, 5.5f);
+        cursorRects = cursorRects();
+        assertEquals(4, cursorRects.size());
+        for (float[] rect : cursorRects) {
+            assertTrue("eased hollow bar follows the eased column: " + rect[0] + ".." + rect[2],
+                rect[0] >= 55f && rect[2] <= 55f + CELL_WIDTH / 4f + 0.01f);
+        }
     }
 
     @Test

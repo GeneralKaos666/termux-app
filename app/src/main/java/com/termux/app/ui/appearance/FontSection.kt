@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -395,12 +396,28 @@ internal fun Cursor(style: CursorStyle, color: Color, fontSize: Int) {
     val lineHeight = with(density) { (fontSize + 4).toDp() }
     val halfWidth = with(density) { (fontSize / 2).toDp() }
     Spacer(Modifier.width(4.dp))
-    val modifier = when (style) {
-        CursorStyle.BLOCK -> Modifier.width(halfWidth).height(lineHeight)
-        CursorStyle.UNDERLINE -> Modifier.width(halfWidth).height(2.dp)
-        CursorStyle.BAR -> Modifier.width(2.dp).height(lineHeight)
+    when (style) {
+        CursorStyle.BLOCK -> Box(Modifier.width(halfWidth).height(lineHeight).background(color))
+        CursorStyle.UNDERLINE -> Box(Modifier.width(halfWidth).height(2.dp).background(color))
+        CursorStyle.BAR -> Box(Modifier.width(2.dp).height(lineHeight).background(color))
+        CursorStyle.HOLLOW_BLOCK -> Box(
+            Modifier
+                .width(halfWidth)
+                .height(lineHeight)
+                .border(1.dp, color, RectangleShape),
+        )
+        CursorStyle.DOUBLE_UNDERLINE -> Column(modifier = Modifier.width(halfWidth)) {
+            Box(Modifier.width(halfWidth).height(2.dp).background(color))
+            Spacer(Modifier.height(1.dp))
+            Box(Modifier.width(halfWidth).height(2.dp).background(color))
+        }
+        CursorStyle.HOLLOW_BAR -> Box(
+            Modifier
+                .width(4.dp)
+                .height(lineHeight)
+                .border(1.dp, color, RectangleShape),
+        )
     }
-    Box(modifier.background(color))
 }
 
 @Composable
@@ -564,6 +581,9 @@ internal fun cursorStyleLabel(style: CursorStyle?): Int = when (style) {
     CursorStyle.BLOCK -> R.string.appearance_cursor_style_block
     CursorStyle.UNDERLINE -> R.string.appearance_cursor_style_underline
     CursorStyle.BAR -> R.string.appearance_cursor_style_bar
+    CursorStyle.HOLLOW_BLOCK -> R.string.appearance_cursor_style_hollow_block
+    CursorStyle.DOUBLE_UNDERLINE -> R.string.appearance_cursor_style_double_underline
+    CursorStyle.HOLLOW_BAR -> R.string.appearance_cursor_style_hollow_bar
 }
 
 /** The Android font weights the UI offers, in increasing weight order. */

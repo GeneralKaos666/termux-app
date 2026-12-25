@@ -100,6 +100,27 @@ class JohNanFacadeBehaviorTest {
     }
 
     @Test
+    fun newCursorStylesAreAcceptedAndRestoredAfterDecscusr() {
+        val client = StubClient(TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BLOCK)
+        val emu = newEmulator(client = client)
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BLOCK, emu.cursorStyle)
+
+        client.cursorStyle = TerminalEmulator.TERMINAL_CURSOR_STYLE_DOUBLE_UNDERLINE
+        emu.setCursorStyle()
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_DOUBLE_UNDERLINE, emu.cursorStyle)
+
+        emu.feed("\u001B[6 q")
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, emu.cursorStyle)
+
+        emu.feed("\u001B[0 q")
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_DOUBLE_UNDERLINE, emu.cursorStyle)
+
+        client.cursorStyle = TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BAR
+        emu.setCursorStyle()
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BAR, emu.cursorStyle)
+    }
+
+    @Test
     fun decscusrResetRestoresTheClientStyle() {
         val client = StubClient(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE)
         val emu = newEmulator(client = client)

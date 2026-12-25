@@ -30,7 +30,7 @@ class PublicApiCompatibilityTest {
 
     @Test
     fun cursorStyleListStaysAvailableAsAField() {
-        assertEquals(listOf(0, 1, 2), TerminalEmulator.TERMINAL_CURSOR_STYLES_LIST.toList())
+        assertEquals(listOf(0, 1, 2, 3, 4, 5), TerminalEmulator.TERMINAL_CURSOR_STYLES_LIST.toList())
     }
 
     @Test

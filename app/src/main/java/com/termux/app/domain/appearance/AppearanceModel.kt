@@ -8,11 +8,17 @@ const val ANSI_COLOR_COUNT = 16
 /** Every indexed colour the terminal supports (0..255): the 16 ANSI colours plus the 240-colour extended palette. */
 const val INDEXED_COLOR_COUNT = 256
 
-/** Cursor shapes the terminal engine understands (mirrors `TerminalEmulator.TERMINAL_CURSOR_STYLE_*`). */
+/**
+ * Cursor shapes the app can draw. Values 0..2 mirror `TerminalEmulator.TERMINAL_CURSOR_STYLE_*`;
+ * values 3..5 are app-rendered shapes the compatibility facade also accepts.
+ */
 enum class CursorStyle(val value: Int) {
     BLOCK(0),
     UNDERLINE(1),
-    BAR(2);
+    BAR(2),
+    HOLLOW_BLOCK(3),
+    DOUBLE_UNDERLINE(4),
+    HOLLOW_BAR(5);
 
     companion object {
         /** Maps an engine or preference value to a style; anything unknown falls back to [BLOCK]. */

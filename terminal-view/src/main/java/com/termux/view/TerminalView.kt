@@ -1234,7 +1234,9 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         /** Whether the cursor style is drawn at an eased position; a block cursor must stay on its cell. */
         private fun isCursorStyleEaseable(cursorStyle: Int): Boolean {
             return cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR ||
-                cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE
+                cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE ||
+                cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_DOUBLE_UNDERLINE ||
+                cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BAR
         }
 
         /**

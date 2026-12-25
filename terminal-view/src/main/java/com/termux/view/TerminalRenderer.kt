@@ -207,7 +207,9 @@ class TerminalRenderer(
         mEasedCursorCol = easedCursorCol
         mEaseActive = easedCursorRow >= 0f && easedCursorCol >= 0f &&
             (cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR ||
-                cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE)
+                cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE ||
+                cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_DOUBLE_UNDERLINE ||
+                cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BAR)
         mTextRuns.clear()
 
         if (reverseVideo) {
@@ -691,23 +693,16 @@ class TerminalRenderer(
      * alpha. Leaves [mTextPaint] opaque, because the glyphs of the same run are drawn with the same paint
      * right after this rect.
      */
-    private fun drawCursorRect(canvas: Canvas, left: Float, rightIn: Float, y: Float, cursorShape: Int, cursorColor: Int) {
-        var right = rightIn
+    private fun drawCursorRect(canvas: Canvas, left: Float, right: Float, y: Float, cursorShape: Int, cursorColor: Int) {
         mTextPaint.color = cursorColor
         mTextPaint.alpha = (mCursorAlpha * 255f + 0.5f).toInt()
-        var cursorHeight = (mFontLineSpacingAndAscent - mFontAscent).toFloat()
-        if (cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE) {
-            cursorHeight /= 4f
-        } else if (cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR) {
-            right -= (right - left) * 3 / 4f
-        }
-        canvas.drawRect(left, y - cursorHeight, right, y, mTextPaint)
+        drawCursorGeometry(canvas, cursorShape, left, right, y, expand = 0f)
         mTextPaint.alpha = 255
     }
 
     /**
-     * Draws the cursor's halo as a few expanding rects of low opacity. A [Paint] shadow layer is ignored
-     * for [Canvas.drawRect] on a hardware-accelerated canvas, which is what a `View`'s
+     * Draws the cursor's halo as a few expanding shape footprints of low opacity. A [Paint] shadow layer is
+     * ignored for [Canvas.drawRect] on a hardware-accelerated canvas, which is what a `View`'s
      * `onDraw` is handed, so the halo is painted explicitly. Callers draw it before the rows so it can
      * never tint a glyph.
      */
@@ -716,22 +711,76 @@ class TerminalRenderer(
         val stepAlpha = (mCursorAlpha * 255f * 0.12f).toInt()
         if (stepAlpha <= 0) return
         val left = column * mFontWidth
-        var right = left + mFontWidth
+        val right = left + mFontWidth
         val y = mFontLineSpacingAndAscent + (row - topRow + 1) * mFontLineSpacing
-        var cursorHeight = (mFontLineSpacingAndAscent - mFontAscent).toFloat()
-        if (cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE) {
-            cursorHeight /= 4f
-        } else if (cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR) {
-            right -= (right - left) * 3 / 4f
-        }
-        val top = y - cursorHeight
         mTextPaint.color = color
         mTextPaint.alpha = stepAlpha
         for (step in steps downTo 1) {
             val expand = mGlowRadius * step / steps
-            canvas.drawRect(left - expand, top - expand, right + expand, y + expand, mTextPaint)
+            drawCursorGeometry(canvas, cursorShape, left, right, y, expand)
         }
         mTextPaint.alpha = 255
+    }
+
+    /** Draws the cursor footprint for [cursorShape], expanded by [expand] for the glow halo. */
+    private fun drawCursorGeometry(
+        canvas: Canvas,
+        cursorShape: Int,
+        left: Float,
+        right: Float,
+        y: Float,
+        expand: Float,
+    ) {
+        val height = (mFontLineSpacingAndAscent - mFontAscent).toFloat()
+        val top = y - height
+        when (cursorShape) {
+            TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE ->
+                canvas.drawRect(left - expand, y - height / 4f - expand, right + expand, y + expand, mTextPaint)
+            TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR -> {
+                val barRight = left + (right - left) / 4f
+                canvas.drawRect(left - expand, top - expand, barRight + expand, y + expand, mTextPaint)
+            }
+            TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BLOCK ->
+                drawHollowCursorRect(canvas, left, top, right, y, outlineThickness(right - left, height), expand)
+            TerminalEmulator.TERMINAL_CURSOR_STYLE_DOUBLE_UNDERLINE -> {
+                val thickness = height / 8f
+                val gap = height / 8f
+                val bottomTop = y - thickness
+                canvas.drawRect(left - expand, bottomTop - expand, right + expand, y + expand, mTextPaint)
+                val upperBottom = bottomTop - gap
+                canvas.drawRect(
+                    left - expand,
+                    upperBottom - thickness - expand,
+                    right + expand,
+                    upperBottom + expand,
+                    mTextPaint,
+                )
+            }
+            TerminalEmulator.TERMINAL_CURSOR_STYLE_HOLLOW_BAR -> {
+                val barRight = left + (right - left) / 4f
+                drawHollowCursorRect(canvas, left, top, barRight, y, outlineThickness(barRight - left, height), expand)
+            }
+            else -> canvas.drawRect(left - expand, top - expand, right + expand, y + expand, mTextPaint)
+        }
+    }
+
+    private fun outlineThickness(width: Float, height: Float): Float =
+        maxOf(1f, minOf(width, height) / 5f)
+
+    private fun drawHollowCursorRect(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        thickness: Float,
+        expand: Float,
+    ) {
+        val edge = thickness.coerceAtMost(minOf((right - left) / 2f, (bottom - top) / 2f))
+        canvas.drawRect(left - expand, top - expand, right + expand, top + edge + expand, mTextPaint)
+        canvas.drawRect(left - expand, bottom - edge - expand, right + expand, bottom + expand, mTextPaint)
+        canvas.drawRect(left - expand, top + edge - expand, left + edge + expand, bottom - edge + expand, mTextPaint)
+        canvas.drawRect(right - edge - expand, top + edge - expand, right + expand, bottom - edge + expand, mTextPaint)
     }
 
     /**

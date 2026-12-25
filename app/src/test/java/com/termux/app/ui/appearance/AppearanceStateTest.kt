@@ -464,6 +464,9 @@ class AppearanceStateTest {
     fun `cursor style maps engine values and blink rate is sanitized`() {
         assertEquals(CursorStyle.BLOCK, CursorStyle.fromValue(0))
         assertEquals(CursorStyle.BAR, CursorStyle.fromValue(2))
+        assertEquals(CursorStyle.HOLLOW_BLOCK, CursorStyle.fromValue(3))
+        assertEquals(CursorStyle.DOUBLE_UNDERLINE, CursorStyle.fromValue(4))
+        assertEquals(CursorStyle.HOLLOW_BAR, CursorStyle.fromValue(5))
         assertEquals(CursorStyle.BLOCK, CursorStyle.fromValue(null))
         assertEquals(0, CursorBlink.sanitize(99))
         assertEquals(600, CursorBlink.sanitize(600))

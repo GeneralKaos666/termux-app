@@ -214,6 +214,22 @@ class AppearanceStoreTest {
     }
 
     @Test
+    fun `read maps the new cursor styles`() {
+        assertEquals(
+            CursorStyle.HOLLOW_BLOCK,
+            store(FakePreferences(storedCursorStyle = CursorStyle.HOLLOW_BLOCK.value)).read().cursorStyle,
+        )
+        assertEquals(
+            CursorStyle.DOUBLE_UNDERLINE,
+            store(FakePreferences(storedCursorStyle = CursorStyle.DOUBLE_UNDERLINE.value)).read().cursorStyle,
+        )
+        assertEquals(
+            CursorStyle.HOLLOW_BAR,
+            store(FakePreferences(storedCursorStyle = CursorStyle.HOLLOW_BAR.value)).read().cursorStyle,
+        )
+    }
+
+    @Test
     fun `read leaves the cursor unset when no override is stored`() {
         val read = store(FakePreferences(storedCursorStyle = null, storedCursorBlinkRate = null)).read()
 
