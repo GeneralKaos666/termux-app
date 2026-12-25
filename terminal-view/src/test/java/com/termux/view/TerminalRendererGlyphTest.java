@@ -1,11 +1,13 @@
 package com.termux.view;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 
+import com.termux.terminal.TerminalBuffer;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalOutput;
 
@@ -16,6 +18,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -101,6 +105,66 @@ public class TerminalRendererGlyphTest {
         return builder.toString();
     }
 
+    private static Object readField(Object target, String name) throws Exception {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
+    }
+
+    private static Object call(Object target, String name) throws Exception {
+        return target.getClass().getMethod(name).invoke(target);
+    }
+
+    private static Object callStateValue(Object stateFlow) throws Exception {
+        for (Class<?> iface : stateFlow.getClass().getInterfaces()) {
+            try {
+                return iface.getMethod("getValue").invoke(stateFlow);
+            } catch (NoSuchMethodException ignored) {
+            }
+        }
+        return call(stateFlow, "getValue");
+    }
+
+    private void putLoneHighSurrogateInLastWideCell() throws Exception {
+        enter("中".repeat(10));
+        Object engine = readField(mTerminal, "johNan");
+        Object stateFlow = call(engine, "getScreenState");
+        Object state = callStateValue(stateFlow);
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = (List<Object[]>) call(state, "getRows");
+        Object[] row = rows.get(0);
+        Object oldCell = row[18];
+        Constructor<?> cellConstructor = null;
+        for (Constructor<?> candidate : oldCell.getClass().getConstructors()) {
+            if (candidate.getParameterCount() == 20) {
+                cellConstructor = candidate;
+                break;
+            }
+        }
+        if (cellConstructor == null) throw new AssertionError("TerminalCell constructor not found");
+        row[18] = cellConstructor.newInstance(
+                (char) 0xD800,
+                call(oldCell, "getForegroundColor"),
+                call(oldCell, "getBackgroundColor"),
+                call(oldCell, "getBold"),
+                call(oldCell, "getItalic"),
+                call(oldCell, "getUnderline"),
+                call(oldCell, "getReverse"),
+                call(oldCell, "getDim"),
+                call(oldCell, "getBlink"),
+                call(oldCell, "getStrikethrough"),
+                call(oldCell, "getOverline"),
+                call(oldCell, "getConceal"),
+                0xD800,
+                1,
+                false,
+                call(oldCell, "getUnderlineColor"),
+                0,
+                call(oldCell, "getUnderlineStyle"),
+                null,
+                null);
+    }
+
     @Test
     public void rendersAstralAndClusterGlyphs() {
         enter(GLYPHS);
@@ -163,6 +227,19 @@ public class TerminalRendererGlyphTest {
         String drawn = drawnText();
         assertTrue("the row must keep the ZWJ cluster and following cell, got: " + drawn,
                 drawn.contains(sequence));
+    }
+
+    @Test
+    public void rendersLoneHighSurrogateAtPackedEndWithPaddedTail() throws Exception {
+        putLoneHighSurrogateInLastWideCell();
+        TerminalBuffer.RowSnapshot snapshot = mTerminal.getScreen().snapshotRow(0);
+        assertTrue("the packed row must have a padded tail", snapshot.spaceUsed < snapshot.text.length);
+        assertEquals('\uD800', snapshot.text[snapshot.spaceUsed - 1]);
+
+        render(0, 1);
+        String drawn = drawnText();
+        assertTrue("the lone high surrogate must still be drawn, got: " + drawn,
+                drawn.contains(String.valueOf('\uD800')));
     }
 
     /**

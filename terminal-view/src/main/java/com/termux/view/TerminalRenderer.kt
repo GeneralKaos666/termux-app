@@ -263,9 +263,9 @@ class TerminalRenderer(
             var column = 0
             while (column < columns) {
                 val exhausted = currentCharIndex >= charsUsedInLine
-                val charAtIndex = if (currentCharIndex < line.size) line[currentCharIndex] else ' '
+                val charAtIndex = if (currentCharIndex < charsUsedInLine) line[currentCharIndex] else ' '
                 val charIsHighsurrogate = !exhausted && Character.isHighSurrogate(charAtIndex) &&
-                    currentCharIndex + 1 < line.size
+                    currentCharIndex + 1 < charsUsedInLine
                 val charsForCodePoint = if (charIsHighsurrogate) 2 else 1
                 val codePoint =
                     if (charIsHighsurrogate) Character.toCodePoint(charAtIndex, line[currentCharIndex + 1]) else charAtIndex.code
