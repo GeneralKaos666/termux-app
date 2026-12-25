@@ -64,6 +64,7 @@ internal fun ExtraKeysSourceBanner(
         if (appPagePresent) {
             OutlinedButton(
                 onClick = onUseSource,
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .padding(top = 4.dp)

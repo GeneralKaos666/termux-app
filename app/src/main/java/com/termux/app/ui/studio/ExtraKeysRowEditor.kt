@@ -121,6 +121,7 @@ internal fun ExtraKeysRow(
                     Column(modifier = Modifier.padding(vertical = 4.dp)) {
                         OutlinedButton(
                             onClick = { onEditKey(keyIndex) },
+                            shape = MaterialTheme.shapes.medium,
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .semantics {

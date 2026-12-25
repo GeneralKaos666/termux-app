@@ -21,6 +21,48 @@ class CornerStyleTest {
     }
 
     @Test
+    fun `segmented buttons keep outer corners styled and inner corners square`() {
+        assertEquals(
+            RoundedCornerShape(
+                topStart = 12.dp,
+                topEnd = 0.dp,
+                bottomEnd = 0.dp,
+                bottomStart = 12.dp,
+            ),
+            segmentedButtonShape(index = 0, count = 2, style = CornerStyle.ROUNDED, radiusDp = 12),
+        )
+        assertEquals(
+            RoundedCornerShape(
+                topStart = 0.dp,
+                topEnd = 12.dp,
+                bottomEnd = 12.dp,
+                bottomStart = 0.dp,
+            ),
+            segmentedButtonShape(index = 1, count = 2, style = CornerStyle.ROUNDED, radiusDp = 12),
+        )
+        assertEquals(
+            ChamferCornerShape(
+                radiusDp = 12,
+                cutTopStart = true,
+                cutTopEnd = false,
+                cutBottomEnd = false,
+                cutBottomStart = true,
+            ),
+            segmentedButtonShape(index = 0, count = 2, style = CornerStyle.CUT, radiusDp = 12),
+        )
+        assertEquals(
+            ChamferCornerShape(
+                radiusDp = 12,
+                cutTopStart = false,
+                cutTopEnd = true,
+                cutBottomEnd = true,
+                cutBottomStart = false,
+            ),
+            segmentedButtonShape(index = 1, count = 2, style = CornerStyle.CUT, radiusDp = 12),
+        )
+    }
+
+    @Test
     fun `a cut corner matches the area a rounded corner removes instead of becoming a diamond`() {
         val radius = 24
         val side = 48f

@@ -21,10 +21,37 @@ import com.termux.app.domain.customization.CornerStyle
  * Returns a [CornerBasedShape] so the same value can populate `Shapes`, which every Material
  * component reads.
  */
-internal fun cornerShape(style: CornerStyle, radiusDp: Int): CornerBasedShape = when (style) {
-    CornerStyle.ROUNDED -> RoundedCornerShape(radiusDp.dp)
-    CornerStyle.CUT -> ChamferCornerShape(radiusDp)
+internal fun cornerShape(
+    style: CornerStyle,
+    radiusDp: Int,
+    topStart: Boolean = true,
+    topEnd: Boolean = true,
+    bottomEnd: Boolean = true,
+    bottomStart: Boolean = true,
+): CornerBasedShape = when (style) {
+    CornerStyle.ROUNDED -> RoundedCornerShape(
+        topStart = if (topStart) radiusDp.dp else 0.dp,
+        topEnd = if (topEnd) radiusDp.dp else 0.dp,
+        bottomEnd = if (bottomEnd) radiusDp.dp else 0.dp,
+        bottomStart = if (bottomStart) radiusDp.dp else 0.dp,
+    )
+    CornerStyle.CUT -> ChamferCornerShape(radiusDp, topStart, topEnd, bottomEnd, bottomStart)
 }
+
+/** Shape for one segment of a segmented button: only the row's outer corners are styled. */
+internal fun segmentedButtonShape(
+    index: Int,
+    count: Int,
+    style: CornerStyle,
+    radiusDp: Int,
+): CornerBasedShape = cornerShape(
+    style = style,
+    radiusDp = radiusDp,
+    topStart = index == 0,
+    bottomStart = index == 0,
+    topEnd = index == count - 1,
+    bottomEnd = index == count - 1,
+)
 
 /**
  * A cut corner that stays a chamfer at the top of the radius slider.
@@ -34,7 +61,13 @@ internal fun cornerShape(style: CornerStyle, radiusDp: Int): CornerBasedShape = 
  * chamfer removes about the area a rounded corner of the same radius removes (`c²/2 = r²(1 − π/4)`,
  * so `c ≈ 0.655 r`), and [chamferCutPx] caps it below half the shorter side whatever the size.
  */
-internal data class ChamferCornerShape(val radiusDp: Int) : CornerBasedShape(
+internal data class ChamferCornerShape(
+    val radiusDp: Int,
+    val cutTopStart: Boolean = true,
+    val cutTopEnd: Boolean = true,
+    val cutBottomEnd: Boolean = true,
+    val cutBottomStart: Boolean = true,
+) : CornerBasedShape(
     topStart = CornerSize(radiusDp.dp),
     topEnd = CornerSize(radiusDp.dp),
     bottomEnd = CornerSize(radiusDp.dp),
@@ -49,19 +82,25 @@ internal data class ChamferCornerShape(val radiusDp: Int) : CornerBasedShape(
         bottomStart: Float,
         layoutDirection: LayoutDirection,
     ): Outline {
-        val cut = chamferCutPx(topStart, size.minDimension)
-        if (cut <= 0f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
+        val minSide = size.minDimension
+        val topStartCut = if (cutTopStart) chamferCutPx(topStart, minSide) else 0f
+        val topEndCut = if (cutTopEnd) chamferCutPx(topEnd, minSide) else 0f
+        val bottomEndCut = if (cutBottomEnd) chamferCutPx(bottomEnd, minSide) else 0f
+        val bottomStartCut = if (cutBottomStart) chamferCutPx(bottomStart, minSide) else 0f
+        if (topStartCut <= 0f && topEndCut <= 0f && bottomEndCut <= 0f && bottomStartCut <= 0f) {
+            return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
+        }
         val width = size.width
         val height = size.height
         val path = Path().apply {
-            moveTo(cut, 0f)
-            lineTo(width - cut, 0f)
-            lineTo(width, cut)
-            lineTo(width, height - cut)
-            lineTo(width - cut, height)
-            lineTo(cut, height)
-            lineTo(0f, height - cut)
-            lineTo(0f, cut)
+            moveTo(topStartCut, 0f)
+            lineTo(width - topEndCut, 0f)
+            lineTo(width, topEndCut)
+            lineTo(width, height - bottomEndCut)
+            lineTo(width - bottomEndCut, height)
+            lineTo(bottomStartCut, height)
+            lineTo(0f, height - bottomStartCut)
+            lineTo(0f, topStartCut)
             close()
         }
         return Outline.Generic(path)

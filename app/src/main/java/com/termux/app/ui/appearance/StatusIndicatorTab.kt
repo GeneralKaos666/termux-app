@@ -24,7 +24,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,6 +56,7 @@ import com.termux.app.domain.customization.statusindicator.StatusIndicatorLimits
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorPayload
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.ui.cornerShape
+import com.termux.app.ui.segmentedButtonShape
 import com.termux.app.ui.statusindicator.StatusIndicatorOverlay
 import com.termux.app.ui.statusindicator.StatusIndicatorState
 import com.termux.app.ui.theme.LocalAppCustomization
@@ -139,6 +139,7 @@ internal fun StatusIndicatorTab(
     legacyMasterOff: Boolean = false,
     applied: StatusIndicatorSettings? = null,
     cornerStyle: CornerStyle = LocalAppCustomization.current.layout.cornerStyle,
+    cornerRadiusDp: Int = LocalAppCustomization.current.layout.cornerRadiusDp,
 ) {
     val controlsEnabled = !legacyMasterOff
     var triggersExpanded by rememberSaveable { mutableStateOf(false) }
@@ -479,7 +480,7 @@ internal fun StatusIndicatorTab(
                                 label,
                             )
                             val selected = settings.anchor == anchor
-                            val shape = RoundedCornerShape(10.dp)
+                            val shape = cornerShape(cornerStyle, 10)
                             Surface(
                                 onClick = {
                                     if (controlsEnabled) onChange(settings.copy(anchor = anchor))
@@ -645,6 +646,8 @@ internal fun StatusIndicatorTab(
                     chevronTag = "status_indicator_background_chevron",
                     followTag = StatusIndicatorTags.BACKGROUND_FOLLOW,
                     customTag = StatusIndicatorTags.BACKGROUND_CUSTOM,
+                    cornerStyle = cornerStyle,
+                    cornerRadiusDp = cornerRadiusDp,
                     onPick = { backgroundPicker = true },
                     onUseTheme = { onChange(settings.copy(backgroundArgb = null)) },
                     onCustom = { backgroundPicker = true },
@@ -658,6 +661,8 @@ internal fun StatusIndicatorTab(
                     chevronTag = "status_indicator_text_chevron",
                     followTag = StatusIndicatorTags.TEXT_FOLLOW,
                     customTag = StatusIndicatorTags.TEXT_CUSTOM,
+                    cornerStyle = cornerStyle,
+                    cornerRadiusDp = cornerRadiusDp,
                     onPick = { textPicker = true },
                     onUseTheme = { onChange(settings.copy(textArgb = null)) },
                     onCustom = { textPicker = true },
@@ -671,6 +676,8 @@ internal fun StatusIndicatorTab(
                     chevronTag = "status_indicator_border_chevron",
                     followTag = StatusIndicatorTags.BORDER_FOLLOW,
                     customTag = StatusIndicatorTags.BORDER_CUSTOM,
+                    cornerStyle = cornerStyle,
+                    cornerRadiusDp = cornerRadiusDp,
                     onPick = { borderPicker = true },
                     onUseTheme = { onChange(settings.copy(borderArgb = null)) },
                     onCustom = { borderPicker = true },
@@ -757,6 +764,8 @@ private fun ColorChoiceField(
     chevronTag: String,
     followTag: String,
     customTag: String,
+    cornerStyle: CornerStyle,
+    cornerRadiusDp: Int,
     onPick: () -> Unit,
     onUseTheme: () -> Unit,
     onCustom: () -> Unit,
@@ -775,7 +784,12 @@ private fun ColorChoiceField(
                 selected = !custom,
                 onClick = onUseTheme,
                 enabled = enabled,
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                shape = segmentedButtonShape(
+                    index = 0,
+                    count = 2,
+                    style = cornerStyle,
+                    radiusDp = cornerRadiusDp,
+                ),
                 modifier = Modifier
                     .weight(1f)
                     .testTag(followTag),
@@ -786,7 +800,12 @@ private fun ColorChoiceField(
                 selected = custom,
                 onClick = onCustom,
                 enabled = enabled,
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                shape = segmentedButtonShape(
+                    index = 1,
+                    count = 2,
+                    style = cornerStyle,
+                    radiusDp = cornerRadiusDp,
+                ),
                 modifier = Modifier
                     .weight(1f)
                     .testTag(customTag),

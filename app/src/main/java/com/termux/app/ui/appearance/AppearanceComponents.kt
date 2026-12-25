@@ -253,6 +253,7 @@ internal fun AppearanceApplyBar(
                     TextButton(
                         onClick = onDiscard,
                         enabled = !busy,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.testTag(AppearanceTags.ACTION_DISCARD),
                     ) {
                         Text(stringResource(R.string.appearance_action_discard))
@@ -260,6 +261,7 @@ internal fun AppearanceApplyBar(
                     Button(
                         onClick = onApply,
                         enabled = !busy,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.testTag(AppearanceTags.ACTION_APPLY),
                     ) {
                         Text(

@@ -499,6 +499,7 @@ internal fun AppearanceScreen(
                 legacyMasterOff = controller.legacyStatusIndicatorMasterOff,
                 applied = state.applied.statusIndicator,
                 cornerStyle = state.layout.cornerStyle,
+                cornerRadiusDp = state.layout.cornerRadiusDp,
                 modifier = Modifier.fillMaxSize(),
             )
 
@@ -740,10 +741,16 @@ private fun TerminalTab(
             ) {
                 TargetAnchor(targetKey, "leaf.display.scheme")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onImport) {
+                    OutlinedButton(
+                        onClick = onImport,
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
                         Text(stringResource(R.string.appearance_import))
                     }
-                    OutlinedButton(onClick = onExport) {
+                    OutlinedButton(
+                        onClick = onExport,
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
                         Text(stringResource(R.string.appearance_export))
                     }
                 }
