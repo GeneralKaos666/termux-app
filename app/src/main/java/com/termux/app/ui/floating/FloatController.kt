@@ -70,6 +70,7 @@ class FloatController @JvmOverloads constructor(
     private val sessionSource: FloatSessionSource,
     private val fontSize: Int,
     private val canDrawOverlays: () -> Boolean = { Settings.canDrawOverlays(context) },
+    private val onSessionStateChanged: () -> Unit = {},
 ) : FloatSessionClient.Listener {
 
     /** The dedicated float session, exposed for the test to observe the listener clearing it. */
@@ -124,6 +125,7 @@ class FloatController @JvmOverloads constructor(
         floatSession = session
         terminalView.attachSession(session.terminalSession)
         show()
+        onSessionStateChanged()
     }
 
     /** Expands to the window, hiding the bubble. */
@@ -144,6 +146,7 @@ class FloatController @JvmOverloads constructor(
         removeBubble()
         floatSession?.let(sessionSource::finishFloatSession)
         floatSession = null
+        onSessionStateChanged()
     }
 
     /** Whether the expanded window overlay is currently up. */
@@ -165,6 +168,7 @@ class FloatController @JvmOverloads constructor(
         removeWindow()
         removeBubble()
         floatSession = null
+        onSessionStateChanged()
     }
 
     // --- expanded window ---------------------------------------------------------------------

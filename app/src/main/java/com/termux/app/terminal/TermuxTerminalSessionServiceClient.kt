@@ -16,6 +16,11 @@ class TermuxTerminalSessionServiceClient(private val mService: TermuxService) :
         if (termuxSession != null) termuxSession.executionCommand.mPid = pid
     }
 
+    override fun onSessionFinished(finishedSession: TerminalSession) {
+        val termuxSession: TermuxSession? = mService.getTermuxSessionForTerminalSession(finishedSession)
+        if (termuxSession != null) termuxSession.finish()
+    }
+
     companion object {
         private const val LOG_TAG = "TermuxTerminalSessionServiceClient"
     }

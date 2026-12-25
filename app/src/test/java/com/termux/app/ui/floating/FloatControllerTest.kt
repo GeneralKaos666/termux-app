@@ -88,6 +88,25 @@ class FloatControllerTest {
     }
 
     @Test
+    fun `session state callback fires for create and finish`() {
+        var changed = 0
+        val controller = FloatController(
+            context(),
+            FakeSource(newTermuxSession()),
+            fontSize = 14,
+            canDrawOverlays = { true },
+            onSessionStateChanged = { changed++ },
+        )
+
+        controller.showNewSession()
+        assertEquals(1, changed)
+        controller.onSessionFinished()
+        assertEquals(2, changed)
+        controller.stop()
+        assertEquals(3, changed)
+    }
+
+    @Test
     fun `stop terminates the float session's shell`() {
         val source = FakeSource(newTermuxSession())
         val controller = FloatController(context(), source, fontSize = 14, canDrawOverlays = { true })

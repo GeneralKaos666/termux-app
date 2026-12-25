@@ -275,6 +275,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
         } else {
             floatController.showNewSession()
         }
+        updateNotification()
     }
 
     /**
@@ -768,10 +769,15 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
         if (floatController == null) {
             val preferences = TermuxAppSharedPreferences.build(this)
             val fontSize = if (preferences != null) preferences.fontSize else FloatController.DEFAULT_FONT_SIZE
-            floatController = FloatController(this, this, fontSize)
+            floatController = FloatController(this, this, fontSize) { updateNotification() }
             mFloatController = floatController
         }
         return floatController
+    }
+
+    /** Refreshes the existing float bubble size without creating a controller that was never used. */
+    fun refreshFloatBubbleSizeIfCreated() {
+        mFloatController?.refreshBubbleSize()
     }
 
     /** Stop the in-app floating terminal if it exists, finishing its session and removing overlays. */
