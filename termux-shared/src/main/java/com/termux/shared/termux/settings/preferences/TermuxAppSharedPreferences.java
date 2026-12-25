@@ -288,11 +288,11 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
 
     public int getLastNotificationId() {
-        return SharedPreferenceUtils.getInt(mSharedPreferences, TERMUX_APP.KEY_LAST_NOTIFICATION_ID, TERMUX_APP.DEFAULT_VALUE_KEY_LAST_NOTIFICATION_ID);
+        return SharedPreferenceUtils.getInt(mMultiProcessSharedPreferences, TERMUX_APP.KEY_LAST_NOTIFICATION_ID, TERMUX_APP.DEFAULT_VALUE_KEY_LAST_NOTIFICATION_ID);
     }
 
     public void setLastNotificationId(int notificationId) {
-        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_LAST_NOTIFICATION_ID, notificationId, false);
+        SharedPreferenceUtils.setInt(mMultiProcessSharedPreferences, TERMUX_APP.KEY_LAST_NOTIFICATION_ID, notificationId, true);
     }
 
 

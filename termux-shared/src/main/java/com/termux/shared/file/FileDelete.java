@@ -413,7 +413,9 @@ public class FileDelete {
             } catch (IOException e) {
                 continue;
             }
-            if (file.isDirectory()) {
+            FileType fileType = FileUtils.getFileType(file.getPath(), false);
+            if (fileType == FileType.SYMLINK) continue;
+            if (fileType == FileType.DIRECTORY) {
                 if (dirFilter != null && dirFilter.accept(file))
                     collectFilesOlderThan(file, cutoffTime, dirFilter, filesToDelete);
             } else if (file.lastModified() <= cutoffTime) {

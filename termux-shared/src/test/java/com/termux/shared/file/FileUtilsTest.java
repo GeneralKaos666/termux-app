@@ -83,13 +83,40 @@ public class FileUtilsTest {
         Files.createSymbolicLink(new File(root, "link").toPath(), outside.toPath());
 
         List<File> collected = new ArrayList<>();
-        FileUtils.collectFilesOlderThan(root, System.currentTimeMillis(), file -> file.isDirectory(), collected);
+        FileUtils.setFileTypeResolverForTests((path, followLinks) -> new JvmSymlinkOperations().getFileType(path));
+        try {
+            FileUtils.collectFilesOlderThan(root, System.currentTimeMillis(), file -> file.isDirectory(), collected);
+        } finally {
+            FileUtils.setFileTypeResolverForTests(null);
+        }
 
         assertTrue(collected.contains(mine));
         assertTrue(collected.contains(nested));
         assertFalse("a file reached through a symlink must not be collected", collected.contains(victim));
         for (File file : collected)
             assertFalse(file.getAbsolutePath(), file.getAbsolutePath().startsWith(new File(root, "link").getAbsolutePath()));
+    }
+
+    @Test
+    public void testCollectFilesOlderThanSkipsSymlinkToDirectChildDirectory() throws Exception {
+        File root = Files.createTempDirectory("old-files-inner-symlink").toFile();
+        File sub = new File(root, "sub");
+        assertTrue(sub.mkdir());
+        File nested = new File(sub, "nested.txt");
+        assertTrue(nested.createNewFile());
+        assertTrue(nested.setLastModified(0));
+        Files.createSymbolicLink(new File(root, "link").toPath(), sub.toPath());
+
+        List<File> collected = new ArrayList<>();
+        FileUtils.setFileTypeResolverForTests((path, followLinks) -> new JvmSymlinkOperations().getFileType(path));
+        try {
+            FileUtils.collectFilesOlderThan(root, System.currentTimeMillis(), file -> file.isDirectory(), collected);
+        } finally {
+            FileUtils.setFileTypeResolverForTests(null);
+        }
+
+        assertEquals(1, collected.size());
+        assertEquals("a symlink to a direct child must not duplicate or recurse into the target", nested, collected.get(0));
     }
 
     /**

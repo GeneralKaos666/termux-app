@@ -13,6 +13,7 @@ import com.termux.shared.R;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.markdown.MarkdownUtils;
+import com.termux.shared.termux.shell.command.environment.TermuxAppShellEnvironment;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -92,9 +93,11 @@ public class AndroidUtils {
         AndroidUtils.appendPropertyToMarkdown(markdownString,"SE_PROCESS_CONTEXT", SELinuxUtils.getContext());
         AndroidUtils.appendPropertyToMarkdown(markdownString,"SE_FILE_CONTEXT", SELinuxUtils.getFileContext(context.getFilesDir().getAbsolutePath()));
 
-        String seInfoUser = PackageUtils.getApplicationInfoSeInfoUserForPackage(applicationInfo);
-        AndroidUtils.appendPropertyToMarkdown(markdownString,"SE_INFO", PackageUtils.getApplicationInfoSeInfoForPackage(applicationInfo) +
-            (DataUtils.isNullOrEmpty(seInfoUser) ? "" : seInfoUser));
+        String seInfo = TermuxAppShellEnvironment.buildSeInfo(
+            PackageUtils.getApplicationInfoSeInfoForPackage(applicationInfo),
+            PackageUtils.getApplicationInfoSeInfoUserForPackage(applicationInfo));
+        if (!seInfo.isEmpty())
+            AndroidUtils.appendPropertyToMarkdown(markdownString,"SE_INFO", seInfo);
 
         return markdownString.toString();
     }

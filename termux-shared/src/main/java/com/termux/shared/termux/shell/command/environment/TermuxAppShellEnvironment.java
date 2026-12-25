@@ -79,6 +79,15 @@ public class TermuxAppShellEnvironment {
 
 
 
+    /**
+     * Concatenates the SELinux seInfo and seInfoUser values, omitting null components instead of
+     * converting them to the literal string "null".
+     */
+    public static String buildSeInfo(@Nullable String seInfo, @Nullable String seInfoUser) {
+        String base = seInfo == null ? "" : seInfo;
+        return base + (DataUtils.isNullOrEmpty(seInfoUser) ? "" : seInfoUser);
+    }
+
     /** Get shell environment for Termux app. */
     @Nullable
     public static HashMap<String, String> getEnvironment(@NonNull Context currentPackageContext) {
@@ -139,9 +148,11 @@ public class TermuxAppShellEnvironment {
             ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__SE_PROCESS_CONTEXT, SELinuxUtils.getContext());
             ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__SE_FILE_CONTEXT, SELinuxUtils.getFileContext(filesDirPath));
 
-            String seInfoUser = PackageUtils.getApplicationInfoSeInfoUserForPackage(applicationInfo);
-            ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__SE_INFO, PackageUtils.getApplicationInfoSeInfoForPackage(applicationInfo) +
-                (DataUtils.isNullOrEmpty(seInfoUser) ? "" : seInfoUser));
+            String seInfo = buildSeInfo(
+                PackageUtils.getApplicationInfoSeInfoForPackage(applicationInfo),
+                PackageUtils.getApplicationInfoSeInfoUserForPackage(applicationInfo));
+            if (!seInfo.isEmpty())
+                ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__SE_INFO, seInfo);
 
             ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__USER_ID, String.valueOf(PackageUtils.getUserIdForPackage(currentPackageContext)));
             ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__PROFILE_OWNER, PackageUtils.getProfileOwnerPackageNameForUser(currentPackageContext));

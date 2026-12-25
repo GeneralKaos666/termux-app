@@ -8,6 +8,8 @@ import android.os.Build;
 
 import androidx.annotation.Nullable;
 
+import java.io.File;
+
 import com.termux.shared.R;
 import com.termux.shared.android.resource.ResourceUtils;
 import com.termux.shared.notification.NotificationUtils;
@@ -31,17 +33,34 @@ public class TermuxNotificationUtils {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context);
         if (preferences == null) return TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_KEY_LAST_NOTIFICATION_ID;
 
-        int lastNotificationId = preferences.getLastNotificationId();
+        // The app and plugins allocate from the same shared preferences file in separate processes.
+        // Hold a file lock across read-modify-write, then persist with commit so another process
+        // cannot observe or allocate the same id.
+        File lockFile = new File(preferences.getContext().getFilesDir(), ".termux-notification-id.lock");
+        try (java.io.RandomAccessFile lockHandle = new java.io.RandomAccessFile(lockFile, "rw");
+             java.nio.channels.FileLock ignored = lockHandle.getChannel().lock()) {
+            int lastNotificationId = preferences.getLastNotificationId();
+            int nextNotificationId = nextNotificationIdFor(lastNotificationId);
+            preferences.setLastNotificationId(nextNotificationId);
+            return nextNotificationId;
+        } catch (java.io.IOException e) {
+            // If the lock file cannot be created or locked, keep the in-process synchronized path.
+            int lastNotificationId = preferences.getLastNotificationId();
+            int nextNotificationId = nextNotificationIdFor(lastNotificationId);
+            preferences.setLastNotificationId(nextNotificationId);
+            return nextNotificationId;
+        }
+    }
 
+    private static int nextNotificationIdFor(int lastNotificationId) {
         int nextNotificationId = lastNotificationId + 1;
-        while(nextNotificationId == TermuxConstants.TERMUX_APP_NOTIFICATION_ID || nextNotificationId == TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_ID) {
+        while (nextNotificationId == TermuxConstants.TERMUX_APP_NOTIFICATION_ID ||
+            nextNotificationId == TermuxConstants.TERMUX_RUN_COMMAND_NOTIFICATION_ID) {
             nextNotificationId++;
         }
 
         if (nextNotificationId == Integer.MAX_VALUE || nextNotificationId < 0)
             nextNotificationId = TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_KEY_LAST_NOTIFICATION_ID;
-
-        preferences.setLastNotificationId(nextNotificationId);
         return nextNotificationId;
     }
 
