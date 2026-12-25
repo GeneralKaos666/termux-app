@@ -1,7 +1,7 @@
 package com.termux.app.ui.appearance
 
 import android.os.Looper
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.font.FontFamily
 import com.termux.app.data.WallpaperSource
 import com.termux.app.domain.appearance.ColorSchemes

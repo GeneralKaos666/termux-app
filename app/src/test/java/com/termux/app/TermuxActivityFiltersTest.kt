@@ -10,6 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.ConscryptMode
 
 @RunWith(RobolectricTestRunner::class)
+@Suppress("DEPRECATION")
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class TermuxActivityFiltersTest {
 

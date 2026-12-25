@@ -77,7 +77,7 @@ class BackupRunnerTest {
         var arguments: List<String>? = null
         val result = runner().start(BackupCommand.Backup("pre-upgrade")) { command, _ ->
             executable = command.executable
-            arguments = command.arguments?.toList()
+            arguments = command.getArguments()?.toList()
             null
         }
         assertTrue(result is StartResult.Failed)
@@ -187,7 +187,7 @@ class BackupRunnerTest {
         var arguments: List<String>? = null
         val runner = runner(alive = { true }, start = { "100" })
         val result = runner.startDependencyInstall { command, client ->
-            arguments = command.arguments?.toList()
+            arguments = command.getArguments()?.toList()
             startedSession(client)
         }
         assertEquals(StartResult.Started, result)

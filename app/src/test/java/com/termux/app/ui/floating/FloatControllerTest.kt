@@ -20,8 +20,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowWindowManagerImpl
 
 /**
@@ -208,7 +208,7 @@ class FloatControllerTest {
     /** The overlay views the controller handed to the window manager, in add order. */
     private fun addedViews(context: Context): List<View> {
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        return (shadowOf(windowManager) as ShadowWindowManagerImpl).views
+        return Shadow.extract<ShadowWindowManagerImpl>(windowManager).views
     }
 
     /**

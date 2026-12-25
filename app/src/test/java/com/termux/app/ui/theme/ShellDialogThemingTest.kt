@@ -43,8 +43,8 @@ class ShellDialogThemingTest {
         val dialog = MaterialAlertDialogBuilder(context)
             .setIcon(android.R.drawable.ic_dialog_alert)
             .setMessage(R.string.title_confirm_close_session)
-            .setPositiveButton(android.R.string.yes, null)
-            .setNegativeButton(android.R.string.no, null)
+            .setPositiveButton(R.string.appearance_action_confirm, null)
+            .setNegativeButton(R.string.dialog_cancel, null)
             .create()
         dialog.show()
 
@@ -95,7 +95,7 @@ class ShellDialogThemingTest {
             val context = ContextThemeWrapper(base, R.style.Theme_TermuxActivity_DayNight_NoActionBar)
             val dialog = MaterialAlertDialogBuilder(context)
                 .setMessage(R.string.title_confirm_close_session)
-                .setPositiveButton(android.R.string.yes, null)
+                .setPositiveButton(R.string.appearance_action_confirm, null)
                 .create()
             dialog.show()
 

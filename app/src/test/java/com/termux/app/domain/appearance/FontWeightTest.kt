@@ -48,7 +48,7 @@ private class WeightPreferences : AppearancePreferences {
     override fun getLigatures(): Boolean = true
     override fun setLigatures(enabled: Boolean) = Unit
     override fun getFontWeight(): Int = weight
-    override fun setFontWeight(value: Int) {
-        weight = value
+    override fun setFontWeight(weight: Int) {
+        this.weight = weight
     }
 }

@@ -13,7 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.termux.app.domain.customization.AppCustomization
 import com.termux.app.domain.customization.LayoutSettings
 import com.termux.app.domain.palette.PaletteAction

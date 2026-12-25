@@ -2,6 +2,7 @@ package com.termux.shared.termux.notification
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.termux.shared.settings.preferences.SharedPreferenceUtils
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
 import org.junit.Assert.assertEquals
@@ -19,10 +20,7 @@ class TermuxNotificationUtilsTest {
     fun notificationIdsArePersistedForOtherProcesses() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION
-        val multiProcess = context.getSharedPreferences(
-            name,
-            Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS,
-        )
+        val multiProcess = SharedPreferenceUtils.getPrivateAndMultiProcessSharedPreferences(context, name)
         multiProcess.edit()
             .putInt(
                 TermuxPreferenceConstants.TERMUX_APP.KEY_LAST_NOTIFICATION_ID,

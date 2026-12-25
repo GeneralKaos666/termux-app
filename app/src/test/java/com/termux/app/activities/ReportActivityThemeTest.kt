@@ -95,11 +95,13 @@ class ReportActivityThemeTest {
         val palette = colors(0xFFF4F4F4.toInt(), 0xFF101014.toInt())
         TermuxThemeProvider.setColors(palette)
         val activity = launch()
+        @Suppress("DEPRECATION")
+        val navigationBarColor = activity.window.navigationBarColor
 
         assertEquals(
             "dark navigation icons need the matching bar colour, not the theme's black",
             palette.background,
-            activity.window.navigationBarColor,
+            navigationBarColor,
         )
     }
 
