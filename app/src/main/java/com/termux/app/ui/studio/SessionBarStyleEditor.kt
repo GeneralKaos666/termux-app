@@ -50,7 +50,7 @@ import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.customization.component.ResolvedSessionBarStyle
 import com.termux.app.domain.customization.component.SessionBarStyle
 import com.termux.app.domain.customization.component.sizeRange
-import com.termux.app.ui.hasAnyToken
+import com.termux.app.ui.hasOverrideToken
 import com.termux.app.ui.keys.QuickActionIcons
 import kotlin.math.roundToInt
 
@@ -174,7 +174,8 @@ internal fun PartStyleSection(
                 )
                 OutlinedButton(
                     onClick = { onStyleChange(PartStyle()) },
-                    enabled = override.hasAnyToken(),
+                    enabled = override.hasOverrideToken(part),
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag(resetTag),

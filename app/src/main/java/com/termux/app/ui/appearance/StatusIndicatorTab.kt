@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorAnchor
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorEvent
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorEventGlyphSet
@@ -55,8 +56,10 @@ import com.termux.app.domain.customization.statusindicator.StatusIndicatorIconGl
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorLimits
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorPayload
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
+import com.termux.app.ui.cornerShape
 import com.termux.app.ui.statusindicator.StatusIndicatorOverlay
 import com.termux.app.ui.statusindicator.StatusIndicatorState
+import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.shared.termux.TermuxConstants
 
 /** Test tags for the Appearance -> Status indicator tab controls. */
@@ -135,6 +138,7 @@ internal fun StatusIndicatorTab(
     modifier: Modifier = Modifier,
     legacyMasterOff: Boolean = false,
     applied: StatusIndicatorSettings? = null,
+    cornerStyle: CornerStyle = LocalAppCustomization.current.layout.cornerStyle,
 ) {
     val controlsEnabled = !legacyMasterOff
     var triggersExpanded by rememberSaveable { mutableStateOf(false) }
@@ -249,16 +253,17 @@ internal fun StatusIndicatorTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(6.dp))
+            val previewShape = cornerShape(cornerStyle, 12)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(132.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(previewShape)
                     .background(MaterialTheme.colorScheme.background)
                     .border(
                         1.dp,
                         MaterialTheme.colorScheme.outlineVariant,
-                        RoundedCornerShape(12.dp),
+                        previewShape,
                     )
                     .testTag(StatusIndicatorTags.PREVIEW),
             ) {
@@ -266,6 +271,7 @@ internal fun StatusIndicatorTab(
                     state = previewState,
                     modifier = Modifier.fillMaxSize(),
                     settings = settings,
+                    cornerStyle = cornerStyle,
                     animationsEnabled = false,
                     autoDismiss = false,
                     useWindowInsets = false,

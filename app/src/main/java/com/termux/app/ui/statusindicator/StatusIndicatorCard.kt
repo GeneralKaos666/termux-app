@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,11 +25,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.termux.R
+import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorEvent
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorLimits
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorPayload
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.domain.customization.statusindicator.renderStatusIndicatorTemplate
+import com.termux.app.ui.cornerShape
+import com.termux.app.ui.theme.LocalAppCustomization
 
 /** Localized label for the event token and for screen readers. */
 @Composable
@@ -44,6 +47,12 @@ internal fun statusIndicatorEventLabel(event: StatusIndicatorEvent): String = st
     },
 )
 
+/** The card outline follows the shell corner style while keeping the indicator's own radius. */
+internal fun statusIndicatorShape(
+    settings: StatusIndicatorSettings,
+    cornerStyle: CornerStyle,
+): CornerBasedShape = cornerShape(cornerStyle, settings.cornerRadiusDp)
+
 /**
  * The session status indicator card: optional session icon and event glyph around the rendered template.
  *
@@ -55,6 +64,7 @@ internal fun StatusIndicatorCard(
     payload: StatusIndicatorPayload,
     settings: StatusIndicatorSettings,
     modifier: Modifier = Modifier,
+    cornerStyle: CornerStyle = LocalAppCustomization.current.layout.cornerStyle,
 ) {
     val colors = resolveStatusIndicatorColors(
         settings = settings,
@@ -71,7 +81,7 @@ internal fun StatusIndicatorCard(
             multiline = settings.multiline,
         )
     }
-    val shape = RoundedCornerShape(settings.cornerRadiusDp.dp)
+    val shape = statusIndicatorShape(settings, cornerStyle)
     var cardModifier = modifier
         .testTag(StatusIndicatorTags.CARD)
         .semantics { liveRegion = LiveRegionMode.Polite }

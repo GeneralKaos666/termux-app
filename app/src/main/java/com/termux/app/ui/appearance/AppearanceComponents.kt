@@ -158,6 +158,7 @@ internal fun AppearanceResetButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     ) {

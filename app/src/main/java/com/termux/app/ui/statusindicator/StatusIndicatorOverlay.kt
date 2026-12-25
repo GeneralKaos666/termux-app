@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.domain.customization.statusindicator.placeStatusIndicator
 import com.termux.app.ui.theme.LocalAppCustomization
@@ -66,6 +67,7 @@ internal fun StatusIndicatorOverlay(
     state: StatusIndicatorState,
     modifier: Modifier = Modifier,
     settings: StatusIndicatorSettings = LocalAppCustomization.current.statusIndicator,
+    cornerStyle: CornerStyle = LocalAppCustomization.current.layout.cornerStyle,
     animationsEnabled: Boolean = LocalShellAnimationsEnabled.current,
     suppressed: () -> Boolean = { false },
     autoDismiss: Boolean = true,
@@ -154,6 +156,7 @@ internal fun StatusIndicatorOverlay(
                         payload = payload,
                         settings = settings,
                         modifier = Modifier.widthIn(max = with(density) { maxWidthPx.toDp() }),
+                        cornerStyle = cornerStyle,
                     )
                 }
             },

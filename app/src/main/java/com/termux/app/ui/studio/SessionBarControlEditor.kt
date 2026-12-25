@@ -417,6 +417,7 @@ internal fun ControlEditorDialog(
                 OutlinedButton(
                     onClick = { onUpdate(control.copy(style = null)) },
                     enabled = control.style?.hasAnyToken() == true,
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag(StudioEditorTags.CONTROL_STYLE_RESET),

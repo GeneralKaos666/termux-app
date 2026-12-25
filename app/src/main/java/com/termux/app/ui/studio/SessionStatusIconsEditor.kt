@@ -234,6 +234,7 @@ internal fun SessionStatusIconsEditor(
                                 )
                             },
                             enabled = overridden,
+                            shape = MaterialTheme.shapes.medium,
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag(StudioEditorTags.statusReset(sessionStatus)),
@@ -247,6 +248,7 @@ internal fun SessionStatusIconsEditor(
         OutlinedButton(
             onClick = { onStatusChange(SessionStatusCustomization()) },
             enabled = status != SessionStatusCustomization(),
+            shape = MaterialTheme.shapes.medium,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)

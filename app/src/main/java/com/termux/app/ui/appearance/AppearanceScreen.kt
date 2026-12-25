@@ -498,6 +498,7 @@ internal fun AppearanceScreen(
                 onChange = { state.statusIndicator = it },
                 legacyMasterOff = controller.legacyStatusIndicatorMasterOff,
                 applied = state.applied.statusIndicator,
+                cornerStyle = state.layout.cornerStyle,
                 modifier = Modifier.fillMaxSize(),
             )
 
