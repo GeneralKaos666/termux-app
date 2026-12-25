@@ -710,4 +710,9 @@ class AppearanceStateTest {
         assertEquals("A", state.studio.saved.extraKeys.page1!!.rows.single().single().value)
         assertEquals("B", state.studio.draft.extraKeys.page2!!.rows.single().single().value)
     }
+
+    @Test
+    fun `missing display preferences use the shared margin default`() {
+        assertTrue(readDisplaySettings(null).marginEnabled)
+    }
 }

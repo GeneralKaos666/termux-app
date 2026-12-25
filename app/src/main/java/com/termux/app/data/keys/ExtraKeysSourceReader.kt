@@ -48,7 +48,12 @@ fun extraKeysSourceFor(
     } else {
         snapshot.propertyPage1Present
     }
-    if (propertyPresent) return ExtraKeysLayoutSource.PROPERTY
+    val propertyError = if (page == EXTRA_KEYS_PAGE_2) {
+        snapshot.propertyPage2Error
+    } else {
+        snapshot.propertyPage1Error
+    }
+    if (propertyPresent && !propertyError) return ExtraKeysLayoutSource.PROPERTY
     val presetSelected = if (page == EXTRA_KEYS_PAGE_2) {
         snapshot.presetPage2Selected
     } else {

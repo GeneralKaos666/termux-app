@@ -678,8 +678,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         mTermuxTerminalViewClient?.onResume()
 
         // Refresh the terminal background (e.g. the user changed it in Settings or the system
-        // wallpaper changed while we were in the background).
-        syncTerminalBackground(false)
+        // wallpaper changed while we were in the background). Wallpaper changes can occur while
+        // the activity is stopped and its broadcast receiver is unregistered, so force a reload.
+        syncTerminalBackground(shouldUseWallpaperTerminalBackground())
 
         // Pick up an interface-transparency change made in Settings.
         syncInterfaceTransparency()
@@ -1149,9 +1150,12 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             if (stale && mSessionLabelRequests.add(stableId)) {
                 // `/proc/<pid>/stat` is file I/O; never read it on the frame path.
                 lifecycleScope.launch {
-                    val label = withContext(Dispatchers.IO) { mForegroundCommands.command(labelPid) }
-                    mSessionLabelRequests.remove(stableId)
-                    if (isDestroyed) return@launch
+                    val label = try {
+                        withContext(Dispatchers.IO) { mForegroundCommands.command(labelPid) }
+                    } finally {
+                        mSessionLabelRequests.remove(stableId)
+                    }
+                    if (isDestroyed || !mSessionsById.containsKey(stableId)) return@launch
                     mSessionLabelReadAt[stableId] = SystemClock.elapsedRealtime()
                     val previous = mSessionLabels[stableId]
                     mSessionLabels[stableId] = labelPid to label
@@ -1254,10 +1258,27 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             scheduleSessionLabelRefresh()
             refreshSessionsBar()
         }
-        if (session == getCurrentSession()) return
+        if (session == getCurrentSession()) {
+            clearUnseenForSessionId(id)
+            return
+        }
         if (mSessionOutputTracker.hasUnseen(id)) return
         mSessionOutputTracker.recordOutput(id, false)
         mSessionsState?.markUnseen(id)
+    }
+
+    /** Clears the unseen mark when any path makes [session] current, not only a tab tap. */
+    fun clearUnseenForCurrentSession(session: TerminalSession?) {
+        if (session == null) return
+        clearUnseenForSessionId(mSessionIds.idFor(session))
+    }
+
+    private fun clearUnseenForSessionId(id: Int) {
+        val marked = mSessionOutputTracker.hasUnseen(id) ||
+            mSessionsState?.sessions?.any { it.id == id && it.unseenOutput } == true
+        if (!marked) return
+        mSessionOutputTracker.clear(id)
+        mSessionsState?.markSelected(id)
     }
 
     private fun selectSessionById(id: Int) {
@@ -1285,18 +1306,22 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     }
 
     private fun closeSessionById(id: Int) {
-        mSessionOutputTracker.remove(id)
-        mSessionActivityTracker.remove(id)
         val client = mTermuxTerminalSessionActivityClient ?: return
         val termuxSession = getTermuxSessionById(id) ?: return
         val session: TerminalSession = termuxSession.getTerminalSession() ?: return
 
         if (SessionActions.needsCloseConfirmation(session.isRunning())) {
-            showCloseSessionDialog(session)
+            showCloseSessionDialog(session, id)
         } else {
+            removeSessionTracking(id)
             client.closeSession(session)
             mSnackbarState?.post(getString(R.string.msg_session_closed))
         }
+    }
+
+    private fun removeSessionTracking(id: Int) {
+        mSessionOutputTracker.remove(id)
+        mSessionActivityTracker.remove(id)
     }
 
     private fun moveSessionById(id: Int, toIndex: Int) {
@@ -1418,6 +1443,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         // they reach readline as kill-line. Handled here rather than per-view so it works whether
         // the terminal or the extra-keys bar has focus.
         if (mPaletteState != null &&
+            !getProperties().areHardwareKeyboardShortcutsDisabled() &&
             event.action == KeyEvent.ACTION_DOWN &&
             paletteShortcutEnabled(
                 customizationLayout()?.paletteTrigger
@@ -1625,14 +1651,15 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         ShellDialogTheming.apply(dialog, shellColors(this), flatBackground = true)
     }
 
-    private fun showCloseSessionDialog(session: TerminalSession?) {
+    private fun showCloseSessionDialog(session: TerminalSession?, id: Int) {
         if (session == null) return
 
         val b = MaterialAlertDialogBuilder(this)
         b.setIcon(android.R.drawable.ic_dialog_alert)
         b.setMessage(getString(R.string.title_confirm_close_session, session.mSessionName))
-        b.setPositiveButton(R.string.dialog_close) { dialog, id ->
+        b.setPositiveButton(R.string.dialog_close) { dialog, _ ->
             dialog.dismiss()
+            removeSessionTracking(id)
             mTermuxTerminalSessionActivityClient!!.closeSession(session)
             mSnackbarState?.post(getString(R.string.msg_session_closed))
         }
@@ -1884,7 +1911,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         updateExtraKeysBar()
         // The style must reach the grids before the reload, or the rebuilt keys keep the old look.
         reloadExtraKeysViews()
-        getTermuxService()?.getFloatController()?.refreshBubbleSize()
+        mTermuxService?.refreshFloatBubbleSizeIfCreated()
     }
 
     fun getTerminalToolbarDefaultHeight(): Float {

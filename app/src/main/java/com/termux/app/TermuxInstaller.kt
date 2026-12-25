@@ -565,12 +565,9 @@ class TermuxInstaller private constructor() {
                             dialog.dismiss()
                             activity.finish()
                         }
-                        .setPositiveButton(R.string.bootstrap_error_try_again) { dialog, which ->
+                        .setPositiveButton(R.string.bootstrap_error_try_again) { dialog, _ ->
                             dialog.dismiss()
-                            FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true)
-                            // Retry with the caller's listener: the 2-arg overload replaces it
-                            // with a no-op, so the progress overlay would never see a stage again.
-                            setupBootstrapIfNeeded(activity, listener, whenDone)
+                            clearPrefixForRetry(activity, listener, whenDone)
                         }
                         .show()
                     ShellDialogTheming.apply(dialog, shellColors(activity), flatBackground = true)
@@ -580,7 +577,21 @@ class TermuxInstaller private constructor() {
             }
         }
 
-        private fun sendBootstrapCrashReportNotification(context: Context, message: String) {
+        private fun clearPrefixForRetry(
+        activity: Activity,
+        listener: BootstrapProgressListener,
+        whenDone: Runnable,
+    ) {
+        Thread({
+            FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true)
+            activity.runOnUiThread {
+                if (!activity.isFinishing)
+                    setupBootstrapIfNeeded(activity, listener, whenDone)
+            }
+        }, "termux-installer-retry").start()
+    }
+
+    private fun sendBootstrapCrashReportNotification(context: Context, message: String) {
             val title = TermuxConstants.TERMUX_APP_NAME + " Bootstrap Error"
 
             // Add info of all install Termux plugin apps as well since their target sdk or installation

@@ -304,6 +304,7 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
 
         // We call the following even when the session is already being displayed since config may
         // be stale, like current session not selected or scrolled to.
+        mActivity.clearUnseenForCurrentSession(session)
         checkAndScrollToSession(session)
         updateBackgroundColor()
     }

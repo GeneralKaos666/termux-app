@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -35,6 +36,9 @@ internal fun ShellBackground(
     // One ImageBitmap per picture, not one allocation per draw.
     val picture = state.bitmap
     val imageBitmap = remember(picture) { picture?.asImageBitmap() }
+    LaunchedEffect(picture) {
+        if (picture == null) blurLayer.release()
+    }
     // The picture is anchored to the tallest frame seen for this width. When the soft keyboard
     // shrinks the shell, the picture is clipped instead of re-cropped, so it does not zoom or slide
     // while the keyboard animates.

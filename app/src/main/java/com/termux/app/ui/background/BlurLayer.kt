@@ -44,6 +44,20 @@ class BlurLayer {
     private var recordedRadius = Float.NaN
     private var recordedAlpha = -1
 
+    /** Drops the cached picture and render-node recording when no blurred background is shown. */
+    fun release() {
+        recordedPicture = null
+        recordedWidth = 0
+        recordedHeight = 0
+        recordedSrc = null
+        recordedDst = null
+        recordedRadius = Float.NaN
+        recordedAlpha = -1
+        effectRadius = Float.NaN
+        effect = null
+        node?.discardDisplayList()
+    }
+
     /**
      * Draws [picture] centre-cropped by [crop] into the [width] x [height] area at the origin, with
      * the blur [radius] and the [opacity] fraction applied.

@@ -5,6 +5,7 @@ import com.termux.app.domain.customization.component.ExtraKeySpec
 import com.termux.app.domain.customization.component.ExtraKeysCustomization
 import com.termux.app.domain.customization.component.ExtraKeysGlyphSet
 import com.termux.app.domain.customization.component.ExtraKeysPage
+import com.termux.app.domain.keys.ExtraKeysLayoutSource
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
 import org.junit.Assert.assertEquals
@@ -240,6 +241,25 @@ class ExtraKeysSourceReaderTest {
         assertEquals(
             TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE,
             blankStyle.extraKeysDisplayStyle,
+        )
+    }
+
+    @Test
+    fun `invalid property falls through to preset or default source`() {
+        val invalid = ExtraKeysSourceSnapshot(
+            propertyPage1Present = true,
+            propertyPage2Present = false,
+            presetPage1Selected = true,
+            presetPage2Selected = false,
+            propertyPage1Error = true,
+        )
+        assertEquals(
+            ExtraKeysLayoutSource.PRESET,
+            extraKeysSourceFor(ExtraKeysCustomization(), 1, invalid),
+        )
+        assertEquals(
+            ExtraKeysLayoutSource.DEFAULT,
+            extraKeysSourceFor(ExtraKeysCustomization(), 2, invalid),
         )
     }
 }

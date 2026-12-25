@@ -144,7 +144,10 @@ internal object AppearanceSavedStateCodec {
         dim = value.optInt("dim", 60),
         blur = value.optInt("blur", 0),
         opacity = value.optInt("opacity", 100),
-        marginEnabled = value.optBoolean("margin_enabled", false),
+        marginEnabled = value.optBoolean(
+            "margin_enabled",
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TERMINAL_MARGIN_ADJUSTMENT,
+        ),
         linkActionSheet = value.optBoolean("link_action_sheet", true),
         interfaceTransparency = value.optInt("interface_transparency", 30),
         imagePath = optStringOrNull(value, "image_path"),

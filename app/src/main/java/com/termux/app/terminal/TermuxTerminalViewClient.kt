@@ -195,7 +195,7 @@ class TermuxTerminalViewClient(
 
 
     override fun onSingleTapUp(e: MotionEvent) {
-        val term = mActivity.getCurrentSession()!!.getEmulator()
+        val term = mActivity.getCurrentSession()?.getEmulator() ?: return
 
         if (mActivity.getProperties().shouldOpenTerminalTranscriptURLOnClick()) {
             val columnAndRow = mActivity.getTerminalView().getColumnAndRow(e, true)
@@ -775,8 +775,7 @@ class TermuxTerminalViewClient(
         if (!session.isRunning()) return
 
         val text = ShareUtils.getTextStringFromClipboardIfSet(mActivity, true)
-        if (text != null)
-            session.getEmulator().paste(text)
+        pasteText(session.getEmulator(), text)
     }
 
     companion object {
