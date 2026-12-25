@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -139,9 +140,10 @@ internal fun resolveExtraKeysBarStyles(
 /**
  * The bottom extra-keys bar: a pager with one or two key grids (each with an independent layout)
  * plus the text-send field. Pages are reached by swiping the pager or tapping the page-dots pill.
- * The compact pill sits over the bar's top edge without taking height; tapping its dots advances
- * the page, and when collapsible it carries the hide-keys chevron. A downward swipe still hides the
- * keys as a shortcut, and the floating handle at the bottom edge restores them.
+ * Its compact dots float just above the bar's top edge without taking height, and their 48dp
+ * targets clear the key grid below. Tapping the dots advances the page, and when collapsible the
+ * dots carry the hide-keys chevron. A downward swipe still hides the keys as a shortcut, and the
+ * floating handle at the bottom edge restores them.
  *
  * Both key grids are the shared `ExtraKeysView` engine, embedded through [AndroidView] so a user's
  * custom `extra-keys` / `extra-keys-page2` layouts, modifier buttons, swipe-up popups and long-press
@@ -434,8 +436,8 @@ fun ExtraKeysBar(
 /**
  * Compact interactive page dots floating transparently just above the bar's top edge. Tapping the
  * dots advances to the next page; when keys are collapsible they also carry the hide-keys chevron,
- * so collapsing never depends on a hidden swipe. The overlay sits outside the bar's measured height,
- * so it never changes terminal space or overlaps the keys.
+ * so collapsing never depends on a hidden swipe. The overlay sits outside the bar's measured height
+ * and its 48dp targets end at the bar's top edge: it never changes terminal space or covers keys.
  */
 @Composable
 private fun PageDots(
@@ -460,30 +462,25 @@ private fun PageDots(
     val inactiveSize = ((style?.size ?: 5f) - 1f).coerceIn(2f, 8f).dp
 
     // The overlay fills the bar's Box (matchParentSize) so it never contributes measured height.
-    // The control box is shifted so the 28dp dots row ends exactly at the bar's top edge and the
-    // 48dp touch targets stay reachable from inside the bar.
+    // Each 48dp target ends at the bar's top edge, so the whole target floats over the terminal
+    // instead of overlapping the key grid. Visual content aligns to the bottom of each target.
     Box(
         modifier = modifier,
         contentAlignment = Alignment.TopCenter,
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .offset(y = (-38).dp)
+                .offset(y = (-48).dp)
                 .requiredHeight(48.dp),
-            contentAlignment = Alignment.Center,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom,
         ) {
-            Row(
-                modifier = Modifier
-                    .height(28.dp)
-                    .testTag(ExtraKeysBarTags.PAGE_DOTS)
-                    .padding(start = 6.dp, end = if (onHideKeys != null) 2.dp else 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
+            val dots: @Composable () -> Unit = {
                 Row(
                     modifier = Modifier
                         .height(28.dp)
-                        .padding(horizontal = 2.dp),
+                        .testTag(ExtraKeysBarTags.PAGE_DOTS)
+                        .padding(start = 6.dp, end = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -497,10 +494,47 @@ private fun PageDots(
                         )
                     }
                 }
-                if (onHideKeys != null) {
+            }
+            if (onNextPage != null) {
+                Box(
+                    modifier = Modifier
+                        .requiredSize(48.dp)
+                        .clickable(role = Role.Button) {
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            onNextPage()
+                        }
+                        .semantics {
+                            contentDescription = nextPageLabel
+                            role = Role.Button
+                        },
+                    contentAlignment = Alignment.BottomEnd,
+                ) {
+                    dots()
+                }
+            } else {
+                Box(modifier = Modifier.requiredSize(48.dp), contentAlignment = Alignment.BottomEnd) {
+                    dots()
+                }
+            }
+            if (onHideKeys != null) {
+                Box(
+                    modifier = Modifier
+                        .requiredSize(48.dp)
+                        .clickable(role = Role.Button) {
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            onHideKeys()
+                        }
+                        .semantics {
+                            contentDescription = hideLabel
+                            role = Role.Button
+                        },
+                    contentAlignment = Alignment.BottomStart,
+                ) {
                     Box(
-                        modifier = Modifier.size(28.dp),
-                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .padding(start = 2.dp)
+                            .height(28.dp),
+                        contentAlignment = Alignment.CenterStart,
                     ) {
                         Icon(
                             imageVector = QuickActionIcons.ChevronDown,
@@ -509,40 +543,6 @@ private fun PageDots(
                             modifier = Modifier.size(18.dp),
                         )
                     }
-                }
-            }
-            Row(modifier = Modifier.height(48.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .then(
-                            if (onNextPage != null) {
-                                Modifier.clickable(role = Role.Button) {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                    onNextPage()
-                                }
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .semantics {
-                            contentDescription = nextPageLabel
-                            role = Role.Button
-                        },
-                )
-                if (onHideKeys != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clickable(role = Role.Button) {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                onHideKeys()
-                            }
-                            .semantics {
-                                contentDescription = hideLabel
-                                role = Role.Button
-                            },
-                    )
                 }
             }
         }

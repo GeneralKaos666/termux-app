@@ -293,6 +293,23 @@ class AppearanceDisplayScreenTest {
     }
 
     @Test
+    fun `high transparency warns low contrast and preview matches runtime alpha`() {
+        val display = ScreenDisplayPreferences().apply { transparencyValue = 80 }
+        showScreen(display, expandedSections = emptyList())
+
+        compose.onNodeWithText("App theme").performClick()
+        compose.onNodeWithText("App transparency").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("80% transparent · low contrast").assertExists()
+        compose.onNodeWithTag("appearance_chrome_transparency_warning")
+            .performScrollTo()
+            .assertExists()
+        assertEquals(0f, appThemePreviewAlpha(100), 0f)
+        assertEquals(0.2f, appThemePreviewAlpha(80), 0.01f)
+    }
+
+    @Test
     fun `margin switch reflects the stored value`() {
         showScreen(ScreenDisplayPreferences(marginValue = true))
 

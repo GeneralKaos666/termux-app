@@ -281,6 +281,7 @@ object AppearanceTags {
     const val CANCEL_DISCARD = "appearance_cancel_discard"
     const val DISPLAY_LINK_ACTION_SHEET = "display_link_action_sheet"
     const val DISPLAY_INTERFACE_TRANSPARENCY = "display_interface_transparency"
+    const val DISPLAY_LIGATURES = "display_ligatures"
     const val PREVIEW_TERMINAL = "appearance_preview_terminal"
     const val PREVIEW_CHROME = "appearance_preview_chrome"
     const val PREVIEW_LAYOUT = "appearance_preview_layout"

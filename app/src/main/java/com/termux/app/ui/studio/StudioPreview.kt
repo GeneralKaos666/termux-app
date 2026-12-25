@@ -2,6 +2,7 @@ package com.termux.app.ui.studio
 
 import android.view.ContextThemeWrapper
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -12,9 +13,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.data.keys.EXTRA_KEYS_PAGE_2
@@ -77,26 +82,40 @@ internal fun StudioPreview(
     modifier: Modifier = Modifier,
     extraKeysToolbarHeightScale: Float = 1f,
 ) {
+    val previewDescription = stringResource(R.string.appearance_preview_controls_label)
     Box(
         modifier = modifier
             .testTag(StudioTags.PREVIEW)
             .background(MaterialTheme.colorScheme.background)
             .padding(vertical = 8.dp),
     ) {
-        when (tab) {
-            StudioTab.SESSION_BAR -> SessionsBarPreviewContent(
-                sessions = previewSessions,
-                onSessionBarAction = {},
-            )
-            StudioTab.EXTRA_KEYS -> ExtraKeysPreview(
-                draft = draft,
-                resolved = resolved,
-                sourceSnapshot = sourceSnapshot,
-                selectedPage = extraKeysEditorPage,
-                pageCount = extraKeysPageCount,
-                toolbarHeightScale = extraKeysToolbarHeightScale,
-            )
+        Box(
+            modifier = Modifier.clearAndSetSemantics {
+                contentDescription = previewDescription
+            },
+        ) {
+            when (tab) {
+                StudioTab.SESSION_BAR -> SessionsBarPreviewContent(
+                    sessions = previewSessions,
+                    onSessionBarAction = {},
+                )
+                StudioTab.EXTRA_KEYS -> ExtraKeysPreview(
+                    draft = draft,
+                    resolved = resolved,
+                    sourceSnapshot = sourceSnapshot,
+                    selectedPage = extraKeysEditorPage,
+                    pageCount = extraKeysPageCount,
+                    toolbarHeightScale = extraKeysToolbarHeightScale,
+                )
+            }
         }
+        // The live bars behind this overlay are visual-only: block taps so preview buttons,
+        // tabs, pager dots and native keys cannot react; drags still scroll the editor.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .pointerInput(Unit) { detectTapGestures(onTap = {}) },
+        )
     }
 }
 

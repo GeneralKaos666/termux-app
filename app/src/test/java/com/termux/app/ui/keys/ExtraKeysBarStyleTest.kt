@@ -154,7 +154,7 @@ class ExtraKeysBarStyleTest {
         }
         compose.waitForIdle()
 
-        val height = compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).getBoundsInRoot().let {
+        val height = compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS, useUnmergedTree = true).getBoundsInRoot().let {
             (it.bottom - it.top).value
         }
         assertEquals("the interactive page pill is 28dp tall", 28f, height, 0.5f)

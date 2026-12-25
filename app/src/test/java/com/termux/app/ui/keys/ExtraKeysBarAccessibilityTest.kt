@@ -9,6 +9,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import com.termux.app.domain.palette.PaletteAction
@@ -53,7 +54,10 @@ class ExtraKeysBarAccessibilityTest {
 
     @Test
     fun `page dot controls expose 48dp touch targets and edge clicks invoke callbacks`() {
-        val state = ExtraKeysState().apply { gridHeightPx = 208 }
+        val state = ExtraKeysState().apply {
+            gridHeightPx = 208
+            grid2HeightPx = 208
+        }
         var hidden = 0
 
         compose.setContent {
@@ -101,14 +105,27 @@ class ExtraKeysBarAccessibilityTest {
             "hide-keys height ${hideBounds.bottom - hideBounds.top} must be at least 48dp",
             (hideBounds.bottom - hideBounds.top).value >= 47.9f,
         )
+        val pagerTop = compose.onNodeWithTag(ExtraKeysBarTags.PAGER).getBoundsInRoot().top
+        assertTrue(
+            "next-page target bottom ${nextBounds.bottom} must not cover the key grid top $pagerTop",
+            nextBounds.bottom.value <= pagerTop.value + 0.5f,
+        )
+        assertTrue(
+            "hide-keys target bottom ${hideBounds.bottom} must not cover the key grid top $pagerTop",
+            hideBounds.bottom.value <= pagerTop.value + 0.5f,
+        )
+        assertTrue(
+            "distinct page actions need an 8dp gap, got ${(hideBounds.left - nextBounds.right).value}",
+            (hideBounds.left - nextBounds.right).value >= 7.9f,
+        )
 
-        // Click near the bottom edge, well outside the 28dp visual pill, to prove the expanded
-        // hit bounds are live pointer areas and not only reported semantics.
-        next.performTouchInput { click(Offset(width - 2f, height - 2f)) }
+        // Click at the top edge of each expanded 48dp target, well outside the 28dp visual pill,
+        // to prove the full target is live and clears the key grid below.
+        next.performTouchInput { click(Offset(width - 2f, 2f)) }
         compose.waitForIdle()
         assertEquals(ExtraKeysState.PAGE_KEYS_2, state.page)
 
-        hide.performTouchInput { click(Offset(2f, height - 2f)) }
+        hide.performTouchInput { click(Offset(2f, 2f)) }
         compose.waitForIdle()
         assertEquals(1, hidden)
     }
@@ -153,6 +170,11 @@ class ExtraKeysBarAccessibilityTest {
         assertTrue(
             "hide target height ${hideBounds.bottom - hideBounds.top} must stay at least 48dp",
             (hideBounds.bottom - hideBounds.top).value >= 47.9f,
+        )
+        val pagerTop = compose.onNodeWithTag(ExtraKeysBarTags.PAGER).getBoundsInRoot().top
+        assertTrue(
+            "hide target must not cover the key grid top $pagerTop",
+            hideBounds.bottom.value <= pagerTop.value + 0.5f,
         )
     }
 }

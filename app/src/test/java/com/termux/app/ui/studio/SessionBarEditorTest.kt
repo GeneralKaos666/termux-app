@@ -3,8 +3,10 @@ package com.termux.app.ui.studio
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -63,6 +65,36 @@ class SessionBarEditorTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun `controls lead the editor before status icons and style`() {
+        val state = StudioState(ComponentCustomization())
+        show(state)
+        compose.waitForIdle()
+
+        val controlsTop = compose.onNodeWithTag(StudioEditorTags.ADD_CONTROL)
+            .getUnclippedBoundsInRoot().top
+        val statusTop = compose.onNodeWithTag(StudioEditorTags.statusRow(SessionStatus.BUSY))
+            .getUnclippedBoundsInRoot().top
+        val styleTop = compose.onNodeWithTag(StudioEditorTags.part(SessionBarStylePart.BAR))
+            .getUnclippedBoundsInRoot().top
+        assertTrue("controls top $controlsTop must precede status top $statusTop", controlsTop < statusTop)
+        assertTrue("status top $statusTop must precede style top $styleTop", statusTop < styleTop)
+    }
+
+    @Test
+    fun `preview is inert and exposes one controls preview description`() {
+        val state = StudioState(ComponentCustomization())
+        show(state)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(StudioTags.PREVIEW).assertExists()
+        compose.onNodeWithContentDescription("Controls preview").assertExists()
+        compose.onNodeWithContentDescription(context.getString(R.string.action_new_session))
+            .assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.action_new_float_session))
+            .assertDoesNotExist()
     }
 
     @Test

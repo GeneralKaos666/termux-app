@@ -76,45 +76,6 @@ internal fun SessionBarEditor(
     var editingControlId by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        StudioStyleHeading()
-        SessionBarStylePart.entries.forEach { part ->
-            val expanded = part in expandedParts
-            val overrideStyle = customization.style.partStyle(part)
-            val resolvedStyle = resolved.sessionBar.partStyle(part)
-            StylePartSection(
-                part = part,
-                override = overrideStyle,
-                resolved = resolvedStyle,
-                expanded = expanded,
-                onToggle = {
-                    expandedParts = if (expanded) {
-                        expandedParts - part
-                    } else {
-                        expandedParts + part
-                    }
-                },
-                onPickColor = onPickColor,
-                onStyleChange = { next ->
-                    updateStyle { style -> style.withPart(part, next) }
-                },
-                onUseAccessible = { suggested ->
-                    updateStyle { style ->
-                        style.withPart(part, style.partStyle(part).copy(content = suggested))
-                    }
-                },
-            )
-            HorizontalDivider()
-        }
-
-        Spacer(Modifier.height(12.dp))
-        SessionStatusIconsEditor(
-            status = customization.status,
-            onStatusChange = ::updateStatus,
-            onPickColor = onPickColor,
-        )
-        HorizontalDivider()
-
-        Spacer(Modifier.height(12.dp))
         Text(
             text = stringResource(R.string.studio_controls_title),
             style = MaterialTheme.typography.titleMedium,
@@ -206,6 +167,50 @@ internal fun SessionBarEditor(
                 .padding(top = 8.dp)
                 .testTag(StudioEditorTags.ADD_CONTROL),
         )
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(12.dp))
+
+        SessionStatusIconsEditor(
+            status = customization.status,
+            onStatusChange = ::updateStatus,
+            onPickColor = onPickColor,
+        )
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(12.dp))
+
+        StudioStyleHeading()
+        SessionBarStylePart.entries.forEach { part ->
+            val expanded = part in expandedParts
+            val overrideStyle = customization.style.partStyle(part)
+            val resolvedStyle = resolved.sessionBar.partStyle(part)
+            StylePartSection(
+                part = part,
+                override = overrideStyle,
+                resolved = resolvedStyle,
+                expanded = expanded,
+                onToggle = {
+                    expandedParts = if (expanded) {
+                        expandedParts - part
+                    } else {
+                        expandedParts + part
+                    }
+                },
+                onPickColor = onPickColor,
+                onStyleChange = { next ->
+                    updateStyle { style -> style.withPart(part, next) }
+                },
+                onUseAccessible = { suggested ->
+                    updateStyle { style ->
+                        style.withPart(part, style.partStyle(part).copy(content = suggested))
+                    }
+                },
+            )
+            HorizontalDivider()
+        }
     }
 
     if (showAddDialog) {

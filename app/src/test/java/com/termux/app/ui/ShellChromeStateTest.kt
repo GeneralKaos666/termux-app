@@ -2,6 +2,8 @@ package com.termux.app.ui
 
 import com.termux.app.ui.theme.chromeSurfaceAlpha
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShellChromeStateTest {
@@ -26,6 +28,14 @@ class ShellChromeStateTest {
         assertEquals(0.5f, chromeSurfaceAlpha(50), 0f)
         assertEquals(0f, chromeSurfaceAlpha(100), 0f)
         assertEquals(0f, chromeSurfaceAlpha(150), 0f)
+    }
+
+    @Test
+    fun `contrast warning starts above the safe transparency threshold`() {
+        assertFalse(chromeTransparencyNeedsContrastWarning(0))
+        assertFalse(chromeTransparencyNeedsContrastWarning(30))
+        assertTrue(chromeTransparencyNeedsContrastWarning(31))
+        assertTrue(chromeTransparencyNeedsContrastWarning(100))
     }
 
     @Test

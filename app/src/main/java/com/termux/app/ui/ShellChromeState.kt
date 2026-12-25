@@ -83,6 +83,9 @@ class ShellChromeState {
     companion object {
         const val DEFAULT_TRANSPARENCY_PERCENT = 30
 
+        /** Highest transparency guaranteed readable over a bright terminal background. */
+        const val CONTRAST_SAFE_TRANSPARENCY_PERCENT = 30
+
         /** Highest transparency the chrome accepts; at 100% only the labels and icons remain. */
         const val MAX_TRANSPARENCY_PERCENT = MAX_INTERFACE_TRANSPARENCY_PERCENT
 
@@ -97,3 +100,7 @@ class ShellChromeState {
  */
 fun chromeBackgroundAlpha(transparencyPercent: Int): Float =
     1f - transparencyPercent.coerceIn(0, ShellChromeState.MAX_TRANSPARENCY_PERCENT) / 100f
+
+/** True when interface transparency can push session-tab labels below contrast on mixed content. */
+fun chromeTransparencyNeedsContrastWarning(transparencyPercent: Int): Boolean =
+    transparencyPercent > ShellChromeState.CONTRAST_SAFE_TRANSPARENCY_PERCENT

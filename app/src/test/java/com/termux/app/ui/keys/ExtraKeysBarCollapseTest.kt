@@ -197,7 +197,7 @@ class ExtraKeysBarCollapseTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).assertExists()
+        compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS, useUnmergedTree = true).assertExists()
         compose.onNodeWithContentDescription("Hide keys").assertExists()
         compose.onNodeWithContentDescription("Next extra-keys page").assertExists()
         compose.onNodeWithTag(ExtraKeysBarTags.PAGER).assert(
@@ -207,7 +207,7 @@ class ExtraKeysBarCollapseTest {
             ),
         )
         val pagerTop = compose.onNodeWithTag(ExtraKeysBarTags.PAGER).getBoundsInRoot().top
-        val dotsBounds = compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).getBoundsInRoot()
+        val dotsBounds = compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS, useUnmergedTree = true).getBoundsInRoot()
         assertTrue(
             "dots must sit wholly above the grid top: dots bottom ${dotsBounds.bottom} vs $pagerTop",
             dotsBounds.bottom.value <= pagerTop.value + 0.5f,
@@ -243,7 +243,7 @@ class ExtraKeysBarCollapseTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).performTouchInput { click() }
+        compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS, useUnmergedTree = true).performTouchInput { click() }
         compose.waitForIdle()
 
         assertEquals(ExtraKeysState.PAGE_KEYS_2, state.page)
@@ -346,7 +346,7 @@ class ExtraKeysBarCollapseTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).assertExists()
+        compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS, useUnmergedTree = true).assertExists()
     }
 
     @Test

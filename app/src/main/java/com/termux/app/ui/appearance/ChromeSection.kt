@@ -44,6 +44,8 @@ import com.termux.app.domain.customization.AppearanceMode
 import com.termux.app.domain.customization.ChromeThemeSettings
 import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.ui.ShellChromeState
+import com.termux.app.ui.chromeBackgroundAlpha
+import com.termux.app.ui.chromeTransparencyNeedsContrastWarning
 
 private enum class ChromeCategory { SOURCE, MODE, SCHEME, TRANSPARENCY }
 
@@ -98,6 +100,7 @@ internal fun ChromeSection(
     val transparencyChanged = appliedTransparency?.let {
         display.interfaceTransparency != it
     } == true
+    val transparencyLowContrast = chromeTransparencyNeedsContrastWarning(display.interfaceTransparency)
 
     Column(
         modifier = Modifier
@@ -208,7 +211,11 @@ internal fun ChromeSection(
         CollapsibleSection(
             title = stringResource(R.string.appearance_chrome_transparency),
             summary = stringResource(
-                R.string.appearance_summary_transparency,
+                if (transparencyLowContrast) {
+                    R.string.appearance_summary_transparency_low_contrast
+                } else {
+                    R.string.appearance_summary_transparency
+                },
                 display.interfaceTransparency,
             ),
             expanded = transparencyExpanded,
@@ -223,6 +230,19 @@ internal fun ChromeSection(
                 value = display.interfaceTransparency,
                 range = 0..ShellChromeState.MAX_TRANSPARENCY_PERCENT,
             ) { onDisplayChanged(display.copy(interfaceTransparency = it)) }
+            if (transparencyLowContrast) {
+                Text(
+                    text = stringResource(
+                        R.string.appearance_chrome_transparency_warning,
+                        ShellChromeState.CONTRAST_SAFE_TRANSPARENCY_PERCENT,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .testTag("appearance_chrome_transparency_warning"),
+                )
+            }
         }
 
         AppearanceResetButton(R.string.appearance_chrome_reset) { confirmReset = true }
@@ -253,6 +273,10 @@ internal fun ChromeSection(
         )
     }
 }
+
+/** Background alpha the app-theme preview draws; exactly matches runtime chrome fade. */
+internal fun appThemePreviewAlpha(transparencyPercent: Int): Float =
+    chromeBackgroundAlpha(transparencyPercent)
 
 /** A small chrome sample using the staged source, brightness, scheme, accent and transparency. */
 @Composable
@@ -295,7 +319,7 @@ internal fun AppThemePreview(
     } else {
         Color(0xFFE7E1E5)
     }
-    val alpha = (1f - display.interfaceTransparency / 100f).coerceIn(0.15f, 1f)
+    val alpha = appThemePreviewAlpha(display.interfaceTransparency)
     val shape = RoundedCornerShape(14.dp)
     val description = stringResource(R.string.appearance_preview_chrome_label)
 

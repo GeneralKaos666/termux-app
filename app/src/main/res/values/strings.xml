@@ -170,6 +170,7 @@
     <string name="appearance_preview_terminal_label">Terminal preview</string>
     <string name="appearance_preview_chrome_label">App preview</string>
     <string name="appearance_preview_layout_label">Layout preview</string>
+    <string name="appearance_preview_controls_label">Controls preview</string>
     <plurals name="appearance_unsaved_sections">
         <item quantity="one">%1$d section changed</item>
         <item quantity="other">%1$d sections changed</item>
@@ -184,6 +185,8 @@
     <string name="appearance_summary_spacing_on">Keyboard margin: on · padding: %1$s</string>
     <string name="appearance_summary_spacing_off">Keyboard margin: off · padding: %1$s</string>
     <string name="appearance_summary_transparency">%1$d%% transparent</string>
+    <string name="appearance_summary_transparency_low_contrast">%1$d%% transparent · low contrast</string>
+    <string name="appearance_chrome_transparency_warning">Above %1$d%% transparency, tab labels can lose contrast over bright or busy backgrounds.</string>
     <string name="appearance_summary_extra_keys">%1$d%% · %2$s · %3$s</string>
     <string name="appearance_summary_pages_one">1 page</string>
     <string name="appearance_summary_pages_two">2 pages</string>
@@ -808,7 +811,7 @@
         <string name="termux_display_preferences_summary">Terminal colours, font, background, app theme and layout</string>
 
             <string name="termux_display_interface_transparency_title">Interface transparency</string>
-            <string name="termux_display_interface_transparency_summary" formatted="false">Fade the session bar and floating window over the terminal background. 0% is fully opaque; 100% makes their backgrounds transparent while labels stay solid.</string>
+            <string name="termux_display_interface_transparency_summary" formatted="false">Fade the session bar and floating window over the terminal background. 0% is fully opaque; above 30%, labels can lose contrast over bright or busy backgrounds.</string>
 
 
         <!-- Keyboard Preferences -->
