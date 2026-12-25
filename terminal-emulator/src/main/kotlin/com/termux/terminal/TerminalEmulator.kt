@@ -5,6 +5,7 @@ import com.johnan.terminal.core.MouseTrackingMode
 import com.johnan.terminal.core.TerminalConfig
 import com.johnan.terminal.core.TerminalScreenState
 import com.johnan.terminal.core.TerminalEmulator as JohNanEmulator
+import java.io.ByteArrayOutputStream
 import java.lang.reflect.Field
 
 /**
@@ -764,16 +765,19 @@ class TerminalEmulator(
         var t = text.replace(pasteEscapeRegex, "")
         t = t.replace(pasteNewlineRegex, "\r")
         val bracketed = johNan.screenState.value.bracketedPasteModeEnabled
+        val out = ByteArrayOutputStream()
         if (bracketed) {
-            val b0 = "\u001B[200~".toByteArray()
-            session.write(b0, 0, b0.size)
+            val prefix = "\u001B[200~".toByteArray()
+            out.write(prefix, 0, prefix.size)
         }
-        val b = t.toByteArray()
-        session.write(b, 0, b.size)
+        val body = t.toByteArray()
+        out.write(body, 0, body.size)
         if (bracketed) {
-            val b1 = "\u001B[201~".toByteArray()
-            session.write(b1, 0, b1.size)
+            val suffix = "\u001B[201~".toByteArray()
+            out.write(suffix, 0, suffix.size)
         }
+        val bytes = out.toByteArray()
+        session.write(bytes, 0, bytes.size)
     }
 
     fun sendMouseEvent(mouseButton: Int, column: Int, row: Int, pressed: Boolean) {

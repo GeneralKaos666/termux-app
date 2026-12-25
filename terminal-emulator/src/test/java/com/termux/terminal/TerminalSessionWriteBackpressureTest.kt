@@ -138,6 +138,26 @@ class TerminalSessionWriteBackpressureTest {
     }
 
     @Test
+    fun pasteNearBacklogLimitIsAllOrNothing() {
+        val session = startedSession()
+        val emulator = TerminalEmulator(session, 80, 24, 10, 20, 1000, null)
+        val enableBracketedPaste = "\u001B[?2004h".toByteArray(StandardCharsets.UTF_8)
+        emulator.append(enableBracketedPaste, enableBracketedPaste.size)
+
+        val filler = ByteArray(1024 * 1024 - 6) { 'f'.code.toByte() }
+        session.write(filler, 0, filler.size)
+
+        val body = "0123456789".repeat(8)
+        emulator.paste(body)
+
+        assertArrayEquals(
+            "a paste that cannot fit must not leave a lone bracketed-paste prefix",
+            filler,
+            readAllAvailable(session),
+        )
+    }
+
+    @Test
     fun normalWritesAndCodePointsStayOrdered() {
         val session = startedSession()
         val expected = ByteArrayOutputStream()
