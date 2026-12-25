@@ -113,11 +113,16 @@ public class ReportActivity extends AppCompatActivity {
         }
 
         mBundle = null;
-        Intent intent = getIntent();
-        if (intent != null)
-            mBundle = intent.getExtras();
-        else if (savedInstanceState != null)
+        if (savedInstanceState != null && (savedInstanceState.containsKey(EXTRA_REPORT_INFO_OBJECT_FILE_PATH)
+                || savedInstanceState.containsKey(EXTRA_REPORT_INFO_OBJECT))) {
             mBundle = savedInstanceState;
+        } else {
+            Intent intent = getIntent();
+            if (intent != null)
+                mBundle = intent.getExtras();
+            else if (savedInstanceState != null)
+                mBundle = savedInstanceState;
+        }
 
         updateUI();
         applyTermuxTheme();
@@ -272,7 +277,9 @@ public class ReportActivity extends AppCompatActivity {
         super.onDestroy();
         Logger.logVerbose(LOG_TAG, "onDestroy");
 
-        deleteReportInfoFile(this, mReportInfoFilePath);
+        if (!isChangingConfigurations()) {
+            deleteReportInfoFile(this, mReportInfoFilePath);
+        }
     }
 
     @Override
