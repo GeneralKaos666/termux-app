@@ -11,6 +11,8 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalOutput;
 import com.termux.terminal.TextStyle;
 
+import kotlin.ranges.ClosedFloatingPointRange;
+
 import org.junit.Before;
 import org.junit.Test;
 
@@ -286,5 +288,19 @@ public class TerminalRendererCursorTest {
         assertEquals("the 9-argument overload draws no halo", 2, mCanvas.rects.size());
         assertEquals(255f, mCanvas.rects.get(1)[5], 0.01f);
         assertEquals("the glyphs stay opaque", 255, mPaint.lastAlpha);
+    }
+
+    @Test
+    public void cursorInvalidationCoversWideGlyphAndNeighbouringCells() {
+        ClosedFloatingPointRange<Float> range = TerminalView.cursorInvalidationColumns(4f, 4f);
+        assertEquals(3f, range.getStart(), 0.01f);
+        assertEquals(6f, range.getEndInclusive(), 0.01f);
+    }
+
+    @Test
+    public void cursorInvalidationFollowsTheGlideRange() {
+        ClosedFloatingPointRange<Float> range = TerminalView.cursorInvalidationColumns(5f, 2f);
+        assertEquals(1f, range.getStart(), 0.01f);
+        assertEquals(7f, range.getEndInclusive(), 0.01f);
     }
 }

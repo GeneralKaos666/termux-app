@@ -1074,8 +1074,10 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         }
         val glow = cursorGlowRadius()
         // Cover the wide-glyph partner and one neighbouring cell each side of the glide range.
-        val left = (Math.min(oldCol, newCol) - 1f) * mRenderer!!.mFontWidth - glow
-        val right = (Math.max(oldCol, newCol) + 2f) * mRenderer!!.mFontWidth + glow
+        val columns = cursorInvalidationColumns(oldCol, newCol)
+        val fontWidth = mRenderer!!.mFontWidth
+        val left = columns.start * fontWidth - glow
+        val right = columns.endInclusive * fontWidth + glow
         val top = mRenderer!!.mFontLineSpacingAndAscent +
             (Math.min(oldRow, newRow) - mViewport.topRow) * mRenderer!!.mFontLineSpacing - glow
         val bottom = mRenderer!!.mFontLineSpacingAndAscent +
@@ -1234,5 +1236,13 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
             return cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR ||
                 cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE
         }
+
+        /**
+         * Column bounds a cursor update must repaint: wide-glyph partner on the right and one
+         * neighbouring cell on each side of the old/new glide range.
+         */
+        @JvmStatic
+        fun cursorInvalidationColumns(oldCol: Float, newCol: Float): ClosedFloatingPointRange<Float> =
+            (minOf(oldCol, newCol) - 1f)..(maxOf(oldCol, newCol) + 2f)
     }
 }

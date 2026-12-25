@@ -34,11 +34,15 @@ class TerminalEmulator(
         const val TERMINAL_CURSOR_STYLE_UNDERLINE = 1
         const val TERMINAL_CURSOR_STYLE_BAR = 2
         const val DEFAULT_TERMINAL_CURSOR_STYLE = TERMINAL_CURSOR_STYLE_BLOCK
+        @JvmField
         val TERMINAL_CURSOR_STYLES_LIST = arrayOf(
             TERMINAL_CURSOR_STYLE_BLOCK,
             TERMINAL_CURSOR_STYLE_UNDERLINE,
             TERMINAL_CURSOR_STYLE_BAR,
         )
+
+        /** Preserves the companion getter compiled callers used before the field was restored. */
+        fun getTERMINAL_CURSOR_STYLES_LIST(): Array<Int> = TERMINAL_CURSOR_STYLES_LIST
 
         internal fun normalizeTranscriptRows(value: Int?): Int =
             if (value == null || value !in TERMINAL_TRANSCRIPT_ROWS_MIN..TERMINAL_TRANSCRIPT_ROWS_MAX) {
@@ -228,8 +232,16 @@ class TerminalEmulator(
 
     val screen: TerminalBuffer = TerminalBuffer(this)
 
-    val mColumns: Int get() = johNan.getScreenBuffer().cols
-    val mRows: Int get() = johNan.getScreenBuffer().rows
+    @JvmField
+    var mColumns: Int = columns
+
+    @JvmField
+    var mRows: Int = rows
+
+    /** Preserves the getter callers compiled against the facade's property. */
+    fun getMColumns(): Int = mColumns
+
+    fun getMRows(): Int = mRows
 
     val cursorRow: Int get() = johNan.screenState.value.cursorRow
     val cursorCol: Int get() = johNan.screenState.value.cursorCol
@@ -319,6 +331,34 @@ class TerminalEmulator(
         syncGraphicsVersion()
     }
 
+    /** Compatibility shim: feeds one Unicode code point to the engine through UTF-8 bytes. */
+    fun processCodePoint(b: Int) {
+        val bytes = String(Character.toChars(b)).toByteArray(Charsets.UTF_8)
+        append(bytes, bytes.size)
+    }
+
+    /** Compatibility shim: emits the DEC private mode set/reset sequence for [externalBit]. */
+    fun doDecSetOrReset(setting: Boolean, externalBit: Int) {
+        val sequence = "\u001B[?$externalBit${if (setting) 'h' else 'l'}"
+        val bytes = sequence.toByteArray(Charsets.UTF_8)
+        append(bytes, bytes.size)
+    }
+
+    /** Compatibility no-op: DCS type state now lives inside terminal-core. */
+    fun clearDcsTypeVariables() {
+        // Kept for legacy callers; the engine clears its DCS state when a sequence ends.
+    }
+
+    /** Compatibility no-op: APC type state now lives inside terminal-core. */
+    fun clearApcTypeVariables() {
+        // Kept for legacy callers; the engine clears its APC state when a sequence ends.
+    }
+
+    /** Compatibility no-op: OSC type state now lives inside terminal-core. */
+    fun clearOscTypeVariables() {
+        // Kept for legacy callers; the engine clears its OSC state when a sequence ends.
+    }
+
     /**
      * Reports a BEL to the session. The engine bumps its counter on every bell it does not ignore,
      * so a counter delta is the only signal available without a coroutine scope of our own.
@@ -373,6 +413,8 @@ class TerminalEmulator(
     fun reset() {
         pendingColorReset = false
         johNan.resetSync()
+        mColumns = johNan.getScreenBuffer().cols
+        mRows = johNan.getScreenBuffer().rows
         // The engine's resetSync leaves a hidden-cursor flag set; the old engine reset showed the
         // cursor again, so restore it before the color reset snapshots the fresh screen state.
         johNan.getScreenBuffer().cursorVisible = true
@@ -487,6 +529,8 @@ class TerminalEmulator(
         this.cellWidthPixels = cellWidthPixels
         this.cellHeightPixels = cellHeightPixels
         johNan.resizeSync(rows, columns)
+        mColumns = johNan.getScreenBuffer().cols
+        mRows = johNan.getScreenBuffer().rows
         johNan.setCellDimensionsPx(cellWidthPixels, cellHeightPixels)
         if (oldBuffer != null && rows != oldRows) {
             reanchorRows(screen, oldBuffer, oldRows, rows, oldCursorRow)
@@ -817,6 +861,8 @@ class TerminalEmulator(
     fun search(query: String, ignoreCase: Boolean, useRegex: Boolean, wholeWord: Boolean): List<SearchMatch> =
         screen.search(query, ignoreCase, useRegex, wholeWord)
 
+    override fun toString(): String =
+        "TerminalEmulator[size=${mColumns}x${mRows}, margins={0,$mColumns,$mRows,0}]"
 }
 
 /**

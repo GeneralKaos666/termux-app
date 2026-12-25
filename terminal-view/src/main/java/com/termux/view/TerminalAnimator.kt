@@ -145,8 +145,7 @@ internal class TerminalAnimator(private val host: Host) {
         placements: List<ImagePlacementInfo>,
     ) {
         val emulator = host.emulator ?: return
-        if (placements.isEmpty()) return
-        if (placements.any { it.isVirtual }) {
+        if (needsFullImageInvalidation(placements)) {
             host.invalidate()
             return
         }
@@ -163,5 +162,12 @@ internal class TerminalAnimator(private val host: Host) {
             val bottom = ceil(rect.bottom).toInt().coerceIn(0, host.viewHeight)
             if (right > left && bottom > top) host.invalidate(left, top, right, bottom)
         }
+    }
+
+    companion object {
+        /** Virtual placeholders can live in any cell, and an empty list leaves no rect to repaint. */
+        @JvmStatic
+        fun needsFullImageInvalidation(placements: List<ImagePlacementInfo>): Boolean =
+            placements.isEmpty() || placements.any { it.isVirtual }
     }
 }
