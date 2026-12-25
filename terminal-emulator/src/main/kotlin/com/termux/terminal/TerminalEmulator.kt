@@ -39,6 +39,13 @@ class TerminalEmulator(
             TERMINAL_CURSOR_STYLE_BAR,
         )
 
+        internal fun normalizeTranscriptRows(value: Int?): Int =
+            if (value == null || value !in TERMINAL_TRANSCRIPT_ROWS_MIN..TERMINAL_TRANSCRIPT_ROWS_MAX) {
+                DEFAULT_TERMINAL_TRANSCRIPT_ROWS
+            } else {
+                value
+            }
+
         /** OSC resets for the palette, foreground, background and cursor. */
         private const val COLOR_RESET_SEQUENCE =
             "\u001B]104\u001B\\\u001B]110\u001B\\\u001B]111\u001B\\\u001B]112\u001B\\"
@@ -48,7 +55,7 @@ class TerminalEmulator(
         config = TerminalConfig(
             initialRows = rows,
             initialCols = columns,
-            maxScrollback = transcriptRows ?: DEFAULT_TERMINAL_TRANSCRIPT_ROWS,
+            maxScrollback = normalizeTranscriptRows(transcriptRows),
             maxImageMemoryBytes = TerminalImageLimits.maxBytes.toInt(),
         ),
         // OSC 52 asks the host to set the clipboard. The payload is the text to copy, never input
@@ -64,7 +71,7 @@ class TerminalEmulator(
         },
     )
 
-    private val maxScrollbackRows: Int = transcriptRows ?: DEFAULT_TERMINAL_TRANSCRIPT_ROWS
+    internal val maxScrollbackRows: Int = normalizeTranscriptRows(transcriptRows)
     private val pasteEscapeRegex = Regex("(\u001B|[\\u0080-\\u009F])")
     private val pasteNewlineRegex = Regex("\r?\n")
 
@@ -465,6 +472,8 @@ class TerminalEmulator(
         }
         // Closing the soft keyboard should leave the live screen visible at the bottom.
         if (rows > oldRows) topRowValue = 0
+        // Publish the resized buffer even when synchronized output deferred the redraw.
+        johNan.snapshotScreenState()
         // Resize may reshuffle the transcript; never count that as output scrolling.
         lastScrollbackVersion = screen.scrollbackVersion
         lastScrollbackSize = johNan.screenState.value.scrollback.size
