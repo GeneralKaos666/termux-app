@@ -20,7 +20,7 @@ A standalone all-in-one fork of Termux. It keeps the `com.termux` identity and c
 
 ## Operating Context
 
-Installed as an `arm64-v8a` APK on Android 9.0+ (minSdk 28), used on phones and tablets with on-screen and hardware keyboards. It shares the `com.termux` shared user ID, so it cannot coexist with official Termux or plugins signed with another key. Users bring their own `~/.termux` configuration, packages installed with `pkg`, terminal background images or system wallpapers, and companion apps (Termux:API, Termux:X11, Termux:Widget, Termux:Boot, Termux:Styling, Termux:Float). Backup and restore runs through `scripts/termux-backup` and **Settings → Data → Backup & restore**. Behaviour is verified on real Android hardware (see `docs/ledger/manual-checks.md`).
+Installed as an `arm64-v8a` APK on Android 9.0+ (minSdk 28), used on phones and tablets with on-screen and hardware keyboards. It shares the `com.termux` shared user ID, so it cannot coexist with official Termux or plugins signed with another key. Users bring their own `~/.termux` configuration, packages installed with `pkg`, terminal background images or system wallpapers, and companion apps (Termux:API, Termux:X11, Termux:Widget, Termux:Boot, Termux:Styling, Termux:Float). Backup and restore runs through the vendored, unmodified `djunekz/termux-sync` v1.4.0 CLI (`scripts/termux-sync/`) and **Settings → Data → Backup & restore**. Behaviour is verified on real Android hardware (see `docs/ledger/manual-checks.md`).
 
 ## Capabilities and Constraints
 
@@ -30,7 +30,7 @@ Installed as an `arm64-v8a` APK on Android 9.0+ (minSdk 28), used on phones and 
   - **Companion compatibility:** never change `com.termux` package identity, shared user ID, or `TermuxConstants` companion package names; keep `:termux-shared` public API and behaviour backward compatible.
   - **Architecture:** `arm64-v8a` only; never add 32-bit or x86 targets; no universal APK.
   - **Licensing:** GPLv3-only app with Apache 2.0 exceptions for the terminal emulator and terminal view libraries.
-  - **Backup safety:** verified, checksummed archives; snapshot before restore; safety archive by default; undo offered; script provisioned into `$PREFIX/lib/termux-backup`.
+  - **Backup behaviour:** vendored, unmodified `djunekz/termux-sync` v1.4.0 CLI provisioned into `$PREFIX/lib/termux-sync` with a `$PREFIX/bin/termux-sync` launcher; restores overwrite the backed-up home/config paths and reinstall packages from the rest of the plan with no automatic pre-restore snapshot or undo, and require separate RESTORE and AUTORUN confirmations; backups auto-prune older backups to `max_backups` (default 5); SAF export/import validates `manifest.json` checksums.
 - **Out of scope:** live-session restore — sessions do not persist across process death.
 - Terminology: Termux, sessions bar, extra keys, command palette, floating terminal, Appearance, Setup/bootstrap, snippets, status indicator.
 - Known open work (not decided): the engine colour-reset API (`docs/ledger/outstanding-work.md`, `docs/specs/2026-12-09-engine-colour-reset-design.md`).
@@ -45,7 +45,7 @@ Product name is Termux. This repository is the standalone fork (`GeneralKaos666/
 - `docs/screenshots/` plain device captures from NX769J, Android 16 / API 36, debug build 3.5.1 (terminal, settings, appearance, backup, keyboard, advanced, snippets).
 - `docs/specs/` design records (engine colour reset, settings consolidation, customization, motion, style tokens, IA reorg, status indicator, settings clarity, core settings polish).
 - `docs/ui-review-2026-12-21.md` and `.impeccable/critique/` existing UX review findings; `docs/ledger/outstanding-work.md` and `docs/ledger/manual-checks.md`.
-- `scripts/termux-backup/` tool source, tests and README.
+- `scripts/termux-sync/` vendored upstream source, LICENSE and provenance pin for `djunekz/termux-sync` v1.4.0.
 - `DESIGN.md` incumbent design system; `art/` launcher and feature graphics.
 - No testimonials, pricing claims, download benchmarks or marketing copy exist in the repository; do not fabricate them.
 
@@ -54,7 +54,7 @@ Product name is Termux. This repository is the standalone fork (`GeneralKaos666/
 1. **Terminal first.** The terminal is the product; shell chrome stays restrained and never competes with terminal output.
 2. **One app, ecosystem-compatible.** Fold companion-app features into the shell without breaking Termux identity, plugin apps or shared libraries.
 3. **Power users first.** Favour density, keyboard efficiency and deep customization, while a guided first run helps newcomers install bootstrap packages.
-4. **Reversible destructive work.** Backups are verified and restores keep snapshots and undo; confirmations name the real consequence.
+4. **Honest destructive work.** Confirmations name the real consequence: restores overwrite home/config paths with no automatic snapshot or undo, and every backup auto-prunes older backups to `max_backups`; never claim a safety net the tool does not provide.
 5. **Verify on device.** Check UI and behaviour on real Android hardware, including dark theme, large font scale and reduced motion.
 
 ## Accessibility & Inclusion

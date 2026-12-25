@@ -87,8 +87,8 @@ Plain device captures on Android 16; capture details are in
   `Ctrl+Shift+K` when enabled; choose the trigger in Appearance → Layout.
 - **Find in terminal** with case, regular-expression and whole-word toggles, match highlighting and
   previous/next navigation. Escape closes the find bar.
-- **Backup and restore screen** under Settings → Data → Backup & restore for create, verify,
-  restore with undo, delete, prune, share, export and import. See
+- **Backup and restore screen** under Settings → Data → Backup & restore for create, list, restore,
+  delete, share, export and import with termux-sync. See
   [Backup and restore](#backup-and-restore) below.
 - **Engine upgrades** in the terminal itself: tap-to-open `OSC 8` hyperlinks, per-cell coloured
   underlines (`SGR 58`), richer underline styles, ligatures (toggle in Appearance) and grapheme
@@ -141,12 +141,14 @@ delete backups for termux-sync's local, GitHub and Google Drive configurations. 
 credentials, schedule, exclusions, compression and `max_backups` with `termux-sync setup` in the
 terminal (`~/.config/termux-sync/config.json`). Restores first show the emitted plan and require a
 **RESTORE** confirmation, then list files that run automatically and require a separate **AUTORUN**
-confirmation before extracting; a restart is requested afterwards. SAF export/import and share
-operate on local-backend backup directories and validate termux-sync's `manifest.json` checksums.
+confirmation before extracting; a restart is requested afterwards. Restores overwrite the backed-up
+home/config paths and reinstall packages from the plan; there is no automatic pre-restore snapshot
+or undo. Each backup auto-prunes older backups to `max_backups` (default 5), so creating a new
+backup can remove the oldest one. SAF export/import and share operate on local-backend backup
+directories and validate termux-sync's `manifest.json` checksums.
 
 Old `termux-backup` configs and `/sdcard/termux-backups` archives are not migrated; old verify,
-prune, safety-archive undo and per-backup compression/keep controls are gone (termux-sync prunes to
-`max_backups` after each backup).
+prune, safety-archive undo and per-backup compression/keep controls are gone.
 
 ## Android 12 and above
 
