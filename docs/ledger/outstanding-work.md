@@ -13,11 +13,10 @@ history before this commit.
 recorded as done, the stale "WS3 device checklist still outstanding" line is corrected, and the
 `docs/ideas/` paths that survived the 2026-10-20 re-home are repointed here.
 
-**Archive note (2026-12-10):** every completed plan and spec was deleted from `docs/plans/` and
-`docs/specs/`; only the two still-open specs remain (`2026-12-09-engine-colour-reset-design.md`,
-`2026-12-09-settings-consolidation-design.md`). Paths cited below are historical citations of files
-that existed when the entry was written — read them from git history at the commit before the
-deletion, not from the working tree.
+**Archive note (updated 2026-12-24):** older completed plans and specs have been removed from
+`docs/plans/` and `docs/specs/`; surviving design records remain in `docs/specs/` and in git history.
+Paths cited below are historical citations of files that existed when an entry was written — read a
+deleted file from the commit before its deletion rather than the working tree.
 
 **Legend:** `[bounded]` small and self-contained · `[needs spec]` architectural, needs its own cycle ·
 `[deferred]` postponed on purpose · `[check]` built but not verified on device · `[probed]`
@@ -33,14 +32,14 @@ verification attempted on device, with the outcome recorded · `[limitation]` ac
 2. **Engine remainder (§2)** — WS6 compatibility audit **done 2026-10-25** (backward-compatible, no
    gaps); the xterm-conformance remainder was **dropped 2026-12-09** (maintainer decision).
 3. **Code and test gaps (§3)** — god-class splits and the missing test surface.
-4. **Build and platform (§4)** — R8/release hardening, Java 17, CI, bootstrap caching, JitPack.
+4. **Build and platform (§4)** — R8/release hardening, Java 21, CI, bootstrap caching, JitPack.
 5. **Epics that need a spec cycle (§5)** — Termux:Float, 256-colour palette,
    palette-version signal; still open: engine colour-reset API (§5.5), review remediation deferrals
    (§5.6).
 6. **Dependency refresh (§4.3)** — one commit per dependency, ascending blast radius,
    `compose-bom` last and separate.
-7. **Device and manual checks** — `manual-checks.md`; **closed 2026-11-19** (all rows passed, the
-   last group measured on NX769J, the rest on the maintainer's verdict).
+7. **Device and manual checks** — `manual-checks.md`; rows through D-60 are passed, while D-61, D-63,
+   D-64 and later checks remain **pending** as recorded there.
 
 ---
 
@@ -1385,7 +1384,8 @@ Every device, emulator or human-eyeball check lives in
 [`manual-checks.md`](manual-checks.md), with its status and evidence. Nothing in this file should be
 scheduled after them; when the code work above settles, run that file end to end.
 
-**2026-11-19:** no device check is open. D-35 to D-42 were measured on NX769J during the backup-screen
+**2026-11-19:** no device check was open for D-1 to D-60; later checks D-61, D-63, D-64 and §51–§65
+remain **pending** in `manual-checks.md`. D-35 to D-42 were measured on NX769J during the backup-screen
 work; the maintainer reported the rest (D-1's legacy path, D-5, D-10, D-13 remainder, D-14, D-15,
 D-18, D-21, D-22, D-23, D-34) complete and they are recorded as maintainer verdicts, not
 machine-measured.

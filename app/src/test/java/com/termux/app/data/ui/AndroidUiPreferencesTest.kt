@@ -18,16 +18,16 @@ class AndroidUiPreferencesTest {
     @Test
     fun `boolean and string round trip`() {
         val prefs = prefs()
-        prefs.setBoolean(UiPreferenceKeys.COMMAND_PALETTE, false)
+        prefs.setBoolean(UiPreferenceKeys.LINK_ACTION_SHEET, false)
         prefs.setString(UiPreferenceKeys.SNIPPETS, "build\tnpm run build")
-        assertFalse(prefs.getBoolean(UiPreferenceKeys.COMMAND_PALETTE, true))
+        assertFalse(prefs.getBoolean(UiPreferenceKeys.LINK_ACTION_SHEET, true))
         assertEquals("build\tnpm run build", prefs.getString(UiPreferenceKeys.SNIPPETS, null))
     }
 
     @Test
     fun `missing key returns the default`() {
         val prefs = prefs()
-        assertEquals(true, prefs.getBoolean(UiPreferenceKeys.TAB_SUBTITLES, true))
+        assertEquals(true, prefs.getBoolean(UiPreferenceKeys.BACKGROUND_FIT, true))
         assertNull(prefs.getString(UiPreferenceKeys.SNIPPETS, null))
     }
 

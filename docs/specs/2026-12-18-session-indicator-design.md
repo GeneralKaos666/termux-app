@@ -1,6 +1,6 @@
 # Customizable status indicator design
 
-**Status:** proposed. **Decision owner:** maintainer. **Date:** 2026-12-18.
+**Status:** implemented. **Decision owner:** maintainer. **Date:** 2026-12-18.
 
 ## Problem
 

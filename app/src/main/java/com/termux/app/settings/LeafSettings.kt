@@ -107,10 +107,6 @@ val LEAF_SETTINGS: List<LeafSetting> = listOf(
         R.string.termux_display_preferences_title, appearance(),
     ),
     LeafSetting(
-        "leaf.layout.actions", R.string.appearance_layout_actions,
-        R.string.termux_display_preferences_title, appearance(),
-    ),
-    LeafSetting(
         "leaf.studio.session_bar", R.string.studio_session_bar_title,
         R.string.studio_session_bar_summary,
         SettingsTarget.Destination(SettingsDestination.STUDIO_SESSION_BAR),

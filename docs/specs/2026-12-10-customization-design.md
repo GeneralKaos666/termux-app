@@ -1,6 +1,6 @@
 # App customization design
 
-**Status:** proposed. **Decision owner:** maintainer. **Date:** 2026-12-10.
+**Status:** implemented. **Decision owner:** maintainer. **Date:** 2026-12-10.
 
 ## Problem
 

@@ -1,7 +1,7 @@
 # App-wide shape scale and keycap treatments — design
 
 **Date:** 2026-12-13
-**Status:** approved in chat; spec awaiting review
+**Status:** implemented.
 **Scope:** `:app` Compose shell and Appearance screen; `:termux-shared` `ExtraKeysView` (additive)
 
 ## Context

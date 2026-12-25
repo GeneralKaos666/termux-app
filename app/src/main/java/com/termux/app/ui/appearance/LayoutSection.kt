@@ -151,7 +151,6 @@ internal fun LayoutSection(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        TargetAnchor(targetKey, "leaf.layout.actions")
         CollapsibleSection(
             title = stringResource(R.string.appearance_layout_session_bar),
             summary = sessionBarSummary,

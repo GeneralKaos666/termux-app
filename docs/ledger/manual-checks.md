@@ -3,10 +3,10 @@
 **Date:** 2026-10-24 (consolidated); **last pass 2026-12-10**
 **Status:** every device, emulator and human-eyeball check in one place. Nothing here is approved
 work; these are verification gates for code that already ships. They are deliberately the **last**
-item in the ledger — see `outstanding-work.md` §0 and §8. All rows are closed: D-35 to D-42 were
+item in the ledger — see `outstanding-work.md` §0 and §8. Rows through D-60 are closed: D-35 to D-42 were
 measured on NX769J on 2026-11-19, D-57 and D-58 on NX769J on 2026-12-09, D-59 and D-60 on
 NX769J on 2026-12-10, and the rest carry the maintainer's 2026-11-19 verdict (see the note under
-the status table).
+the status table). D-61, D-63, D-64 and later sections remain pending as marked in the table.
 **Origin:** folded from the former `manual-checks.md`, `repo-audit.md` §3 and
 `outstanding-work.md` §3 on 2026-10-24. Evidence lives in `~/.tmp/opencode/device-checks-2026-10-20.md`
 (local scratch) and in the linked spec sections.

@@ -308,7 +308,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
     /** State of the command palette overlay; owned here so its shortcut can open it from a key event. */
     private var mPaletteState: PaletteState? = null
 
-    /** Quick-insert chips above the extra-keys grid, reloaded when the snippet editor closes. */
+    /** State holding snippets for palette/session-bar actions, reloaded when the snippet editor closes. */
     private var mSnippetChipsState: SnippetChipsState? = null
 
     /** The link action sheet, shown when a tapped link asks the user what to do with it. */
@@ -1083,7 +1083,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         mTermuxTerminalSessionActivityClient?.onCreate()
     }
 
-    /** Reloads the snippet chips from the store and applies the row visibility preference. */
+    /** Reloads snippets from the store for the command palette and session-bar actions. */
     private fun refreshSnippetChips() {
         val chipsState = mSnippetChipsState ?: return
         val snippetStore = mSnippetStore ?: return

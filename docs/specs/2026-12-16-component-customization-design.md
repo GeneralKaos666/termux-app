@@ -1,6 +1,6 @@
 # Component customization design: session bar and extra keys
 
-**Status:** proposed. **Decision owner:** maintainer. **Date:** 2026-12-16.
+**Status:** implemented. **Decision owner:** maintainer. **Date:** 2026-12-16.
 
 ## Problem
 

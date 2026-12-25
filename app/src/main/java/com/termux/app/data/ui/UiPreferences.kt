@@ -23,8 +23,6 @@ interface UiPreferences {
 
 /** Keys used with [UiPreferences]. Stored as strings so a key rename is a deliberate edit. */
 object UiPreferenceKeys {
-    const val TAB_SUBTITLES = "tab_subtitles"
-    const val COMMAND_PALETTE = "command_palette"
     const val SNIPPETS = "snippets"
     const val LINK_ACTION_SHEET = "link_action_sheet"
     const val BACKGROUND_FIT = "background_fit"

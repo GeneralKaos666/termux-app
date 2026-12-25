@@ -463,7 +463,6 @@ private fun ComponentPart.sizeUnitRes(): Int = when (this) {
     ComponentPart.EXTRA_KEY_MODIFIER,
     ComponentPart.EXTRA_KEY_MODIFIER_ACTIVE,
     ComponentPart.EXTRA_KEY_PRESSED,
-    ComponentPart.EXTRA_SNIPPET_CHIP,
     -> R.string.studio_unit_sp
     else -> R.string.appearance_unit_dp
 }

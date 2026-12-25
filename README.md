@@ -72,8 +72,8 @@ Plain device captures on Android 16; capture details are in
 - **First-run walkthrough** on a fresh install before the bootstrap is installed: it leads into
   the bootstrap package install, shows only while there are no sessions, and does not return once
   the bootstrap is installed.
-- **Snippets** stored in Settings → Input → Snippets, shown as quick-insert chips above the
-  extra-keys chevron and handle.
+- **Snippets** stored in Settings → Input → Snippets, available from the command palette and
+  session-bar controls.
 - **Settings search** pinned at the top of main Settings across every row and leaf setting, with a
   clear button, result count and no-match hint; each result opens its screen, tab or section.
 - **Keyboard and Advanced settings**: choose when the on-screen keyboard appears in Settings →
