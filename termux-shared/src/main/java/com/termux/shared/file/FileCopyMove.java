@@ -316,9 +316,11 @@ public class FileCopyMove {
                         return FileUtilsErrno.ERRNO_CANNOT_MOVE_DIRECTORY_TO_SUB_DIRECTORY_OF_ITSELF.getError(label + "source directory", srcFilePath, destFilePath);
 
                     Logger.logVerbose(LOG_TAG, "Renaming " + label + "source file to destination failed, attempting to copy.");
-                    if (destExists) {
-                        // Some filesystems refuse to rename over an existing entry: remove it and
-                        // retry before falling back to a copy.
+                    if (destExists && srcFileType != FileType.REGULAR) {
+                        // Some filesystems refuse to rename over an existing directory or symlink:
+                        // remove it and retry before falling back to a copy. A regular file is
+                        // replaced atomically by the copy fallback, so deleting it first would
+                        // lose the previous destination if that copy failed.
                         error = FileDelete.deleteFile(label + "destination", destFilePath, true);
                         if (error != null)
                             return error;
@@ -337,8 +339,9 @@ public class FileCopyMove {
                 if (error != null)
                     return error;
 
-                if (destExists) {
+                if (destExists && srcFileType != FileType.REGULAR) {
                     // A directory copy and a symlink both need the entry to be gone first.
+                    // Regular files are replaced atomically by copyFileAtomically below.
                     error = FileDelete.deleteFile(label + "destination", destFilePath, true);
                     if (error != null)
                         return error;
