@@ -671,7 +671,6 @@
     <string name="studio_extra_keys_style_part_key_popup">Popup</string>
     <string name="studio_extra_keys_style_part_writing_field">Writing field</string>
     <string name="studio_extra_keys_style_part_page_dots">Page dots</string>
-    <string name="studio_extra_keys_page_dots_fill">Pill background</string>
     <string name="studio_extra_keys_page_dots_content">Active dot</string>
     <string name="studio_extra_keys_page_dots_outline">Inactive dot</string>
     <string name="studio_extra_keys_page_dots_size">Dot size</string>

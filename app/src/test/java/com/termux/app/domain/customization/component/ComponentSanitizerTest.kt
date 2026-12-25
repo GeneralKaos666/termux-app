@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.termux.app.domain.customization.CornerStyle
 
 class ComponentSanitizerTest {
     @Test fun `part style clamps fields and forces opaque colours`() {
@@ -25,6 +26,26 @@ class ComponentSanitizerTest {
         assertEquals(null, PartStyle(size = 4f).sanitized(ComponentPart.EXTRA_KEY_POPUP).size)
         assertEquals(8f, PartStyle(size = 99f).sanitized(ComponentPart.EXTRA_PAGE_DOTS).size)
         assertEquals(2f, PartStyle(size = 0f).sanitized(ComponentPart.EXTRA_PAGE_DOTS).size)
+    }
+    @Test fun `page dots ignore background tokens and keep dot colors and size`() {
+        val dots = PartStyle(
+            fill = 0xFF112233.toInt(),
+            content = 0xFF445566.toInt(),
+            outline = 0xFF778899.toInt(),
+            outlineWidthDp = 2,
+            transparencyPercent = 40,
+            cornerStyle = CornerStyle.CUT,
+            cornerRadiusDp = 12,
+            size = 6f,
+        ).sanitized(ComponentPart.EXTRA_PAGE_DOTS)
+        assertNull(dots.fill)
+        assertNull(dots.outlineWidthDp)
+        assertNull(dots.transparencyPercent)
+        assertNull(dots.cornerStyle)
+        assertNull(dots.cornerRadiusDp)
+        assertEquals(0xFF445566.toInt(), dots.content)
+        assertEquals(0xFF778899.toInt(), dots.outline)
+        assertEquals(6f, dots.size)
     }
     @Test fun `invalid controls are dropped and enabled slots are capped`() {
         val controls = listOf(

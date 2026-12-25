@@ -71,12 +71,10 @@ import com.termux.app.domain.customization.component.ResolvedExtraKeysStyle
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.keys.shouldHandBackFocus
 import com.termux.app.ui.ShellHostCallbacks
-import com.termux.app.ui.fillColor
 import com.termux.app.ui.onlyIfOverridden
 import com.termux.app.ui.partBackground
 import com.termux.app.ui.partContentColor
 import com.termux.app.ui.partOutlineColor
-import com.termux.app.ui.partShape
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.app.ui.theme.LocalComponentCustomization
 import com.termux.app.ui.theme.LocalResolvedComponentStyles
@@ -434,10 +432,10 @@ fun ExtraKeysBar(
 }
 
 /**
- * Compact interactive page pill overlaid on the bar's top edge. Tapping the dots advances to the
- * next page; when keys are collapsible the pill also carries the hide-keys chevron, so collapsing
- * never depends on a hidden swipe. Swipes remain shortcuts. The 28dp pill sits above the key labels
- * without adding height to the bar.
+ * Compact interactive page dots floating transparently just above the bar's top edge. Tapping the
+ * dots advances to the next page; when keys are collapsible they also carry the hide-keys chevron,
+ * so collapsing never depends on a hidden swipe. The overlay sits outside the bar's measured height,
+ * so it never changes terminal space or overlaps the keys.
  */
 @Composable
 private fun PageDots(
@@ -452,8 +450,6 @@ private fun PageDots(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
-    val pillColor = style?.fillColor()
-        ?: MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f)
     val activeColor = style?.partContentColor() ?: MaterialTheme.colorScheme.primary
     val inactiveColor = if (style == null) {
         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
@@ -462,18 +458,17 @@ private fun PageDots(
     }
     val activeSize = (style?.size ?: 5f).coerceIn(2f, 8f).dp
     val inactiveSize = ((style?.size ?: 5f) - 1f).coerceIn(2f, 8f).dp
-    val pillShape = style?.partShape() ?: CircleShape
 
-    // The overlay fills the bar's Box (matchParentSize) so it never contributes measured height,
-    // even when the grid is shorter than the 48dp hit target. Inside it, the 48dp-tall control box
-    // keeps the visual pill's 28dp height and original -18dp overlap.
+    // The overlay fills the bar's Box (matchParentSize) so it never contributes measured height.
+    // The control box is shifted so the 28dp dots row ends exactly at the bar's top edge and the
+    // 48dp touch targets stay reachable from inside the bar.
     Box(
         modifier = modifier,
         contentAlignment = Alignment.TopCenter,
     ) {
         Box(
             modifier = Modifier
-                .offset(y = (-28).dp)
+                .offset(y = (-38).dp)
                 .requiredHeight(48.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -481,8 +476,6 @@ private fun PageDots(
                 modifier = Modifier
                     .height(28.dp)
                     .testTag(ExtraKeysBarTags.PAGE_DOTS)
-                    .clip(pillShape)
-                    .background(pillColor, pillShape)
                     .padding(start = 6.dp, end = if (onHideKeys != null) 2.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),

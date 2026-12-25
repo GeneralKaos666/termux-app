@@ -182,11 +182,11 @@ fun resolveComponentStyles(
         pageDots = resolvePart(
             ComponentPart.EXTRA_PAGE_DOTS,
             ResolvedPartStyle(
-                fill = chrome.surfaceVariant,
+                fill = TRANSPARENT_FILL,
                 content = chrome.primary,
                 outline = chrome.onSurfaceVariant,
                 outlineWidthDp = 0,
-                transparencyPercent = 8,
+                transparencyPercent = 100,
                 cornerStyle = CornerStyle.ROUNDED,
                 cornerRadiusDp = 24,
                 size = 5f,

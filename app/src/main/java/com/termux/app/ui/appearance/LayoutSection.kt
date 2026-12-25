@@ -473,7 +473,7 @@ internal fun LayoutPreview(
                     showHideChevron = showExtraKeysHandle,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .offset(y = (-6).dp)
+                        .offset(y = (-14).dp)
                         .testTag("layout_preview_page_dots"),
                 )
             }
@@ -493,7 +493,7 @@ internal fun LayoutPreview(
     }
 }
 
-/** The page-dots pill that overlays the expanded extra keys; includes the hide chevron when enabled. */
+/** Transparent page dots floating above the expanded extra keys; includes the hide chevron when enabled. */
 @Composable
 private fun PreviewPageDotsPill(
     pageCount: Int,
@@ -502,8 +502,6 @@ private fun PreviewPageDotsPill(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = 6.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically,

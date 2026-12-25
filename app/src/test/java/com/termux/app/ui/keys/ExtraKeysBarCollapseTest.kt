@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -168,7 +169,7 @@ class ExtraKeysBarCollapseTest {
     }
 
     @Test
-    fun `the page dots overlay the bar without adding a header row`() {
+    fun `the page dots float above the bar without adding a header row`() {
         val state = ExtraKeysState().apply { gridHeightPx = 208 }
 
         compose.setContent {
@@ -206,13 +207,46 @@ class ExtraKeysBarCollapseTest {
             ),
         )
         val pagerTop = compose.onNodeWithTag(ExtraKeysBarTags.PAGER).getBoundsInRoot().top
-        val dotsTop = compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).getBoundsInRoot().top
+        val dotsBounds = compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).getBoundsInRoot()
         assertTrue(
-            "dots should sit at least 4dp above the grid top",
-            pagerTop.value - dotsTop.value >= 4f,
+            "dots must sit wholly above the grid top: dots bottom ${dotsBounds.bottom} vs $pagerTop",
+            dotsBounds.bottom.value <= pagerTop.value + 0.5f,
         )
         val bounds = compose.onRoot().getBoundsInRoot()
         assertEquals("dots must not add a row above the grid", 208f, (bounds.bottom - bounds.top).value, 0.5f)
+    }
+
+    @Test
+    fun `tapping the visible page dots advances to the next page`() {
+        val state = ExtraKeysState().apply { gridHeightPx = 208 }
+
+        compose.setContent {
+            val base = LocalContext.current
+            val themed = remember(base) {
+                ContextThemeWrapper(
+                    base,
+                    com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar,
+                )
+            }
+            CompositionLocalProvider(LocalContext provides themed) {
+                TermuxShellTheme {
+                    ExtraKeysBar(
+                        state = state,
+                        keysVisible = true,
+                        initialText = null,
+                        animationsEnabled = false,
+                        callbacks = callbacks,
+                        onLeaveWritingPage = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ExtraKeysBarTags.PAGE_DOTS).performTouchInput { click() }
+        compose.waitForIdle()
+
+        assertEquals(ExtraKeysState.PAGE_KEYS_2, state.page)
     }
 
     @Test

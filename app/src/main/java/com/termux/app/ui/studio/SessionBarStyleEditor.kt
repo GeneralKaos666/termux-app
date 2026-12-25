@@ -49,6 +49,7 @@ import com.termux.app.domain.customization.component.PartStyle
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.customization.component.ResolvedSessionBarStyle
 import com.termux.app.domain.customization.component.SessionBarStyle
+import com.termux.app.domain.customization.component.sanitized
 import com.termux.app.domain.customization.component.sizeRange
 import com.termux.app.ui.hasOverrideToken
 import com.termux.app.ui.keys.QuickActionIcons
@@ -113,8 +114,9 @@ internal fun PartStyleSection(
     onUseAccessible: (Int) -> Unit,
     labels: PartStyleLabels = PartStyleLabels(),
     showOutlineWidth: Boolean = true,
+    showBackgroundControls: Boolean = true,
 ) {
-    val tokenCount = override.tokenCount()
+    val tokenCount = override.sanitized(part).tokenCount()
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -164,6 +166,7 @@ internal fun PartStyleSection(
                     onStyleChange = onStyleChange,
                     labels = labels,
                     showOutlineWidth = showOutlineWidth,
+                    showBackgroundControls = showBackgroundControls,
                 )
                 ContrastWarning(
                     prefix = contrastPrefix,
@@ -197,14 +200,17 @@ internal fun PartStyleControls(
     onStyleChange: (PartStyle) -> Unit,
     labels: PartStyleLabels = PartStyleLabels(),
     showOutlineWidth: Boolean = true,
+    showBackgroundControls: Boolean = true,
 ) {
-    PartColorRow(
-        label = stringResource(labels.fill),
-        color = resolved.fill,
-        overridden = override.fill != null,
-        tag = StudioEditorTags.color(tagPrefix, "fill"),
-        onClick = { onPickColor(resolved.fill) { picked -> onStyleChange(override.copy(fill = picked)) } },
-    )
+    if (showBackgroundControls) {
+        PartColorRow(
+            label = stringResource(labels.fill),
+            color = resolved.fill,
+            overridden = override.fill != null,
+            tag = StudioEditorTags.color(tagPrefix, "fill"),
+            onClick = { onPickColor(resolved.fill) { picked -> onStyleChange(override.copy(fill = picked)) } },
+        )
+    }
     PartColorRow(
         label = stringResource(labels.content),
         color = resolved.content,
@@ -234,52 +240,54 @@ internal fun PartStyleControls(
             onChange = { onStyleChange(override.copy(outlineWidthDp = it)) },
         )
     }
-    EditorSlider(
-        tag = StudioEditorTags.styleSlider(tagPrefix, "transparency"),
-        title = stringResource(R.string.studio_style_transparency),
-        stateLabel = tokenStatus(override.transparencyPercent != null),
-        value = resolved.transparencyPercent,
-        range = 0..ComponentLimits.MAX_TRANSPARENCY_PERCENT,
-        unit = stringResource(R.string.studio_unit_percent),
-        onChange = { onStyleChange(override.copy(transparencyPercent = it)) },
-    )
-    Text(
-        text = stringResource(R.string.studio_style_corner_style) + " · " +
-            tokenStatus(override.cornerStyle != null),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 8.dp),
-    )
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        FilterChip(
-            selected = resolved.cornerStyle == CornerStyle.ROUNDED,
-            onClick = { onStyleChange(override.copy(cornerStyle = CornerStyle.ROUNDED)) },
-            label = { Text(stringResource(R.string.studio_style_corner_rounded)) },
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .testTag(StudioEditorTags.cornerStyle(tagPrefix, cut = false)),
+    if (showBackgroundControls) {
+        EditorSlider(
+            tag = StudioEditorTags.styleSlider(tagPrefix, "transparency"),
+            title = stringResource(R.string.studio_style_transparency),
+            stateLabel = tokenStatus(override.transparencyPercent != null),
+            value = resolved.transparencyPercent,
+            range = 0..ComponentLimits.MAX_TRANSPARENCY_PERCENT,
+            unit = stringResource(R.string.studio_unit_percent),
+            onChange = { onStyleChange(override.copy(transparencyPercent = it)) },
         )
-        FilterChip(
-            selected = resolved.cornerStyle == CornerStyle.CUT,
-            onClick = { onStyleChange(override.copy(cornerStyle = CornerStyle.CUT)) },
-            label = { Text(stringResource(R.string.studio_style_corner_cut)) },
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .testTag(StudioEditorTags.cornerStyle(tagPrefix, cut = true)),
+        Text(
+            text = stringResource(R.string.studio_style_corner_style) + " · " +
+                tokenStatus(override.cornerStyle != null),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = resolved.cornerStyle == CornerStyle.ROUNDED,
+                onClick = { onStyleChange(override.copy(cornerStyle = CornerStyle.ROUNDED)) },
+                label = { Text(stringResource(R.string.studio_style_corner_rounded)) },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag(StudioEditorTags.cornerStyle(tagPrefix, cut = false)),
+            )
+            FilterChip(
+                selected = resolved.cornerStyle == CornerStyle.CUT,
+                onClick = { onStyleChange(override.copy(cornerStyle = CornerStyle.CUT)) },
+                label = { Text(stringResource(R.string.studio_style_corner_cut)) },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag(StudioEditorTags.cornerStyle(tagPrefix, cut = true)),
+            )
+        }
+        EditorSlider(
+            tag = StudioEditorTags.styleSlider(tagPrefix, "corner_radius"),
+            title = stringResource(R.string.studio_style_corner_radius),
+            stateLabel = tokenStatus(override.cornerRadiusDp != null),
+            value = resolved.cornerRadiusDp,
+            range = 0..ComponentLimits.MAX_CORNER_RADIUS_DP,
+            unit = stringResource(R.string.appearance_unit_dp),
+            onChange = { onStyleChange(override.copy(cornerRadiusDp = it)) },
         )
     }
-    EditorSlider(
-        tag = StudioEditorTags.styleSlider(tagPrefix, "corner_radius"),
-        title = stringResource(R.string.studio_style_corner_radius),
-        stateLabel = tokenStatus(override.cornerRadiusDp != null),
-        value = resolved.cornerRadiusDp,
-        range = 0..ComponentLimits.MAX_CORNER_RADIUS_DP,
-        unit = stringResource(R.string.appearance_unit_dp),
-        onChange = { onStyleChange(override.copy(cornerRadiusDp = it)) },
-    )
     val sizeRange = part.sizeRange
     if (sizeRange != null) {
         EditorSlider(

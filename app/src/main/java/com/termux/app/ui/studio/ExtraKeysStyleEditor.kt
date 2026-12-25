@@ -18,7 +18,6 @@ import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.ui.theme.LocalResolvedComponentStyles
 
 private val PageDotsStyleLabels = PartStyleLabels(
-    fill = R.string.studio_extra_keys_page_dots_fill,
     content = R.string.studio_extra_keys_page_dots_content,
     outline = R.string.studio_extra_keys_page_dots_outline,
     size = R.string.studio_extra_keys_page_dots_size,
@@ -56,6 +55,7 @@ internal fun ExtraKeysStyleEditor(
                 tagPrefix = part.name.lowercase(),
                 labels = if (isPageDots) PageDotsStyleLabels else PartStyleLabels(),
                 showOutlineWidth = !isPageDots,
+                showBackgroundControls = !isPageDots,
                 partTag = ExtraKeysEditorTags.stylePart(part),
                 resetTag = ExtraKeysEditorTags.stylePartReset(part),
                 contrastPrefix = part.name.lowercase(),

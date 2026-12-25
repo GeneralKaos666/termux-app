@@ -125,6 +125,8 @@ class ExtraKeysBarStyleTest {
         assertEquals(8f, dots.size)
         assertEquals(0xFFAABBCC.toInt(), dots.content)
         assertEquals(0xFF445566.toInt(), dots.outline)
+        assertEquals("page dots background must stay transparent", 0x00000000, dots.fill)
+        assertEquals("page dots must not paint a background", 0, dots.backgroundArgb())
 
         val state = ExtraKeysState().apply { gridHeightPx = 208 }
         compose.setContent {
@@ -264,7 +266,15 @@ class ExtraKeysBarStyleTest {
         assertFalse(PartStyle(size = 16f).hasOverrideToken(ComponentPart.EXTRA_BAR))
         assertFalse(PartStyle(size = 16f).hasOverrideToken(ComponentPart.EXTRA_KEY_POPUP))
         assertTrue(PartStyle(size = 16f).hasOverrideToken(ComponentPart.EXTRA_WRITING_FIELD))
-        assertNull(styles.extraKeys.bar.onlyIfOverridden(PartStyle(), ComponentPart.EXTRA_BAR))
+        assertNull(
+            styles.extraKeys.bar.onlyIfOverridden(PartStyle(), ComponentPart.EXTRA_BAR),
+        )
+        assertNull(
+            styles.extraKeys.pageDots.onlyIfOverridden(
+                PartStyle(fill = 0xFF112233.toInt()),
+                ComponentPart.EXTRA_PAGE_DOTS,
+            ),
+        )
         assertNull(
             styles.extraKeys.bar.onlyIfOverridden(
                 PartStyle(size = 16f),

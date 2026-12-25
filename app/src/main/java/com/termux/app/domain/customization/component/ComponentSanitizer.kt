@@ -45,18 +45,32 @@ val ComponentPart.sizeRange: ClosedFloatingPointRange<Float>?
 
 private fun Int.opaque(): Int = this or 0xFF000000.toInt()
 
-/** Clamps each set token, forces opaque colours and drops unsupported sizes. */
-fun PartStyle.sanitized(part: ComponentPart): PartStyle = copy(
-    fill = fill?.opaque(),
-    content = content?.opaque(),
-    outline = outline?.opaque(),
-    outlineWidthDp = outlineWidthDp?.coerceIn(0, ComponentLimits.MAX_OUTLINE_WIDTH_DP),
-    transparencyPercent = transparencyPercent?.coerceIn(0, ComponentLimits.MAX_TRANSPARENCY_PERCENT),
-    cornerRadiusDp = cornerRadiusDp?.coerceIn(0, ComponentLimits.MAX_CORNER_RADIUS_DP),
-    size = part.sizeRange?.let { range ->
-        size?.takeIf { it.isFinite() }?.coerceIn(range.start, range.endInclusive)
-    },
-)
+/** Clamps each set token, forces opaque colours and drops unsupported sizes/backgrounds. */
+fun PartStyle.sanitized(part: ComponentPart): PartStyle {
+    val clamped = copy(
+        fill = fill?.opaque(),
+        content = content?.opaque(),
+        outline = outline?.opaque(),
+        outlineWidthDp = outlineWidthDp?.coerceIn(0, ComponentLimits.MAX_OUTLINE_WIDTH_DP),
+        transparencyPercent = transparencyPercent?.coerceIn(0, ComponentLimits.MAX_TRANSPARENCY_PERCENT),
+        cornerRadiusDp = cornerRadiusDp?.coerceIn(0, ComponentLimits.MAX_CORNER_RADIUS_DP),
+        size = part.sizeRange?.let { range ->
+            size?.takeIf { it.isFinite() }?.coerceIn(range.start, range.endInclusive)
+        },
+    )
+    return if (part == ComponentPart.EXTRA_PAGE_DOTS) {
+        // Page dots are always transparent and have no background or corner treatment to customize.
+        clamped.copy(
+            fill = null,
+            outlineWidthDp = null,
+            transparencyPercent = null,
+            cornerStyle = null,
+            cornerRadiusDp = null,
+        )
+    } else {
+        clamped
+    }
+}
 
 private fun SessionBarStyle.sanitized(): SessionBarStyle = SessionBarStyle(
     bar = bar.sanitized(ComponentPart.SESSION_BAR),
