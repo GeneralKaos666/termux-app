@@ -86,6 +86,9 @@ internal object StudioEditorTags {
     fun statusGlyph(status: SessionStatus, glyph: SessionStatusGlyph?): String =
         "studio_editor_status_${status.name.lowercase()}_glyph_${glyph?.name?.lowercase() ?: "default"}"
 
+    fun statusGlyphPreview(status: SessionStatus, glyph: SessionStatusGlyph?): String =
+        statusGlyph(status, glyph) + "_preview"
+
     fun statusColor(status: SessionStatus): String =
         "studio_editor_status_${status.name.lowercase()}_color"
 

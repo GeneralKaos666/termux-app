@@ -82,7 +82,18 @@ internal fun defaultSessionStatusColor(status: SessionStatus): Color = when (sta
 }
 
 @Composable
-private fun StatusGlyph(glyph: SessionStatusGlyph, color: Color) {
+internal fun StatusGlyph(
+    glyph: SessionStatusGlyph,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.size(16.dp), contentAlignment = Alignment.Center) {
+        StatusGlyphShape(glyph, color)
+    }
+}
+
+@Composable
+private fun StatusGlyphShape(glyph: SessionStatusGlyph, color: Color) {
     val vector = StatusGlyphIcons.vector(glyph)
     if (vector != null) {
         Icon(

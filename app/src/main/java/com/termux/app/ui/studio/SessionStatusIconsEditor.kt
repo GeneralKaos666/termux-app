@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -46,10 +47,12 @@ import com.termux.app.domain.customization.component.SessionStatusAppearance
 import com.termux.app.domain.customization.component.SessionStatusCustomization
 import com.termux.app.domain.customization.component.SessionStatusGlyph
 import com.termux.app.domain.customization.component.appearanceFor
+import com.termux.app.domain.customization.component.defaultSessionStatusGlyph
 import com.termux.app.domain.customization.component.resolveSessionStatusIcon
 import com.termux.app.domain.sessions.SessionStatus
 import com.termux.app.ui.keys.QuickActionIcons
 import com.termux.app.ui.sessions.SessionStateDot
+import com.termux.app.ui.sessions.StatusGlyph
 import com.termux.app.ui.sessions.defaultSessionStatusColor
 
 private val STATUS_EDITOR_ROWS = listOf(
@@ -185,6 +188,15 @@ internal fun SessionStatusIconsEditor(
                                     )
                                 },
                                 label = { Text(defaultLabel) },
+                                leadingIcon = {
+                                    StatusGlyph(
+                                        glyph = defaultSessionStatusGlyph(sessionStatus),
+                                        color = LocalContentColor.current,
+                                        modifier = Modifier.testTag(
+                                            StudioEditorTags.statusGlyphPreview(sessionStatus, null),
+                                        ),
+                                    )
+                                },
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag(StudioEditorTags.statusGlyph(sessionStatus, null)),
@@ -202,6 +214,15 @@ internal fun SessionStatusIconsEditor(
                                         )
                                     },
                                     label = { Text(glyphLabel) },
+                                    leadingIcon = {
+                                        StatusGlyph(
+                                            glyph = glyph,
+                                            color = LocalContentColor.current,
+                                            modifier = Modifier.testTag(
+                                                StudioEditorTags.statusGlyphPreview(sessionStatus, glyph),
+                                            ),
+                                        )
+                                    },
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .testTag(StudioEditorTags.statusGlyph(sessionStatus, glyph)),
