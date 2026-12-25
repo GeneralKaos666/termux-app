@@ -7,6 +7,7 @@ import com.termux.app.data.appearance.cursorColorForBackground
 import com.termux.app.domain.appearance.ColorSchemes
 import com.termux.app.domain.appearance.CursorBlink
 import com.termux.app.domain.appearance.CursorStyle
+import com.termux.app.domain.appearance.DEFAULT_MARGIN_ENABLED
 import com.termux.app.domain.appearance.DisplayPreferences
 import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.INDEXED_COLOR_COUNT
@@ -55,8 +56,7 @@ internal fun readDisplaySettings(preferences: DisplayPreferences?): DisplaySetti
         dim = preferences?.getDim() ?: 60,
         blur = preferences?.getBlur() ?: 0,
         opacity = preferences?.getOpacity() ?: 100,
-        marginEnabled = preferences?.isMarginEnabled()
-            ?: com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TERMINAL_MARGIN_ADJUSTMENT,
+        marginEnabled = preferences?.isMarginEnabled() ?: DEFAULT_MARGIN_ENABLED,
         linkActionSheet = preferences?.isLinkActionSheetEnabled() ?: true,
         interfaceTransparency = preferences?.getInterfaceTransparency() ?: 30,
         imagePath = path,

@@ -55,7 +55,9 @@ class BlurLayer {
         recordedAlpha = -1
         effectRadius = Float.NaN
         effect = null
-        node?.discardDisplayList()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            node?.discardDisplayList()
+        }
     }
 
     /**

@@ -2,6 +2,7 @@ package com.termux.app.ui.appearance
 
 import com.termux.app.data.customization.StatusIndicatorCodec
 import com.termux.app.domain.appearance.CursorStyle
+import com.termux.app.domain.appearance.DEFAULT_MARGIN_ENABLED
 import com.termux.app.domain.appearance.DisplaySettings
 import com.termux.app.domain.appearance.INDEXED_COLOR_COUNT
 import com.termux.app.domain.appearance.TerminalAppearance
@@ -144,10 +145,7 @@ internal object AppearanceSavedStateCodec {
         dim = value.optInt("dim", 60),
         blur = value.optInt("blur", 0),
         opacity = value.optInt("opacity", 100),
-        marginEnabled = value.optBoolean(
-            "margin_enabled",
-            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TERMINAL_MARGIN_ADJUSTMENT,
-        ),
+        marginEnabled = value.optBoolean("margin_enabled", DEFAULT_MARGIN_ENABLED),
         linkActionSheet = value.optBoolean("link_action_sheet", true),
         interfaceTransparency = value.optInt("interface_transparency", 30),
         imagePath = optStringOrNull(value, "image_path"),

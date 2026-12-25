@@ -22,6 +22,9 @@ data class DisplaySettings(
 /** Highest interface transparency the chrome accepts; 100 leaves only the content visible. */
 const val MAX_INTERFACE_TRANSPARENCY_PERCENT = 100
 
+/** Shared default for terminal margin adjustment, matching the preference stack default. */
+const val DEFAULT_MARGIN_ENABLED = true
+
 /** How the background picture maps into the shell area. */
 enum class WallpaperFit {
     CROP,
