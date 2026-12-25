@@ -181,7 +181,7 @@ class StatusIndicatorTabTest {
     }
 
     @Test
-    fun `trigger toggles update settings`() {
+    fun `trigger panel groups events behind sub-sections`() {
         var settings by mutableStateOf(StatusIndicatorSettings())
         compose.setContent {
             TermuxShellTheme {
@@ -195,11 +195,27 @@ class StatusIndicatorTabTest {
 
         assertFalse(settings.triggers.bell)
         compose.onNodeWithText("When it appears").performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.TRIGGER_PREFIX + "bell").assertDoesNotExist()
+        compose.onNodeWithTag(StatusIndicatorTags.TRIGGER_PREFIX + "switch").assertDoesNotExist()
+        compose.onNodeWithText("Session changes").assertExists()
+        compose.onNodeWithText("Background activity").assertExists()
+
+        compose.onNodeWithText("Session changes").performScrollTo().performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.TRIGGER_PREFIX + "created")
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        assertTrue(settings.triggers.created)
+        compose.onNodeWithTag(StatusIndicatorTags.TRIGGER_PREFIX + "bell").assertDoesNotExist()
+
+        compose.onNodeWithText("Background activity").performScrollTo().performClick()
         compose.onNodeWithTag(StatusIndicatorTags.TRIGGER_PREFIX + "bell")
             .performScrollTo()
             .performClick()
+        compose.waitForIdle()
 
         assertTrue(settings.triggers.bell)
+        compose.onNodeWithTag(StatusIndicatorTags.TRIGGER_PREFIX + "title_changed").assertExists()
     }
 
     @Test
@@ -209,11 +225,14 @@ class StatusIndicatorTabTest {
         compose.onNodeWithTag(StatusIndicatorTags.LEGACY_OFF).assertIsDisplayed()
         compose.onNodeWithText("When it appears").performClick()
         compose.onNodeWithTag(StatusIndicatorTags.SHOW).performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithTag(StatusIndicatorTags.TRIGGER_PREFIX + "bell").assertIsNotEnabled()
+        compose.onNodeWithText("Background activity").performScrollTo().performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.TRIGGER_PREFIX + "bell")
+            .performScrollTo()
+            .assertIsNotEnabled()
     }
 
     @Test
-    fun `anchor picker selects bottom end`() {
+    fun `anchor picker keeps the grid behind disclosure and selects bottom end`() {
         var settings by mutableStateOf(StatusIndicatorSettings())
         compose.setContent {
             TermuxShellTheme {
@@ -226,6 +245,12 @@ class StatusIndicatorTabTest {
         }
 
         compose.onNodeWithText("Position").performClick()
+        compose.onNodeWithTag(StatusIndicatorTags.ANCHOR_PREFIX + "bottom_end").assertDoesNotExist()
+        compose.onNodeWithText("Anchor").performScrollTo().performClick()
+        StatusIndicatorAnchor.entries.forEach { anchor ->
+            compose.onNodeWithTag(StatusIndicatorTags.ANCHOR_PREFIX + anchor.name.lowercase())
+                .assertExists()
+        }
         compose.onNodeWithTag(StatusIndicatorTags.ANCHOR_PREFIX + "bottom_end")
             .performScrollTo()
             .performClick()

@@ -143,8 +143,11 @@ internal fun StatusIndicatorTab(
 ) {
     val controlsEnabled = !legacyMasterOff
     var triggersExpanded by rememberSaveable { mutableStateOf(false) }
+    var sessionTriggersExpanded by rememberSaveable { mutableStateOf(false) }
+    var backgroundTriggersExpanded by rememberSaveable { mutableStateOf(false) }
     var contentExpanded by rememberSaveable { mutableStateOf(false) }
     var positionExpanded by rememberSaveable { mutableStateOf(false) }
+    var anchorExpanded by rememberSaveable { mutableStateOf(false) }
     var lookExpanded by rememberSaveable { mutableStateOf(false) }
     var backgroundPicker by remember { mutableStateOf(false) }
     var textPicker by remember { mutableStateOf(false) }
@@ -184,11 +187,31 @@ internal fun StatusIndicatorTab(
         settings.triggers.titleChanged,
         settings.triggers.bell,
     ).count { it }
+    val sessionTriggerCount = listOf(
+        settings.triggers.switch,
+        settings.triggers.created,
+        settings.triggers.closed,
+        settings.triggers.exited,
+    ).count { it }
+    val backgroundTriggerCount = listOf(
+        settings.triggers.titleChanged,
+        settings.triggers.bell,
+    ).count { it }
     val triggersSummary = if (!settings.enabled) {
         stringResource(R.string.appearance_status_indicator_summary_off)
     } else {
         pluralStringResource(R.plurals.appearance_status_indicator_events, triggerCount, triggerCount)
     }
+    val sessionTriggersSummary = pluralStringResource(
+        R.plurals.appearance_status_indicator_events,
+        sessionTriggerCount,
+        sessionTriggerCount,
+    )
+    val backgroundTriggersSummary = pluralStringResource(
+        R.plurals.appearance_status_indicator_events,
+        backgroundTriggerCount,
+        backgroundTriggerCount,
+    )
     val contentSummary = settings.template.ifBlank {
         stringResource(R.string.appearance_status_indicator_summary_default)
     }
@@ -314,48 +337,62 @@ internal fun StatusIndicatorTab(
                     tag = StatusIndicatorTags.SHOW,
                     enabled = controlsEnabled,
                 ) { onChange(settings.copy(enabled = it)) }
-                ToggleRow(
-                    title = R.string.appearance_status_indicator_trigger_switch,
-                    summary = R.string.appearance_status_indicator_trigger_switch_summary,
-                    checked = settings.triggers.switch,
-                    tag = StatusIndicatorTags.TRIGGER_PREFIX + "switch",
-                    enabled = controlsEnabled,
-                ) { onChange(settings.copy(triggers = settings.triggers.copy(switch = it))) }
-                ToggleRow(
-                    title = R.string.appearance_status_indicator_trigger_created,
-                    summary = R.string.appearance_status_indicator_trigger_created_summary,
-                    checked = settings.triggers.created,
-                    tag = StatusIndicatorTags.TRIGGER_PREFIX + "created",
-                    enabled = controlsEnabled,
-                ) { onChange(settings.copy(triggers = settings.triggers.copy(created = it))) }
-                ToggleRow(
-                    title = R.string.appearance_status_indicator_trigger_closed,
-                    summary = R.string.appearance_status_indicator_trigger_closed_summary,
-                    checked = settings.triggers.closed,
-                    tag = StatusIndicatorTags.TRIGGER_PREFIX + "closed",
-                    enabled = controlsEnabled,
-                ) { onChange(settings.copy(triggers = settings.triggers.copy(closed = it))) }
-                ToggleRow(
-                    title = R.string.appearance_status_indicator_trigger_exited,
-                    summary = R.string.appearance_status_indicator_trigger_exited_summary,
-                    checked = settings.triggers.exited,
-                    tag = StatusIndicatorTags.TRIGGER_PREFIX + "exited",
-                    enabled = controlsEnabled,
-                ) { onChange(settings.copy(triggers = settings.triggers.copy(exited = it))) }
-                ToggleRow(
-                    title = R.string.appearance_status_indicator_trigger_title_changed,
-                    summary = R.string.appearance_status_indicator_trigger_title_changed_summary,
-                    checked = settings.triggers.titleChanged,
-                    tag = StatusIndicatorTags.TRIGGER_PREFIX + "title_changed",
-                    enabled = controlsEnabled,
-                ) { onChange(settings.copy(triggers = settings.triggers.copy(titleChanged = it))) }
-                ToggleRow(
-                    title = R.string.appearance_status_indicator_trigger_bell,
-                    summary = R.string.appearance_status_indicator_trigger_bell_summary,
-                    checked = settings.triggers.bell,
-                    tag = StatusIndicatorTags.TRIGGER_PREFIX + "bell",
-                    enabled = controlsEnabled,
-                ) { onChange(settings.copy(triggers = settings.triggers.copy(bell = it))) }
+                CollapsibleSection(
+                    title = stringResource(R.string.appearance_status_indicator_group_session),
+                    summary = sessionTriggersSummary,
+                    expanded = sessionTriggersExpanded,
+                    onToggle = { sessionTriggersExpanded = !sessionTriggersExpanded },
+                ) {
+                    ToggleRow(
+                        title = R.string.appearance_status_indicator_trigger_switch,
+                        summary = R.string.appearance_status_indicator_trigger_switch_summary,
+                        checked = settings.triggers.switch,
+                        tag = StatusIndicatorTags.TRIGGER_PREFIX + "switch",
+                        enabled = controlsEnabled,
+                    ) { onChange(settings.copy(triggers = settings.triggers.copy(switch = it))) }
+                    ToggleRow(
+                        title = R.string.appearance_status_indicator_trigger_created,
+                        summary = R.string.appearance_status_indicator_trigger_created_summary,
+                        checked = settings.triggers.created,
+                        tag = StatusIndicatorTags.TRIGGER_PREFIX + "created",
+                        enabled = controlsEnabled,
+                    ) { onChange(settings.copy(triggers = settings.triggers.copy(created = it))) }
+                    ToggleRow(
+                        title = R.string.appearance_status_indicator_trigger_closed,
+                        summary = R.string.appearance_status_indicator_trigger_closed_summary,
+                        checked = settings.triggers.closed,
+                        tag = StatusIndicatorTags.TRIGGER_PREFIX + "closed",
+                        enabled = controlsEnabled,
+                    ) { onChange(settings.copy(triggers = settings.triggers.copy(closed = it))) }
+                    ToggleRow(
+                        title = R.string.appearance_status_indicator_trigger_exited,
+                        summary = R.string.appearance_status_indicator_trigger_exited_summary,
+                        checked = settings.triggers.exited,
+                        tag = StatusIndicatorTags.TRIGGER_PREFIX + "exited",
+                        enabled = controlsEnabled,
+                    ) { onChange(settings.copy(triggers = settings.triggers.copy(exited = it))) }
+                }
+                CollapsibleSection(
+                    title = stringResource(R.string.appearance_status_indicator_group_background),
+                    summary = backgroundTriggersSummary,
+                    expanded = backgroundTriggersExpanded,
+                    onToggle = { backgroundTriggersExpanded = !backgroundTriggersExpanded },
+                ) {
+                    ToggleRow(
+                        title = R.string.appearance_status_indicator_trigger_title_changed,
+                        summary = R.string.appearance_status_indicator_trigger_title_changed_summary,
+                        checked = settings.triggers.titleChanged,
+                        tag = StatusIndicatorTags.TRIGGER_PREFIX + "title_changed",
+                        enabled = controlsEnabled,
+                    ) { onChange(settings.copy(triggers = settings.triggers.copy(titleChanged = it))) }
+                    ToggleRow(
+                        title = R.string.appearance_status_indicator_trigger_bell,
+                        summary = R.string.appearance_status_indicator_trigger_bell_summary,
+                        checked = settings.triggers.bell,
+                        tag = StatusIndicatorTags.TRIGGER_PREFIX + "bell",
+                        enabled = controlsEnabled,
+                    ) { onChange(settings.copy(triggers = settings.triggers.copy(bell = it))) }
+                }
             }
 
             CollapsibleSection(
@@ -460,83 +497,84 @@ internal fun StatusIndicatorTab(
                 onToggle = { positionExpanded = !positionExpanded },
                 changed = positionChanged,
             ) {
-                Text(
-                    text = stringResource(R.string.appearance_status_indicator_anchor),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(4.dp))
-                StatusIndicatorAnchor.entries.chunked(3).forEach { row ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        row.forEach { anchor ->
-                            val label = stringResource(anchorLabelRes(anchor))
-                            val description = stringResource(
-                                R.string.appearance_status_indicator_anchor_description,
-                                label,
-                            )
-                            val selected = settings.anchor == anchor
-                            val shape = cornerShape(cornerStyle, 10)
-                            Surface(
-                                onClick = {
-                                    if (controlsEnabled) onChange(settings.copy(anchor = anchor))
-                                },
-                                enabled = controlsEnabled,
-                                shape = shape,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                },
-                                border = BorderStroke(
-                                    width = if (selected) 2.dp else 1.dp,
+                CollapsibleSection(
+                    title = stringResource(R.string.appearance_status_indicator_anchor),
+                    summary = anchorLabel,
+                    expanded = anchorExpanded,
+                    onToggle = { anchorExpanded = !anchorExpanded },
+                ) {
+                    StatusIndicatorAnchor.entries.chunked(3).forEach { row ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            row.forEach { anchor ->
+                                val label = stringResource(anchorLabelRes(anchor))
+                                val description = stringResource(
+                                    R.string.appearance_status_indicator_anchor_description,
+                                    label,
+                                )
+                                val selected = settings.anchor == anchor
+                                val shape = cornerShape(cornerStyle, 10)
+                                Surface(
+                                    onClick = {
+                                        if (controlsEnabled) onChange(settings.copy(anchor = anchor))
+                                    },
+                                    enabled = controlsEnabled,
+                                    shape = shape,
                                     color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
+                                        MaterialTheme.colorScheme.primaryContainer
                                     } else {
-                                        MaterialTheme.colorScheme.outlineVariant
+                                        MaterialTheme.colorScheme.surfaceVariant
                                     },
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp)
-                                    .testTag(StatusIndicatorTags.ANCHOR_PREFIX + anchor.name.lowercase())
-                                    .semantics {
-                                        contentDescription = description
-                                        role = Role.RadioButton
-                                        this.selected = selected
-                                    },
-                            ) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
+                                    border = BorderStroke(
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        },
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(52.dp)
+                                        .testTag(StatusIndicatorTags.ANCHOR_PREFIX + anchor.name.lowercase())
+                                        .semantics {
+                                            contentDescription = description
+                                            role = Role.RadioButton
+                                            this.selected = selected
+                                        },
                                 ) {
                                     Box(
-                                        modifier = Modifier
-                                            .size(width = 30.dp, height = 22.dp)
-                                            .border(
-                                                1.dp,
-                                                MaterialTheme.colorScheme.onSurfaceVariant,
-                                                RoundedCornerShape(3.dp),
-                                            )
-                                            .padding(3.dp),
-                                        contentAlignment = anchorAlignment(anchor),
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(7.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (selected) {
-                                                        MaterialTheme.colorScheme.primary
-                                                    } else {
-                                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                                    },
-                                                ),
-                                        )
+                                                .size(width = 30.dp, height = 22.dp)
+                                                .border(
+                                                    1.dp,
+                                                    MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    RoundedCornerShape(3.dp),
+                                                )
+                                                .padding(3.dp),
+                                            contentAlignment = anchorAlignment(anchor),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (selected) {
+                                                            MaterialTheme.colorScheme.primary
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        },
+                                                    ),
+                                            )
+                                        }
                                     }
                                 }
                             }

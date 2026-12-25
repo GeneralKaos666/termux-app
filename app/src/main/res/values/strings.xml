@@ -367,6 +367,8 @@
     <string name="appearance_status_indicator_legacy_off">Status indicator is disabled by termux.properties (disable-terminal-session-change-toast=true). Remove that line to edit these controls.</string>
     <string name="appearance_status_indicator_show">Show status indicator</string>
     <string name="appearance_status_indicator_show_summary">Show the status indicator on the events enabled below.</string>
+    <string name="appearance_status_indicator_group_session">Session changes</string>
+    <string name="appearance_status_indicator_group_background">Background activity</string>
     <string name="appearance_status_indicator_trigger_switch">Tab switch</string>
     <string name="appearance_status_indicator_trigger_switch_summary">When switching between terminal sessions.</string>
     <string name="appearance_status_indicator_trigger_created">New session</string>
