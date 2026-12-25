@@ -271,8 +271,40 @@ class TerminalEmulator(
 
     // screen property already provides getScreen() JVM accessor.
 
+    private var pendingColorReset: Boolean = false
+
+    /**
+     * Whether the engine still holds dynamic palette, foreground, background, or cursor
+     * overrides. A reset injected while the parser was mid-escape can leave these behind.
+     */
+    private fun overridesRemain(): Boolean {
+        val state = johNan.screenState.value
+        return state.dynamicPaletteOverrides.isNotEmpty() ||
+            state.dynamicForegroundRgb != null ||
+            state.dynamicBackgroundRgb != null ||
+            state.dynamicCursorRgb != null
+    }
+
+    /**
+     * Feeds the OSC reset sequence into the engine parser. Only safe at a parser boundary: if
+     * the parser is mid-escape, the bytes can be absorbed or misinterpreted. Returns true once
+     * the engine holds no overrides.
+     */
+    private fun flushColorReset(): Boolean {
+        val bytes = COLOR_RESET_SEQUENCE.toByteArray()
+        johNan.processOutputSync(bytes, bytes.size)
+        return !overridesRemain()
+    }
+
     fun append(buffer: ByteArray, length: Int) {
+        if (pendingColorReset) flushColorReset()
         johNan.processOutputSync(buffer, length)
+        // The chunk may have completed the sequence that swallowed the reload's reset; retry
+        // now that the parser is back at a boundary. A reset can still be swallowed if the
+        // chunk itself ends mid-escape, in which case the flag stays set for the next chunk.
+        if (pendingColorReset && flushColorReset()) {
+            pendingColorReset = false
+        }
         syncWindowTitle()
         syncBell()
         val state = johNan.screenState.value
@@ -338,6 +370,7 @@ class TerminalEmulator(
     }
 
     fun reset() {
+        pendingColorReset = false
         johNan.resetSync()
         // The engine's resetSync leaves a hidden-cursor flag set; the old engine reset showed the
         // cursor again, so restore it before the color reset snapshots the fresh screen state.
@@ -372,24 +405,21 @@ class TerminalEmulator(
      * user just replaced. Notifies exactly once, even if the projection changed nothing.
      */
     fun reloadColorScheme() {
-        val bytes = COLOR_RESET_SEQUENCE.toByteArray()
-        johNan.processOutputSync(bytes, bytes.size)
+        flushColorReset()
         mColors.reset()
         val state = johNan.screenState.value
-        val overridesRemain = state.dynamicPaletteOverrides.isNotEmpty() ||
-            state.dynamicForegroundRgb != null ||
-            state.dynamicBackgroundRgb != null ||
-            state.dynamicCursorRgb != null
+        val overridesRemain = overridesRemain()
         if (overridesRemain) {
             // A future engine that stops honoring these OSC codes must not silently re-apply the
             // colors the user just replaced. Keep the scheme and leave the mismatch visible in logs.
             client?.logWarn(
                 "TerminalEmulator",
-                "Color resets left engine overrides in place; keeping the reloaded scheme",
+                "Color resets left engine overrides in place; deferring reset to the next parser boundary",
             )
         } else if (syncColors(state)) {
             mColors.bumpChangeCounter()
         }
+        pendingColorReset = overridesRemain
         session.onColorsChanged()
     }
 

@@ -105,6 +105,32 @@ class ColorParityTest {
     }
 
     @Test
+    fun reloadDuringIncompleteEscapeDropsOverridesAfterNextChunk() {
+        val reloadOutput = CountingOutput()
+        val emu = TerminalEmulator(reloadOutput, 20, 6, 10, 20, 100, null)
+        emu.feedOsc("\u001B]4;1;#ff0000\u001B\\")
+        emu.feedOsc("\u001B]10;rgb:ffff/0000\u001B\\")
+        assertEquals(0xffff0000.toInt(), emu.mColors.mCurrentColors[1])
+        emu.feedOsc("\u001B[3")
+        TerminalColors.COLOR_SCHEME.updateWith(
+            Properties().apply { setProperty("color1", "#123456") },
+        )
+        val notificationsBeforeReload = reloadOutput.colorsChanged
+        emu.reloadColorScheme()
+        assertEquals(0xff123456.toInt(), emu.mColors.mCurrentColors[1])
+        assertEquals(notificationsBeforeReload + 1, reloadOutput.colorsChanged)
+
+        emu.feedOsc("1m\u001B\\x")
+        val state = emu.johNan.screenState.value
+        assertTrue("the engine must drop palette overrides", state.dynamicPaletteOverrides.isEmpty())
+        assertNull("the engine must drop the foreground override", state.dynamicForegroundRgb)
+        assertNull("the engine must drop the background override", state.dynamicBackgroundRgb)
+        assertNull("the engine must drop the cursor override", state.dynamicCursorRgb)
+        assertEquals(0xff123456.toInt(), emu.mColors.mCurrentColors[1])
+        assertEquals(notificationsBeforeReload + 1, reloadOutput.colorsChanged)
+    }
+
+    @Test
     fun reloadWithoutOverridesNotifiesOnce() {
         val before = output.colorsChanged
         emulator.reloadColorScheme()
