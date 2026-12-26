@@ -53,6 +53,9 @@ switch access. Dense information is expected; decoration is not.
 - Spacing uses 4, 8, 12, 16, 24dp steps. A bar is one 48dp touch target tall.
 - Every interactive target is at least 48dp, including colour swatches and key
   chips.
+- **Extra-keys exception:** extra-key row height is intentionally kept at its
+  existing dp sizing (37.5dp default) for dense terminal typing. Never change
+  extra-keys dp row-size values or "fix" them to 48dp.
 
 ## Motion
 

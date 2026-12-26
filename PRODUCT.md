@@ -31,6 +31,7 @@ Installed as an `arm64-v8a` APK on Android 9.0+ (minSdk 28), used on phones and 
   - **Architecture:** `arm64-v8a` only; never add 32-bit or x86 targets; no universal APK.
   - **Licensing:** GPLv3-only app with Apache 2.0 exceptions for the terminal emulator and terminal view libraries.
   - **Backup behaviour:** vendored, unmodified `djunekz/termux-sync` v1.4.0 CLI provisioned into `$PREFIX/lib/termux-sync` with a `$PREFIX/bin/termux-sync` launcher; restores overwrite the backed-up home/config paths and reinstall packages from the rest of the plan with no automatic pre-restore snapshot or undo, and require separate RESTORE and AUTORUN confirmations; backups auto-prune older backups to `max_backups` (default 5); SAF export/import validates `manifest.json` checksums.
+  - **Extra-keys row height:** never change the extra-keys dp row-size values. The default extra-key row is intentionally 37.5dp as a dense terminal-keyboard exception to the 48dp target, and future accessibility or layout passes must leave that sizing untouched.
 - **Out of scope:** live-session restore — sessions do not persist across process death.
 - Terminology: Termux, sessions bar, extra keys, command palette, floating terminal, Appearance, Setup/bootstrap, snippets, status indicator.
 - Known open work (not decided): the engine colour-reset API (`docs/ledger/outstanding-work.md`, `docs/specs/2026-12-09-engine-colour-reset-design.md`).
