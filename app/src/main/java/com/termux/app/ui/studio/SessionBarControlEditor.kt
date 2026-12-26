@@ -2,19 +2,21 @@
 
 package com.termux.app.ui.studio
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -32,8 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -168,6 +173,7 @@ internal fun ControlEditorDialog(
     onDismiss: () -> Unit,
 ) {
     var labelText by remember(control.id) { mutableStateOf(control.label.orEmpty()) }
+    var iconQuery by remember(control.id) { mutableStateOf("") }
     val action = control.action
     val controlErrors = errors.filter { it.path == "sessionBar.control.${control.id}" }
     val overrideStyle = control.style ?: PartStyle()
@@ -209,11 +215,33 @@ internal fun ControlEditorDialog(
                     text = stringResource(R.string.studio_control_icon),
                     style = MaterialTheme.typography.titleSmall,
                 )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val defaultLabel = stringResource(R.string.studio_control_icon_default)
+                val iconLabels = SessionBarIcon.entries.associateWith { stringResource(it.labelRes()) }
+                val normalizedQuery = iconQuery.trim()
+                val matchingIcons = SessionBarIcon.entries.filter { icon ->
+                    normalizedQuery.isEmpty() ||
+                        iconLabels.getValue(icon).contains(normalizedQuery, ignoreCase = true)
+                }
+                val defaultLabel = stringResource(R.string.studio_control_icon_default)
+                val showDefault = normalizedQuery.isEmpty() ||
+                    defaultLabel.contains(normalizedQuery, ignoreCase = true)
+                OutlinedTextField(
+                    value = iconQuery,
+                    onValueChange = { iconQuery = it },
+                    label = { Text(stringResource(R.string.studio_control_icon_search)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = com.termux.app.ui.ShellIcons.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("studio_editor_icon_search_field"),
+                )
+                Spacer(Modifier.height(8.dp))
+                if (showDefault) {
                     FilterChip(
                         selected = control.icon == null,
                         onClick = { onUpdate(control.copy(icon = null)) },
@@ -223,28 +251,64 @@ internal fun ControlEditorDialog(
                             .semantics { contentDescription = defaultLabel }
                             .testTag(StudioEditorTags.icon(null)),
                     )
-                    SessionBarIcon.entries.forEach { icon ->
-                        val iconLabel = stringResource(icon.labelRes())
-                        FilterChip(
-                            selected = control.icon == icon,
-                            onClick = { onUpdate(control.copy(icon = icon)) },
-                            label = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = SessionBarIcons.from(icon),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
+                }
+                if (matchingIcons.isNotEmpty()) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        matchingIcons.forEach { icon ->
+                            val iconLabel = iconLabels.getValue(icon)
+                            val selected = control.icon == icon
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .background(
+                                        if (selected) {
+                                            MaterialTheme.colorScheme.secondaryContainer
+                                        } else {
+                                            Color.Transparent
+                                        },
                                     )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(iconLabel)
-                                }
-                            },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .semantics { contentDescription = iconLabel }
-                                .testTag(StudioEditorTags.icon(icon)),
-                        )
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        },
+                                        shape = MaterialTheme.shapes.medium,
+                                    )
+                                    .selectable(
+                                        selected = selected,
+                                        role = Role.RadioButton,
+                                        onClick = { onUpdate(control.copy(icon = icon)) },
+                                    )
+                                    .semantics { contentDescription = iconLabel }
+                                    .testTag(StudioEditorTags.icon(icon)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = SessionBarIcons.from(icon),
+                                    contentDescription = null,
+                                    tint = if (selected) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
                     }
+                } else if (!showDefault) {
+                    Text(
+                        text = stringResource(R.string.studio_control_icon_no_match),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 Spacer(Modifier.height(8.dp))

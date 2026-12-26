@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -42,10 +43,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.data.appearance.AppearanceStore
@@ -339,6 +340,7 @@ internal fun AppearanceScreen(
     customPresets: List<ColorSchemePreset> = emptyList(),
     onApply: () -> Unit,
     onBack: () -> Unit = {},
+    onHelp: (() -> Unit)? = null,
     initialTab: AppearanceTab = AppearanceTab.TERMINAL,
     initialTargetKey: String? = null,
     initialStudioTab: StudioTab = StudioTab.SESSION_BAR,
@@ -391,9 +393,10 @@ internal fun AppearanceScreen(
         title = stringResource(R.string.title_activity_appearance),
         onBack = onBackRequest,
         backTestTag = AppearanceTags.BACK,
+        onHelp = onHelp,
     ) { bodyModifier ->
     Column(modifier = bodyModifier) {
-        SecondaryTabRow(selectedTabIndex = tab.ordinal) {
+        val tabs: @Composable () -> Unit = {
             AppearanceTab.entries.forEach { entry ->
                 Tab(
                     selected = entry == tab,
@@ -403,12 +406,19 @@ internal fun AppearanceScreen(
                             text = stringResource(entry.labelRes()),
                             style = MaterialTheme.typography.labelMedium,
                             textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 3,
                         )
                     },
                 )
             }
+        }
+        if (LocalDensity.current.fontScale > 1.3f) {
+            ScrollableTabRow(
+                selectedTabIndex = tab.ordinal,
+                edgePadding = 0.dp,
+            ) { tabs() }
+        } else {
+            SecondaryTabRow(selectedTabIndex = tab.ordinal) { tabs() }
         }
 
         val saveableStateHolder = rememberSaveableStateHolder()

@@ -75,7 +75,7 @@ internal fun SettingsScreen(
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
-                placeholder = { Text(stringResource(R.string.settings_search_hint)) },
+                label = { Text(stringResource(R.string.settings_search_hint)) },
                 leadingIcon = {
                     Icon(
                         imageVector = ShellIcons.Search,
@@ -153,6 +153,7 @@ internal fun SettingsScreen(
                                     title = entry.title,
                                     summary = state.displaySummary(entry.key, entry.summary),
                                     target = entry.target,
+                                    floatAction = state.floatAction,
                                     onNavigate = onNavigate,
                                 )
                             }
@@ -162,7 +163,13 @@ internal fun SettingsScreen(
                     sections.forEachIndexed { index, section ->
                         val rows = state.visibleRows(section.rows)
                         if (rows.isEmpty()) return@forEachIndexed
-                        SettingsSectionHeader(section.headerRes)
+                        val headerText = stringResource(section.headerRes)
+                        val duplicatesRowTitle = rows.any { row ->
+                            stringResource(row.titleRes) == headerText
+                        }
+                        if (!duplicatesRowTitle) {
+                            SettingsSectionHeader(section.headerRes)
+                        }
                         SettingsGroup(modifier = Modifier.testTag(SettingsTags.group(index))) {
                             rows.forEachIndexed { rowIndex, row ->
                                 if (rowIndex > 0) SettingsDivider()
@@ -174,6 +181,7 @@ internal fun SettingsScreen(
                                         stringResource(row.summaryRes),
                                     ),
                                     target = row.target,
+                                    floatAction = state.floatAction,
                                     onNavigate = onNavigate,
                                 )
                             }
@@ -192,13 +200,14 @@ private fun SettingsRow(
     summary: String,
     target: SettingsTarget?,
     onNavigate: (SettingsTarget, String) -> Unit,
+    floatAction: String? = null,
 ) {
     if (target != null) {
         val trailingAction = if (
             target is SettingsTarget.Destination &&
             target.kind == SettingsDestination.FLOAT
         ) {
-            stringResource(R.string.settings_action_toggle)
+            floatAction ?: stringResource(R.string.settings_action_toggle)
         } else {
             null
         }

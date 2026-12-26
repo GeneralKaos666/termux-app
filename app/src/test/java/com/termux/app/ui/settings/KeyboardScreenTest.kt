@@ -1,6 +1,8 @@
 package com.termux.app.ui.settings
 
 import android.os.Looper
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -83,6 +85,23 @@ class KeyboardScreenTest {
         compose.onNodeWithText("Soft keyboard").assertExists()
         compose.onNodeWithText("Only without a hardware keyboard").assertExists()
         compose.onNodeWithText("Keep the on-screen keyboard hidden.").assertExists()
+        compose.onNodeWithText("Turn on the on-screen keyboard to change this.").assertExists()
+        compose.onNodeWithTag(KeyboardTags.SOFT_KEYBOARD_ONLY_IF_NO_HARDWARE).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `dependent switch enables and explains its copy once soft keyboard is on`() {
+        val preferences = ScreenKeyboardPreferences()
+        val state = KeyboardState(preferences)
+        compose.setContent { KeyboardScreen(state = state, onBack = {}) }
+
+        compose.onNodeWithTag(KeyboardTags.SOFT_KEYBOARD).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(KeyboardTags.SOFT_KEYBOARD_ONLY_IF_NO_HARDWARE).assertIsEnabled()
         compose.onNodeWithText("Show it even when a physical keyboard is connected. (Default)").assertExists()
+        compose.onNodeWithTag(KeyboardTags.SOFT_KEYBOARD_ONLY_IF_NO_HARDWARE).performClick()
+        compose.waitForIdle()
+        assertTrue(preferences.onlyIfNoHardware)
     }
 }

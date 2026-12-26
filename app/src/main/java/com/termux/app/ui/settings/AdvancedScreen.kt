@@ -20,6 +20,7 @@ object AdvancedTags {
 internal fun AdvancedScreen(
     state: AdvancedState,
     onBack: () -> Unit,
+    onHelp: (() -> Unit)? = null,
 ) {
     val logLevelLabel = rememberLogLevelLabel()
 
@@ -27,6 +28,7 @@ internal fun AdvancedScreen(
         title = stringResource(R.string.termux_advanced_preferences_title),
         onBack = onBack,
         backTestTag = AdvancedTags.BACK,
+        onHelp = onHelp,
     ) { bodyModifier ->
         SettingsScrollColumn(bodyModifier) {
             SettingsScreenIntro(stringResource(R.string.settings_advanced_intro))

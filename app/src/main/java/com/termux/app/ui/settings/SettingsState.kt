@@ -29,16 +29,25 @@ class SettingsState(
     var advancedSummary: String? by mutableStateOf(advancedSummary)
         private set
 
-    /** Updates the displayed Keyboard and Advanced hub summaries. */
+    var floatSummary: String? by mutableStateOf(null)
+        private set
+
+    var floatAction: String? by mutableStateOf(null)
+        private set
+
+    /** Updates the displayed Keyboard, Advanced and Floating hub summaries. */
     internal fun updateSummaries(summaries: SettingsSummaries) {
         keyboardSummary = summaries.keyboard
         advancedSummary = summaries.advanced
+        floatSummary = summaries.floatSummary
+        floatAction = summaries.floatAction
     }
 
     /** The summary shown for a hub or search-result row, preferring a live override. */
     fun displaySummary(key: String, fallback: String): String = when (key) {
         "keyboard" -> keyboardSummary ?: fallback
         "advanced" -> advancedSummary ?: fallback
+        "termux_float" -> floatSummary ?: fallback
         else -> fallback
     }
 

@@ -171,6 +171,14 @@ internal fun lightIconsForLuminance(luminance: Double): Boolean =
     1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05
 
 /**
+ * Secondary Compose activities draw an opaque bar through the static theme, so recolor it to the
+ * resolved scheme background. Translucent terminal bars report a transparent alpha and are left
+ * untouched so the terminal still shows through them.
+ */
+internal fun secondaryBarColor(currentBar: Int, background: Int): Int =
+    if (currentBar ushr 24 == 0xFF) background else currentBar
+
+/**
  * The theme overlay for a resolved shell background: it points `android:actionModeStyle` at the
  * dark or light selection toolbar.
  */
@@ -278,17 +286,23 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
     }
     androidx.compose.runtime.SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
-        // Most screens force an opaque black bars; TermuxActivity keeps them translucent. Derive
-        // the icon appearance from the bar that is actually drawn: hardcoding light icons draws
-        // them black-on-black for opaque bars and white-on-light for the translucent terminal
-        // shell, whichever mode the user picked.
+        // Secondary screens force an opaque bar in the static theme; recolor it from the resolved
+        // scheme so light mode never keeps a black bar. TermuxActivity keeps translucent bars:
+        // they report a transparent alpha and stay untouched. Icon appearance then follows the bar
+        // that is actually drawn.
         val background = colorScheme.background.toArgb()
         // targetSdk 28 still draws platform bars from these theme colours; the getters are deprecated
         // only for edge-to-edge targets (API 35+).
         @Suppress("DEPRECATION")
-        val statusBarColor = window.statusBarColor
+        val currentStatusBarColor = window.statusBarColor
         @Suppress("DEPRECATION")
-        val navigationBarColor = window.navigationBarColor
+        val currentNavigationBarColor = window.navigationBarColor
+        val statusBarColor = secondaryBarColor(currentStatusBarColor, background)
+        val navigationBarColor = secondaryBarColor(currentNavigationBarColor, background)
+        @Suppress("DEPRECATION")
+        if (statusBarColor != currentStatusBarColor) window.statusBarColor = statusBarColor
+        @Suppress("DEPRECATION")
+        if (navigationBarColor != currentNavigationBarColor) window.navigationBarColor = navigationBarColor
         WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = !barIconsShouldBeLight(statusBarColor, background)
             isAppearanceLightNavigationBars = !barIconsShouldBeLight(navigationBarColor, background)

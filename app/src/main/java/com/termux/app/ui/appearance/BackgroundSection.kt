@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +43,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import com.termux.R
 import com.termux.app.domain.appearance.WallpaperFit
+import com.termux.app.ui.ShellIcons
 
 /** Last-modified stamp and byte length of a preview picture, read off the main thread. */
 internal data class PreviewFileStat(val lastModified: Long, val length: Long)
@@ -261,7 +263,11 @@ internal fun BackgroundGalleryRow(
                         .size(48.dp)
                         .semantics { contentDescription = removeLabel },
                 ) {
-                    Text(stringResource(R.string.appearance_gallery_remove_glyph), color = MaterialTheme.colorScheme.onSurface)
+                    Icon(
+                        imageVector = ShellIcons.Close,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
         }

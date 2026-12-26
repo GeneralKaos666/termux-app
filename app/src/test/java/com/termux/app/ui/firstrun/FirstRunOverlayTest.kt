@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import com.termux.app.ui.theme.TermuxShellTheme
@@ -88,11 +89,44 @@ class FirstRunOverlayTest {
     }
 
     @Test
-    fun `escape closes the overlay while installing`() {
+    fun `escape while installing asks before leaving the overlay`() {
         setOverlay(installing = true)
 
         compose.onNodeWithTag(FirstRunOverlayTags.ROOT)
             .performKeyInput { pressKey(Key.Escape) }
+        compose.waitForIdle()
+
+        assertEquals(0, skips)
+        compose.onNodeWithText("Install still running").assertExists()
+        compose.onNodeWithText(
+            "Still preparing the download. Closing this panel lets the install continue in the " +
+                "background while you use the terminal.",
+        ).assertExists()
+        compose.onNodeWithTag(FirstRunOverlayTags.LEAVE_CONFIRM).performClick()
+        compose.waitForIdle()
+        assertEquals(1, skips)
+    }
+
+    @Test
+    fun `back while installing keeps the overlay until leave is confirmed`() {
+        setOverlay(installing = true)
+
+        compose.runOnUiThread { backOwner!!.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        assertEquals(0, skips)
+        compose.onNodeWithText("Install still running").assertExists()
+        compose.onNodeWithTag(FirstRunOverlayTags.LEAVE_STAY).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Install still running").assertDoesNotExist()
+        assertEquals(0, skips)
+    }
+
+    @Test
+    fun `installing shows the continue in background action`() {
+        setOverlay(installing = true)
+
+        compose.onNodeWithTag(FirstRunOverlayTags.BACKGROUND_ACTION).assertExists().performClick()
         compose.waitForIdle()
 
         assertEquals(1, skips)

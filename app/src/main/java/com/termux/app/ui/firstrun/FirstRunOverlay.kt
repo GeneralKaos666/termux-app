@@ -15,15 +15,20 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -50,6 +55,9 @@ import com.termux.app.ui.theme.TermuxShellTheme
 /** Test tags of the first-run onboarding overlay. */
 internal object FirstRunOverlayTags {
     const val ROOT = "first_run_overlay"
+    const val BACKGROUND_ACTION = "first_run_background_action"
+    const val LEAVE_CONFIRM = "first_run_leave_confirm"
+    const val LEAVE_STAY = "first_run_leave_stay"
 }
 
 /**
@@ -80,8 +88,11 @@ fun FirstRunOverlay(
     val promptColor = MaterialTheme.colorScheme.primary
     val logStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
     val focusRequester = remember { FocusRequester() }
+    var confirmLeave by remember { mutableStateOf(false) }
 
-    BackHandler { onSkip() }
+    BackHandler {
+        if (installing) confirmLeave = true else onSkip()
+    }
     // A state change replaces the buttons, which would drop hardware-key focus; reclaim it so
     // Escape still closes the overlay while installing or after a failure.
     LaunchedEffect(installing, failed) { focusRequester.requestFocus() }
@@ -94,7 +105,7 @@ fun FirstRunOverlay(
             .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                    onSkip()
+                    if (installing) confirmLeave = true else onSkip()
                     true
                 } else {
                     false
@@ -171,6 +182,20 @@ fun FirstRunOverlay(
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.liveRegionPolite(),
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(stageDescriptionRes(stage)),
+                        style = logStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.liveRegionPolite(),
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = onSkip,
+                        modifier = Modifier.testTag(FirstRunOverlayTags.BACKGROUND_ACTION),
+                    ) {
+                        Text(stringResource(R.string.first_run_install_background))
+                    }
                 } else {
                     Button(onClick = onInstall) {
                         Text(
@@ -208,6 +233,47 @@ fun FirstRunOverlay(
             }
         }
     }
+
+    if (confirmLeave) {
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            title = { Text(stringResource(R.string.first_run_install_leave_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.first_run_install_leave_message,
+                        stringResource(stageDescriptionRes(stage)),
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmLeave = false
+                        onSkip()
+                    },
+                    modifier = Modifier.testTag(FirstRunOverlayTags.LEAVE_CONFIRM),
+                ) {
+                    Text(stringResource(R.string.first_run_install_leave_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmLeave = false },
+                    modifier = Modifier.testTag(FirstRunOverlayTags.LEAVE_STAY),
+                ) {
+                    Text(stringResource(R.string.first_run_install_leave_stay))
+                }
+            },
+        )
+    }
+}
+
+private fun stageDescriptionRes(stage: BootstrapStage?): Int = when (stage) {
+    BootstrapStage.DOWNLOADING -> R.string.first_run_stage_downloading
+    BootstrapStage.EXTRACTING -> R.string.first_run_stage_extracting
+    BootstrapStage.FINISHING -> R.string.first_run_stage_finishing
+    null -> R.string.first_run_stage_preparing
 }
 
 @Preview(name = "First-run overlay", showBackground = true, widthDp = 360, heightDp = 640)

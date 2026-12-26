@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.termux.R
 import com.termux.app.TermuxService
+import com.termux.app.data.floating.FloatStatus
 import com.termux.app.data.settings.AndroidPluginPreferences
 import com.termux.app.data.settings.TermuxAdvancedPreferences
 import com.termux.app.data.settings.TermuxKeyboardPreferences
@@ -39,6 +40,9 @@ import com.termux.app.ui.settings.SettingsScreen
 import com.termux.app.ui.settings.SettingsState
 import com.termux.app.ui.settings.SettingsSummaries
 import com.termux.app.ui.settings.buildSettingsSummaries
+import com.termux.app.ui.settings.floatActionRes
+import com.termux.app.ui.settings.floatDisplayState
+import com.termux.app.ui.settings.floatSummaryRes
 import com.termux.app.ui.settings.settingsCatalog
 import com.termux.app.ui.snippets.SnippetsActivity
 import com.termux.app.ui.studio.StudioTab
@@ -115,6 +119,10 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
         }
+
+        lifecycleScope.launch {
+            FloatStatus.state.collect { refreshSummaries() }
+        }
     }
 
     override fun onResume() {
@@ -129,8 +137,21 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun loadSummaries(): SettingsSummaries {
+        val floating = FloatStatus.snapshot()
+        val floatState = floatDisplayState(
+            windowShown = floating.windowShown,
+            bubbleVisible = floating.bubbleVisible,
+            sessionRunning = floating.sessionRunning,
+        )
+        val floatSummary = getString(floatSummaryRes(floatState))
+        val floatAction = getString(floatActionRes(floatState))
         val preferences = TermuxAppSharedPreferences.build(this)
-            ?: return SettingsSummaries(null, null)
+            ?: return SettingsSummaries(
+                keyboard = null,
+                advanced = null,
+                floatSummary = floatSummary,
+                floatAction = floatAction,
+            )
         val keyboard = KeyboardState(TermuxKeyboardPreferences(preferences))
         val advanced = AdvancedState(TermuxAdvancedPreferences(applicationContext, preferences))
         return buildSettingsSummaries(
@@ -140,7 +161,7 @@ class SettingsActivity : AppCompatActivity() {
             formatKeyboard = { getString(it) },
             formatLogLevel = { Logger.getLogLevelLabel(this, it, true) },
             formatAdvanced = { getString(R.string.settings_advanced_summary_log_level, it) },
-        )
+        ).copy(floatSummary = floatSummary, floatAction = floatAction)
     }
 
     private fun handleTarget(
@@ -177,6 +198,7 @@ class SettingsActivity : AppCompatActivity() {
                     startActivity(appearanceStudioIntent(this, it))
                 }
             }
+            SettingsDestination.HELP -> openActivity(HelpActivity::class.java)
             SettingsDestination.ABOUT -> openAbout()
             SettingsDestination.DONATE -> ShareUtils.openUrl(this, TermuxConstants.TERMUX_DONATE_URL)
         }

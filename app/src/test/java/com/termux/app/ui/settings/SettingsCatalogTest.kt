@@ -46,9 +46,10 @@ class SettingsCatalogTest {
         assertEquals(listOf("backup"), sections[3].rows.map { it.key })
         assertEquals(SettingsTarget.Destination(SettingsDestination.BACKUP), sections[3].rows[0].target)
 
-        assertEquals(listOf("about", "donate"), sections[5].rows.map { it.key })
-        assertEquals(SettingsTarget.Destination(SettingsDestination.ABOUT), sections[5].rows[0].target)
-        assertEquals(SettingsTarget.Destination(SettingsDestination.DONATE), sections[5].rows[1].target)
+        assertEquals(listOf("help", "about", "donate"), sections[5].rows.map { it.key })
+        assertEquals(SettingsTarget.Destination(SettingsDestination.HELP), sections[5].rows[0].target)
+        assertEquals(SettingsTarget.Destination(SettingsDestination.ABOUT), sections[5].rows[1].target)
+        assertEquals(SettingsTarget.Destination(SettingsDestination.DONATE), sections[5].rows[2].target)
     }
 
     @Test

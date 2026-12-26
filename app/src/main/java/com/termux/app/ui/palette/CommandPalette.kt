@@ -129,7 +129,7 @@ fun CommandPalette(
                     TextField(
                         value = state.query,
                         onValueChange = state::updateQuery,
-                        placeholder = { Text(stringResource(R.string.palette_hint)) },
+                        label = { Text(stringResource(R.string.palette_hint)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(

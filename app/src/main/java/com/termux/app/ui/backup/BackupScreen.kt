@@ -76,6 +76,7 @@ fun BackupScreen(
     actions: BackupActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onHelp: (() -> Unit)? = null,
 ) {
     val idle = !state.busy && !state.loading && state.transfer?.running != true
     val cliEnabled = idle &&
@@ -89,6 +90,7 @@ fun BackupScreen(
         title = stringResource(R.string.title_activity_backup),
         onBack = onBack,
         modifier = modifier,
+        onHelp = onHelp,
     ) { bodyModifier ->
         LazyColumn(
             modifier = bodyModifier.padding(horizontal = 16.dp).testTag(BackupListTag),
@@ -271,20 +273,63 @@ fun BackupScreen(
 @Composable
 private fun ResultCard(result: RunResult) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = when (result) {
-                is RunResult.Success -> result.summary
-                is RunResult.Partial -> result.summary
-                is RunResult.Failure -> stringResource(
-                    R.string.backup_result_failure,
-                    result.exitCode,
-                    result.lastError,
-                )
-                RunResult.Cancelled -> stringResource(R.string.backup_cancel_action)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(16.dp),
-        )
+        when (result) {
+            is RunResult.Failure -> {
+                var detailsExpanded by remember(result) { mutableStateOf(false) }
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.backup_command_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.liveRegionPolite(),
+                    )
+                    Text(
+                        text = stringResource(R.string.backup_result_failure_guidance),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(
+                        onClick = { detailsExpanded = !detailsExpanded },
+                        modifier = Modifier.testTag("backup_failure_details_toggle"),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (detailsExpanded) {
+                                    R.string.backup_result_failure_details_hide
+                                } else {
+                                    R.string.backup_result_failure_details_show
+                                },
+                            ),
+                        )
+                    }
+                    if (detailsExpanded) {
+                        Text(
+                            text = stringResource(R.string.backup_result_failure_exit_code, result.exitCode),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (result.lastError.isNotBlank()) {
+                            Text(
+                                text = result.lastError,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
+            else -> Text(
+                text = when (result) {
+                    is RunResult.Success -> result.summary
+                    is RunResult.Partial -> result.summary
+                    RunResult.Cancelled -> stringResource(R.string.backup_result_cancelled)
+                    is RunResult.Failure -> error("handled above")
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
     }
 }
 
@@ -330,15 +375,26 @@ private fun EntryCard(
     transfersEnabled: Boolean,
     actions: BackupActions,
 ) {
+    val title = backupTitle(entry.name, entry.label)
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = entry.name,
+                text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (entry.label.isNotBlank()) {
+                Text(
+                    text = entry.name,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Text(
                 text = entrySummary(entry),
                 style = MaterialTheme.typography.bodySmall,
@@ -358,7 +414,7 @@ private fun EntryCard(
                     expanded = overflowExpanded,
                     onExpand = { overflowExpanded = true },
                     onDismiss = { overflowExpanded = false },
-                    contentDescription = stringResource(R.string.backup_entry_actions, entry.name),
+                    contentDescription = stringResource(R.string.backup_entry_actions, title),
                     enabled = enabled || transfersEnabled,
                 ) {
                     if (transfersEnabled) {

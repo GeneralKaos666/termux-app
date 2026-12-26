@@ -1,5 +1,6 @@
 package com.termux.app.ui.appearance
 
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -12,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.termux.R
+import com.termux.app.activities.HelpActivity
 import com.termux.app.TermuxApplication
 import com.termux.app.data.AndroidWallpaperSource
 import com.termux.app.data.appearance.AndroidAppearancePreferences
@@ -422,6 +424,7 @@ class AppearanceActivity : ComponentActivity() {
                     customPresets = customColorSchemes,
                     onApply = ::applyAppearance,
                     onBack = { finish() },
+                    onHelp = { startActivity(Intent(this@AppearanceActivity, HelpActivity::class.java)) },
                     initialTab = initialTab,
                     initialTargetKey = initialTargetKey,
                     initialStudioTab = initialStudioTab,

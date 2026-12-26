@@ -609,6 +609,7 @@ internal fun StatusIndicatorTab(
                 onToggle = { lookExpanded = !lookExpanded },
                 changed = lookChanged,
             ) {
+                LookSubsectionTitle(R.string.appearance_status_indicator_look_size)
                 LabeledSlider(
                     tag = StatusIndicatorTags.MAX_WIDTH,
                     title = R.string.appearance_status_indicator_max_width,
@@ -642,14 +643,6 @@ internal fun StatusIndicatorTab(
                     enabled = controlsEnabled,
                 ) { onChange(settings.copy(paddingVerticalDp = it)) }
                 LabeledSlider(
-                    tag = StatusIndicatorTags.OPACITY,
-                    title = R.string.appearance_status_indicator_opacity,
-                    value = settings.opacityPercent,
-                    range = StatusIndicatorLimits.MIN_OPACITY_PERCENT..StatusIndicatorLimits.MAX_OPACITY_PERCENT,
-                    unit = percentUnit,
-                    enabled = controlsEnabled,
-                ) { onChange(settings.copy(opacityPercent = it)) }
-                LabeledSlider(
                     tag = StatusIndicatorTags.CORNER_RADIUS,
                     title = R.string.appearance_status_indicator_corner_radius,
                     value = settings.cornerRadiusDp,
@@ -665,16 +658,23 @@ internal fun StatusIndicatorTab(
                     unit = dpUnit,
                     enabled = controlsEnabled,
                 ) { onChange(settings.copy(borderWidthDp = it)) }
-                LabeledSlider(
-                    tag = StatusIndicatorTags.DURATION,
-                    title = R.string.appearance_status_indicator_duration,
-                    summary = R.string.appearance_status_indicator_duration_summary,
-                    value = settings.durationMs,
-                    range = StatusIndicatorLimits.MIN_DURATION_MS..StatusIndicatorLimits.MAX_DURATION_MS,
-                    unit = msUnit,
+                ToggleRow(
+                    title = R.string.appearance_status_indicator_shadow,
+                    summary = R.string.appearance_status_indicator_shadow_summary,
+                    checked = settings.shadow,
+                    tag = StatusIndicatorTags.SHADOW,
                     enabled = controlsEnabled,
-                ) { onChange(settings.copy(durationMs = it)) }
+                ) { onChange(settings.copy(shadow = it)) }
 
+                LookSubsectionTitle(R.string.appearance_status_indicator_look_colour)
+                LabeledSlider(
+                    tag = StatusIndicatorTags.OPACITY,
+                    title = R.string.appearance_status_indicator_opacity,
+                    value = settings.opacityPercent,
+                    range = StatusIndicatorLimits.MIN_OPACITY_PERCENT..StatusIndicatorLimits.MAX_OPACITY_PERCENT,
+                    unit = percentUnit,
+                    enabled = controlsEnabled,
+                ) { onChange(settings.copy(opacityPercent = it)) }
                 ColorChoiceField(
                     label = stringResource(R.string.appearance_status_indicator_background),
                     color = settings.backgroundArgb ?: themeBackground,
@@ -720,13 +720,17 @@ internal fun StatusIndicatorTab(
                     onUseTheme = { onChange(settings.copy(borderArgb = null)) },
                     onCustom = { borderPicker = true },
                 )
-                ToggleRow(
-                    title = R.string.appearance_status_indicator_shadow,
-                    summary = R.string.appearance_status_indicator_shadow_summary,
-                    checked = settings.shadow,
-                    tag = StatusIndicatorTags.SHADOW,
+
+                LookSubsectionTitle(R.string.appearance_status_indicator_look_timing)
+                LabeledSlider(
+                    tag = StatusIndicatorTags.DURATION,
+                    title = R.string.appearance_status_indicator_duration,
+                    summary = R.string.appearance_status_indicator_duration_summary,
+                    value = settings.durationMs,
+                    range = StatusIndicatorLimits.MIN_DURATION_MS..StatusIndicatorLimits.MAX_DURATION_MS,
+                    unit = msUnit,
                     enabled = controlsEnabled,
-                ) { onChange(settings.copy(shadow = it)) }
+                ) { onChange(settings.copy(durationMs = it)) }
                 ToggleRow(
                     title = R.string.appearance_status_indicator_animate,
                     summary = R.string.appearance_status_indicator_animate_summary,
@@ -789,6 +793,16 @@ internal fun StatusIndicatorTab(
             onDismiss = { confirmReset = false },
         )
     }
+}
+
+@Composable
+private fun LookSubsectionTitle(titleRes: Int) {
+    Text(
+        text = stringResource(titleRes),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

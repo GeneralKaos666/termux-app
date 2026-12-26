@@ -1,6 +1,7 @@
 package com.termux.app.ui.floating
 
 import com.termux.app.data.floating.FloatWindowState
+import com.termux.app.data.floating.FloatStatus
 
 import com.termux.app.data.floating.FloatWindowPrefs
 
@@ -128,6 +129,7 @@ class FloatController @JvmOverloads constructor(
         floatSession = session
         terminalView.attachSession(session.terminalSession)
         show()
+        publishStatus()
         onSessionStateChanged()
     }
 
@@ -136,6 +138,7 @@ class FloatController @JvmOverloads constructor(
         cancelWindowAnimation()
         removeBubble()
         showWindow()
+        publishStatus()
     }
 
     /** Removes the expanded window (collapse). */
@@ -149,6 +152,7 @@ class FloatController @JvmOverloads constructor(
         removeBubble()
         floatSession?.let(sessionSource::finishFloatSession)
         floatSession = null
+        publishStatus()
         onSessionStateChanged()
     }
 
@@ -157,6 +161,17 @@ class FloatController @JvmOverloads constructor(
 
     /** Whether a dedicated float session is currently running. */
     fun isSessionRunning(): Boolean = floatSession != null
+
+    /** Publishes the current overlay/session state for observers outside the overlay. */
+    private fun publishStatus() {
+        FloatStatus.update {
+            it.copy(
+                windowShown = shown,
+                bubbleVisible = bubbleOverlay != null,
+                sessionRunning = floatSession != null,
+            )
+        }
+    }
 
     // --- FloatSessionClient.Listener ---------------------------------------------------------
 
@@ -171,6 +186,7 @@ class FloatController @JvmOverloads constructor(
         removeWindow()
         removeBubble()
         floatSession = null
+        publishStatus()
         onSessionStateChanged()
     }
 
@@ -230,9 +246,11 @@ class FloatController @JvmOverloads constructor(
             windowOverlay = null
             windowParams = null
             shown = false
+            publishStatus()
             return
         }
         shown = true
+        publishStatus()
     }
 
     /** Re-clamps both overlays after a rotation/density change without changing the session. */
@@ -278,6 +296,7 @@ class FloatController @JvmOverloads constructor(
         windowOverlay = null
         windowParams = null
         shown = false
+        publishStatus()
     }
 
     private fun onWindowDrag(delta: IntOffset) {
@@ -388,6 +407,7 @@ class FloatController @JvmOverloads constructor(
             FloatingBubble(
                 onTap = { if (floatSession == null) showNewSession() else show() },
                 onDrag = { onBubbleDrag(it) },
+                onReset = { resetBubblePosition() },
             )
         }
         bubbleOverlay = overlay
@@ -403,6 +423,7 @@ class FloatController @JvmOverloads constructor(
             bubbleOverlay = null
             bubbleParams = null
         }
+        publishStatus()
     }
 
     /** Re-applies a changed bubble size to the window; safe when no bubble is shown. */
@@ -428,6 +449,7 @@ class FloatController @JvmOverloads constructor(
         }
         bubbleOverlay = null
         bubbleParams = null
+        publishStatus()
     }
 
     private fun detachOverlay(overlay: FloatOverlayView, failureMessage: String) {
@@ -461,6 +483,19 @@ class FloatController @JvmOverloads constructor(
     private fun onBubbleDrag(delta: IntOffset) {
         val params = bubbleParams ?: return
         updateDragPosition(params, bubbleOverlay, delta)
+    }
+
+    /** Returns the bubble to the default left edge, vertically centred. */
+    fun resetBubblePosition() {
+        val params = bubbleParams ?: return
+        val metrics = context.resources.displayMetrics
+        params.x = FloatWindowGeometry.clampX(0, params.width, metrics.widthPixels)
+        params.y = FloatWindowGeometry.clampY(
+            (metrics.heightPixels - params.height) / 2,
+            params.height,
+            metrics.heightPixels,
+        )
+        bubbleOverlay?.view?.let { windowManager?.updateViewLayout(it, params) }
     }
 
     // --- permission --------------------------------------------------------------------------

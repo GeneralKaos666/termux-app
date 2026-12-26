@@ -44,6 +44,7 @@ fun ScreenScaffold(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     backTestTag: String? = null,
+    onHelp: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
@@ -82,6 +83,14 @@ fun ScreenScaffold(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
             )
+            if (onHelp != null) {
+                IconButton(onClick = onHelp) {
+                    Icon(
+                        imageVector = ShellIcons.Help,
+                        contentDescription = stringResource(R.string.action_open_help),
+                    )
+                }
+            }
             actions()
         }
         content(Modifier.weight(1f).fillMaxWidth())

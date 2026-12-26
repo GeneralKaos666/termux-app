@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.savedstate.findViewTreeSavedStateRegistryOwner
+import com.termux.app.data.floating.FloatStatus
 import com.termux.shared.shell.command.ExecutionCommand
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession
 import com.termux.terminal.TerminalSession
@@ -104,6 +105,28 @@ class FloatControllerTest {
         assertEquals(2, changed)
         controller.stop()
         assertEquals(3, changed)
+    }
+
+    @Test
+    fun `runtime float state is published for settings and cleared on finish`() {
+        FloatStatus.reset()
+        val controller = FloatController(
+            context(),
+            FakeSource(newTermuxSession()),
+            fontSize = 14,
+            canDrawOverlays = { true },
+        )
+
+        controller.showNewSession()
+        val shown = FloatStatus.snapshot()
+        assertTrue(shown.windowShown)
+        assertTrue(shown.sessionRunning)
+
+        controller.onSessionFinished()
+        val cleared = FloatStatus.snapshot()
+        assertFalse(cleared.windowShown)
+        assertFalse(cleared.bubbleVisible)
+        assertFalse(cleared.sessionRunning)
     }
 
     @Test

@@ -388,6 +388,37 @@ class SessionBarEditorTest {
     }
 
     @Test
+    fun `icon picker filters the compact grid by label`() {
+        val custom = SessionBarControl(
+            "custom-1",
+            SessionBarAction.RunCommand("echo hi"),
+            SessionBarSlot.TRAILING,
+        )
+        val state = StudioState(
+            ComponentCustomization(
+                sessionBar = SessionBarCustomization(controls = listOf(custom)),
+            ),
+        )
+        show(state)
+
+        compose.onNodeWithTag(StudioEditorTags.controlEdit("custom-1"))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("studio_editor_icon_search_field").performTextInput("search")
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(StudioEditorTags.icon(SessionBarIcon.SEARCH)).assertExists()
+        compose.onNodeWithTag(StudioEditorTags.icon(SessionBarIcon.PLUS)).assertDoesNotExist()
+        compose.onNodeWithTag(StudioEditorTags.icon(SessionBarIcon.SEARCH)).performClick()
+        compose.waitForIdle()
+        assertEquals(
+            SessionBarIcon.SEARCH,
+            state.draft.sessionBar.controls.orEmpty().first { it.id == "custom-1" }.icon,
+        )
+    }
+
+    @Test
     fun `new glyph picker options select and store an icon`() {
         val builtin = SessionBarControl(
             "builtin.collapse",

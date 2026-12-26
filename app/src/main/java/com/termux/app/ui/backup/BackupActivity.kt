@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import com.termux.R
 import com.termux.app.TermuxInstaller
 import com.termux.app.TermuxService
+import com.termux.app.activities.HelpActivity
 import com.termux.app.data.backup.ApkAssetSource
 import com.termux.app.data.backup.BackupDefaults
 import com.termux.app.data.backup.BackupDependencyChecker
@@ -131,6 +132,9 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
                     state = state,
                     actions = actions(),
                     onBack = { requestBack() },
+                    onHelp = {
+                        startActivity(Intent(this@BackupActivity, HelpActivity::class.java))
+                    },
                 )
                 if (confirmLeave) {
                     ShellConfirmDialog(

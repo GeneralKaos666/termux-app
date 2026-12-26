@@ -3,6 +3,7 @@
 package com.termux.app.ui.studio
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -37,6 +39,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -172,61 +175,88 @@ internal fun SessionStatusIconsEditor(
                 }
                 if (isExpanded) {
                     Column(modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) {
+                        val defaultLabel = stringResource(R.string.studio_status_glyph_default)
+                        FilterChip(
+                            selected = appearance.glyph == null,
+                            onClick = {
+                                onStatusChange(
+                                    status.withAppearance(
+                                        sessionStatus,
+                                        appearance.copy(glyph = null),
+                                    ),
+                                )
+                            },
+                            label = { Text(defaultLabel) },
+                            leadingIcon = {
+                                StatusGlyph(
+                                    glyph = defaultSessionStatusGlyph(sessionStatus),
+                                    color = LocalContentColor.current,
+                                    modifier = Modifier.testTag(
+                                        StudioEditorTags.statusGlyphPreview(sessionStatus, null),
+                                    ),
+                                )
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag(StudioEditorTags.statusGlyph(sessionStatus, null)),
+                        )
+                        Spacer(Modifier.size(8.dp))
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            val defaultLabel = stringResource(R.string.studio_status_glyph_default)
-                            FilterChip(
-                                selected = appearance.glyph == null,
-                                onClick = {
-                                    onStatusChange(
-                                        status.withAppearance(
-                                            sessionStatus,
-                                            appearance.copy(glyph = null),
-                                        ),
-                                    )
-                                },
-                                label = { Text(defaultLabel) },
-                                leadingIcon = {
-                                    StatusGlyph(
-                                        glyph = defaultSessionStatusGlyph(sessionStatus),
-                                        color = LocalContentColor.current,
-                                        modifier = Modifier.testTag(
-                                            StudioEditorTags.statusGlyphPreview(sessionStatus, null),
-                                        ),
-                                    )
-                                },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag(StudioEditorTags.statusGlyph(sessionStatus, null)),
-                            )
                             SessionStatusGlyph.entries.forEach { glyph ->
                                 val glyphLabel = stringResource(glyphLabelRes(glyph))
-                                FilterChip(
-                                    selected = appearance.glyph == glyph,
-                                    onClick = {
-                                        onStatusChange(
-                                            status.withAppearance(
-                                                sessionStatus,
-                                                appearance.copy(glyph = glyph),
-                                            ),
-                                        )
-                                    },
-                                    label = { Text(glyphLabel) },
-                                    leadingIcon = {
-                                        StatusGlyph(
-                                            glyph = glyph,
-                                            color = LocalContentColor.current,
-                                            modifier = Modifier.testTag(
-                                                StudioEditorTags.statusGlyphPreview(sessionStatus, glyph),
-                                            ),
-                                        )
-                                    },
+                                val selected = appearance.glyph == glyph
+                                Box(
                                     modifier = Modifier
-                                        .heightIn(min = 48.dp)
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (selected) {
+                                                MaterialTheme.colorScheme.secondaryContainer
+                                            } else {
+                                                Color.Transparent
+                                            },
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outlineVariant
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                        )
+                                        .selectable(
+                                            selected = selected,
+                                            role = Role.RadioButton,
+                                            onClick = {
+                                                onStatusChange(
+                                                    status.withAppearance(
+                                                        sessionStatus,
+                                                        appearance.copy(glyph = glyph),
+                                                    ),
+                                                )
+                                            },
+                                        )
+                                        .semantics { contentDescription = glyphLabel }
                                         .testTag(StudioEditorTags.statusGlyph(sessionStatus, glyph)),
-                                )
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    StatusGlyph(
+                                        glyph = glyph,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        } else {
+                                            LocalContentColor.current
+                                        },
+                                        modifier = Modifier.testTag(
+                                            StudioEditorTags.statusGlyphPreview(sessionStatus, glyph),
+                                        ),
+                                    )
+                                }
                             }
                         }
                         StatusColorRow(

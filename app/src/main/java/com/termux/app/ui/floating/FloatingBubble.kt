@@ -13,9 +13,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -42,8 +45,15 @@ import kotlin.math.roundToInt
 fun FloatingBubble(
     onTap: () -> Unit,
     onDrag: (IntOffset) -> Unit,
+    onReset: () -> Unit = {},
 ) {
     val openLabel = stringResource(R.string.float_open_terminal)
+    val moveUp = stringResource(R.string.float_bubble_move_up)
+    val moveDown = stringResource(R.string.float_bubble_move_down)
+    val moveLeft = stringResource(R.string.float_bubble_move_left)
+    val moveRight = stringResource(R.string.float_bubble_move_right)
+    val resetLabel = stringResource(R.string.float_bubble_reset)
+    val step = with(LocalDensity.current) { 24.dp.roundToPx() }
     TermuxShellTheme {
         val diameter = bubbleDiameterDp(LocalAppCustomization.current.layout.bubbleSize).dp
         Box(
@@ -58,6 +68,23 @@ fun FloatingBubble(
                     contentDescription = openLabel
                     role = Role.Button
                     onClick { onTap(); true }
+                    customActions = listOf(
+                        CustomAccessibilityAction(moveUp) {
+                            onDrag(IntOffset(0, -step)); true
+                        },
+                        CustomAccessibilityAction(moveDown) {
+                            onDrag(IntOffset(0, step)); true
+                        },
+                        CustomAccessibilityAction(moveLeft) {
+                            onDrag(IntOffset(-step, 0)); true
+                        },
+                        CustomAccessibilityAction(moveRight) {
+                            onDrag(IntOffset(step, 0)); true
+                        },
+                        CustomAccessibilityAction(resetLabel) {
+                            onReset(); true
+                        },
+                    )
                 }
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { onTap() })

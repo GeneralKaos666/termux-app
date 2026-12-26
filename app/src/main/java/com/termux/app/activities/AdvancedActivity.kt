@@ -1,8 +1,10 @@
 package com.termux.app.activities
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import com.termux.app.activities.HelpActivity
 import com.termux.app.data.settings.TermuxAdvancedPreferences
 import com.termux.app.ui.settings.AdvancedScreen
 import com.termux.app.ui.settings.AdvancedState
@@ -32,6 +34,7 @@ class AdvancedActivity : ComponentActivity() {
                 AdvancedScreen(
                     state = state,
                     onBack = { finish() },
+                    onHelp = { startActivity(Intent(this@AdvancedActivity, HelpActivity::class.java)) },
                 )
             }
         }

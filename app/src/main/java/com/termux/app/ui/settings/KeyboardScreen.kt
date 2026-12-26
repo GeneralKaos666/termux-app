@@ -16,11 +16,13 @@ object KeyboardTags {
 internal fun KeyboardScreen(
     state: KeyboardState,
     onBack: () -> Unit,
+    onHelp: (() -> Unit)? = null,
 ) {
     ScreenScaffold(
         title = stringResource(R.string.termux_keyboard_preferences_title),
         onBack = onBack,
         backTestTag = KeyboardTags.BACK,
+        onHelp = onHelp,
     ) { bodyModifier ->
         SettingsScrollColumn(bodyModifier) {
             SettingsScreenIntro(stringResource(R.string.settings_keyboard_intro))
@@ -38,12 +40,17 @@ internal fun KeyboardScreen(
                 SettingsDivider()
                 SettingsSwitchRow(
                     title = R.string.termux_soft_keyboard_enabled_only_if_no_hardware_title,
-                    summary = if (state.softKeyboardOnlyIfNoHardware)
-                        R.string.termux_soft_keyboard_enabled_only_if_no_hardware_on
-                    else R.string.termux_soft_keyboard_enabled_only_if_no_hardware_off,
+                    summary = when {
+                        !state.softKeyboardEnabled ->
+                            R.string.termux_soft_keyboard_enabled_only_if_no_hardware_unavailable
+                        state.softKeyboardOnlyIfNoHardware ->
+                            R.string.termux_soft_keyboard_enabled_only_if_no_hardware_on
+                        else -> R.string.termux_soft_keyboard_enabled_only_if_no_hardware_off
+                    },
                     checked = state.softKeyboardOnlyIfNoHardware,
                     tag = KeyboardTags.SOFT_KEYBOARD_ONLY_IF_NO_HARDWARE,
-                    onChange = state::updateSoftKeyboardOnlyIfNoHardware,
+                    enabled = state.softKeyboardEnabled,
+                    onChange = { state.updateSoftKeyboardOnlyIfNoHardware(it) },
                 )
             }
         }

@@ -40,6 +40,15 @@
     <string name="first_run_install_skip">Skip install and open a terminal</string>
     <string name="first_run_install_close">Close</string>
     <string name="first_run_install_failed">The packages could not be installed. Retry, or skip and tap Install packages in the terminal later.</string>
+    <string name="first_run_install_background">Continue in background</string>
+    <string name="first_run_install_leave_title">Install still running</string>
+    <string name="first_run_install_leave_message">Still %1$s. Closing this panel lets the install continue in the background while you use the terminal.</string>
+    <string name="first_run_install_leave_confirm">Continue in background</string>
+    <string name="first_run_install_leave_stay">Keep watching</string>
+    <string name="first_run_stage_preparing">preparing the download</string>
+    <string name="first_run_stage_downloading">fetching bootstrap packages</string>
+    <string name="first_run_stage_extracting">unpacking bootstrap packages</string>
+    <string name="first_run_stage_finishing">finishing setup</string>
     <string name="bootstrap_missing_title">Base packages are missing</string>
     <string name="bootstrap_missing_action">Install packages</string>
     <string name="first_run_installing">Installing packages…</string>
@@ -247,7 +256,6 @@
     <string name="appearance_background_preview_description">Background image preview</string>
     <string name="appearance_background_recent">Recent pictures</string>
     <string name="appearance_gallery_remove">Remove from gallery</string>
-    <string name="appearance_gallery_remove_glyph">×</string>
     <string name="appearance_gallery_use_hint">Tap a picture to use it</string>
     <string name="appearance_gallery_use_description">Use picture %1$s</string>
     <string name="appearance_background_tint">Tint</string>
@@ -356,6 +364,9 @@
     <string name="appearance_status_indicator_section_content">Content</string>
     <string name="appearance_status_indicator_section_position">Position</string>
     <string name="appearance_status_indicator_section_look">Look</string>
+    <string name="appearance_status_indicator_look_size">Size &amp; shape</string>
+    <string name="appearance_status_indicator_look_colour">Colour</string>
+    <string name="appearance_status_indicator_look_timing">Timing</string>
     <string name="appearance_status_indicator_summary_off">Off</string>
     <string name="appearance_status_indicator_summary_default">Default content</string>
     <string name="appearance_status_indicator_summary_position">%1$s · X %2$d · Y %3$d dp</string>
@@ -565,6 +576,8 @@
     <string name="studio_control_label">Label</string>
     <string name="studio_control_icon">Icon</string>
     <string name="studio_control_icon_default">Default</string>
+    <string name="studio_control_icon_search">Search icons</string>
+    <string name="studio_control_icon_no_match">No matching icons</string>
     <string name="studio_control_behavior">Behavior</string>
     <string name="studio_control_behavior_fixed">This built-in action keeps its behavior.</string>
     <string name="studio_control_action_kind">Action</string>
@@ -714,6 +727,18 @@
     <string name="float_close_title">Close the floating terminal?</string>
     <string name="float_close_message">The floating session and its running command will end.</string>
     <string name="float_close_cancel">Keep open</string>
+    <string name="float_bubble_move_up">Move bubble up</string>
+    <string name="float_bubble_move_down">Move bubble down</string>
+    <string name="float_bubble_move_left">Move bubble left</string>
+    <string name="float_bubble_move_right">Move bubble right</string>
+    <string name="float_bubble_reset">Reset bubble position</string>
+    <string name="settings_float_summary_off">Floating terminal is hidden.</string>
+    <string name="settings_float_summary_running">Floating session is running.</string>
+    <string name="settings_float_summary_open">Floating window is open.</string>
+    <string name="settings_float_summary_bubble">Floating session is running in the bubble.</string>
+    <string name="settings_float_action_show">Show</string>
+    <string name="settings_float_action_hide">Hide</string>
+    <string name="settings_float_action_expand">Expand</string>
     <string name="float_resize">Resize</string>
     <string name="float_resize_grow">Make larger</string>
     <string name="float_resize_shrink">Make smaller</string>
@@ -767,6 +792,13 @@
     <string name="settings_section_about">About</string>
     <string name="settings_about_summary">App info and device details</string>
     <string name="settings_donate_summary">Support Termux development</string>
+    <string name="settings_help_title">Help</string>
+    <string name="settings_help_summary">Open the Termux wiki for commands and troubleshooting</string>
+    <string name="help_error_title">Could not load help</string>
+    <string name="help_error_message">Check your connection and try again, or open the page in your browser.</string>
+    <string name="help_retry_action">Retry</string>
+    <string name="help_open_browser_action">Open in browser</string>
+    <string name="help_no_browser">No browser is available.</string>
 
     <!-- Termux App Preferences -->
 
@@ -842,6 +874,7 @@
                 <string name="termux_soft_keyboard_enabled_only_if_no_hardware_title">Only without a hardware keyboard</string>
                 <string name="termux_soft_keyboard_enabled_only_if_no_hardware_off">Show it even when a physical keyboard is connected. (Default)</string>
                 <string name="termux_soft_keyboard_enabled_only_if_no_hardware_on">Show it only when no physical keyboard is connected.</string>
+                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_unavailable">Turn on the on-screen keyboard to change this.</string>
 
 
         <!-- Terminal View Preferences -->
@@ -986,6 +1019,19 @@
     <string name="backup_count_label">Backups</string>
     <string name="backup_status_backend_label">Storage</string>
     <string name="backup_status_target_label">Location</string>
+    <string name="backup_retention_label">Retention</string>
+    <plurals name="backup_retention_value">
+        <item quantity="one">Keeps newest %1$d backup · %2$s</item>
+        <item quantity="other">Keeps newest %1$d backups · %2$s</item>
+    </plurals>
+    <string name="backup_retention_prune_all">Deletes all backups · %1$s</string>
+    <string name="backup_retention_hint">Older backups are deleted automatically. Set max_backups in ~/.config/termux-sync/config.json to keep more.</string>
+    <string name="backup_prune_warning">Creating this backup deletes the oldest backup. Only the newest %1$d are kept; set max_backups in ~/.config/termux-sync/config.json to keep more.</string>
+    <string name="backup_prune_all_warning">Creating this backup deletes every backup, including the new one. Set max_backups in ~/.config/termux-sync/config.json to keep backups.</string>
+    <string name="backup_prune_dialog_title">Delete the oldest backup?</string>
+    <string name="backup_prune_dialog_message">Creating this backup keeps only the newest %1$d backups and permanently deletes the oldest one. This cannot be undone.</string>
+    <string name="backup_prune_all_dialog_title">Delete every backup?</string>
+    <string name="backup_prune_all_dialog_message">max_backups is 0, so creating this backup permanently deletes every backup, including the new one. Change max_backups in ~/.config/termux-sync/config.json first to keep backups.</string>
     <string name="backup_storage_missing">Shared storage is not accessible. Grant access to write backups to shared storage.</string>
     <string name="backup_create_header">Create a backup</string>
     <string name="backup_label_hint">Label (optional)</string>
@@ -1028,8 +1074,9 @@
     <string name="backup_yes">Yes</string>
     <string name="backup_no">No</string>
     <string name="backup_restore_dialog_title">Restore %1$s?</string>
-    <string name="backup_restore_targets">Files in $HOME and $PREFIX/etc are overwritten. Nothing is deleted.</string>
+    <string name="backup_restore_targets">Files in $HOME and $PREFIX/etc are overwritten and packages are reinstalled. No automatic backup is made first, and this restore cannot be undone.</string>
     <string name="backup_restore_plan_diff">To install: %1$d · Already installed: %2$d · Device only: %3$d</string>
+    <string name="backup_restore_confirm_action">Overwrite and restore</string>
     <string name="backup_autorun_dialog_title">Replace auto-running files?</string>
     <string name="backup_autorun_dialog_message">These files run automatically when a shell, apt or login starts. Only continue if you trust this backup:</string>
     <string name="backup_autorun_confirm_action">Restore anyway</string>
@@ -1043,7 +1090,12 @@
     <string name="backup_restart_title">Restart required</string>
     <string name="backup_restart_message">Files restored. Restart the app so every session uses them.</string>
     <string name="backup_restart_action">Restart app</string>
-    <string name="backup_result_failure">Failed (exit %1$d): %2$s</string>
+    <string name="backup_result_failure_guidance">Review the details, fix the cause, then retry.</string>
+    <string name="backup_result_failure_details_show">Show details</string>
+    <string name="backup_result_failure_details_hide">Hide details</string>
+    <string name="backup_result_failure_exit_code">Exit code: %1$d</string>
+    <string name="backup_result_cancelled">Run cancelled</string>
+    <string name="backup_transfer_cancelled">Transfer cancelled</string>
     <string name="backup_unsupported_protocol">This app requires termux-sync protocol version 2; found version %1$d.</string>
     <string name="backup_invalid_label">Use up to 48 letters, digits, dots, dashes and underscores only.</string>
     <string name="backup_sdcard_warning">This directory is shared storage: other apps can read the backups, including any secrets they contain.</string>

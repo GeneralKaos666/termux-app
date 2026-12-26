@@ -77,10 +77,10 @@ class SettingsScreenTest {
 
         listOf(
             "display", "keyboard", "snippets", "termux_float", "advanced", "backup",
-            "termux_api", "about", "donate",
+            "termux_api", "help", "about", "donate",
         ).forEach { compose.onNodeWithTag(SettingsTags.row(it)).assertExists() }
-        // "Appearance" is both the section header and its row title.
-        assertEquals(2, compose.onAllNodesWithText("Appearance").fetchSemanticsNodes().size)
+        // The redundant section header is hidden when a single row already carries the same title.
+        assertEquals(1, compose.onAllNodesWithText("Appearance").fetchSemanticsNodes().size)
         listOf("Input", "System", "Data", "Companion apps")
             .forEach { compose.onNodeWithText(it).assertExists() }
     }
@@ -309,5 +309,32 @@ class SettingsScreenTest {
         compose.onNodeWithTag("settings_row_termux_float_chevron", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag(SettingsTags.row("termux_float")).performClick()
         assertEquals(SettingsTarget.Destination(SettingsDestination.FLOAT), navigated)
+    }
+
+    @Test
+    fun `floating terminal row shows its live state and action`() {
+        val state = state()
+        state.updateSummaries(
+            SettingsSummaries(
+                keyboard = null,
+                advanced = null,
+                floatSummary = "Floating window is open.",
+                floatAction = "Hide",
+            ),
+        )
+        screen(state)
+
+        compose.onNodeWithTag(SettingsTags.row("termux_float")).performScrollTo()
+        compose.onNodeWithText("Floating window is open.").assertExists()
+        compose.onNodeWithTag("settings_row_termux_float_action", useUnmergedTree = true)
+            .assertTextEquals("Hide")
+    }
+
+    @Test
+    fun `search field keeps its label once a query is typed`() {
+        screen(state())
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("font")
+
+        compose.onNodeWithText("Search settings", useUnmergedTree = true).assertExists()
     }
 }

@@ -37,6 +37,11 @@ import com.termux.app.domain.backup.RestorePlan
 import com.termux.app.domain.backup.formatBytes
 import com.termux.app.ui.liveRegionPolite
 import com.termux.app.ui.theme.ShellConfirmDialog
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 @Composable
 internal fun BackupCard(
@@ -52,9 +57,25 @@ internal fun BackupCard(
     }
 }
 
+/** The user-facing title of a backup: its label when present, otherwise its generated name. */
+internal fun backupTitle(name: String, label: String): String = label.trim().ifEmpty { name }
+
+/**
+ * Formats a backup manifest timestamp for display in the current locale. Falls back to [raw] when
+ * the value is not an ISO local/offset date-time so unknown legacy values stay visible verbatim.
+ */
+internal fun formatBackupTimestamp(raw: String, locale: Locale = Locale.getDefault()): String {
+    if (raw.isBlank() || raw == "unknown") return raw
+    return runCatching {
+        val parsed = runCatching { LocalDateTime.parse(raw) }.getOrNull()
+            ?: OffsetDateTime.parse(raw).toLocalDateTime()
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale).format(parsed)
+    }.getOrDefault(raw)
+}
+
 @Composable
 internal fun entrySummary(entry: BackupEntry): String =
-    entry.createdAt + " · " + formatBytes(entry.sizeBytes) + " · " +
+    formatBackupTimestamp(entry.createdAt) + " · " + formatBytes(entry.sizeBytes) + " · " +
         pluralStringResource(R.plurals.backup_packages_value, entry.packages, entry.packages)
 
 @Composable
@@ -104,10 +125,17 @@ internal fun RestorePlanDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.backup_restore_dialog_title, plan.name)) },
+        title = { Text(stringResource(R.string.backup_restore_dialog_title, backupTitle(plan.name, plan.label))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(plan.date)
+                if (plan.label.isNotBlank()) {
+                    Text(
+                        text = plan.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(formatBackupTimestamp(plan.date))
                 Text(
                     pluralStringResource(
                         R.plurals.backup_packages_value,
@@ -133,7 +161,7 @@ internal fun RestorePlanDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.backup_restore_action))
+                Text(stringResource(R.string.backup_restore_confirm_action))
             }
         },
         dismissButton = {
@@ -182,7 +210,7 @@ internal fun AutorunDialog(
 @Composable
 internal fun ConfirmDeleteDialog(entry: BackupEntry, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ShellConfirmDialog(
-        title = stringResource(R.string.backup_delete_dialog_title, entry.name),
+        title = stringResource(R.string.backup_delete_dialog_title, backupTitle(entry.name, entry.label)),
         message = stringResource(R.string.backup_delete_dialog_message),
         confirmLabel = stringResource(R.string.backup_delete_action),
         dismissLabel = stringResource(R.string.backup_cancel_action),
@@ -237,7 +265,7 @@ internal fun TransferCard(transfer: TransferState, onCancel: () -> Unit) {
                 color = MaterialTheme.colorScheme.error,
             )
             TransferResult.Cancelled -> Text(
-                text = stringResource(R.string.backup_cancel_action),
+                text = stringResource(R.string.backup_transfer_cancelled),
                 style = MaterialTheme.typography.bodyMedium,
             )
             null -> Unit
@@ -266,6 +294,22 @@ internal fun StatusCard(
         LabeledValue(R.string.backup_status_backend_label, status.backend)
         LabeledValue(R.string.backup_status_target_label, status.target)
         LabeledValue(R.string.backup_count_label, status.backups.toString())
+        LabeledValue(
+            R.string.backup_retention_label,
+            if (status.keep <= 0) {
+                stringResource(
+                    R.string.backup_retention_prune_all,
+                    status.compression.ifBlank { "gz" },
+                )
+            } else {
+                pluralStringResource(
+                    R.plurals.backup_retention_value,
+                    status.keep,
+                    status.keep,
+                    status.compression.ifBlank { "gz" },
+                )
+            },
+        )
         if (status.backend == "local") {
             status.freeSpaceBytes?.let { LabeledValue(R.string.backup_free_space_label, formatBytes(it)) }
             status.writable?.let { LabeledValue(R.string.backup_writable_label, yesNo(it)) }

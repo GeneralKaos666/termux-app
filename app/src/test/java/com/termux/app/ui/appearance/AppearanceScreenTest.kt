@@ -2,6 +2,9 @@ package com.termux.app.ui.appearance
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.termux.app.data.appearance.AppearancePreferences
 import com.termux.app.data.appearance.AppearanceStore
 import com.termux.app.domain.appearance.DisplayPreferences
@@ -13,6 +16,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import java.io.File
 
@@ -65,6 +69,32 @@ class AppearanceScreenTest {
             preferences = ScreenTestAppearancePreferences(),
         )
         return AppearanceController(store, ScreenTestDisplayPreferences())
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp", fontScale = 2.0f)
+    fun `appearance tabs remain reachable at 200 percent font scale`() {
+        val controller = controller()
+        compose.setContent {
+            TermuxShellTheme {
+                AppearanceScreen(
+                    controller = controller,
+                    fontSizeRange = 10..30,
+                    previewLines = listOf("sample"),
+                    onPickFont = {},
+                    onImport = {},
+                    onExport = {},
+                    onPickBackgroundImage = {},
+                    onRemoveBackgroundImage = {},
+                    onApply = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Status indicator").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("A temporary card shown when background sessions change.").assertExists()
     }
 
     @Test

@@ -13,6 +13,7 @@ enum class SettingsDestination {
     FLOAT,
     STUDIO_SESSION_BAR,
     STUDIO_EXTRA_KEYS,
+    HELP,
     ABOUT,
     DONATE,
 }

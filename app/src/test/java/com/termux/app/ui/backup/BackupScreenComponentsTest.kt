@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -135,11 +136,11 @@ class BackupScreenComponentsTest {
         compose.onNodeWithContentDescription("More backup actions").performClick()
         compose.onNodeWithText("Import backup…").performClick()
         assertTrue(imported)
-        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasContentDescription("More actions for termux_backup_1"))
-        compose.onNodeWithContentDescription("More actions for termux_backup_1").performClick()
+        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasContentDescription("More actions for pre"))
+        compose.onNodeWithContentDescription("More actions for pre").performClick()
         compose.onNodeWithText("Export…").performClick()
         assertTrue(exported)
-        compose.onNodeWithContentDescription("More actions for termux_backup_1").performClick()
+        compose.onNodeWithContentDescription("More actions for pre").performClick()
         compose.onNodeWithText("Share as one file").performClick()
         assertTrue(shared)
     }
@@ -160,7 +161,7 @@ class BackupScreenComponentsTest {
         }
 
         compose.onNodeWithText("Installing dependencies…").assertExists()
-        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Cancel").performScrollTo().performClick()
         assertTrue(cancelled)
     }
 
@@ -180,9 +181,14 @@ class BackupScreenComponentsTest {
             )
         }
 
-        compose.onNodeWithText("Restore termux_backup_1?").assertExists()
+        compose.onNodeWithText("Restore pre?").assertExists()
+        compose.onNodeWithText("termux_backup_1").assertExists()
         compose.onNodeWithText("To install: 1 · Already installed: 1 · Device only: 0").assertExists()
-        compose.onNodeWithText("Restore").performClick()
+        compose.onNodeWithText(
+            "Files in \$HOME and \$PREFIX/etc are overwritten and packages are reinstalled. " +
+                "No automatic backup is made first, and this restore cannot be undone.",
+        ).assertExists()
+        compose.onNodeWithText("Overwrite and restore").performClick()
         assertTrue(confirmed)
         compose.onNodeWithText("Cancel").performClick()
         assertTrue(declined)
@@ -233,8 +239,8 @@ class BackupScreenComponentsTest {
         compose.onNodeWithText("me/backups (main)").assertExists()
         compose.onNodeWithText("Free space").assertDoesNotExist()
         compose.onNodeWithText("Writable").assertDoesNotExist()
-        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasContentDescription("More actions for termux_backup_1"))
-        compose.onNodeWithContentDescription("More actions for termux_backup_1").performClick()
+        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasContentDescription("More actions for pre"))
+        compose.onNodeWithContentDescription("More actions for pre").performClick()
         compose.onNodeWithText("Export…").assertDoesNotExist()
         compose.onNodeWithText("Share as one file").assertDoesNotExist()
     }
@@ -249,8 +255,8 @@ class BackupScreenComponentsTest {
             )
         }
 
-        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasContentDescription("More actions for termux_backup_1"))
-        compose.onNodeWithContentDescription("More actions for termux_backup_1").performClick()
+        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasContentDescription("More actions for pre"))
+        compose.onNodeWithContentDescription("More actions for pre").performClick()
         compose.onNodeWithText("Export…").assertExists()
         compose.onNodeWithText("Share as one file").assertExists()
         compose.onNodeWithText("Delete").assertExists()
@@ -267,7 +273,7 @@ class BackupScreenComponentsTest {
                 onBack = {},
             )
         }
-        compose.onNodeWithText("Delete termux_backup_1?").assertExists()
+        compose.onNodeWithText("Delete pre?").assertExists()
         compose.onNodeWithText("Restart required").assertDoesNotExist()
     }
 

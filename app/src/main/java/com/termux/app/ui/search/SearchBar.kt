@@ -108,7 +108,7 @@ fun SearchBar(
                             }
                         },
                     singleLine = true,
-                    placeholder = { Text(stringResource(R.string.search_hint)) },
+                    label = { Text(stringResource(R.string.search_hint)) },
                     textStyle = MaterialTheme.typography.bodyMedium,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onNext() }),

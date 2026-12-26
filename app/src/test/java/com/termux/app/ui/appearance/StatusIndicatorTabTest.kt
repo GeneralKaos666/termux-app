@@ -325,6 +325,20 @@ class StatusIndicatorTabTest {
     }
 
     @Test
+    fun `look section groups size colour and timing controls`() {
+        setTab()
+        compose.onNodeWithText("Look").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Size & shape").assertExists()
+        compose.onNodeWithText("Colour").assertExists()
+        compose.onNodeWithText("Timing").assertExists()
+        compose.onNodeWithTag(StatusIndicatorTags.MAX_WIDTH).performScrollTo().assertExists()
+        compose.onNodeWithTag(StatusIndicatorTags.BACKGROUND_FOLLOW).performScrollTo().assertExists()
+        compose.onNodeWithTag(StatusIndicatorTags.DURATION).performScrollTo().assertExists()
+    }
+
+    @Test
     fun `custom background picker confirms custom color`() {
         var settings by mutableStateOf(StatusIndicatorSettings())
         compose.setContent {

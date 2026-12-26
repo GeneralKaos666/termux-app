@@ -2,12 +2,14 @@ package com.termux.app.ui.settings
 
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertFalse
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.settings.LogLevels
@@ -71,6 +73,28 @@ class SettingsComponentsTest {
 
         compose.onNodeWithTag("switch").assertIsOff().performClick()
         assertTrue(checked)
+    }
+
+    @Test
+    fun `a disabled switch row ignores clicks`() {
+        var checked = false
+        compose.setContent {
+            TermuxShellTheme {
+                SettingsGroup {
+                    SettingsSwitchRow(
+                        title = R.string.termux_soft_keyboard_enabled_title,
+                        summary = R.string.termux_soft_keyboard_enabled_off,
+                        checked = false,
+                        tag = "disabled_switch",
+                        enabled = false,
+                        onChange = { checked = it },
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithTag("disabled_switch").assertIsNotEnabled().performClick()
+        assertFalse(checked)
     }
 
     @Test

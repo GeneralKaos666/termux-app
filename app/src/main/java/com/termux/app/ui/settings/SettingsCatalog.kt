@@ -95,6 +95,12 @@ fun settingsCatalog(plugins: Set<PluginKind>): List<SettingsSection> = listOf(
         R.string.settings_section_about,
         listOf(
             SettingsCatalogRow(
+                "help",
+                R.string.settings_help_title,
+                R.string.settings_help_summary,
+                SettingsTarget.Destination(SettingsDestination.HELP),
+            ),
+            SettingsCatalogRow(
                 "about",
                 R.string.about_preference_title,
                 R.string.settings_about_summary,

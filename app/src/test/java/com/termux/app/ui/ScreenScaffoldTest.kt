@@ -46,6 +46,19 @@ class ScreenScaffoldTest {
     }
 
     @Test
+    fun `optional help action shows a help button and runs its callback`() {
+        var help = false
+        compose.setContent {
+            ScreenScaffold(title = "Screen", onBack = {}, onHelp = { help = true }) { body ->
+                Text("Body", modifier = body)
+            }
+        }
+
+        compose.onNodeWithContentDescription("Help").performClick()
+        assertTrue(help)
+    }
+
+    @Test
     fun `unrelated recomposition keeps the window backdrop`() {
         var title by mutableStateOf("Screen")
         compose.setContent {

@@ -38,4 +38,15 @@ class BarIconsTest {
         assertTrue("light icons over a dark shell", barIconsShouldBeLight(transparent, black))
         assertFalse("dark icons over a light shell", barIconsShouldBeLight(transparent, white))
     }
+
+    @Test
+    fun `opaque secondary bars follow the resolved scheme background`() {
+        assertEquals(white, secondaryBarColor(black, white))
+        assertEquals(black, secondaryBarColor(white, black))
+    }
+
+    @Test
+    fun `translucent bars are left untouched`() {
+        assertEquals(transparent, secondaryBarColor(transparent, white))
+    }
 }

@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -104,7 +105,7 @@ fun SnippetsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(onClick = { state.addBlank() }, enabled = !state.atLimit) {
+            OutlinedButton(onClick = { state.addBlank() }, enabled = !state.atLimit) {
                 Text(stringResource(R.string.snippets_add))
             }
             Button(onClick = onApply, enabled = state.dirty) {
