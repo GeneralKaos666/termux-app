@@ -35,7 +35,7 @@ verification attempted on device, with the outcome recorded · `[limitation]` ac
 4. **Build and platform (§4)** — R8/release hardening, Java 21, CI, bootstrap caching, JitPack.
 5. **Epics that need a spec cycle (§5)** — Termux:Float, 256-colour palette,
    palette-version signal; still open: engine colour-reset API (§5.5), review remediation deferrals
-   (§5.6).
+   (§5.6), offline Help hub (§5.9, spec approved, needs plan).
 6. **Dependency refresh (§4.3)** — one commit per dependency, ascending blast radius,
    `compose-bom` last and separate.
 7. **Device and manual checks** — `manual-checks.md`; rows through D-60 are passed, while D-61, D-63,
@@ -1281,6 +1281,16 @@ uses `list --json-events`; SAF export/import/share are local-backend only and va
 checksums. Old `~/.config/termux-backup` config and `/sdcard/termux-backups` archives are not
 migrated. Verify, prune, safety-archive undo and per-backup compression/keep controls were removed;
 termux-sync prunes to `max_backups` itself. Device checks are in `manual-checks.md` §65.
+
+### 5.9 Offline Help hub — `[needs plan]` (spec approved 2026-12-26)
+
+Replace the wiki-only `HelpActivity` with an offline hub: structured Compose app guides, in-memory
+search, contextual topic routing from each Help button, a local `$PREFIX/share/man` browser, and a
+sandboxed `mandoc -T html` WebView. The wiki remains an explicit external-browser action only.
+Phase 1 is the hub; Phase 2 adds troubleshooting, local copy-diagnostics and setting deep links;
+Phase 3 adds guided walkthroughs with previewed, confirmed actions. Accounts are excluded from every
+phase. Design: `docs/specs/2026-12-26-offline-help-hub-design.md`. Next step: implementation plan
+and tests under `domain/help`, `data/help`, `ui/help` and `HelpActivity`.
 
 ---
 
