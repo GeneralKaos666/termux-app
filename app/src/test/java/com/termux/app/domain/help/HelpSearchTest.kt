@@ -1,0 +1,136 @@
+package com.termux.app.domain.help
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HelpSearchTest {
+
+    private fun topic(
+        id: HelpTopicId,
+        title: String,
+        keywords: List<String> = emptyList(),
+        blocks: List<HelpBlock> = emptyList(),
+    ) = HelpTopic(
+        id = id,
+        title = title,
+        summary = "",
+        keywords = keywords,
+        blocks = blocks,
+    )
+
+    private fun names(results: List<HelpTopic>) = results.map { it.title }
+
+    @Test
+    fun `guide ranking puts exact title before prefix before substring before body`() {
+        val topics = listOf(
+            topic(HelpTopicId.KEYBOARD, "Shell basics", blocks = listOf(HelpBlock.Paragraph("Use git daily"))),
+            topic(HelpTopicId.APPEARANCE, "Using git daily"),
+            topic(HelpTopicId.BACKUP_RESTORE, "GitHub"),
+            topic(HelpTopicId.SESSIONS_AND_FLOAT, "Git"),
+        )
+
+        val results = HelpSearch.search("git", topics, emptyList())
+
+        assertEquals(listOf("Git", "GitHub", "Using git daily", "Shell basics"), names(results.guides))
+    }
+
+    @Test
+    fun `guide search is case insensitive and matches keywords and blocks`() {
+        val topics = listOf(
+            topic(
+                id = HelpTopicId.TERMINAL_CONTROLS,
+                title = "Terminal controls",
+                keywords = listOf("Clipboard", "URLs"),
+                blocks = listOf(
+                    HelpBlock.Heading("Selecting text"),
+                    HelpBlock.Paragraph("Copy and paste text."),
+                    HelpBlock.Bullets(listOf("Share output", "Scroll back")),
+                    HelpBlock.Note("Long press opens the menu"),
+                ),
+            ),
+        )
+
+        for (query in listOf("clipboard", "SELECTING", "COPY", "share", "menu")) {
+            assertEquals("query: $query", 1, HelpSearch.search(query, topics, emptyList()).guides.size)
+        }
+        assertTrue(HelpSearch.search("missing", topics, emptyList()).guides.isEmpty())
+    }
+
+    @Test
+    fun `blank query returns no results and equal ranks sort alphabetically`() {
+        val topics = listOf(
+            topic(HelpTopicId.KEYBOARD, "Beta", blocks = listOf(HelpBlock.Paragraph("common text"))),
+            topic(HelpTopicId.APPEARANCE, "Alpha", blocks = listOf(HelpBlock.Paragraph("common text"))),
+        )
+
+        val blank = HelpSearch.search("   ", topics, emptyList())
+        assertTrue(blank.guides.isEmpty())
+        assertTrue(blank.manPages.isEmpty())
+
+        val equal = HelpSearch.search("COMMON", topics, emptyList())
+        assertEquals(listOf("Alpha", "Beta"), names(equal.guides))
+    }
+
+    private val pages = listOf(
+        ManPageEntry(ManPageKey("git", 3), "/man/man3/git.3", "perl interface"),
+        ManPageEntry(ManPageKey("git", 1), "/man/man1/git.1", "distributed version control"),
+        ManPageEntry(ManPageKey("git-commit", 1), "/man/man1/git-commit.1", "record changes"),
+        ManPageEntry(ManPageKey("helper", 1), "/man/man1/helper.1", "a git companion"),
+        ManPageEntry(ManPageKey("alpha", 1), "/man/man1/alpha.1", null),
+    )
+
+    @Test
+    fun `manpage search ranks name matches before description matches`() {
+        val results = HelpSearch.searchManPages("git", null, pages)
+
+        assertEquals(
+            listOf(ManPageKey("git", 1), ManPageKey("git", 3), ManPageKey("git-commit", 1), ManPageKey("helper", 1)),
+            results.map { it.key },
+        )
+    }
+
+    @Test
+    fun `manpage section filter applies with blank and non-blank queries`() {
+        val all = HelpSearch.searchManPages("", null, pages)
+        assertEquals(
+            listOf(
+                ManPageKey("alpha", 1),
+                ManPageKey("git", 1),
+                ManPageKey("git", 3),
+                ManPageKey("git-commit", 1),
+                ManPageKey("helper", 1),
+            ),
+            all.map { it.key },
+        )
+
+        assertEquals(
+            listOf(ManPageKey("git", 3)),
+            HelpSearch.searchManPages("git", 3, pages).map { it.key },
+        )
+        assertEquals(
+            listOf(ManPageKey("git", 1), ManPageKey("git-commit", 1), ManPageKey("helper", 1)),
+            HelpSearch.searchManPages("git", 1, pages).map { it.key },
+        )
+    }
+
+    @Test
+    fun `combined search returns matching guides and manpages`() {
+        val topics = listOf(
+            topic(
+                id = HelpTopicId.TERMINAL_CONTROLS,
+                title = "Git basics",
+                keywords = listOf("git"),
+            ),
+        )
+
+        val result = HelpSearch.search("git", topics, pages)
+
+        assertEquals("git", result.query)
+        assertEquals(listOf("Git basics"), names(result.guides))
+        assertEquals(
+            listOf(ManPageKey("git", 1), ManPageKey("git", 3), ManPageKey("git-commit", 1), ManPageKey("helper", 1)),
+            result.manPages.map { it.key },
+        )
+    }
+}

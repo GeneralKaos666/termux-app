@@ -44,3 +44,14 @@ data class HelpTopic(
     val keywords: List<String>,
     val blocks: List<HelpBlock>,
 )
+
+/** Companion apps recognized by the Termux plugin surface. */
+enum class HelpCompanion {
+    API,
+    X11,
+    WIDGET,
+    BOOT,
+    STYLING,
+    FLOAT,
+    TASKER,
+}
