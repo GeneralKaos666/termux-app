@@ -801,10 +801,7 @@
     <string name="settings_donate_summary">Support Termux development</string>
     <string name="settings_help_title">Help</string>
     <string name="settings_help_summary">Offline guides, search and installed manual pages</string>
-    <string name="help_error_title">Could not load help</string>
-    <string name="help_error_message">Check your connection and try again, or open the page in your browser.</string>
     <string name="help_retry_action">Retry</string>
-    <string name="help_open_browser_action">Open in browser</string>
     <string name="help_no_browser">No browser is available.</string>
     <string name="help_more_options">More options</string>
     <string name="help_search_placeholder">Search guides and man pages</string>

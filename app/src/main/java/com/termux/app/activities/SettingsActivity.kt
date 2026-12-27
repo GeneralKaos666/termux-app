@@ -198,7 +198,7 @@ class SettingsActivity : AppCompatActivity() {
                     startActivity(appearanceStudioIntent(this, it))
                 }
             }
-            SettingsDestination.HELP -> openActivity(HelpActivity::class.java)
+            SettingsDestination.HELP -> HelpActivity.start(this)
             SettingsDestination.ABOUT -> openAbout()
             SettingsDestination.DONATE -> ShareUtils.openUrl(this, TermuxConstants.TERMUX_DONATE_URL)
         }

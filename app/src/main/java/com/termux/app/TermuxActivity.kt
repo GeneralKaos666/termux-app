@@ -1623,7 +1623,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                 true
             }
             CONTEXT_MENU_HELP_ID -> {
-                ActivityUtils.startActivity(this, Intent(this, HelpActivity::class.java))
+                HelpActivity.start(this)
                 true
             }
             CONTEXT_MENU_SETTINGS_ID -> {

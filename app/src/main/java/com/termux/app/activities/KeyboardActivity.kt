@@ -1,11 +1,10 @@
 package com.termux.app.activities
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.termux.app.activities.HelpActivity
 import com.termux.app.data.settings.TermuxKeyboardPreferences
+import com.termux.app.domain.help.HelpTopicId
 import com.termux.app.ui.settings.KeyboardScreen
 import com.termux.app.ui.settings.KeyboardState
 import com.termux.app.ui.theme.TermuxShellTheme
@@ -34,7 +33,7 @@ class KeyboardActivity : ComponentActivity() {
                 KeyboardScreen(
                     state = state,
                     onBack = { finish() },
-                    onHelp = { startActivity(Intent(this@KeyboardActivity, HelpActivity::class.java)) },
+                    onHelp = { HelpActivity.start(this, HelpTopicId.KEYBOARD) },
                 )
             }
         }

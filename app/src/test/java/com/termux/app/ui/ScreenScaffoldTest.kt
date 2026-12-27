@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.termux.R
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -47,7 +48,7 @@ class ScreenScaffoldTest {
     }
 
     @Test
-    fun `optional help action names the wiki and runs its callback`() {
+    fun `optional help action names the offline hub and runs its callback`() {
         var help = false
         compose.setContent {
             ScreenScaffold(title = "Screen", onBack = {}, onHelp = { help = true }) { body ->
@@ -55,9 +56,10 @@ class ScreenScaffoldTest {
             }
         }
 
-        val wikiDescription = compose.activity.getString(R.string.settings_help_summary)
-        assertTrue("help label should name the wiki", wikiDescription.contains("wiki", ignoreCase = true))
-        compose.onNodeWithContentDescription(wikiDescription).performClick()
+        val helpDescription = compose.activity.getString(R.string.settings_help_summary)
+        assertFalse("help label should not name the wiki", helpDescription.contains("wiki", ignoreCase = true))
+        assertTrue("help label should name the offline hub", helpDescription.contains("Offline", ignoreCase = true))
+        compose.onNodeWithContentDescription(helpDescription).performClick()
         assertTrue(help)
     }
 
