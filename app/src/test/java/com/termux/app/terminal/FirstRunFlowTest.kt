@@ -22,15 +22,23 @@ import org.robolectric.annotation.ConscryptMode
 class FirstRunFlowTest {
 
     private var installs = 0
+    private var cancels = 0
+    private var cancelResult = true
     private var reportStage: ((BootstrapStage) -> Unit)? = null
     private var reportFailed: ((String?) -> Unit)? = null
+    private var reportCancelled: (() -> Unit)? = null
 
     private fun flow(state: FirstRunState): FirstRunFlow = FirstRunFlow(
         state,
-        { stage, _, failed ->
+        { stage, _, failed, cancelled ->
             installs++
             reportStage = stage
             reportFailed = failed
+            reportCancelled = cancelled
+        },
+        cancelBootstrap = {
+            cancels++
+            cancelResult
         },
     )
 
@@ -101,13 +109,48 @@ class FirstRunFlowTest {
     }
 
     @Test
+    fun cancelInstallRequestsBootstrapCancellation() {
+        val state = FirstRunState()
+        val flow = flow(state)
+        flow.show()
+        flow.beginInstall()
+
+        flow.cancelInstall()
+
+        assertEquals(1, cancels)
+        assertTrue("progress stays until the installer acknowledges cancellation", state.installing)
+
+        reportCancelled!!.invoke()
+
+        assertTrue("the overlay must stay visible for a retry", state.visible)
+        assertFalse(state.installing)
+        assertFalse(state.failed)
+        assertNull(state.stage)
+    }
+
+    @Test
+    fun cancelInstallClearsStateWhenNothingIsRunning() {
+        cancelResult = false
+        val state = FirstRunState()
+        val flow = flow(state)
+        flow.show()
+        flow.beginInstall()
+
+        flow.cancelInstall()
+
+        assertEquals(1, cancels)
+        assertFalse("an unacknowledged cancel must not leave the overlay stuck", state.installing)
+        assertTrue(state.visible)
+    }
+
+    @Test
     fun successHidesOverlayBeforeAddingTheFirstSession() {
         val state = FirstRunState()
         var visibleWhenInstalled: Boolean? = null
         var installed = 0
         val flow = FirstRunFlow(
             state,
-            { _, _, _ -> },
+            { _, _, _, _ -> },
             onInstalled = {
                 installed++
                 visibleWhenInstalled = state.visible

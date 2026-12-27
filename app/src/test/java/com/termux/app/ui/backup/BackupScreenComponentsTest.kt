@@ -1,7 +1,9 @@
 package com.termux.app.ui.backup
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollTo
@@ -25,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 
 @RunWith(RobolectricTestRunner::class)
@@ -192,6 +195,20 @@ class BackupScreenComponentsTest {
         assertTrue(confirmed)
         compose.onNodeWithText("Cancel").performClick()
         assertTrue(declined)
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp", fontScale = 2.0f)
+    fun `restore plan dialog text scrolls at 200 percent font`() {
+        val plan = RestorePlan(
+            "termux_backup_1", "2026-12-10T07:00:04", "pre", "local", 2, 1, 1, 0, true, 10,
+            "1.4.0", "1.4.0",
+        )
+        compose.setContent {
+            BackupScreen(state(restorePlan = plan), actions(), onBack = {})
+        }
+
+        compose.onNodeWithTag("backup_restore_dialog_text").assert(hasScrollAction())
     }
 
     @Test

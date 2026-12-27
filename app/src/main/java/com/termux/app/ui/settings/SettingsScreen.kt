@@ -163,13 +163,7 @@ internal fun SettingsScreen(
                     sections.forEachIndexed { index, section ->
                         val rows = state.visibleRows(section.rows)
                         if (rows.isEmpty()) return@forEachIndexed
-                        val headerText = stringResource(section.headerRes)
-                        val duplicatesRowTitle = rows.any { row ->
-                            stringResource(row.titleRes) == headerText
-                        }
-                        if (!duplicatesRowTitle) {
-                            SettingsSectionHeader(section.headerRes)
-                        }
+                        SettingsSectionHeader(section.headerRes)
                         SettingsGroup(modifier = Modifier.testTag(SettingsTags.group(index))) {
                             rows.forEachIndexed { rowIndex, row ->
                                 if (rowIndex > 0) SettingsDivider()

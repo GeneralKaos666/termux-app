@@ -64,6 +64,7 @@ internal fun ShellOverlays(
             hasSession = firstRunHasSessions(),
             onInstall = callbacks::onFirstRunInstall,
             onSkip = callbacks::onFirstRunSkip,
+            onCancelInstall = callbacks::onFirstRunCancel,
         )
     }
 

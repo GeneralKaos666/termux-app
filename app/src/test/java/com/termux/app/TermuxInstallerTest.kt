@@ -1,6 +1,7 @@
 package com.termux.app
 
 import android.app.Activity
+import android.os.Looper
 import com.termux.app.ui.firstrun.BootstrapStage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +14,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 
@@ -115,6 +117,73 @@ class TermuxInstallerTest {
 
             assertSame(deniedActivity, state.currentCaller()?.activity)
             assertEquals(listOf(BootstrapStage.EXTRACTING), stages)
+        } finally {
+            state.reset()
+        }
+    }
+
+    @Test
+    fun `cancel request marks the active install and resets after finish`() {
+        val state = BootstrapInstallState()
+        state.attach(activity(), recordingListener(mutableListOf()), Runnable {})
+
+        assertTrue(state.requestCancel())
+        assertTrue(state.isCancelRequested())
+
+        state.finish()
+
+        assertFalse(state.isCancelRequested())
+        assertFalse("cancelling an idle install must be a no-op", state.requestCancel())
+    }
+
+    @Test
+    fun `a new install cleared by finishing is not treated as cancelled`() {
+        val state = BootstrapInstallState()
+        state.attach(activity(), recordingListener(mutableListOf()), Runnable {})
+        state.requestCancel()
+        state.finish()
+
+        state.attach(activity(), recordingListener(mutableListOf()), Runnable {})
+
+        assertFalse(state.isCancelRequested())
+        assertTrue(state.requestCancel())
+    }
+
+    @Test
+    fun `cancelled completion notifies onCancelled instead of onFailure`() {
+        val state = TermuxInstaller.installState
+        state.reset()
+        try {
+            var failures = 0
+            var cancelled = 0
+            val listener = object : TermuxInstaller.BootstrapProgressListener {
+                override fun onStage(stage: BootstrapStage) {}
+                override fun onFailure(reason: String?) {
+                    failures++
+                }
+                override fun onCancelled() {
+                    cancelled++
+                }
+            }
+            state.attach(activity(), listener, Runnable {})
+
+            TermuxInstaller.finishBootstrapInstallForTest(success = false, cancelled = true)
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals(1, cancelled)
+            assertEquals(0, failures)
+            assertFalse(state.isInstalling())
+        } finally {
+            state.reset()
+        }
+    }
+
+    @Test
+    fun `cancelling an idle install returns false`() {
+        val state = TermuxInstaller.installState
+        state.reset()
+        try {
+            assertFalse(TermuxInstaller.cancelBootstrapInstall())
         } finally {
             state.reset()
         }

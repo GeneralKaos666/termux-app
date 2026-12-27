@@ -3,6 +3,8 @@ package com.termux.app.activities
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
@@ -12,6 +14,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.webkit.WebResourceError
@@ -23,7 +26,9 @@ import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.termux.R
 import com.termux.app.TermuxApplication
 import com.termux.app.domain.customization.nightModeName
@@ -38,7 +43,8 @@ class HelpActivity : AppCompatActivity() {
 
     private lateinit var mWebView: WebView
     private lateinit var mProgressView: View
-    private lateinit var mErrorView: View
+    private lateinit var mErrorView: ScrollView
+    private lateinit var mErrorTitle: TextView
     private var loadFailed = false
 
     private val helpUrl: String get() = TermuxConstants.TERMUX_WIKI_URL
@@ -55,6 +61,7 @@ class HelpActivity : AppCompatActivity() {
         )
 
         val colors = shellColors(this)
+        window.setBackgroundDrawable(ColorDrawable(colors.background))
         @Suppress("DEPRECATION")
         window.statusBarColor = colors.background
         @Suppress("DEPRECATION")
@@ -89,7 +96,9 @@ class HelpActivity : AppCompatActivity() {
             setTextColor(colors.onBackground)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             gravity = Gravity.CENTER
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTypeface(typeface, Typeface.BOLD)
+            isFocusable = true
+            isFocusableInTouchMode = true
         }
         val errorMessage = TextView(this).apply {
             text = getString(R.string.help_error_message)
@@ -109,12 +118,10 @@ class HelpActivity : AppCompatActivity() {
             Color.TRANSPARENT,
             colors.primary,
         ) { openExternal(helpUrl) }
-        mErrorView = LinearLayout(this).apply {
+        val errorContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(colors.background)
             setPadding(dp(24), dp(24), dp(24), dp(24))
-            visibility = View.GONE
             addView(errorTitle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(errorMessage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(retryButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -125,15 +132,72 @@ class HelpActivity : AppCompatActivity() {
                 topMargin = dp(8)
             })
         }
-
-        val root = FrameLayout(this).apply {
+        ViewCompat.setAccessibilityLiveRegion(
+            errorContent,
+            ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE,
+        )
+        mErrorTitle = errorTitle
+        mErrorView = ScrollView(this).apply {
             setBackgroundColor(colors.background)
+            isFillViewport = true
+            visibility = View.GONE
+            addView(
+                errorContent,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(colors.background)
+            minimumHeight = dp(56)
+            setPadding(dp(4), 0, dp(16), 0)
+            addView(
+                TextView(this@HelpActivity).apply {
+                    text = "\u2190"
+                    contentDescription = getString(R.string.settings_back)
+                    setTextColor(colors.onBackground)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+                    gravity = Gravity.CENTER
+                    isClickable = true
+                    isFocusable = true
+                    minimumWidth = dp(48)
+                    minimumHeight = dp(48)
+                    setOnClickListener { navigateBack() }
+                    applyBorderlessBackground(this)
+                },
+                LinearLayout.LayoutParams(dp(48), dp(48)),
+            )
+            addView(
+                TextView(this@HelpActivity).apply {
+                    text = getString(R.string.settings_help_title)
+                    setTextColor(colors.onBackground)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                    setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+                    gravity = Gravity.CENTER_VERTICAL
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(4)
+                },
+            )
+        }
+
+        val content = FrameLayout(this).apply {
             addView(mWebView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(mProgressView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(mErrorView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(colors.background)
+            addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
         setContentView(root)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (mWebView.visibility == View.VISIBLE && mWebView.canGoBack()) {
@@ -207,6 +271,24 @@ class HelpActivity : AppCompatActivity() {
         mProgressView.visibility = View.GONE
         mWebView.visibility = View.INVISIBLE
         mErrorView.visibility = View.VISIBLE
+        mErrorView.scrollTo(0, 0)
+        mErrorTitle.requestFocus()
+        ViewCompat.performAccessibilityAction(
+            mErrorTitle,
+            AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS,
+            null,
+        )
+    }
+
+    private fun navigateBack() {
+        onBackPressedDispatcher.onBackPressed()
+    }
+
+    private fun applyBorderlessBackground(view: View) {
+        val value = TypedValue()
+        if (theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, value, true)) {
+            view.setBackgroundResource(value.resourceId)
+        }
     }
 
     private fun openExternal(url: String) {
@@ -232,7 +314,7 @@ class HelpActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onSupportNavigateUp(): Boolean {
-        onBackPressedDispatcher.onBackPressed()
+        navigateBack()
         return true
     }
 

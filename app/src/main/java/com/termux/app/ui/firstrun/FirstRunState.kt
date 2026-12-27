@@ -65,4 +65,12 @@ class FirstRunState {
         stage = null
         failureReason = reason?.takeIf { it.isNotBlank() }
     }
+
+    /** The user cancelled the install; return to the install button without showing a failure. */
+    fun installCancelled() {
+        installing = false
+        failed = false
+        stage = null
+        failureReason = null
+    }
 }

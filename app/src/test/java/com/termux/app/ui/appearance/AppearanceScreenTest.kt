@@ -1,5 +1,6 @@
 package com.termux.app.ui.appearance
 
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -95,6 +96,55 @@ class AppearanceScreenTest {
         compose.onNodeWithText("Status indicator").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("A temporary card shown when background sessions change.").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp", fontScale = 1.0f)
+    fun `status indicator and controls tabs are reachable at default font scale`() {
+        assertTabsReachable()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp", fontScale = 1.3f)
+    fun `status indicator and controls tabs are reachable at 130 percent font scale`() {
+        assertTabsReachable()
+    }
+
+    private fun assertTabsReachable() {
+        val controller = controller()
+        compose.setContent {
+            TermuxShellTheme {
+                AppearanceScreen(
+                    controller = controller,
+                    fontSizeRange = 10..30,
+                    previewLines = listOf("sample"),
+                    onPickFont = {},
+                    onImport = {},
+                    onExport = {},
+                    onPickBackgroundImage = {},
+                    onRemoveBackgroundImage = {},
+                    onApply = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        val terminalBounds = compose.onNodeWithText("Terminal").getUnclippedBoundsInRoot()
+        val statusLabel = compose.onNodeWithText("Status indicator")
+        val statusBounds = statusLabel.getUnclippedBoundsInRoot()
+        assertEquals(
+            "Status indicator label wraps or clips inside its tab",
+            (terminalBounds.bottom - terminalBounds.top).value,
+            (statusBounds.bottom - statusBounds.top).value,
+            0.5f,
+        )
+        statusLabel.performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("A temporary card shown when background sessions change.").assertExists()
+
+        compose.onNodeWithText("Controls").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Edit session-bar buttons and extra-key pages.").assertExists()
     }
 
     @Test

@@ -25,7 +25,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -412,14 +410,10 @@ internal fun AppearanceScreen(
                 )
             }
         }
-        if (LocalDensity.current.fontScale > 1.3f) {
-            ScrollableTabRow(
-                selectedTabIndex = tab.ordinal,
-                edgePadding = 0.dp,
-            ) { tabs() }
-        } else {
-            SecondaryTabRow(selectedTabIndex = tab.ordinal) { tabs() }
-        }
+        ScrollableTabRow(
+            selectedTabIndex = tab.ordinal,
+            edgePadding = 0.dp,
+        ) { tabs() }
 
         val saveableStateHolder = rememberSaveableStateHolder()
         val animationsEnabled = LocalShellAnimationsEnabled.current

@@ -87,7 +87,7 @@ fun ScreenScaffold(
                 IconButton(onClick = onHelp) {
                     Icon(
                         imageVector = ShellIcons.Help,
-                        contentDescription = stringResource(R.string.action_open_help),
+                        contentDescription = stringResource(R.string.settings_help_summary),
                     )
                 }
             }

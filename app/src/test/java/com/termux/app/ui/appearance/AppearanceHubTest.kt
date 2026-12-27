@@ -90,14 +90,14 @@ class AppearanceHubTest {
     }
 
     @Test
-    fun `all five tabs are visible from the row without an overflow menu`() {
+    fun `all five tabs are reachable from the row without an overflow menu`() {
         setScreen(controller())
 
         listOf("Terminal", "App theme", "Layout", "Status indicator", "Controls").forEach { label ->
-            compose.onNodeWithText(label).assertIsDisplayed()
+            compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
         }
         compose.onNodeWithContentDescription("All appearance tabs").assertDoesNotExist()
-        compose.onNodeWithText("Controls").performClick()
+        compose.onNodeWithText("Controls").performScrollTo().performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("Session bar").assertIsDisplayed()

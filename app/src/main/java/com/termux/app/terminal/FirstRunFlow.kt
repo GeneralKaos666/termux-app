@@ -17,8 +17,10 @@ class FirstRunFlow(
         onStage: (BootstrapStage) -> Unit,
         onDone: () -> Unit,
         onFailed: (String?) -> Unit,
+        onCancelled: () -> Unit,
     ) -> Unit,
     private val onInstalled: () -> Unit = {},
+    private val cancelBootstrap: () -> Boolean = { false },
 ) {
 
     /** Shows the overlay because a first run still needs the bootstrap prefix. */
@@ -35,7 +37,13 @@ class FirstRunFlow(
     fun beginInstall() {
         if (state.installing) return
         state.beginInstall()
-        install(::stage, ::done, ::fail)
+        install(::stage, ::done, ::fail, ::cancelled)
+    }
+
+    /** Requests cancellation; the installer acknowledges through [cancelled] after cleanup. */
+    fun cancelInstall() {
+        if (!state.installing) return
+        if (!cancelBootstrap()) cancelled()
     }
 
     /** The installer entered [stage]. */
@@ -52,5 +60,10 @@ class FirstRunFlow(
     /** The install failed; the overlay returns to its install button and explains why. */
     fun fail(reason: String? = null) {
         state.installFailed(reason)
+    }
+
+    /** The installer stopped after cancellation and removed the partial install. */
+    fun cancelled() {
+        state.installCancelled()
     }
 }

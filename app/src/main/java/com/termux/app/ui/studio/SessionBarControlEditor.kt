@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,6 +56,9 @@ import com.termux.app.domain.customization.component.resolveControlStyle
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.hasAnyToken
 import com.termux.app.ui.sessions.SessionBarIcons
+
+internal fun pickerCellBorderColor(selected: Boolean, scheme: ColorScheme): Color =
+    if (selected) scheme.primary else scheme.outline
 
 private enum class CustomActionKind(val key: String) {
     SEND_TEXT("send_text"),
@@ -211,17 +215,18 @@ internal fun ControlEditorDialog(
                 )
 
                 Spacer(Modifier.height(8.dp))
+                val iconLabels = SessionBarIcon.entries.associateWith { stringResource(it.labelRes()) }
+                val defaultLabel = stringResource(R.string.studio_control_icon_default)
+                val selectedIconLabel = control.icon?.let { iconLabels.getValue(it) } ?: defaultLabel
                 Text(
-                    text = stringResource(R.string.studio_control_icon),
+                    text = stringResource(R.string.studio_control_icon) + ": " + selectedIconLabel,
                     style = MaterialTheme.typography.titleSmall,
                 )
-                val iconLabels = SessionBarIcon.entries.associateWith { stringResource(it.labelRes()) }
                 val normalizedQuery = iconQuery.trim()
                 val matchingIcons = SessionBarIcon.entries.filter { icon ->
                     normalizedQuery.isEmpty() ||
                         iconLabels.getValue(icon).contains(normalizedQuery, ignoreCase = true)
                 }
-                val defaultLabel = stringResource(R.string.studio_control_icon_default)
                 val showDefault = normalizedQuery.isEmpty() ||
                     defaultLabel.contains(normalizedQuery, ignoreCase = true)
                 OutlinedTextField(
@@ -274,11 +279,7 @@ internal fun ControlEditorDialog(
                                     )
                                     .border(
                                         width = 1.dp,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.outlineVariant
-                                        },
+                                        color = pickerCellBorderColor(selected, MaterialTheme.colorScheme),
                                         shape = MaterialTheme.shapes.medium,
                                     )
                                     .selectable(

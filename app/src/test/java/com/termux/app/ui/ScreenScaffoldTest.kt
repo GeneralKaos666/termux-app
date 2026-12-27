@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.termux.R
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -46,7 +47,7 @@ class ScreenScaffoldTest {
     }
 
     @Test
-    fun `optional help action shows a help button and runs its callback`() {
+    fun `optional help action names the wiki and runs its callback`() {
         var help = false
         compose.setContent {
             ScreenScaffold(title = "Screen", onBack = {}, onHelp = { help = true }) { body ->
@@ -54,7 +55,9 @@ class ScreenScaffoldTest {
             }
         }
 
-        compose.onNodeWithContentDescription("Help").performClick()
+        val wikiDescription = compose.activity.getString(R.string.settings_help_summary)
+        assertTrue("help label should name the wiki", wikiDescription.contains("wiki", ignoreCase = true))
+        compose.onNodeWithContentDescription(wikiDescription).performClick()
         assertTrue(help)
     }
 

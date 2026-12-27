@@ -72,7 +72,11 @@ object ThemePalette {
         )
         val tertiary = ColorMath.ensureContrast(source.ansi[6], background, UI_CONTRAST)
         val error = ColorMath.ensureContrast(source.ansi[1], surfaceVariant, BODY_CONTRAST)
-        val outline = ColorMath.blend(background, onBackground, 0.45f)
+        val outline = ColorMath.ensureContrast(
+            ColorMath.blend(background, onBackground, 0.45f),
+            surface,
+            UI_CONTRAST,
+        )
         val outlineVariant = ColorMath.blend(background, onBackground, 0.16f)
 
         return ChromePalette(

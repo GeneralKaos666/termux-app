@@ -96,6 +96,24 @@ class FirstRunStateTest {
     }
 
     @Test
+    fun `cancelling clears progress and failure but keeps the overlay visible`() {
+        val state = FirstRunState()
+        state.visible = true
+        state.beginInstall()
+        state.stage = BootstrapStage.DOWNLOADING
+        state.failed = true
+        state.failureReason = "stale"
+
+        state.installCancelled()
+
+        assertTrue(state.visible)
+        assertFalse(state.installing)
+        assertFalse(state.failed)
+        assertNull(state.stage)
+        assertNull(state.failureReason)
+    }
+
+    @Test
     fun `finishing an install clears progress and failure state`() {
         val state = FirstRunState()
         state.visible = true

@@ -38,6 +38,7 @@ class ShellHostActions(private val host: Host) : ShellHostCallbacks {
         fun shareUrl(url: String)
         fun startFirstRunInstall()
         fun skipFirstRun()
+        fun cancelFirstRunInstall()
     }
 
     override fun onSessionSelected(id: Int) {
@@ -123,6 +124,8 @@ class ShellHostActions(private val host: Host) : ShellHostCallbacks {
     override fun onFirstRunInstall() = host.startFirstRunInstall()
 
     override fun onFirstRunSkip() = host.skipFirstRun()
+
+    override fun onFirstRunCancel() = host.cancelFirstRunInstall()
 
     override fun onInstallBasePackages() = host.startFirstRunInstall()
 

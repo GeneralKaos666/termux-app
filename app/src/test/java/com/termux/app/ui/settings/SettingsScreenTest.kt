@@ -79,10 +79,46 @@ class SettingsScreenTest {
             "display", "keyboard", "snippets", "termux_float", "advanced", "backup",
             "termux_api", "help", "about", "donate",
         ).forEach { compose.onNodeWithTag(SettingsTags.row(it)).assertExists() }
-        // The redundant section header is hidden when a single row already carries the same title.
-        assertEquals(1, compose.onAllNodesWithText("Appearance").fetchSemanticsNodes().size)
-        listOf("Input", "System", "Data", "Companion apps")
+        listOf("Display & theme", "Input", "System", "Data", "Companion apps", "Help & about")
             .forEach { compose.onNodeWithText(it).assertExists() }
+        assertEquals(1, compose.onAllNodesWithText("Appearance").fetchSemanticsNodes().size)
+        assertEquals(1, compose.onAllNodesWithText("About").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `every visible section keeps its header above its card`() {
+        screen(state())
+
+        val headers = listOf(
+            "Display & theme",
+            "Input",
+            "System",
+            "Data",
+            "Companion apps",
+            "Help & about",
+        )
+        headers.forEachIndexed { index, header ->
+            val headerBounds = compose.onNodeWithText(header).getUnclippedBoundsInRoot()
+            val groupBounds = compose.onNodeWithTag(SettingsTags.group(index)).getUnclippedBoundsInRoot()
+            assertTrue("$header must sit above group $index", headerBounds.bottom <= groupBounds.top)
+        }
+    }
+
+    @Test
+    fun `adjacent companion and about groups keep a header gap`() {
+        screen(state())
+
+        val companionBottom = compose.onNodeWithTag(SettingsTags.group(4))
+            .getUnclippedBoundsInRoot().bottom
+        val aboutHeader = compose.onNodeWithText("Help & about").getUnclippedBoundsInRoot()
+        val aboutTop = compose.onNodeWithTag(SettingsTags.group(5))
+            .getUnclippedBoundsInRoot().top
+        assertTrue("about header must follow companion card", aboutHeader.top >= companionBottom)
+        assertTrue("about header must precede about card", aboutHeader.bottom <= aboutTop)
+        assertTrue(
+            "gap=${aboutHeader.top - companionBottom}",
+            aboutHeader.top - companionBottom >= 20.dp,
+        )
     }
 
     @Test

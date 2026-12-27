@@ -56,6 +56,9 @@ import com.termux.app.ui.theme.TermuxShellTheme
 internal object FirstRunOverlayTags {
     const val ROOT = "first_run_overlay"
     const val BACKGROUND_ACTION = "first_run_background_action"
+    const val CANCEL_ACTION = "first_run_cancel_action"
+    const val CANCEL_CONFIRM = "first_run_cancel_confirm"
+    const val CANCEL_STAY = "first_run_cancel_stay"
     const val LEAVE_CONFIRM = "first_run_leave_confirm"
     const val LEAVE_STAY = "first_run_leave_stay"
 }
@@ -83,12 +86,14 @@ fun FirstRunOverlay(
     onSkip: () -> Unit,
     failureReason: String? = null,
     hasSession: Boolean = false,
+    onCancelInstall: () -> Unit = {},
 ) {
     val animationsEnabled = LocalShellAnimationsEnabled.current
     val promptColor = MaterialTheme.colorScheme.primary
     val logStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
     val focusRequester = remember { FocusRequester() }
     var confirmLeave by remember { mutableStateOf(false) }
+    var confirmCancel by remember { mutableStateOf(false) }
 
     BackHandler {
         if (installing) confirmLeave = true else onSkip()
@@ -182,19 +187,28 @@ fun FirstRunOverlay(
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.liveRegionPolite(),
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(stageDescriptionRes(stage)),
-                        style = logStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.liveRegionPolite(),
-                    )
+                    if (lines.isEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(stageDescriptionRes(stage)),
+                            style = logStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.liveRegionPolite(),
+                        )
+                    }
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = onSkip,
                         modifier = Modifier.testTag(FirstRunOverlayTags.BACKGROUND_ACTION),
                     ) {
                         Text(stringResource(R.string.first_run_install_background))
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(
+                        onClick = { confirmCancel = true },
+                        modifier = Modifier.testTag(FirstRunOverlayTags.CANCEL_ACTION),
+                    ) {
+                        Text(stringResource(R.string.first_run_install_cancel))
                     }
                 } else {
                     Button(onClick = onInstall) {
@@ -263,6 +277,33 @@ fun FirstRunOverlay(
                     modifier = Modifier.testTag(FirstRunOverlayTags.LEAVE_STAY),
                 ) {
                     Text(stringResource(R.string.first_run_install_leave_stay))
+                }
+            },
+        )
+    }
+
+    if (confirmCancel) {
+        AlertDialog(
+            onDismissRequest = { confirmCancel = false },
+            title = { Text(stringResource(R.string.first_run_install_cancel_title)) },
+            text = { Text(stringResource(R.string.first_run_install_cancel_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmCancel = false
+                        onCancelInstall()
+                    },
+                    modifier = Modifier.testTag(FirstRunOverlayTags.CANCEL_CONFIRM),
+                ) {
+                    Text(stringResource(R.string.first_run_install_cancel_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmCancel = false },
+                    modifier = Modifier.testTag(FirstRunOverlayTags.CANCEL_STAY),
+                ) {
+                    Text(stringResource(R.string.first_run_install_cancel_stay))
                 }
             },
         )

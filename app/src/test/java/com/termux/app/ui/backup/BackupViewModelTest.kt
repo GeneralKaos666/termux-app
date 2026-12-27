@@ -619,6 +619,45 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `reattaching a terminal failure keeps it in the result card only`() {
+        val gate = BackupProgress(
+            BackupRunState.Running("restore", BackupStage.VERIFY),
+            plan = plan(),
+            pendingGate = ConfirmationGate.RESTORE,
+        )
+        val interrupted = BackupProgress(BackupRunState.Interrupted)
+        lateinit var runner: FakeRunner
+        val snapshot = FakeSnapshot(
+            localConfig(temp.root), { localStatus(it, temp.root) },
+            onList = { runner.publish(interrupted) },
+        )
+        val async = SocketAsync()
+        runner = FakeRunner()
+        runner.current = gate
+        val vm = viewModel(snapshot, runner, readyChecker(), async)
+
+        vm.open()
+        async.flush()
+
+        assertEquals(RunResult.Failure(1, "MARKER command failed"), vm.state.value.result)
+        assertNull("attached failure must not be repeated above the result card", vm.state.value.message)
+    }
+
+    @Test
+    fun `attached terminal failure clears a stale message`() {
+        val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) })
+        val async = SocketAsync()
+        val vm = viewModel(snapshot, FakeRunner(), readyChecker(), async)
+        vm.open()
+        async.flush()
+
+        vm.onProgress(BackupProgress(BackupRunState.Interrupted))
+
+        assertEquals(RunResult.Failure(1, "MARKER command failed"), vm.state.value.result)
+        assertNull("failure is shown by the result card only", vm.state.value.message)
+    }
+
+    @Test
     fun `attached terminal restore finish reloads entries and lists once more`() {
         val snapshot = FakeSnapshot(localConfig(temp.root), { localStatus(it, temp.root) }, listOf(entry))
         val async = SocketAsync()

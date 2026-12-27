@@ -1,6 +1,9 @@
 package com.termux.app.ui.studio
 
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -33,6 +36,7 @@ import com.termux.app.ui.appearance.BarKeysTab
 import com.termux.app.ui.theme.TermuxShellTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -416,6 +420,59 @@ class SessionBarEditorTest {
             SessionBarIcon.SEARCH,
             state.draft.sessionBar.controls.orEmpty().first { it.id == "custom-1" }.icon,
         )
+    }
+
+    @Test
+    fun `icon picker cell borders use outline not outlineVariant and stay distinct when selected`() {
+        listOf(lightColorScheme(), darkColorScheme()).forEach { scheme ->
+            val unselected = pickerCellBorderColor(selected = false, scheme)
+            assertEquals(scheme.outline, unselected)
+            assertNotEquals(scheme.outlineVariant, unselected)
+            val selected = pickerCellBorderColor(selected = true, scheme)
+            assertEquals(scheme.primary, selected)
+            assertNotEquals(unselected, selected)
+        }
+    }
+
+    @Test
+    fun `icon picker shows the selected icon label and updates when selection changes`() {
+        val custom = SessionBarControl(
+            "custom-1",
+            SessionBarAction.RunCommand("echo hi"),
+            SessionBarSlot.TRAILING,
+        )
+        val state = StudioState(
+            ComponentCustomization(
+                sessionBar = SessionBarCustomization(controls = listOf(custom)),
+            ),
+        )
+        show(state)
+
+        compose.onNodeWithTag(StudioEditorTags.controlEdit("custom-1"))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Icon: Default").assertIsDisplayed()
+
+        compose.onNodeWithTag("studio_editor_icon_search_field").performTextInput("search")
+        compose.waitForIdle()
+        compose.onNodeWithTag(StudioEditorTags.icon(SessionBarIcon.SEARCH))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Icon: Search").assertIsDisplayed()
+        compose.onNodeWithText("Icon: Default").assertDoesNotExist()
+
+        compose.onNodeWithTag("studio_editor_icon_search_field").performTextClearance()
+        compose.waitForIdle()
+        compose.onNodeWithTag("studio_editor_icon_search_field").performTextInput("play")
+        compose.waitForIdle()
+        compose.onNodeWithTag(StudioEditorTags.icon(SessionBarIcon.PLAY))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Icon: Play").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Icon: Search").assertDoesNotExist()
     }
 
     @Test

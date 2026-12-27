@@ -29,24 +29,27 @@ class FirstRunOverlayTest {
     val compose = createComposeRule()
 
     private var skips = 0
+    private var cancels = 0
     private var backOwner: OnBackPressedDispatcherOwner? = null
 
     private fun setOverlay(
         installing: Boolean = false,
         failed: Boolean = false,
         reason: String? = null,
+        stage: BootstrapStage? = null,
     ) {
         compose.setContent {
             backOwner = LocalOnBackPressedDispatcherOwner.current
             TermuxShellTheme {
                 FirstRunOverlay(
                     installing = installing,
-                    stage = null,
+                    stage = stage,
                     failed = failed,
                     failureReason = reason,
                     hasSession = true,
                     onInstall = {},
                     onSkip = { skips++ },
+                    onCancelInstall = { cancels++ },
                 )
             }
         }
@@ -130,5 +133,48 @@ class FirstRunOverlayTest {
         compose.waitForIdle()
 
         assertEquals(1, skips)
+    }
+
+    @Test
+    fun `installing offers a confirmed cancel install action`() {
+        setOverlay(installing = true, stage = BootstrapStage.DOWNLOADING)
+
+        compose.onNodeWithTag("first_run_cancel_action").assertExists().performClick()
+        compose.waitForIdle()
+
+        assertEquals(0, cancels)
+        compose.onNodeWithText("Cancel install?").assertExists()
+        compose.onNodeWithTag("first_run_cancel_confirm").performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, cancels)
+    }
+
+    @Test
+    fun `dismissing cancel confirmation keeps the install running`() {
+        setOverlay(installing = true, stage = BootstrapStage.DOWNLOADING)
+
+        compose.onNodeWithTag("first_run_cancel_action").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("first_run_cancel_stay").performClick()
+        compose.waitForIdle()
+
+        assertEquals(0, cancels)
+        compose.onNodeWithText("Cancel install?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `downloading stage does not repeat the stage description`() {
+        setOverlay(installing = true, stage = BootstrapStage.DOWNLOADING)
+
+        compose.onNodeWithText("fetching bootstrap packages…").assertExists()
+        compose.onNodeWithText("fetching bootstrap packages").assertDoesNotExist()
+    }
+
+    @Test
+    fun `installing without a stage still shows preparing copy`() {
+        setOverlay(installing = true)
+
+        compose.onNodeWithText("preparing the download").assertExists()
     }
 }

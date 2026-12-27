@@ -41,6 +41,11 @@
     <string name="first_run_install_close">Close</string>
     <string name="first_run_install_failed">The packages could not be installed. Retry, or skip and tap Install packages in the terminal later.</string>
     <string name="first_run_install_background">Continue in background</string>
+    <string name="first_run_install_cancel">Cancel install</string>
+    <string name="first_run_install_cancel_title">Cancel install?</string>
+    <string name="first_run_install_cancel_message">Stopping now removes the partial install. You can install packages again later.</string>
+    <string name="first_run_install_cancel_confirm">Cancel install</string>
+    <string name="first_run_install_cancel_stay">Keep installing</string>
     <string name="first_run_install_leave_title">Install still running</string>
     <string name="first_run_install_leave_message">Still %1$s. Closing this panel lets the install continue in the background while you use the terminal.</string>
     <string name="first_run_install_leave_confirm">Continue in background</string>
@@ -364,7 +369,9 @@
     <string name="appearance_status_indicator_section_content">Content</string>
     <string name="appearance_status_indicator_section_position">Position</string>
     <string name="appearance_status_indicator_section_look">Look</string>
-    <string name="appearance_status_indicator_look_size">Size &amp; shape</string>
+    <string name="appearance_status_indicator_look_size">Size</string>
+    <string name="appearance_status_indicator_look_shape">Shape &amp; padding</string>
+    <string name="appearance_status_indicator_look_border">Border &amp; shadow</string>
     <string name="appearance_status_indicator_look_colour">Colour</string>
     <string name="appearance_status_indicator_look_timing">Timing</string>
     <string name="appearance_status_indicator_summary_off">Off</string>
@@ -784,12 +791,12 @@
 
     <!-- Termux Settings -->
     <string name="title_activity_termux_settings">&TERMUX_APP_NAME; Settings</string>
-    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_appearance">Display &amp; theme</string>
     <string name="settings_section_input">Input</string>
     <string name="settings_section_system">System</string>
     <string name="settings_section_data">Data</string>
     <string name="settings_section_companions">Companion apps</string>
-    <string name="settings_section_about">About</string>
+    <string name="settings_section_about">Help &amp; about</string>
     <string name="settings_about_summary">App info and device details</string>
     <string name="settings_donate_summary">Support Termux development</string>
     <string name="settings_help_title">Help</string>
@@ -1024,14 +1031,30 @@
         <item quantity="one">Keeps newest %1$d backup · %2$s</item>
         <item quantity="other">Keeps newest %1$d backups · %2$s</item>
     </plurals>
-    <string name="backup_retention_prune_all">Deletes all backups · %1$s</string>
+    <plurals name="backup_prune_deleted_count">
+        <item quantity="one">the oldest backup</item>
+        <item quantity="other">the %1$d oldest backups</item>
+    </plurals>
+    <plurals name="backup_prune_kept_count">
+        <item quantity="one">the newest backup</item>
+        <item quantity="other">the newest %1$d backups</item>
+    </plurals>
+    <string name="backup_retention_prune_all">Deletes all backups</string>
     <string name="backup_retention_hint">Older backups are deleted automatically. Set max_backups in ~/.config/termux-sync/config.json to keep more.</string>
-    <string name="backup_prune_warning">Creating this backup deletes the oldest backup. Only the newest %1$d are kept; set max_backups in ~/.config/termux-sync/config.json to keep more.</string>
+    <string name="backup_prune_warning">At limit: creating this backup deletes %1$s. It keeps only %2$s; set max_backups in ~/.config/termux-sync/config.json to keep more.</string>
     <string name="backup_prune_all_warning">Creating this backup deletes every backup, including the new one. Set max_backups in ~/.config/termux-sync/config.json to keep backups.</string>
-    <string name="backup_prune_dialog_title">Delete the oldest backup?</string>
-    <string name="backup_prune_dialog_message">Creating this backup keeps only the newest %1$d backups and permanently deletes the oldest one. This cannot be undone.</string>
+    <plurals name="backup_prune_dialog_title">
+        <item quantity="one">Delete the oldest backup?</item>
+        <item quantity="other">Delete %1$d oldest backups?</item>
+    </plurals>
+    <string name="backup_prune_dialog_message">Creating this backup keeps only %1$s and permanently deletes %2$s. This cannot be undone.</string>
+    <plurals name="backup_prune_confirm_action">
+        <item quantity="one">Delete backup and create</item>
+        <item quantity="other">Delete %1$d backups and create</item>
+    </plurals>
     <string name="backup_prune_all_dialog_title">Delete every backup?</string>
     <string name="backup_prune_all_dialog_message">max_backups is 0, so creating this backup permanently deletes every backup, including the new one. Change max_backups in ~/.config/termux-sync/config.json first to keep backups.</string>
+    <string name="backup_prune_all_confirm_action">Delete all backups and create</string>
     <string name="backup_storage_missing">Shared storage is not accessible. Grant access to write backups to shared storage.</string>
     <string name="backup_create_header">Create a backup</string>
     <string name="backup_label_hint">Label (optional)</string>

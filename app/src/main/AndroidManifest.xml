@@ -91,8 +91,10 @@
         <activity
             android:name=".app.activities.HelpActivity"
             android:exported="false"
+            android:label="@string/settings_help_title"
             android:parentActivityName=".app.TermuxActivity"
-            android:resizeableActivity="true" />
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.TermuxSecondaryActivity" />
 
         <activity
             android:name=".app.activities.SettingsActivity"

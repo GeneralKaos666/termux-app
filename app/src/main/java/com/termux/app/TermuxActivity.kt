@@ -485,6 +485,9 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
             ShareUtils.shareText(this@TermuxActivity, getString(R.string.title_share_link), url)
         }
         override fun startFirstRunInstall() = startFirstRunBootstrapInstall()
+        override fun cancelFirstRunInstall() {
+            mFirstRunFlow?.cancelInstall()
+        }
         override fun skipFirstRun() {
             // The explicit escape from the forced install: a failsafe session is the same recovery
             // path the launcher shortcut uses. A reopened overlay already has a session, so closing
@@ -1032,7 +1035,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
         mFirstRunState = firstRunState
         mFirstRunFlow = FirstRunFlow(
             firstRunState,
-            { onStage, onDone, onFailed ->
+            { onStage, onDone, onFailed, onCancelled ->
                 TermuxInstaller.setupBootstrapIfNeeded(
                     this,
                     object : TermuxInstaller.BootstrapProgressListener {
@@ -1044,6 +1047,10 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                             // Without this the overlay would keep showing progress after the installer gave up.
                             runOnUiThread { onFailed(reason) }
                         }
+
+                        override fun onCancelled() {
+                            runOnUiThread { onCancelled() }
+                        }
                     },
                     Runnable { onDone() },
                     // The Compose overlay owns progress and error UI on this path.
@@ -1051,6 +1058,7 @@ class TermuxActivity : AppCompatActivity(), ServiceConnection {
                 )
             },
             ::addSessionAfterBootstrapIfNeeded,
+            { TermuxInstaller.cancelBootstrapInstall() },
         )
         // Only a cold start shows the intro; rotation and process restore go straight to the shell.
         shellChromeState.splashVisible = savedInstanceState == null

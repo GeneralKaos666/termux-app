@@ -270,7 +270,6 @@ class BackupViewModel(
         val idle = inFlightCommands.get() == 0
         val attachedFinish = terminal && idle && mutableState.value.result == null
         val classified = if (attachedFinish) classify(progress, null, null, null) else null
-        val attachedFailure = (classified?.first as? RunResult.Failure)?.lastError
         mutableState.update {
             it.copy(
                 run = progress,
@@ -280,8 +279,8 @@ class BackupViewModel(
                 restartRequired = if (attachedFinish) classified?.second ?: it.restartRequired else it.restartRequired,
                 restorePlan = if (terminal) null else it.restorePlan,
                 autorunFiles = if (terminal) null else it.autorunFiles,
-                message = if (attachedFinish && attachedFailure != null) attachedFailure else it.message,
-                messageIsError = if (attachedFinish && attachedFailure != null) true else it.messageIsError,
+                message = if (attachedFinish) null else it.message,
+                messageIsError = if (attachedFinish) false else it.messageIsError,
             )
         }
         if (attachedFinish) {
@@ -320,7 +319,6 @@ class BackupViewModel(
     /** Publishes a terminal attached snapshot without reopening any gate dialog. */
     private fun applyTerminalSnapshot(progress: BackupProgress) {
         val classified = classify(progress, null, null, null)
-        val failure = (classified?.first as? RunResult.Failure)?.lastError
         mutableState.update {
             it.copy(
                 run = progress,
@@ -330,8 +328,8 @@ class BackupViewModel(
                 autorunFiles = null,
                 result = classified?.first ?: it.result,
                 restartRequired = classified?.second ?: it.restartRequired,
-                message = if (failure != null) failure else it.message,
-                messageIsError = if (failure != null) true else it.messageIsError,
+                message = if (classified != null) null else it.message,
+                messageIsError = if (classified != null) false else it.messageIsError,
             )
         }
     }

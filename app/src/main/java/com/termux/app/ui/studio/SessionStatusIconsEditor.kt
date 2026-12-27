@@ -222,11 +222,7 @@ internal fun SessionStatusIconsEditor(
                                         )
                                         .border(
                                             width = 1.dp,
-                                            color = if (selected) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.outlineVariant
-                                            },
+                                            color = pickerCellBorderColor(selected, MaterialTheme.colorScheme),
                                             shape = RoundedCornerShape(12.dp),
                                         )
                                         .selectable(
@@ -259,6 +255,13 @@ internal fun SessionStatusIconsEditor(
                                 }
                             }
                         }
+                        val selectedGlyphLabel = appearance.glyph?.let { stringResource(glyphLabelRes(it)) } ?: defaultLabel
+                        Text(
+                            text = "$label: $selectedGlyphLabel",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
                         StatusColorRow(
                             label = stringResource(R.string.studio_status_colour),
                             color = resolved.color,

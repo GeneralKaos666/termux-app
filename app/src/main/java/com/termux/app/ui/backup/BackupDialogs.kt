@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +40,7 @@ import com.termux.app.ui.liveRegionPolite
 import com.termux.app.ui.theme.ShellConfirmDialog
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -68,7 +70,7 @@ internal fun formatBackupTimestamp(raw: String, locale: Locale = Locale.getDefau
     if (raw.isBlank() || raw == "unknown") return raw
     return runCatching {
         val parsed = runCatching { LocalDateTime.parse(raw) }.getOrNull()
-            ?: OffsetDateTime.parse(raw).toLocalDateTime()
+            ?: OffsetDateTime.parse(raw).atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime()
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale).format(parsed)
     }.getOrDefault(raw)
 }
@@ -127,7 +129,13 @@ internal fun RestorePlanDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.backup_restore_dialog_title, backupTitle(plan.name, plan.label))) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .testTag("backup_restore_dialog_text"),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (plan.label.isNotBlank()) {
                     Text(
                         text = plan.name,
@@ -294,22 +302,6 @@ internal fun StatusCard(
         LabeledValue(R.string.backup_status_backend_label, status.backend)
         LabeledValue(R.string.backup_status_target_label, status.target)
         LabeledValue(R.string.backup_count_label, status.backups.toString())
-        LabeledValue(
-            R.string.backup_retention_label,
-            if (status.keep <= 0) {
-                stringResource(
-                    R.string.backup_retention_prune_all,
-                    status.compression.ifBlank { "gz" },
-                )
-            } else {
-                pluralStringResource(
-                    R.plurals.backup_retention_value,
-                    status.keep,
-                    status.keep,
-                    status.compression.ifBlank { "gz" },
-                )
-            },
-        )
         if (status.backend == "local") {
             status.freeSpaceBytes?.let { LabeledValue(R.string.backup_free_space_label, formatBytes(it)) }
             status.writable?.let { LabeledValue(R.string.backup_writable_label, yesNo(it)) }

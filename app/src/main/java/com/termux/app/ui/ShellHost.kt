@@ -138,6 +138,9 @@ interface ShellHostCallbacks {
     /** The user skipped the first-run install; open the failsafe session instead. */
     fun onFirstRunSkip()
 
+    /** The user confirmed stopping the first-run install and cleaning partial output. */
+    fun onFirstRunCancel() {}
+
     /** Reopen the install flow from the persistent missing-bootstrap banner. */
     fun onInstallBasePackages() {}
 

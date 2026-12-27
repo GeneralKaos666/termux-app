@@ -64,12 +64,35 @@ internal class BootstrapInstallState {
     private var activity: Activity? = null
     private var listener: TermuxInstaller.BootstrapProgressListener? = null
     private var whenDone: Runnable? = null
+    private var cancelRequested = false
+    private var worker: Thread? = null
 
     fun isInstalling(): Boolean = synchronized(lock) { installing }
 
     fun currentStage(): BootstrapStage? = synchronized(lock) { stage }
 
     fun currentFailureReason(): String? = synchronized(lock) { failureReason }
+
+    fun isCancelRequested(): Boolean = synchronized(lock) { cancelRequested }
+
+    fun setWorker(thread: Thread?) {
+        synchronized(lock) { worker = thread }
+    }
+
+    /**
+     * Requests cancellation of the active install and interrupts its worker so it can stop at the
+     * next safe checkpoint. Returns false when no install is running.
+     */
+    fun requestCancel(): Boolean {
+        val target: Thread?
+        synchronized(lock) {
+            if (!installing) return false
+            cancelRequested = true
+            target = worker
+        }
+        target?.interrupt()
+        return true
+    }
 
     /**
      * Attaches the current caller. Returns true when this call started the install, or false when
@@ -89,6 +112,8 @@ internal class BootstrapInstallState {
             installing = true
             stage = null
             failureReason = null
+            cancelRequested = false
+            worker = null
             this.activity = activity
             this.listener = listener
             this.whenDone = whenDone
@@ -132,6 +157,8 @@ internal class BootstrapInstallState {
         installing = false
         stage = null
         failureReason = null
+        cancelRequested = false
+        worker = null
         activity = null
         listener = null
         whenDone = null
@@ -144,6 +171,8 @@ internal class BootstrapInstallState {
             installing = false
             stage = null
             failureReason = null
+            cancelRequested = false
+            worker = null
             activity = null
             listener = null
             whenDone = null
@@ -183,6 +212,9 @@ class TermuxInstaller private constructor() {
          * show progress.
          */
         fun onFailure(reason: String? = null) {}
+
+        /** Called when the install stopped at the user's request after partial output was removed. */
+        fun onCancelled() {}
     }
 
     companion object {
@@ -206,6 +238,13 @@ class TermuxInstaller private constructor() {
         @JvmStatic
         fun isBootstrapInstalling(): Boolean = installState.isInstalling()
 
+        /**
+         * Requests cancellation of the running bootstrap install. The worker stops at its next
+         * checkpoint, deletes partial staging/prefix output and reports [BootstrapProgressListener.onCancelled].
+         */
+        @JvmStatic
+        fun cancelBootstrapInstall(): Boolean = installState.requestCancel()
+
         /** Clears the attached caller for [activity] when it is destroyed. */
         @JvmStatic
         fun detach(activity: Activity) {
@@ -214,24 +253,40 @@ class TermuxInstaller private constructor() {
 
         /** Runs the completion callback on the main thread, exactly once for the running install. */
         @Suppress("DEPRECATION")
-        private fun finishBootstrapInstall(success: Boolean, progress: ProgressDialog?) {
+        private fun finishBootstrapInstall(
+            success: Boolean,
+            progress: ProgressDialog?,
+            cancelled: Boolean = false,
+        ) {
             val completion = installState.finish()
             try {
                 progress?.dismiss()
             } catch (e: RuntimeException) {
                 // Activity already dismissed - ignore.
             }
-            if (success) {
-                completion.whenDone?.run()
-            } else {
-                completion.listener?.onFailure(completion.failureReason)
+            when {
+                cancelled -> completion.listener?.onCancelled()
+                success -> completion.whenDone?.run()
+                else -> completion.listener?.onFailure(completion.failureReason)
             }
         }
 
         /** Completes the in-flight test install on the main thread; for tests only. */
         @JvmStatic
-        internal fun finishBootstrapInstallForTest(success: Boolean) {
-            Handler(Looper.getMainLooper()).post { finishBootstrapInstall(success, null) }
+        internal fun finishBootstrapInstallForTest(success: Boolean, cancelled: Boolean = false) {
+            Handler(Looper.getMainLooper()).post { finishBootstrapInstall(success, null, cancelled) }
+        }
+
+        private class BootstrapInstallCancelled : RuntimeException("Bootstrap install cancelled")
+
+        private fun ensureInstallActive() {
+            if (installState.isCancelRequested()) throw BootstrapInstallCancelled()
+        }
+
+        /** Removes staging and prefix output left behind by a cancelled install. */
+        private fun deletePartialBootstrap() {
+            FileUtils.deleteFile("termux prefix staging directory", TERMUX_STAGING_PREFIX_DIR_PATH, true)
+            FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true)
         }
 
         /** Performs bootstrap setup if necessary. */
@@ -366,10 +421,12 @@ class TermuxInstaller private constructor() {
             }
             // The overlay-owned path must not capture the activity across recreation.
             val installContext: Context = if (showDialogs) activity else activity.applicationContext
-            object : Thread() {
+            val installThread = object : Thread() {
                 override fun run() {
                     var installSucceeded = false
+                    var installCancelled = false
                     try {
+                        ensureInstallActive()
                         Logger.logInfo(LOG_TAG, "Installing " + TermuxConstants.TERMUX_APP_NAME + " bootstrap packages.")
 
                         var error: Error?
@@ -380,6 +437,7 @@ class TermuxInstaller private constructor() {
                             reportBootstrapFailure(installContext, Error.getErrorMarkdownString(error), showDialogs)
                             return
                         }
+                        ensureInstallActive()
 
                         // Delete prefix directory or any file at its destination
                         error = FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true)
@@ -387,6 +445,7 @@ class TermuxInstaller private constructor() {
                             reportBootstrapFailure(installContext, Error.getErrorMarkdownString(error), showDialogs)
                             return
                         }
+                        ensureInstallActive()
 
                         // Create prefix staging directory if it does not already exist and set required permissions
                         error = TermuxFileUtils.isTermuxPrefixStagingDirectoryAccessible(true, true)
@@ -394,6 +453,7 @@ class TermuxInstaller private constructor() {
                             reportBootstrapFailure(installContext, Error.getErrorMarkdownString(error), showDialogs)
                             return
                         }
+                        ensureInstallActive()
 
                         // Create prefix directory if it does not already exist and set required permissions
                         error = TermuxFileUtils.isTermuxPrefixDirectoryAccessible(true, true)
@@ -401,6 +461,7 @@ class TermuxInstaller private constructor() {
                             reportBootstrapFailure(installContext, Error.getErrorMarkdownString(error), showDialogs)
                             return
                         }
+                        ensureInstallActive()
 
                         Logger.logInfo(
                             LOG_TAG,
@@ -412,9 +473,11 @@ class TermuxInstaller private constructor() {
 
                         installState.updateStage(BootstrapStage.DOWNLOADING)
                         val zipBytes = loadZipBytes()
+                        ensureInstallActive()
                         installState.updateStage(BootstrapStage.EXTRACTING)
                         ZipInputStream(ByteArrayInputStream(zipBytes)).use { zipInput ->
                             while (true) {
+                                ensureInstallActive()
                                 val zipEntry = zipInput.getNextEntry() ?: break
                                 if (zipEntry.getName() == "SYMLINKS.txt") {
                                     val symlinksReader = BufferedReader(InputStreamReader(zipInput))
@@ -447,6 +510,7 @@ class TermuxInstaller private constructor() {
                                     if (!isDirectory) {
                                         FileOutputStream(targetFile).use { outStream ->
                                             while (true) {
+                                                ensureInstallActive()
                                                 val readBytes = zipInput.read(buffer)
                                                 if (readBytes == -1) break
                                                 outStream.write(buffer, 0, readBytes)
@@ -463,41 +527,58 @@ class TermuxInstaller private constructor() {
                             }
                         }
 
+                        ensureInstallActive()
                         if (symlinks.isEmpty())
                             throw RuntimeException("No SYMLINKS.txt encountered")
                         for (symlink in symlinks) {
+                            ensureInstallActive()
                             Os.symlink(symlink.first, symlink.second)
                         }
 
+                        ensureInstallActive()
                         installState.updateStage(BootstrapStage.FINISHING)
                         Logger.logInfo(LOG_TAG, "Moving termux prefix staging to prefix directory.")
 
                         if (!TERMUX_STAGING_PREFIX_DIR.renameTo(TERMUX_PREFIX_DIR)) {
                             throw RuntimeException("Moving termux prefix staging to prefix directory failed")
                         }
+                        ensureInstallActive()
 
                         Logger.logInfo(LOG_TAG, "Bootstrap packages installed successfully.")
 
                         // Recreate env file since termux prefix was wiped earlier
                         TermuxShellEnvironment.writeEnvironmentToFile(installContext)
+                        ensureInstallActive()
 
                         installSucceeded = true
+                    } catch (cancelled: BootstrapInstallCancelled) {
+                        installCancelled = true
                     } catch (t: Throwable) {
-                        // loadZipBytes() can throw an Error (UnsatisfiedLinkError, OutOfMemoryError),
-                        // which would otherwise leave the overlay with no explanation at all.
-                        reportBootstrapFailure(
-                            installContext,
-                            Logger.getStackTracesMarkdownString(null, Logger.getStackTracesStringArray(t)),
-                            showDialogs,
-                        )
+                        if (installState.isCancelRequested()) {
+                            installCancelled = true
+                        } else {
+                            // loadZipBytes() can throw an Error (UnsatisfiedLinkError, OutOfMemoryError),
+                            // which would otherwise leave the overlay with no explanation at all.
+                            reportBootstrapFailure(
+                                installContext,
+                                Logger.getStackTracesMarkdownString(null, Logger.getStackTracesStringArray(t)),
+                                showDialogs,
+                            )
+                        }
                     } finally {
+                        if (installCancelled) {
+                            deletePartialBootstrap()
+                        }
                         val success = installSucceeded
+                        val cancelled = installCancelled
                         Handler(Looper.getMainLooper()).post {
-                            finishBootstrapInstall(success, progress)
+                            finishBootstrapInstall(success, progress, cancelled)
                         }
                     }
                 }
-            }.start()
+            }
+            installState.setWorker(installThread)
+            installThread.start()
         }
 
         /**

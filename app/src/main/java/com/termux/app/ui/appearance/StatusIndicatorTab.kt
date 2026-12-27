@@ -626,6 +626,8 @@ internal fun StatusIndicatorTab(
                     unit = spUnit,
                     enabled = controlsEnabled,
                 ) { onChange(settings.copy(textSizeSp = it)) }
+
+                LookSubsectionTitle(R.string.appearance_status_indicator_look_shape)
                 LabeledSlider(
                     tag = StatusIndicatorTags.PADDING_H,
                     title = R.string.appearance_status_indicator_padding_h,
@@ -650,6 +652,8 @@ internal fun StatusIndicatorTab(
                     unit = dpUnit,
                     enabled = controlsEnabled,
                 ) { onChange(settings.copy(cornerRadiusDp = it)) }
+
+                LookSubsectionTitle(R.string.appearance_status_indicator_look_border)
                 LabeledSlider(
                     tag = StatusIndicatorTags.BORDER_WIDTH,
                     title = R.string.appearance_status_indicator_border_width,

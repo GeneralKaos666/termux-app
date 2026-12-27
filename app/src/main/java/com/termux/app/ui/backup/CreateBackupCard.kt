@@ -3,6 +3,8 @@ package com.termux.app.ui.backup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +40,12 @@ internal fun CreateCard(
     val keep = status?.keep ?: 0
     val compression = status?.compression?.ifBlank { "gz" } ?: "gz"
     val backupCount = maxOf(state.entries.size, status?.backups ?: 0)
-    val willPrune = status != null && (keep <= 0 || backupCount >= keep)
+    val deleteCount = when {
+        status == null -> 0
+        keep <= 0 -> backupCount + 1
+        else -> maxOf(0, backupCount + 1 - keep)
+    }
+    val willPrune = deleteCount > 0
 
     fun submit(command: BackupCommand.Backup) {
         if (willPrune) {
@@ -56,7 +63,7 @@ internal fun CreateCard(
         if (status != null) {
             Text(
                 text = if (keep <= 0) {
-                    stringResource(R.string.backup_retention_prune_all, compression)
+                    stringResource(R.string.backup_retention_prune_all)
                 } else {
                     pluralStringResource(R.plurals.backup_retention_value, keep, keep, compression)
                 },
@@ -94,10 +101,24 @@ internal fun CreateCard(
                 text = if (keep <= 0) {
                     stringResource(R.string.backup_prune_all_warning)
                 } else {
-                    stringResource(R.string.backup_prune_warning, keep)
+                    val deletedLabel = pluralStringResource(
+                        R.plurals.backup_prune_deleted_count,
+                        deleteCount,
+                        deleteCount,
+                    )
+                    val keptLabel = pluralStringResource(
+                        R.plurals.backup_prune_kept_count,
+                        keep,
+                        keep,
+                    )
+                    stringResource(R.string.backup_prune_warning, deletedLabel, keptLabel)
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+                color = if (keep <= 0) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier.liveRegionPolite().testTag("backup_prune_warning"),
             )
         }
@@ -119,23 +140,48 @@ internal fun CreateCard(
     }
 
     pendingPrune?.let { command ->
+        val keptLabel = if (keep <= 0) {
+            ""
+        } else {
+            pluralStringResource(R.plurals.backup_prune_kept_count, keep, keep)
+        }
+        val deletedLabel = if (keep <= 0) {
+            ""
+        } else {
+            pluralStringResource(R.plurals.backup_prune_deleted_count, deleteCount, deleteCount)
+        }
         AlertDialog(
             onDismissRequest = { pendingPrune = null },
             title = {
                 Text(
-                    stringResource(
-                        if (keep <= 0) R.string.backup_prune_all_dialog_title
-                        else R.string.backup_prune_dialog_title,
-                    ),
+                    if (keep <= 0) {
+                        stringResource(R.string.backup_prune_all_dialog_title)
+                    } else {
+                        pluralStringResource(
+                            R.plurals.backup_prune_dialog_title,
+                            deleteCount,
+                            deleteCount,
+                        )
+                    },
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .testTag("backup_prune_dialog_text"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
                         if (keep <= 0) {
                             stringResource(R.string.backup_prune_all_dialog_message)
                         } else {
-                            stringResource(R.string.backup_prune_dialog_message, keep)
+                            stringResource(
+                                R.string.backup_prune_dialog_message,
+                                keptLabel,
+                                deletedLabel,
+                            )
                         },
                     )
                 }
@@ -148,7 +194,17 @@ internal fun CreateCard(
                     },
                     modifier = Modifier.testTag("backup_prune_confirm"),
                 ) {
-                    Text(stringResource(R.string.backup_create_action))
+                    Text(
+                        if (keep <= 0) {
+                            stringResource(R.string.backup_prune_all_confirm_action)
+                        } else {
+                            pluralStringResource(
+                                R.plurals.backup_prune_confirm_action,
+                                deleteCount,
+                                deleteCount,
+                            )
+                        },
+                    )
                 }
             },
             dismissButton = {
