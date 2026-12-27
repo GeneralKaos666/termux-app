@@ -22,9 +22,8 @@ internal val companionAppsGuide = HelpTopic(
     blocks = listOf(
         HelpBlock.Heading("Installed status"),
         HelpBlock.Paragraph(
-            "This guide checks the companion package names locally on this device. The installed " +
-                "status shown with the rows on this page comes from the device's package information, " +
-                "with no network query.",
+            "This guide checks the companion package names locally on this device. The local status " +
+                "list on this page comes from the device's package information, with no network query.",
         ),
         HelpBlock.Heading("Companion apps"),
         HelpBlock.Bullets(

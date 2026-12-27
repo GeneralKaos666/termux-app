@@ -9,15 +9,19 @@ internal object HelpTags {
     const val HOME = "help_home"
     const val HOME_CONTENT = "help_home_content"
     const val HOME_SEARCH = "help_home_search"
+    const val HOME_SEARCH_CLEAR = "help_home_search_clear"
     const val HOME_OVERFLOW = "help_home_overflow"
     const val HOME_OVERFLOW_WIKI = "help_home_overflow_wiki"
     const val HOME_MANPAGES_ENTRY = "help_home_manpages_entry"
     const val HOME_MANPAGES_COUNT = "help_home_manpages_count"
     const val HOME_MANPAGES_LOADING = "help_home_manpages_loading"
     const val HOME_MANPAGES_RETRY = "help_home_manpages_retry"
+    const val HOME_MANPAGES_SCAN_FAILED = "help_home_manpages_scan_failed"
+    const val HOME_MANPAGES_MORE = "help_home_manpages_more"
     const val HOME_GUIDES_GROUP = "help_home_guides_group"
     const val HOME_MANPAGES_GROUP = "help_home_manpages_group"
     const val HOME_NO_RESULTS = "help_home_no_results"
+    const val HOME_NO_RESULTS_CLEAR = "help_home_no_results_clear"
     const val HOME_BACK = "help_home_back"
 
     const val TOPIC = "help_topic"
@@ -31,19 +35,25 @@ internal object HelpTags {
     const val MANPAGES_COUNT = "help_manpages_count"
     const val MANPAGES_SEARCH = "help_manpages_search"
     const val MANPAGES_SEARCH_CLEAR = "help_manpages_search_clear"
+    const val MANPAGES_SECTION_PICKER = "help_manpages_section_picker"
     const val MANPAGES_SECTION_ALL = "help_manpages_section_all"
     const val MANPAGES_EMPTY = "help_manpages_empty"
     const val MANPAGES_LOADING = "help_manpages_loading"
     const val MANPAGES_SCAN_FAILED = "help_manpages_scan_failed"
     const val MANPAGES_RETRY = "help_manpages_retry"
     const val MANPAGES_SERVICE_UNAVAILABLE = "help_manpages_service_unavailable"
+    const val MANPAGES_RECONNECT = "help_manpages_reconnect"
     const val MANPAGES_NO_MATCH = "help_manpages_no_match"
+    const val MANPAGES_NO_MATCH_CLEAR = "help_manpages_no_match_clear"
 
     const val READER = "help_reader"
     const val READER_CONTENT = "help_reader_content"
     const val READER_BACK = "help_reader_back"
     const val READER_BACK_ACTION = "help_reader_back_action"
     const val READER_RETRY = "help_reader_retry"
+    const val READER_COPY_INSTALL = "help_reader_copy_install"
+    const val READER_COPIED = "help_reader_copied"
+    const val READER_LINK_BLOCKED = "help_reader_link_blocked"
     const val READER_ERROR_TITLE = "help_reader_error_title"
 
     fun guideCard(id: HelpTopicId): String = "help_guide_card_${id.wire}"
@@ -53,6 +63,10 @@ internal object HelpTags {
     fun manPageResult(key: ManPageKey): String = "help_manpage_result_${key.name}_${key.section}"
 
     fun block(index: Int): String = "help_topic_block_$index"
+
+    fun codeCopy(index: Int): String = "help_topic_block_copy_$index"
+
+    fun codeCopied(index: Int): String = "help_topic_block_copied_$index"
 
     fun related(id: HelpTopicId): String = "help_topic_related_${id.wire}"
 

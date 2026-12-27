@@ -4,6 +4,8 @@ package com.termux.app.domain.help
 sealed interface ManPageReaderState {
     data object Idle : ManPageReaderState
 
+    data object Connecting : ManPageReaderState
+
     data object Loading : ManPageReaderState
 
     data class Ready(val html: String) : ManPageReaderState
@@ -55,6 +57,7 @@ object ManPageReaderTransitions {
         is ManPageReaderState.Failed,
         -> ManPageReaderState.Loading
         is ManPageReaderState.Idle,
+        is ManPageReaderState.Connecting,
         is ManPageReaderState.Loading,
         is ManPageReaderState.Ready,
         -> current

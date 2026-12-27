@@ -58,6 +58,25 @@ class HelpSearchTest {
     }
 
     @Test
+    fun `related topic links alone do not create guide matches`() {
+        val topics = listOf(
+            topic(
+                id = HelpTopicId.APPEARANCE,
+                title = "Appearance",
+                blocks = listOf(HelpBlock.RelatedTopics(listOf(HelpTopicId.KEYBOARD))),
+            ),
+            topic(
+                id = HelpTopicId.KEYBOARD,
+                title = "Keyboard and extra keys",
+            ),
+        )
+
+        val results = HelpSearch.search("keyboard", topics, emptyList())
+
+        assertEquals(listOf("Keyboard and extra keys"), names(results.guides))
+    }
+
+    @Test
     fun `blank query returns no results and equal ranks sort alphabetically`() {
         val topics = listOf(
             topic(HelpTopicId.KEYBOARD, "Beta", blocks = listOf(HelpBlock.Paragraph("common text"))),

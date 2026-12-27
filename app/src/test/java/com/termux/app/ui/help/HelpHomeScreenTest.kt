@@ -3,13 +3,17 @@ package com.termux.app.ui.help
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.termux.app.domain.help.HelpSearch
 import com.termux.app.domain.help.HelpTopic
@@ -98,7 +102,7 @@ class HelpHomeScreenTest {
             compose.onNodeWithText(topic.title).assertExists()
             compose.onNodeWithTag(HelpTags.guideCard(topic.id)).assertExists()
         }
-        compose.onNodeWithText("Commands & man pages").assertExists()
+        compose.onNodeWithText("Installed man pages").assertExists()
         compose.onNodeWithTag(HelpTags.HOME_MANPAGES_COUNT)
             .assertTextContains("3 installed", substring = true)
         compose.onNodeWithTag(HelpTags.HOME_OVERFLOW_WIKI).assertDoesNotExist()
@@ -266,8 +270,133 @@ class HelpHomeScreenTest {
 
         compose.onNodeWithTag(HelpTags.HOME_MANPAGES_LOADING).assertDoesNotExist()
         compose.onNodeWithTag(HelpTags.HOME_MANPAGES_COUNT)
-            .assertTextContains("0 installed", substring = true)
+            .assertTextContains("Install packages to add manual pages", substring = true)
         compose.onNodeWithTag(HelpTags.HOME_MANPAGES_RETRY).performClick()
         assertEquals(1, retryCalls)
+    }
+
+    @Test
+    fun `failed scan is distinct from an empty index and retries`() {
+        var failed by mutableStateOf(true)
+        var retries = 0
+
+        compose.setContent {
+            TermuxShellTheme {
+                HelpHomeScreen(
+                    topics = topics,
+                    query = "",
+                    searchResults = HelpSearch.search("", topics, pages),
+                    installedManPageCount = 0,
+                    manPageScanLoading = false,
+                    scanFailed = failed,
+                    onQueryChange = {},
+                    onTopicClick = {},
+                    onPageClick = {},
+                    onOpenManPages = {},
+                    onOpenWiki = {},
+                    onRetryScan = { retries += 1 },
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_SCAN_FAILED).assertExists()
+            .assertTextContains("Could not scan installed man pages.")
+        compose.onNodeWithText("0 installed").assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_RETRY).performClick()
+        assertEquals(1, retries)
+
+        failed = false
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_SCAN_FAILED).assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_COUNT)
+            .assertTextContains("Install packages to add manual pages", substring = true)
+    }
+
+    @Test
+    fun `search keeps accessible name and clear actions reset the query`() {
+        var query by mutableStateOf("")
+
+        compose.setContent {
+            TermuxShellTheme {
+                HelpHomeScreen(
+                    topics = topics,
+                    query = query,
+                    searchResults = HelpSearch.search(query, topics, pages),
+                    installedManPageCount = 1,
+                    manPageScanLoading = false,
+                    onQueryChange = { query = it },
+                    onTopicClick = {},
+                    onPageClick = {},
+                    onOpenManPages = {},
+                    onOpenWiki = {},
+                    onRetryScan = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        val labelled = SemanticsMatcher.expectValue(
+            SemanticsProperties.ContentDescription,
+            listOf("Search guides and man pages"),
+        )
+        compose.onNodeWithTag(HelpTags.HOME_SEARCH).assert(labelled)
+
+        compose.onNodeWithTag(HelpTags.HOME_SEARCH).performTextInput("zzzz")
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpTags.HOME_SEARCH).assert(labelled)
+        compose.onNodeWithTag(HelpTags.HOME_NO_RESULTS_CLEAR).performClick()
+        compose.waitForIdle()
+        assertEquals("", query)
+
+        compose.onNodeWithTag(HelpTags.HOME_SEARCH).performTextInput("git")
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        compose.waitForIdle()
+        assertEquals("", query)
+        compose.onNodeWithTag(HelpTags.HOME_SEARCH_CLEAR).assertDoesNotExist()
+    }
+
+    @Test
+    fun `many manpage matches are capped and linked to the full installed list`() {
+        val manyPages = (1..40).map { index ->
+            ManPageEntry(
+                key = ManPageKey("man%02d".format(index), 1),
+                path = "/man/man1/man%02d.1".format(index),
+                description = null,
+            )
+        }
+        var openedManPages = false
+
+        compose.setContent {
+            TermuxShellTheme {
+                HelpHomeScreen(
+                    topics = topics,
+                    query = "man",
+                    searchResults = HelpSearch.search("man", topics, manyPages),
+                    installedManPageCount = manyPages.size,
+                    manPageScanLoading = false,
+                    onQueryChange = {},
+                    onTopicClick = {},
+                    onPageClick = {},
+                    onOpenManPages = { openedManPages = true },
+                    onOpenWiki = {},
+                    onRetryScan = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_GROUP).assertExists()
+        compose.onNodeWithTag(HelpTags.manPageResult(ManPageKey("man01", 1))).assertExists()
+        compose.onNodeWithTag(HelpTags.manPageResult(ManPageKey("man40", 1)))
+            .assertDoesNotExist()
+        compose.onNodeWithText("Showing first 20 of 40 matches.").assertExists()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_MORE).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertTrue(openedManPages)
     }
 }

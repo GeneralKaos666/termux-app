@@ -10,13 +10,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -25,10 +32,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.help.HelpBlock
+import com.termux.app.domain.help.HelpCompanion
 import com.termux.app.domain.help.HelpCompanionStatus
 import com.termux.app.domain.help.HelpTopic
 import com.termux.app.domain.help.HelpTopicId
 import com.termux.app.ui.ScreenScaffold
+import com.termux.app.ui.ShellIcons
+import com.termux.app.ui.liveRegionPolite
+import java.net.URI
 
 /** One offline guide article rendered from its structured block model. */
 @Composable
@@ -53,7 +64,7 @@ internal fun HelpTopicScreen(
                 .verticalScroll(rememberScrollState())
                 .testTag(HelpTags.TOPIC_CONTENT)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (topic.summary.isNotBlank()) {
                 Text(
@@ -72,7 +83,16 @@ internal fun HelpTopicScreen(
                     Text(stringResource(R.string.help_browse_all))
                 }
             }
+            var companionStatusShown = false
             topic.blocks.forEachIndexed { index, block ->
+                if (topic.id == HelpTopicId.COMPANION_APPS &&
+                    block is HelpBlock.RelatedTopics &&
+                    companionStatuses.isNotEmpty() &&
+                    !companionStatusShown
+                ) {
+                    CompanionStatusSection(companionStatuses)
+                    companionStatusShown = true
+                }
                 HelpBlockView(
                     index = index,
                     block = block,
@@ -80,7 +100,10 @@ internal fun HelpTopicScreen(
                     onExternalLink = onExternalLink,
                 )
             }
-            if (topic.id == HelpTopicId.COMPANION_APPS && companionStatuses.isNotEmpty()) {
+            if (topic.id == HelpTopicId.COMPANION_APPS &&
+                companionStatuses.isNotEmpty() &&
+                !companionStatusShown
+            ) {
                 CompanionStatusSection(companionStatuses)
             }
         }
@@ -103,7 +126,9 @@ private fun HelpBlockView(
             is HelpBlock.Heading -> Text(
                 text = block.text,
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier
+                    .padding(top = if (index == 0) 0.dp else 12.dp)
+                    .semantics { heading() },
             )
 
             is HelpBlock.Paragraph -> Text(
@@ -112,7 +137,7 @@ private fun HelpBlockView(
             )
 
             is HelpBlock.Bullets -> Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 block.items.forEach { item ->
                     Row(verticalAlignment = Alignment.Top) {
@@ -130,19 +155,7 @@ private fun HelpBlockView(
                 }
             }
 
-            is HelpBlock.Code -> Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = block.text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.padding(12.dp),
-                )
-            }
+            is HelpBlock.Code -> CodeBlock(index = index, text = block.text)
 
             is HelpBlock.Note -> Surface(
                 shape = MaterialTheme.shapes.small,
@@ -176,13 +189,74 @@ private fun HelpBlockView(
 
             is HelpBlock.ExternalLink -> HelpLinkRow(
                 title = block.label,
-                summary = block.url,
+                summary = compactExternalDestination(block.url),
                 tag = HelpTags.externalLink(index),
+                external = true,
                 onClick = { onExternalLink(block.url) },
             )
         }
     }
 }
+
+@Composable
+private fun CodeBlock(
+    index: Int,
+    text: String,
+) {
+    val context = LocalContext.current
+    var copied by remember(text) { mutableStateOf(false) }
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(12.dp),
+                )
+                IconButton(
+                    onClick = {
+                        copyPlainText(context, "termux command", text)
+                        copied = true
+                    },
+                    modifier = Modifier.testTag(HelpTags.codeCopy(index)),
+                ) {
+                    Icon(
+                        imageVector = if (copied) ShellIcons.Check else ShellIcons.Copy,
+                        contentDescription = stringResource(
+                            if (copied) R.string.help_copied else R.string.help_copy_action,
+                        ),
+                    )
+                }
+            }
+            if (copied) {
+                Text(
+                    text = stringResource(R.string.help_copied),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                        .testTag(HelpTags.codeCopied(index))
+                        .liveRegionPolite(),
+                )
+            }
+        }
+    }
+}
+
+private fun compactExternalDestination(url: String): String = runCatching {
+    val uri = URI(url)
+    val host = uri.host ?: return@runCatching url
+    val path = uri.path?.takeIf { it.isNotBlank() && it != "/" }.orEmpty()
+    host + path
+}.getOrDefault(url)
 
 @Composable
 private fun CompanionStatusSection(statuses: List<HelpCompanionStatus>) {
@@ -196,6 +270,14 @@ private fun CompanionStatusSection(statuses: List<HelpCompanionStatus>) {
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
+                val statusText = stringResource(
+                    when {
+                        status.installed -> R.string.help_companion_installed
+                        status.companion == HelpCompanion.FLOAT -> R.string.help_companion_built_in
+                        status.companion == HelpCompanion.STYLING -> R.string.help_companion_replaced
+                        else -> R.string.help_companion_not_installed
+                    },
+                )
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -209,13 +291,7 @@ private fun CompanionStatusSection(statuses: List<HelpCompanionStatus>) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Text(
-                        text = stringResource(
-                            if (status.installed) {
-                                R.string.help_companion_installed
-                            } else {
-                                R.string.help_companion_not_installed
-                            },
-                        ),
+                        text = statusText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (status.installed) {
                             MaterialTheme.colorScheme.primary

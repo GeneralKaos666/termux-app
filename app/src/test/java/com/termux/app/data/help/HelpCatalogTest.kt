@@ -154,6 +154,21 @@ class HelpCatalogTest {
     }
 
     @Test
+    fun `dense guides use headings and wiki links share one canonical url`() {
+        val appearance = requireNotNull(HelpCatalog.find(HelpTopicId.APPEARANCE))
+        val keyboard = requireNotNull(HelpCatalog.find(HelpTopicId.KEYBOARD))
+        assertTrue(appearance.blocks.count { it is HelpBlock.Heading } >= 5)
+        assertTrue(keyboard.blocks.count { it is HelpBlock.Heading } >= 4)
+
+        val wikiLinks = HelpCatalog.topics
+            .flatMap { it.blocks }
+            .filterIsInstance<HelpBlock.ExternalLink>()
+            .filter { it.url.contains("wiki.termux") }
+        assertTrue(wikiLinks.isNotEmpty())
+        assertEquals(setOf(HelpDefaults.wikiUrl), wikiLinks.map { it.url }.toSet())
+    }
+
+    @Test
     fun `companion metadata uses Termux companion package names`() {
         val byId = HelpCompanions.apps.associateBy { it.id }
         assertEquals(HelpCompanion.entries.toSet(), byId.keys)

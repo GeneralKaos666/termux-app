@@ -1,5 +1,6 @@
 package com.termux.app.ui.help
 
+import android.content.ClipboardManager
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -76,6 +77,34 @@ class HelpReaderScreenTest {
     }
 
     @Test
+    fun `idle and connecting states show loading instead of a blank body`() {
+        var state by mutableStateOf<ManPageReaderState>(ManPageReaderState.Idle)
+        compose.setContent {
+            TermuxShellTheme {
+                HelpReaderScreen(
+                    title = "git(1)",
+                    state = state,
+                    backgroundArgb = background,
+                    foregroundArgb = foreground,
+                    accentArgb = accent,
+                    onRetry = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpReaderTags.READER_LOADING).assertExists()
+            .assertTextContains("Loading manual page", substring = true)
+        compose.onNodeWithTag(HelpTags.READER_CONTENT).assert(hasScrollAction())
+
+        state = ManPageReaderState.Connecting
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpReaderTags.READER_LOADING).assertExists()
+            .assertTextContains("Connecting to terminal", substring = true)
+    }
+
+    @Test
     fun `ready wraps rendered html and hosts the sandboxed WebView`() {
         val rendered = "<h1>GIT(1)</h1><p>git manual</p>"
         compose.setContent {
@@ -130,6 +159,15 @@ class HelpReaderScreenTest {
         compose.onNodeWithTag(HelpReaderTags.READER_ERROR).assertExists()
             .assertTextContains("pkg install mandoc", substring = true)
         compose.onNodeWithTag(HelpTags.READER_ERROR_TITLE).assertIsFocused()
+        compose.onNodeWithTag(HelpTags.READER_COPY_INSTALL).performClick()
+        compose.waitForIdle()
+        val clipboard = compose.activity.getSystemService(ClipboardManager::class.java)
+        assertEquals(
+            "pkg install mandoc",
+            clipboard.primaryClip?.getItemAt(0)?.text?.toString(),
+        )
+        compose.onNodeWithTag(HelpTags.READER_COPIED).assertExists()
+            .assertTextContains("Copied")
         compose.onNodeWithTag(HelpTags.READER_RETRY).performClick()
         assertEquals(1, retries)
         compose.onNodeWithTag(HelpTags.READER_BACK_ACTION).performClick()
@@ -164,7 +202,7 @@ class HelpReaderScreenTest {
             ManPageFailure.TIMED_OUT to "Rendering the manual page timed out.",
             ManPageFailure.EMPTY_OUTPUT to "The manual page produced no output.",
             ManPageFailure.SERVICE_UNAVAILABLE to
-                "The terminal service is not connected. Try again after the service is available.",
+                "Manual pages cannot open because the terminal is not ready. Try again.",
         )
         for ((reason, message) in expected) {
             state = ManPageReaderState.Failed(reason)
@@ -204,6 +242,33 @@ class HelpReaderScreenTest {
         compose.onNodeWithTag(HelpReaderTags.READER_ERROR).assertExists()
             .assertTextContains("This manual page is not in the local index.")
         compose.onNodeWithTag(HelpTags.READER_BACK_ACTION).assertExists()
+    }
+
+    @Test
+    fun `blocked manpage link shows visible offline feedback`() {
+        compose.setContent {
+            TermuxShellTheme {
+                HelpReaderScreen(
+                    title = "git(1)",
+                    state = ManPageReaderState.Ready("<p><a href=\"https://example.com\">link</a></p>"),
+                    backgroundArgb = background,
+                    foregroundArgb = foreground,
+                    accentArgb = accent,
+                    onRetry = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        val webView = findWebView(compose.activity.window.decorView)
+        assertNotNull("WebView not found in decor view", webView)
+        val client = shadowOf(webView!!).webViewClient
+        assertTrue(client.shouldOverrideUrlLoading(webView, "https://example.com"))
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.READER_LINK_BLOCKED).assertExists()
+            .assertTextContains("Links are disabled in offline manual pages.")
     }
 
     @Test

@@ -28,21 +28,25 @@ internal val keyboardGuide = HelpTopic(
         HelpBlock.Heading("Extra-keys bar"),
         HelpBlock.Paragraph(
             "The extra-keys bar sits below the terminal with one or two key grids plus a text-send " +
-                "field. Swipe left and right to move between the first key grid, an optional second " +
-                "grid with its own layout, and the text-send field. The text-send field has a back " +
-                "arrow that returns to the first grid.",
+                "field. Swipe left and right to move between the first grid, an optional second " +
+                "grid with its own layout, and the text-send field. A back arrow in the field " +
+                "returns to the first grid.",
         ),
+        HelpBlock.Heading("Key grids and controls"),
         HelpBlock.Bullets(
             listOf(
-                "Both grids use the shared ExtraKeysView engine, so custom layouts, modifier keys, " +
-                    "swipe-up popups and long-press repeat work unchanged.",
-                "A draggable chevron floating on the bar collapses the keys; while collapsed, the " +
-                    "same chevron becomes the restore handle.",
-                "Open Settings → Appearance → Controls to edit both extra-key pages row by row, " +
-                    "including keys, labels, popups and macros.",
-                "A saved app layout takes precedence over extra-keys and extra-keys-page2 in " +
-                    "~/.termux/termux.properties, which take precedence over presets and defaults.",
+                "Both grids share ExtraKeysView: custom layouts, modifier keys, swipe-up popups " +
+                    "and long-press repeat work unchanged.",
+                "A draggable chevron on the bar collapses the keys and becomes the restore handle " +
+                    "while collapsed.",
+                "Edit both pages row by row in Settings → Appearance → Controls, including keys, " +
+                    "labels, popups and macros.",
             ),
+        ),
+        HelpBlock.Heading("Saved layout precedence"),
+        HelpBlock.Paragraph(
+            "A saved app layout overrides extra-keys and extra-keys-page2 in " +
+                "~/.termux/termux.properties. Those keys override presets and defaults.",
         ),
         HelpBlock.Note(
             "The Controls editor also offers presets and live previews, so you can try a layout " +

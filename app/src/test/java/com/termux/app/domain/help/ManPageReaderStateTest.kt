@@ -124,6 +124,10 @@ class ManPageReaderStateTest {
             assertEquals(ManPageReaderState.Loading, ManPageReaderTransitions.retry(state))
         }
         assertEquals(ManPageReaderState.Idle, ManPageReaderTransitions.retry(ManPageReaderState.Idle))
+        assertEquals(
+            ManPageReaderState.Connecting,
+            ManPageReaderTransitions.retry(ManPageReaderState.Connecting),
+        )
         assertEquals(ManPageReaderState.Loading, ManPageReaderTransitions.retry(ManPageReaderState.Loading))
         assertEquals(
             ManPageReaderState.Ready("<p>ok</p>"),

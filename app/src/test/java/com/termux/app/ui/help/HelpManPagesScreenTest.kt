@@ -75,7 +75,7 @@ class HelpManPagesScreenTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag(HelpTags.MANPAGES).assertExists()
-        compose.onNodeWithText("Commands & man pages").assertExists()
+        compose.onNodeWithText("Installed man pages").assertExists()
         compose.onNodeWithTag(HelpTags.MANPAGES_CONTENT).assert(hasScrollAction())
         compose.onNodeWithTag(HelpTags.MANPAGES_COUNT)
             .assertTextContains("3 installed", substring = true)
@@ -119,19 +119,28 @@ class HelpManPagesScreenTest {
         }
         compose.waitForIdle()
 
+        compose.onNodeWithText("Section: All sections").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("1 User commands").assertExists()
+        compose.onNodeWithText("2 System calls").assertExists()
         compose.onNodeWithTag(HelpTags.sectionFilter(1)).performClick()
         compose.waitForIdle()
         assertEquals(1, section)
+        compose.onNodeWithText("Section: 1 User commands").assertExists()
         compose.onNodeWithTag(HelpTags.manPage(ManPageKey("git", 1))).assertExists()
         compose.onNodeWithTag(HelpTags.manPage(ManPageKey("ls", 1))).assertExists()
         compose.onNodeWithTag(HelpTags.manPage(ManPageKey("git", 3))).assertDoesNotExist()
         compose.onNodeWithTag(HelpTags.MANPAGES_COUNT)
-            .assertTextContains("3 installed", substring = true)
+            .assertTextContains("2 of 3 man pages", substring = true)
 
+        compose.onNodeWithText("Section: 1 User commands").performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag(HelpTags.MANPAGES_SECTION_ALL).performClick()
         compose.waitForIdle()
         assertNull(section)
         compose.onNodeWithTag(HelpTags.manPage(ManPageKey("git", 3))).assertExists()
+        compose.onNodeWithTag(HelpTags.MANPAGES_COUNT)
+            .assertTextContains("3 installed", substring = true)
 
         compose.onNodeWithTag(HelpTags.MANPAGES_SEARCH).performTextInput("list")
         compose.waitForIdle()
@@ -139,17 +148,22 @@ class HelpManPagesScreenTest {
         compose.onNodeWithTag(HelpTags.manPage(ManPageKey("ls", 1))).assertExists()
         compose.onNodeWithTag(HelpTags.manPage(ManPageKey("git", 1))).assertDoesNotExist()
         compose.onNodeWithTag(HelpTags.manPage(ManPageKey("git", 3))).assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.MANPAGES_COUNT)
+            .assertTextContains("1 of 3 man pages", substring = true)
 
         compose.onNodeWithTag(HelpTags.MANPAGES_SEARCH_CLEAR).performClick()
         compose.waitForIdle()
         assertEquals("", query)
+        compose.onNodeWithTag(HelpTags.MANPAGES_COUNT)
+            .assertTextContains("3 installed", substring = true)
         pages.forEach { entry ->
             compose.onNodeWithTag(HelpTags.manPage(entry.key)).assertExists()
         }
     }
 
     @Test
-    fun `empty finished index shows polite empty message without retry`() {
+    fun `empty finished index explains packages and offers retry`() {
+        var retries = 0
         compose.setContent {
             TermuxShellTheme {
                 HelpManPagesScreen(
@@ -162,7 +176,7 @@ class HelpManPagesScreenTest {
                     onQueryChange = {},
                     onSectionChange = {},
                     onPageClick = {},
-                    onRetryScan = {},
+                    onRetryScan = { retries += 1 },
                     onBack = {},
                 )
             }
@@ -170,9 +184,10 @@ class HelpManPagesScreenTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag(HelpTags.MANPAGES_EMPTY).assertExists()
-            .assertTextContains("No local man pages were found.")
+            .assertTextContains("Install packages to add manual pages", substring = true)
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
-        compose.onNodeWithTag(HelpTags.MANPAGES_RETRY).assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.MANPAGES_RETRY).performClick()
+        assertEquals(1, retries)
         compose.onNodeWithTag(HelpTags.MANPAGES_COUNT)
             .assertTextContains("0 installed", substring = true)
     }
@@ -220,8 +235,9 @@ class HelpManPagesScreenTest {
     }
 
     @Test
-    fun `unavailable service keeps names searchable and shows a note`() {
+    fun `unavailable service disables rows and offers reconnect`() {
         var clicked: ManPageKey? = null
+        var reconnects = 0
 
         compose.setContent {
             TermuxShellTheme {
@@ -237,23 +253,69 @@ class HelpManPagesScreenTest {
                     onPageClick = { clicked = it.key },
                     onRetryScan = {},
                     onBack = {},
+                    onReconnectService = { reconnects += 1 },
                 )
             }
         }
         compose.waitForIdle()
 
         compose.onNodeWithTag(HelpTags.MANPAGES_SERVICE_UNAVAILABLE).assertExists()
-        compose.onNodeWithTag(HelpTags.manPage(ManPageKey("git", 1))).assertExists().performClick()
-        assertEquals(ManPageKey("git", 1), clicked)
+            .assertTextContains("cannot open until the terminal is ready", substring = true)
+        compose.onNodeWithTag(HelpTags.manPage(ManPageKey("git", 1))).assertExists()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled))
+        assertEquals(null, clicked)
+        compose.onNodeWithTag(HelpTags.MANPAGES_RECONNECT).performClick()
+        assertEquals(1, reconnects)
     }
 
     @Test
-    fun `filtered out list shows no-match message`() {
+    fun `filtered out list shows no-match message with clear action`() {
+        var query by mutableStateOf("zzzz")
+        var section by mutableStateOf<Int?>(1)
+
         compose.setContent {
             TermuxShellTheme {
                 HelpManPagesScreen(
                     pages = pages,
-                    query = "zzzz",
+                    query = query,
+                    section = section,
+                    loading = false,
+                    scanFailed = false,
+                    serviceAvailable = true,
+                    onQueryChange = { query = it },
+                    onSectionChange = { section = it },
+                    onPageClick = {},
+                    onRetryScan = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.MANPAGES_NO_MATCH).assertExists()
+            .assertTextContains("No man pages match this search and section.")
+        compose.onNodeWithTag(HelpTags.MANPAGES_EMPTY).assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.MANPAGES_NO_MATCH_CLEAR).performClick()
+        compose.waitForIdle()
+        assertEquals("", query)
+        assertNull(section)
+    }
+
+    @Test
+    fun `large manpage indexes compose lazily`() {
+        val manyPages = (1..100).map { index ->
+            ManPageEntry(
+                key = ManPageKey("page%03d".format(index), 1),
+                path = "/man/man1/page%03d.1".format(index),
+                description = null,
+            )
+        }
+
+        compose.setContent {
+            TermuxShellTheme {
+                HelpManPagesScreen(
+                    pages = manyPages,
+                    query = "",
                     section = null,
                     loading = false,
                     scanFailed = false,
@@ -268,8 +330,8 @@ class HelpManPagesScreenTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithTag(HelpTags.MANPAGES_NO_MATCH).assertExists()
-            .assertTextContains("No man pages match this search and section.")
-        compose.onNodeWithTag(HelpTags.MANPAGES_EMPTY).assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.manPage(ManPageKey("page001", 1))).assertExists()
+        compose.onNodeWithTag(HelpTags.manPage(ManPageKey("page100", 1)))
+            .assertDoesNotExist()
     }
 }

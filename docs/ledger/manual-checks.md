@@ -2065,7 +2065,7 @@ Run on a debug build with Termux:API, Termux:X11 and another companion installed
 at least one package providing `man` pages under `$PREFIX/share/man`.
 
 - [ ] **Offline launch.** Disable network (airplane mode/wifi off), then open Help from Settings or
-      the terminal context menu: Home shows all nine guides and the Commands & man pages entry with the
+      the terminal context menu: Home shows all nine guides and the Installed man pages entry with the
       installed count, with no browser intent, no wiki request and no WebView created. Toggle the
       network back on and repeat: still nothing loads from the network automatically.
 - [ ] **Contextual Help routing.** Settings → Help and the terminal context menu Help open Home.
@@ -2075,38 +2075,51 @@ at least one package providing `man` pages under `$PREFIX/share/man`.
       opens Home.
 - [ ] **Home search.** Search guides and installed manpages: blank shows the entry cards, matching
       results group into Guides (count) and Man pages (count), a non-matching query shows the polite
-      no-match message, and opening a guide or page then returning preserves the query and results.
-      Opening the wiki action requires tapping the overflow and then the explicit item.
-- [ ] **Manpages list and filter.** Open Commands & man pages: the count is the installed total, rows
-      show `name(section)` with an optional description, sections 1–8 and All filter the list, local
-      search matches names and descriptions, Clear empties the query, and filtered-out lists show the
-      no-match message. No matching manpage shows no query text to a shell.
+      no-match message and Clear search action, and opening a guide or page then returning preserves
+      the query and results. The search field keeps its accessible name after typing and shows a
+      clear icon. Guide search does not match related-topic links alone. Opening the wiki action
+      requires tapping the overflow and then the explicit item.
+- [ ] **Manpages list and filter.** Open Installed man pages: the count reads `X installed` and
+      `X of Y man pages` while filtering, rows show `name(section)` with an optional description, the
+      Section picker names `All sections` and 1–8, local search matches names and descriptions, and
+      Clear search and filter resets both query and section. The no-match state explains itself and
+      offers Clear search and filter. Large indexes scroll smoothly. No matching manpage shows no
+      query text to a shell.
 - [ ] **Manpage rendering.** Select a manpage section 1–8: `mandoc -T html` renders it in the
       sandboxed reader with theme colors and readable tables/code; same-page anchors work and links
-      or network/file requests are blocked. Leaving the reader cancels the active render, releases
-      the hidden session and deletes the `cache/help/render-*.html` file.
+      or network/file requests are blocked with visible `Links are disabled in offline manual pages.`
+      feedback. Leaving the reader cancels the active render, releases the hidden session and deletes
+      the `cache/help/render-*.html` file.
 - [ ] **Missing mandoc and render failure.** Move `$PREFIX/bin/mandoc` away: the reader shows the
-      `pkg install mandoc` hint with Retry and Back and starts no command; restore it and Retry
-      renders. Simulate a failing/timed-out render: the classified error, Retry and Back appear in a
-      scrollable polite live region with the error title focused; Retry restarts cleanly.
+      `pkg install mandoc` hint with a Copy install command action, Retry and Back and starts no
+      command; restoring it and Retry renders. Simulate a failing/timed-out render: the classified
+      error, Retry and Back appear in a scrollable polite live region with the error title focused;
+      Retry restarts cleanly.
 - [ ] **Index empty and service unavailable.** Temporarily rename `$PREFIX/share/man`: Man pages
-      shows `No local man pages were found.` with no install attempt or Retry while Home still counts
-      zero. Stop the terminal service so binding fails: guides, search and scanned manpage names stay
-      usable, Man pages notes the service is unavailable, and the reader shows the unavailable state
-      with Retry; restore the service and Retry works. A scan failure shows Retry.
+      shows `No local man pages found. Install packages to add manual pages.` with Retry, while Home
+      shows the empty hint instead of `0 installed`. Force a scan failure: Home and Man pages show
+      the scan failure with Retry instead of an empty index. Stop the terminal service so binding
+      fails: guides, search and scanned manpage names stay usable, Man pages notes the service is
+      unavailable with disabled rows and Reconnect, and the reader shows Connecting until Retry
+      reconnects and renders. A restored reader shows a loading body, not a blank screen.
 - [ ] **Rotation and process cleanup.** Open a manpage, filter the list and search Home, then rotate:
       stack, queries, section filter and selected reader survive and the page re-renders. Leave the
       reader or destroy the activity during a slow render: no leftover `mandoc`/hidden session or
       temp file remains (`ps`, cache dir).
 - [ ] **Wiki and external links.** Tap the overflow wiki action with a browser installed: the wiki
       opens externally; without a browser the `No browser is available.` toast appears and Help stays
-      open. External guide links open only after their explicit row tap. No external link loads
-      in-app.
-- [ ] **Companion status and privacy.** Companion apps shows installed/not-installed status for each
-      local companion package without network or extra permission; no account, sign-in, cloud sync,
+      open. External guide links show a compact destination and Opens in browser cue, open only
+      after their explicit row tap, and the guide wiki link matches the overflow URL. No external
+      link loads in-app.
+- [ ] **Guide content and copy actions.** Code blocks, commands and paths have a Copy action with
+      `Copied` confirmation; the Appearance and Keyboard guides use headed sections instead of long
+      bullet walls; long titles and summaries wrap at large font scale. Companion apps shows local
+      status before Related topics, labels `Termux:Float` as Built in and `Termux:Styling` as
+      Replaced by Appearance when the separate package is absent. No account, sign-in, cloud sync,
       telemetry, upload or automatic command appears on any Help screen. The manifest and installed
       permission list are unchanged.
 - [ ] **Themes and accessibility.** Check dark and light chrome, large system font scale and TalkBack:
-      all text scales, touch targets are at least 48 dp, headings/landmarks are reachable, loading,
-      empty, no-match and error messages announce as polite live regions, and the reader error title
-      receives focus with scrollable content and reachable Retry/Back.
+      all text scales, touch targets are at least 48 dp, search fields have persistent accessible
+      labels, section names are announced, headings/landmarks are reachable, loading, idle,
+      connecting, empty, no-match and error messages announce as polite live regions, and the reader
+      error title receives focus with scrollable content and reachable Retry/Back.

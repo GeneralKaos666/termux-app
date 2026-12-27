@@ -2,6 +2,7 @@ package com.termux.app.activities
 
 import android.os.Bundle
 import android.os.Looper
+import com.termux.app.TermuxService
 import com.termux.app.data.help.HelpActivityHooks
 import com.termux.app.data.help.HelpSessionClient
 import com.termux.app.data.help.HelpSessionGateway
@@ -179,6 +180,104 @@ class HelpManPageFlowTest {
             activity.readerState == ManPageReaderState.Ready("<h1>GIT(1)</h1>")
         }
         assertTrue(gateway.commands.any { it.getArguments()?.lastOrNull() == gitEntry.path })
+    }
+
+    @Test
+    fun `retry while disconnected requests reconnect and shows connecting state`() {
+        gateway.available = false
+        HelpActivity.testHooks = HelpActivityHooks(
+            gateway = gateway,
+            scan = { listOf(gitEntry) },
+            mandocPath = mandocFile,
+            aproposPath = aproposFile,
+        )
+
+        val controller = Robolectric.buildActivity(
+            HelpActivity::class.java,
+            HelpActivity.intent(RuntimeEnvironment.getApplication()),
+        ).setup()
+        val activity = controller.get()
+        waitUntil("scanned names should remain available without the service") {
+            activity.manPages.size == 1
+        }
+        activity.openManPage(activity.manPages.single())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(activity.readerState is ManPageReaderState.Failed)
+
+        activity.retryManPageReader()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1, gateway.reconnectCalls)
+        assertEquals(ManPageReaderState.Connecting, activity.readerState)
+        assertTrue(gateway.commands.isEmpty())
+    }
+
+    @Test
+    fun `retry renders automatically when reconnect becomes available synchronously`() {
+        gateway.available = false
+        HelpActivity.testHooks = HelpActivityHooks(
+            gateway = gateway,
+            scan = { listOf(gitEntry) },
+            mandocPath = mandocFile,
+            aproposPath = File(temp.root, "bin/missing-apropos"),
+        )
+        gateway.onReconnect = {
+            gateway.available = true
+            gateway.onStart = { command, client, outputPath ->
+                if (command.getArguments()?.lastOrNull() == ".") {
+                    null
+                } else {
+                    File(outputPath!!).writeText("<h1>reconnected</h1>")
+                    client.onSessionFinished(session)
+                    session
+                }
+            }
+        }
+
+        val controller = Robolectric.buildActivity(
+            HelpActivity::class.java,
+            HelpActivity.intent(RuntimeEnvironment.getApplication()),
+        ).setup()
+        val activity = controller.get()
+        waitUntil("page list should load") { activity.manPages.size == 1 }
+        activity.openManPage(activity.manPages.single())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(activity.readerState is ManPageReaderState.Failed)
+
+        activity.retryManPageReader()
+        waitUntil("retry should reconnect and render") {
+            activity.readerState == ManPageReaderState.Ready("<h1>reconnected</h1>")
+        }
+        assertEquals(1, gateway.reconnectCalls)
+    }
+
+    @Test
+    fun `production retry starts the terminal service again while disconnected`() {
+        HelpActivity.testHooks = HelpActivityHooks(
+            scan = { listOf(gitEntry) },
+            mandocPath = mandocFile,
+            aproposPath = aproposFile,
+        )
+
+        val controller = Robolectric.buildActivity(
+            HelpActivity::class.java,
+            HelpActivity.intent(RuntimeEnvironment.getApplication()),
+        ).setup()
+        val activity = controller.get()
+        waitUntil("page list should load") { activity.manPages.size == 1 }
+        shadowOf(activity).nextStartedService
+
+        activity.openManPage(activity.manPages.single())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(activity.readerState is ManPageReaderState.Failed)
+
+        activity.retryManPageReader()
+
+        assertEquals(ManPageReaderState.Connecting, activity.readerState)
+        val restarted = shadowOf(activity).nextStartedService
+        assertNotNull("retry should start the terminal service again", restarted)
+        assertEquals(TermuxService::class.java.name, restarted.component?.className)
+        controller.destroy()
     }
 
     @Test
@@ -481,6 +580,8 @@ class HelpManPageFlowTest {
 
     private class FakeGateway(override var available: Boolean = true) : HelpSessionGateway {
         var session: TerminalSession? = null
+        var reconnectCalls = 0
+        var onReconnect: () -> Unit = {}
         val commands: MutableList<ExecutionCommand> =
             Collections.synchronizedList(ArrayList())
         val released: MutableList<TerminalSession> =
@@ -499,6 +600,11 @@ class HelpManPageFlowTest {
 
         override fun release(session: TerminalSession) {
             released += session
+        }
+
+        override fun reconnect() {
+            reconnectCalls += 1
+            onReconnect()
         }
     }
 }

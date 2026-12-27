@@ -4,13 +4,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -39,6 +39,8 @@ import com.termux.app.ui.ShellIcons
 import com.termux.app.ui.liveRegionPolite
 import com.termux.app.ui.sessions.SessionIcons
 
+private const val HOME_MANPAGE_RESULT_LIMIT = 20
+
 /** Offline Help home: guide cards, local search and the installed manpage entry. */
 @Composable
 internal fun HelpHomeScreen(
@@ -47,6 +49,7 @@ internal fun HelpHomeScreen(
     searchResults: HelpSearchResults,
     installedManPageCount: Int,
     manPageScanLoading: Boolean,
+    scanFailed: Boolean = false,
     onQueryChange: (String) -> Unit,
     onTopicClick: (HelpTopicId) -> Unit,
     onPageClick: (ManPageEntry) -> Unit,
@@ -97,32 +100,38 @@ internal fun HelpHomeScreen(
                 onValueChange = onQueryChange,
                 placeholder = stringResource(R.string.help_search_placeholder),
                 tag = HelpTags.HOME_SEARCH,
+                clearTag = HelpTags.HOME_SEARCH_CLEAR,
+                clearDescription = stringResource(R.string.help_search_clear),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .testTag(HelpTags.HOME_CONTENT)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .testTag(HelpTags.HOME_CONTENT),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (trimmedQuery.isEmpty()) {
-                    HomeBlankContent(
-                        topics = topics,
-                        installedManPageCount = installedManPageCount,
-                        manPageScanLoading = manPageScanLoading,
-                        onTopicClick = onTopicClick,
-                        onOpenManPages = onOpenManPages,
-                        onRetryScan = onRetryScan,
-                    )
-                } else {
-                    HomeSearchContent(
-                        searchResults = searchResults,
-                        onTopicClick = onTopicClick,
-                        onPageClick = onPageClick,
-                    )
+                item {
+                    if (trimmedQuery.isEmpty()) {
+                        HomeBlankContent(
+                            topics = topics,
+                            installedManPageCount = installedManPageCount,
+                            manPageScanLoading = manPageScanLoading,
+                            scanFailed = scanFailed,
+                            onTopicClick = onTopicClick,
+                            onOpenManPages = onOpenManPages,
+                            onRetryScan = onRetryScan,
+                        )
+                    } else {
+                        HomeSearchContent(
+                            searchResults = searchResults,
+                            onTopicClick = onTopicClick,
+                            onPageClick = onPageClick,
+                            onQueryChange = onQueryChange,
+                            onOpenManPages = onOpenManPages,
+                        )
+                    }
                 }
             }
         }
@@ -134,82 +143,118 @@ private fun HomeBlankContent(
     topics: List<HelpTopic>,
     installedManPageCount: Int,
     manPageScanLoading: Boolean,
+    scanFailed: Boolean,
     onTopicClick: (HelpTopicId) -> Unit,
     onOpenManPages: () -> Unit,
     onRetryScan: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    HelpCard {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClick = onOpenManPages)
-                .testTag(HelpTags.HOME_MANPAGES_ENTRY)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.help_manpages_title),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                imageVector = ShellIcons.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-        if (manPageScanLoading) {
-            Text(
-                text = stringResource(R.string.help_manpages_scanning),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                    .testTag(HelpTags.HOME_MANPAGES_LOADING)
-                    .liveRegionPolite(),
-            )
-        } else {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        HelpCard {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = onOpenManPages)
+                    .testTag(HelpTags.HOME_MANPAGES_ENTRY)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(R.string.help_manpages_installed, installedManPageCount),
+                    text = stringResource(R.string.help_manpages_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = ShellIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            when {
+                manPageScanLoading -> Text(
+                    text = stringResource(R.string.help_manpages_scanning),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
-                        .weight(1f)
-                        .testTag(HelpTags.HOME_MANPAGES_COUNT),
+                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                        .testTag(HelpTags.HOME_MANPAGES_LOADING)
+                        .liveRegionPolite(),
                 )
-                if (installedManPageCount == 0) {
+
+                scanFailed -> Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.help_manpages_scan_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(HelpTags.HOME_MANPAGES_SCAN_FAILED)
+                            .liveRegionPolite(),
+                    )
                     HelpRetryButton(
                         tag = HelpTags.HOME_MANPAGES_RETRY,
                         onClick = onRetryScan,
                     )
                 }
-            }
-        }
-    }
 
-    if (topics.isNotEmpty()) {
-        HelpCard {
-            topics.forEachIndexed { index, topic ->
-                if (index > 0) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                installedManPageCount == 0 -> Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.help_no_local_man_pages),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(HelpTags.HOME_MANPAGES_COUNT),
+                    )
+                    HelpRetryButton(
+                        tag = HelpTags.HOME_MANPAGES_RETRY,
+                        onClick = onRetryScan,
                     )
                 }
-                HelpLinkRow(
-                    title = topic.title,
-                    summary = topic.summary,
-                    tag = HelpTags.guideCard(topic.id),
-                    onClick = { onTopicClick(topic.id) },
+
+                else -> Text(
+                    text = stringResource(R.string.help_manpages_installed, installedManPageCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                        .testTag(HelpTags.HOME_MANPAGES_COUNT),
                 )
+            }
+        }
+
+        if (topics.isNotEmpty()) {
+            HelpSectionHeader(stringResource(R.string.help_guides_heading))
+            HelpCard {
+                topics.forEachIndexed { index, topic ->
+                    if (index > 0) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                    HelpLinkRow(
+                        title = topic.title,
+                        summary = topic.summary,
+                        tag = HelpTags.guideCard(topic.id),
+                        onClick = { onTopicClick(topic.id) },
+                    )
+                }
             }
         }
     }
@@ -220,55 +265,86 @@ private fun HomeSearchContent(
     searchResults: HelpSearchResults,
     onTopicClick: (HelpTopicId) -> Unit,
     onPageClick: (ManPageEntry) -> Unit,
+    onQueryChange: (String) -> Unit,
+    onOpenManPages: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val guides = searchResults.guides
     val manPages = searchResults.manPages
-    if (guides.isEmpty() && manPages.isEmpty()) {
-        HelpStatusMessage(
-            text = stringResource(R.string.help_no_results),
-            tag = HelpTags.HOME_NO_RESULTS,
-        )
-        return
-    }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (guides.isEmpty() && manPages.isEmpty()) {
+            HelpStatusMessage(
+                text = stringResource(R.string.help_no_results),
+                tag = HelpTags.HOME_NO_RESULTS,
+            )
+            HelpActionButton(
+                text = stringResource(R.string.help_search_clear),
+                tag = HelpTags.HOME_NO_RESULTS_CLEAR,
+                onClick = { onQueryChange("") },
+            )
+            return@Column
+        }
 
-    if (guides.isNotEmpty()) {
-        Column(modifier = Modifier.testTag(HelpTags.HOME_GUIDES_GROUP)) {
-            HelpSectionHeader(stringResource(R.string.help_guides_group, guides.size))
-            HelpCard {
-                guides.forEachIndexed { index, topic ->
-                    if (index > 0) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp),
+        if (guides.isNotEmpty()) {
+            Column(modifier = Modifier.testTag(HelpTags.HOME_GUIDES_GROUP)) {
+                HelpSectionHeader(stringResource(R.string.help_guides_group, guides.size))
+                HelpCard {
+                    guides.forEachIndexed { index, topic ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
+                        HelpLinkRow(
+                            title = topic.title,
+                            summary = topic.summary,
+                            tag = HelpTags.guideResult(topic.id),
+                            onClick = { onTopicClick(topic.id) },
                         )
                     }
-                    HelpLinkRow(
-                        title = topic.title,
-                        summary = topic.summary,
-                        tag = HelpTags.guideResult(topic.id),
-                        onClick = { onTopicClick(topic.id) },
-                    )
                 }
             }
         }
-    }
 
-    if (manPages.isNotEmpty()) {
-        Column(modifier = Modifier.testTag(HelpTags.HOME_MANPAGES_GROUP)) {
-            HelpSectionHeader(stringResource(R.string.help_manpages_group, manPages.size))
-            HelpCard {
-                manPages.forEachIndexed { index, entry ->
-                    if (index > 0) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp),
+        if (manPages.isNotEmpty()) {
+            val visibleManPages = manPages.take(HOME_MANPAGE_RESULT_LIMIT)
+            Column(modifier = Modifier.testTag(HelpTags.HOME_MANPAGES_GROUP)) {
+                HelpSectionHeader(stringResource(R.string.help_manpages_group, manPages.size))
+                HelpCard {
+                    visibleManPages.forEachIndexed { index, entry ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
+                        HelpLinkRow(
+                            title = "${entry.key.name}(${entry.key.section})",
+                            summary = entry.description,
+                            tag = HelpTags.manPageResult(entry.key),
+                            onClick = { onPageClick(entry) },
                         )
                     }
-                    HelpLinkRow(
-                        title = "${entry.key.name}(${entry.key.section})",
-                        summary = entry.description,
-                        tag = HelpTags.manPageResult(entry.key),
-                        onClick = { onPageClick(entry) },
+                }
+                if (manPages.size > visibleManPages.size) {
+                    Text(
+                        text = stringResource(
+                            R.string.help_manpages_preview_more,
+                            visibleManPages.size,
+                            manPages.size,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                    HelpActionButton(
+                        text = stringResource(R.string.help_manpages_open_all),
+                        tag = HelpTags.HOME_MANPAGES_MORE,
+                        onClick = onOpenManPages,
                     )
                 }
             }

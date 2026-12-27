@@ -83,8 +83,7 @@ object HelpSearch {
                 is HelpBlock.Bullets -> block.items.any { it.contains(needle, ignoreCase = true) }
                 is HelpBlock.Code -> block.text.contains(needle, ignoreCase = true)
                 is HelpBlock.Note -> block.text.contains(needle, ignoreCase = true)
-                is HelpBlock.RelatedTopics -> block.topics.joinToString(" ") { it.wire }
-                    .contains(needle, ignoreCase = true)
+                is HelpBlock.RelatedTopics -> false
                 is HelpBlock.ExternalLink -> block.label.contains(needle, ignoreCase = true)
             }
             if (match) return true

@@ -31,28 +31,36 @@ internal val appearanceGuide = HelpTopic(
                 "until you tap Apply; Discard drops the pending changes. Appearance replaces the " +
                 "separate Termux:Styling app.",
         ),
-        HelpBlock.Heading("The five tabs"),
-        HelpBlock.Bullets(
-            listOf(
-                "Terminal: choose from fifteen bundled colour schemes, import or export schemes, and " +
-                    "use schemes from ~/.termux/colors. Edit background, foreground, cursor colours and " +
-                    "the 256-colour palette; set font, size, weight and ligatures; choose cursor style " +
-                    "and blink; pick a solid colour, system wallpaper or image background with fit, " +
-                    "tint, dim, blur and opacity; and adjust terminal margins and link handling.",
-                "App theme: choose the theme source (follow terminal, bundled or system dynamic), " +
-                    "light/dark/system brightness, an app colour scheme, accent colour and interface " +
-                    "transparency up to 100%.",
-                "Layout: set session-bar placement and density; extra-key height, keycap style, page " +
-                    "count and chevron switch; the command-palette trigger; floating-bubble size; and " +
-                    "corner style, radius, outline colour and transparency.",
-                "Status indicator: customize the temporary card that replaces session-change toasts, " +
-                    "with per-event triggers for tab switch, new session, closed session, exited " +
-                    "session, title change and bell, plus template tokens, icon and event glyphs, " +
-                    "placement, size, colours, shadow and animation.",
-                "Controls: edit both extra-key pages row by row and add session-bar buttons for " +
-                    "collapsing the bar, new sessions, the floating terminal, the command palette, " +
-                    "sending text, running commands or inserting snippets.",
-            ),
+        HelpBlock.Heading("Terminal tab"),
+        HelpBlock.Paragraph(
+            "Choose from fifteen bundled colour schemes, or import, export and load schemes from " +
+                "~/.termux/colors. Edit background, foreground, cursor colours and the 256-colour " +
+                "palette. Set font, size, weight and ligatures; choose cursor style and blink. Pick " +
+                "a solid colour, system wallpaper or image background with fit, tint, dim, blur and " +
+                "opacity, then adjust terminal margins and link handling.",
+        ),
+        HelpBlock.Heading("App theme and layout"),
+        HelpBlock.Paragraph(
+            "The App theme tab chooses the theme source (follow terminal, bundled or system " +
+                "dynamic), light/dark/system brightness, an app colour scheme, accent colour and " +
+                "interface transparency up to 100%.",
+        ),
+        HelpBlock.Paragraph(
+            "Layout sets session-bar placement and density; extra-key height, keycap style, page " +
+                "count and chevron switch; the command-palette trigger; floating-bubble size; and " +
+                "corner style, radius, outline colour and transparency.",
+        ),
+        HelpBlock.Heading("Status indicator and controls"),
+        HelpBlock.Paragraph(
+            "Status indicator customizes the temporary card that replaces session-change toasts. " +
+                "Configure per-event triggers for tab switch, new session, closed session, exited " +
+                "session, title change and bell, plus template tokens, icon and event glyphs, " +
+                "placement, size, colours, shadow and animation.",
+        ),
+        HelpBlock.Paragraph(
+            "The Controls tab edits both extra-key pages row by row. It also adds session-bar " +
+                "buttons for collapsing the bar, new sessions, the floating terminal, the command " +
+                "palette, sending text, running commands or inserting snippets.",
         ),
         HelpBlock.Heading("Backgrounds and cursor defaults"),
         HelpBlock.Paragraph(

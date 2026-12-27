@@ -169,6 +169,7 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
                             searchResults = HelpSearch.search(query, HelpCatalog.topics, manPages),
                             installedManPageCount = manPages.size,
                             manPageScanLoading = manPageScanLoading,
+                            scanFailed = manPageScanFailed,
                             onQueryChange = { stateHolder.homeQuery = it },
                             onTopicClick = { openTopic(it) },
                             onPageClick = { openManPage(it) },
@@ -207,6 +208,7 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
                             onPageClick = { openManPage(it) },
                             onRetryScan = { retryManPageScan() },
                             onBack = { navigateBack() },
+                            onReconnectService = { reconnectManPagesService() },
                         )
                     }
 
@@ -225,13 +227,7 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
             }
         }
 
-        if (hooks.gateway == null) {
-            val serviceIntent = Intent(this, TermuxService::class.java)
-            runCatching { startService(serviceIntent) }
-            bound = runCatching {
-                bindService(serviceIntent, this, Context.BIND_AUTO_CREATE)
-            }.getOrDefault(false)
-        }
+        connectService()
         startScan()
     }
 
@@ -255,7 +251,9 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
         aproposDone = false
         val route = stateHolder.navigation.current
         if (route is HelpRoute.ManPageReader &&
-            (readerState == ManPageReaderState.Loading || renderJob?.isActive == true)
+            (readerState == ManPageReaderState.Connecting ||
+                readerState == ManPageReaderState.Loading ||
+                renderJob?.isActive == true)
         ) {
             cancelReader()
             readerState = ManPageReaderState.Failed(ManPageFailure.SERVICE_UNAVAILABLE)
@@ -263,6 +261,10 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
     }
 
     override fun onBindingDied(name: ComponentName?) {
+        if (bound) {
+            runCatching { unbindService(this) }
+            bound = false
+        }
         onServiceDisconnected(name)
     }
 
@@ -278,7 +280,23 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
             readerState = ManPageReaderState.EmptyIndex
             return
         }
+        refreshServiceState()
+        if (!serviceAvailable) {
+            cancelReaderJobOnly()
+            readerState = ManPageReaderState.Connecting
+            gateway.reconnect()
+            refreshServiceState()
+            if (!serviceAvailable) return
+            if (readerState != ManPageReaderState.Connecting) return
+        }
         beginReader(entry, push = false)
+    }
+
+    internal fun reconnectManPagesService() {
+        refreshServiceState()
+        if (serviceAvailable) return
+        gateway.reconnect()
+        refreshServiceState()
     }
 
     internal fun openManPage(entry: ManPageEntry) {
@@ -459,6 +477,7 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
         val entry = manPages.firstOrNull { it.key == route.key } ?: return
         val state = readerState
         if (state == ManPageReaderState.Idle ||
+            state == ManPageReaderState.Connecting ||
             (state is ManPageReaderState.Failed &&
                 state.reason == ManPageFailure.SERVICE_UNAVAILABLE)
         ) {
@@ -494,6 +513,18 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
 
     private fun refreshServiceState() {
         serviceAvailable = gateway.available
+    }
+
+    private fun connectService() {
+        if (runtimeHooks.gateway != null) return
+        val serviceIntent = Intent(this, TermuxService::class.java)
+        runCatching { startService(serviceIntent) }
+        if (!bound && service == null) {
+            bound = runCatching {
+                bindService(serviceIntent, this, Context.BIND_AUTO_CREATE)
+            }.getOrDefault(false)
+        }
+        refreshServiceState()
     }
 
     private fun helpCacheDir(): File = File(cacheDir, HelpDefaults.cacheSubdir).apply { mkdirs() }
@@ -555,6 +586,10 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
 
         override fun release(session: TerminalSession) {
             service?.releaseHiddenSession(session)
+        }
+
+        override fun reconnect() {
+            connectService()
         }
     }
 

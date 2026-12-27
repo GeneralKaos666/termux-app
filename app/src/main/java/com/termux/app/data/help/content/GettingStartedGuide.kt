@@ -1,5 +1,6 @@
 package com.termux.app.data.help.content
 
+import com.termux.app.data.help.HelpDefaults
 import com.termux.app.domain.help.HelpBlock
 import com.termux.app.domain.help.HelpTopic
 import com.termux.app.domain.help.HelpTopicId
@@ -56,6 +57,6 @@ internal val gettingStartedGuide = HelpTopic(
                 HelpTopicId.APPEARANCE,
             ),
         ),
-        HelpBlock.ExternalLink("Termux wiki", "https://wiki.termux.dev/"),
+        HelpBlock.ExternalLink("Termux wiki", HelpDefaults.wikiUrl),
     ),
 )

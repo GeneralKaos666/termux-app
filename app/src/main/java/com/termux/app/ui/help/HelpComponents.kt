@@ -1,5 +1,8 @@
 package com.termux.app.ui.help
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -22,9 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.help.HelpCompanion
@@ -67,7 +70,7 @@ internal fun HelpStatusMessage(
     )
 }
 
-/** A tappable Help row with a title, optional summary and trailing chevron. */
+/** A tappable Help row with a title, optional summary and internal or external affordance. */
 @Composable
 internal fun HelpLinkRow(
     title: String,
@@ -76,6 +79,7 @@ internal fun HelpLinkRow(
     modifier: Modifier = Modifier,
     summary: String? = null,
     titleStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
+    external: Boolean = false,
 ) {
     Row(
         modifier = modifier
@@ -90,22 +94,22 @@ internal fun HelpLinkRow(
             Text(
                 text = title,
                 style = titleStyle,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
             if (!summary.isNullOrBlank()) {
                 Text(
                     text = summary,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
         Icon(
-            imageVector = ShellIcons.ChevronRight,
-            contentDescription = null,
+            imageVector = if (external) ShellIcons.OpenInNew else ShellIcons.ChevronRight,
+            contentDescription = if (external) {
+                stringResource(R.string.help_external_opens_in_browser)
+            } else {
+                null
+            },
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(24.dp),
         )
@@ -169,7 +173,8 @@ internal fun HelpSearchField(
         },
         modifier = modifier
             .fillMaxWidth()
-            .testTag(tag),
+            .testTag(tag)
+            .semantics { contentDescription = placeholder },
     )
 }
 
@@ -180,14 +185,36 @@ internal fun HelpRetryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    HelpActionButton(
+        text = stringResource(R.string.help_retry_action),
+        tag = tag,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+/** A text action with a 48 dp touch target. */
+@Composable
+internal fun HelpActionButton(
+    text: String,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     TextButton(
         onClick = onClick,
         modifier = modifier
             .heightIn(min = 48.dp)
             .testTag(tag),
     ) {
-        Text(stringResource(R.string.help_retry_action))
+        Text(text)
     }
+}
+
+/** Copies plain text to the device clipboard. */
+internal fun copyPlainText(context: Context, label: String, text: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
 }
 
 /** Resolved guide title for a typed internal topic link. */

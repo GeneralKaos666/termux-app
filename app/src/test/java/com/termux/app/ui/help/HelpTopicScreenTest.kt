@@ -1,5 +1,6 @@
 package com.termux.app.ui.help
 
+import android.content.ClipboardManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -7,8 +8,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -25,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.ConscryptMode
 
 @RunWith(RobolectricTestRunner::class)
@@ -87,8 +91,18 @@ class HelpTopicScreenTest {
         compose.onNodeWithText("Bullet one").assertExists()
         compose.onNodeWithText("Bullet two").assertExists()
         compose.onNodeWithText("echo hello").assertExists()
+        compose.onNodeWithTag(HelpTags.codeCopy(3)).performScrollTo().performClick()
+        compose.waitForIdle()
+        val clipboard = RuntimeEnvironment.getApplication()
+            .getSystemService(ClipboardManager::class.java)
+        assertEquals("echo hello", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        compose.onNodeWithTag(HelpTags.codeCopied(3)).performScrollTo().assertExists()
+            .assertTextContains("Copied")
         compose.onNodeWithText("Remember this").assertExists()
         compose.onNodeWithText("Project site").assertExists()
+        compose.onNodeWithText("https://example.com/docs").assertDoesNotExist()
+        compose.onNodeWithText("example.com/docs").assertExists()
+        compose.onNodeWithContentDescription("Opens in browser").assertExists()
         compose.onNodeWithText("Appearance").assertExists()
         compose.onNodeWithText("Terminal controls").assertExists()
 
@@ -129,6 +143,8 @@ class HelpTopicScreenTest {
                     companionStatuses = listOf(
                         HelpCompanionStatus(HelpCompanion.API, installed = true),
                         HelpCompanionStatus(HelpCompanion.X11, installed = false),
+                        HelpCompanionStatus(HelpCompanion.FLOAT, installed = false),
+                        HelpCompanionStatus(HelpCompanion.STYLING, installed = false),
                     ),
                     onRelatedTopic = {},
                     onExternalLink = {},
@@ -145,6 +161,49 @@ class HelpTopicScreenTest {
         compose.onNodeWithTag(HelpTags.companion(HelpCompanion.X11))
             .assertTextContains("Termux:X11", substring = true)
             .assertTextContains("Not installed", substring = true)
+        compose.onNodeWithTag(HelpTags.companion(HelpCompanion.FLOAT))
+            .assertTextContains("Termux:Float", substring = true)
+            .assertTextContains("Built in", substring = true)
+        compose.onNodeWithTag(HelpTags.companion(HelpCompanion.STYLING))
+            .assertTextContains("Termux:Styling", substring = true)
+            .assertTextContains("Replaced by Appearance", substring = true)
         compose.onNodeWithTag(HelpTags.companion(HelpCompanion.WIDGET)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `companion status appears before related topics`() {
+        val companionTopic = HelpTopic(
+            id = HelpTopicId.COMPANION_APPS,
+            title = "Companion apps",
+            summary = "Local companion status",
+            keywords = emptyList(),
+            blocks = listOf(
+                HelpBlock.Paragraph("Companion details"),
+                HelpBlock.RelatedTopics(listOf(HelpTopicId.APPEARANCE)),
+            ),
+        )
+
+        compose.setContent {
+            TermuxShellTheme {
+                HelpTopicScreen(
+                    topic = companionTopic,
+                    directEntry = false,
+                    companionStatuses = listOf(
+                        HelpCompanionStatus(HelpCompanion.API, installed = true),
+                    ),
+                    onRelatedTopic = {},
+                    onExternalLink = {},
+                    onBrowseAllHelp = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        val statusTop = compose.onNodeWithTag(HelpTags.companion(HelpCompanion.API))
+            .getUnclippedBoundsInRoot().top
+        val relatedTop = compose.onNodeWithTag(HelpTags.related(HelpTopicId.APPEARANCE))
+            .getUnclippedBoundsInRoot().top
+        assertTrue("status should render before related topics", statusTop < relatedTop)
     }
 }

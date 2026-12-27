@@ -31,6 +31,8 @@ interface HelpSessionGateway {
     fun start(command: ExecutionCommand, client: HelpSessionClient): TerminalSession?
 
     fun release(session: TerminalSession)
+
+    fun reconnect() {}
 }
 
 /** Injectable seams for deterministic Activity flow tests; production uses the defaults. */

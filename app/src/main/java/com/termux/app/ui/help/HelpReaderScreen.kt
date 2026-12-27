@@ -1,10 +1,12 @@
 package com.termux.app.ui.help
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -13,15 +15,19 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.focusable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -51,9 +57,20 @@ internal fun HelpReaderScreen(
         backTestTag = HelpTags.READER_BACK,
     ) { bodyModifier ->
         when (state) {
-            ManPageReaderState.Idle -> Box(bodyModifier)
+            ManPageReaderState.Idle -> ReaderLoadingBody(
+                modifier = bodyModifier,
+                message = stringResource(R.string.help_reader_preparing),
+            )
 
-            ManPageReaderState.Loading -> ReaderLoadingBody(bodyModifier)
+            ManPageReaderState.Connecting -> ReaderLoadingBody(
+                modifier = bodyModifier,
+                message = stringResource(R.string.help_reader_connecting),
+            )
+
+            ManPageReaderState.Loading -> ReaderLoadingBody(
+                modifier = bodyModifier,
+                message = stringResource(R.string.help_reader_loading),
+            )
 
             is ManPageReaderState.Ready -> {
                 val wrapped = remember(
@@ -69,12 +86,33 @@ internal fun HelpReaderScreen(
                         accentArgb = accentArgb,
                     )
                 }
+                var linkBlocked by remember(state.html) { mutableStateOf(false) }
                 Box(modifier = bodyModifier) {
                     ManPageWebView(
                         html = wrapped,
                         title = title,
+                        onNavigationBlocked = { linkBlocked = true },
                         modifier = Modifier.fillMaxSize(),
                     )
+                    if (linkBlocked) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.help_reader_link_blocked),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier
+                                    .padding(12.dp)
+                                    .testTag(HelpTags.READER_LINK_BLOCKED)
+                                    .liveRegionPolite(),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -83,6 +121,7 @@ internal fun HelpReaderScreen(
                 message = stringResource(R.string.help_reader_missing_tool),
                 onRetry = onRetry,
                 onBack = onBack,
+                copyCommand = "pkg install mandoc",
             )
 
             ManPageReaderState.EmptyIndex -> ReaderErrorBody(
@@ -103,7 +142,10 @@ internal fun HelpReaderScreen(
 }
 
 @Composable
-private fun ReaderLoadingBody(modifier: Modifier) {
+private fun ReaderLoadingBody(
+    modifier: Modifier,
+    message: String,
+) {
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -114,7 +156,7 @@ private fun ReaderLoadingBody(modifier: Modifier) {
     ) {
         CircularProgressIndicator()
         Text(
-            text = stringResource(R.string.help_reader_loading),
+            text = message,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
@@ -130,9 +172,12 @@ private fun ReaderErrorBody(
     message: String,
     onRetry: (() -> Unit)?,
     onBack: () -> Unit,
+    copyCommand: String? = null,
 ) {
     val title = stringResource(R.string.help_reader_error_title)
     val focusRequester = remember { FocusRequester() }
+    var copied by remember(copyCommand) { mutableStateOf(false) }
+    val context = LocalContext.current
     LaunchedEffect(title, message) {
         runCatching { focusRequester.requestFocus() }
     }
@@ -159,6 +204,34 @@ private fun ReaderErrorBody(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag(HelpReaderTags.READER_ERROR),
         )
+        if (copyCommand != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        copyPlainText(context, "pkg install mandoc", copyCommand)
+                        copied = true
+                    },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag(HelpTags.READER_COPY_INSTALL),
+                ) {
+                    Text(stringResource(R.string.help_copy_install_command))
+                }
+                if (copied) {
+                    Text(
+                        text = stringResource(R.string.help_copied),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .testTag(HelpTags.READER_COPIED)
+                            .liveRegionPolite(),
+                    )
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (onRetry != null) {
                 Button(

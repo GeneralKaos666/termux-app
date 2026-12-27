@@ -1301,6 +1301,17 @@ Activity/routing/flow Robolectric tests and `LayeringTest` under `app/src/test`.
 2026-12-27: `./gradlew test` — BUILD SUCCESSFUL (15m 7s); `./gradlew lint` — BUILD SUCCESSFUL
 (3m 19s). Device/manual checks are in `manual-checks.md` §66 (D-65, pending).
 
+Review follow-up (2026-12-27): fixed the design-review findings in the Help hub — lazy manpage and
+Home result lists with a 20-row Home preview, real reconnect/Connecting retry and disabled
+disconnected rows, loading Idle/restored reader state, scan-failure copy, clear/recovery actions,
+persistent search accessibility labels, named section picker with filtered counts, copyable code
+and `pkg install mandoc`, visible offline-link feedback, split Appearance/Keyboard guide sections,
+companion status placement and built-in/replaced labels, external-link cues and one canonical wiki
+URL, renamed Installed man pages, and exclusion of related-topic links from search matches. Help
+suite: 97 tests passed on 2026-12-27 (the full `:app:testDebugUnitTest` run reached 1,010 tests with
+no failures before the 10-minute tool timeout). Device/manual checks remain in
+`manual-checks.md` §66 (D-65, pending).
+
 Phase 2 (troubleshooting, local copy-diagnostics and setting deep links) and Phase 3 (guided
 walkthroughs with visible preview and explicit confirmation) remain future work using the same
 block/architecture extension point. Accounts remain excluded from every phase.
