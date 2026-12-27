@@ -1,0 +1,46 @@
+package com.termux.app.domain.help
+
+/** Stable topic identifiers carried by Help intents and internal guide links. */
+enum class HelpTopicId(val wire: String) {
+    GETTING_STARTED("getting-started"),
+    SESSIONS_AND_FLOAT("sessions-and-float"),
+    KEYBOARD("keyboard"),
+    TERMINAL_CONTROLS("terminal-controls"),
+    APPEARANCE("appearance"),
+    SNIPPETS_AND_COMMAND_PALETTE("snippets-and-command-palette"),
+    BACKUP_RESTORE("backup-restore"),
+    ADVANCED_NOTIFICATIONS("advanced-notifications"),
+    COMPANION_APPS("companion-apps"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): HelpTopicId? =
+            entries.firstOrNull { it.wire == value }
+    }
+}
+
+/** A structured block inside an offline guide article. */
+sealed interface HelpBlock {
+    data class Heading(val text: String) : HelpBlock
+
+    data class Paragraph(val text: String) : HelpBlock
+
+    data class Bullets(val items: List<String>) : HelpBlock
+
+    data class Code(val text: String) : HelpBlock
+
+    data class Note(val text: String) : HelpBlock
+
+    data class RelatedTopics(val topics: List<HelpTopicId>) : HelpBlock
+
+    data class ExternalLink(val label: String, val url: String) : HelpBlock
+}
+
+/** One searchable, offline guide article. */
+data class HelpTopic(
+    val id: HelpTopicId,
+    val title: String,
+    val summary: String,
+    val keywords: List<String>,
+    val blocks: List<HelpBlock>,
+)
