@@ -77,6 +77,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-62 | Package progress strip follows an apt/dpkg run and never resizes the terminal | **passed 2026-12-13** on NX769J / API 36, one item open | §59 below |
 | D-63 | Settings IA reorganization: main groups, pinned global search, Terminal/Interface/Layout, deduplicated Advanced/Keyboard | **pending**; run §60 on the next debug build | §60 below |
 | D-64 | Core settings polish: search clear/count/no-results, live Keyboard/Advanced hub summaries, Floating terminal Toggle cue, plugin notice | **pending**; run §64 on the next debug build | §64 below |
+| D-65 | Offline Help hub: no-network launch, contextual routes, search, local manpages, sandbox, error states and accessibility | **pending**; run §66 on the next debug build | §66 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -849,8 +850,9 @@ device can settle.
       provider must fall back to read-only.
 - [x] **Package update receiver.** Install or update a Termux plugin app while the app is running:
       `termux-environment` is rewritten and nothing crashes.
-- [x] **Help screen.** Open Help from the context menu: the wiki page loads inline, an external link
-      opens the browser, and Back returns through the page history before leaving.
+- [x] **Help screen (retired 2026-12-26).** Open Help from the context menu: the wiki page loads
+      inline, an external link opens the browser, and Back returns through the page history before
+      leaving. Superseded by the offline Help hub; see §66 below.
 
 - [x] **Selection action-mode rect.** Select text, then drag the end handle to the left of the
       start handle: the floating action toolbar stays over the selection, centered rather than
@@ -2056,3 +2058,55 @@ Run on a debug build after opening **Settings → Data → Backup & restore**.
 - [ ] **SAF export/import/share.** Export a local backup via SAF, import it into another root with
       an existing same-named directory (the imported manifest name gains a suffix and matches its
       directory), and reject a tampered archive checksum. Share a backup as one `.tar.gz`.
+
+## 66. D-65 — Offline Help hub (2026-12-26) — pending
+
+Run on a debug build with Termux:API, Termux:X11 and another companion installed where available, and
+at least one package providing `man` pages under `$PREFIX/share/man`.
+
+- [ ] **Offline launch.** Disable network (airplane mode/wifi off), then open Help from Settings or
+      the terminal context menu: Home shows all nine guides and the Commands & man pages entry with the
+      installed count, with no browser intent, no wiki request and no WebView created. Toggle the
+      network back on and repeat: still nothing loads from the network automatically.
+- [ ] **Contextual Help routing.** Settings → Help and the terminal context menu Help open Home.
+      Keyboard's Help opens `keyboard`; Appearance's Help opens `appearance`; Backup & restore's Help
+      opens `backup-restore`; Advanced's Help opens `advanced-notifications`. A direct-entry topic
+      shows Browse all help and system Back returns to the calling screen; an unknown topic extra
+      opens Home.
+- [ ] **Home search.** Search guides and installed manpages: blank shows the entry cards, matching
+      results group into Guides (count) and Man pages (count), a non-matching query shows the polite
+      no-match message, and opening a guide or page then returning preserves the query and results.
+      Opening the wiki action requires tapping the overflow and then the explicit item.
+- [ ] **Manpages list and filter.** Open Commands & man pages: the count is the installed total, rows
+      show `name(section)` with an optional description, sections 1–8 and All filter the list, local
+      search matches names and descriptions, Clear empties the query, and filtered-out lists show the
+      no-match message. No matching manpage shows no query text to a shell.
+- [ ] **Manpage rendering.** Select a manpage section 1–8: `mandoc -T html` renders it in the
+      sandboxed reader with theme colors and readable tables/code; same-page anchors work and links
+      or network/file requests are blocked. Leaving the reader cancels the active render, releases
+      the hidden session and deletes the `cache/help/render-*.html` file.
+- [ ] **Missing mandoc and render failure.** Move `$PREFIX/bin/mandoc` away: the reader shows the
+      `pkg install mandoc` hint with Retry and Back and starts no command; restore it and Retry
+      renders. Simulate a failing/timed-out render: the classified error, Retry and Back appear in a
+      scrollable polite live region with the error title focused; Retry restarts cleanly.
+- [ ] **Index empty and service unavailable.** Temporarily rename `$PREFIX/share/man`: Man pages
+      shows `No local man pages were found.` with no install attempt or Retry while Home still counts
+      zero. Stop the terminal service so binding fails: guides, search and scanned manpage names stay
+      usable, Man pages notes the service is unavailable, and the reader shows the unavailable state
+      with Retry; restore the service and Retry works. A scan failure shows Retry.
+- [ ] **Rotation and process cleanup.** Open a manpage, filter the list and search Home, then rotate:
+      stack, queries, section filter and selected reader survive and the page re-renders. Leave the
+      reader or destroy the activity during a slow render: no leftover `mandoc`/hidden session or
+      temp file remains (`ps`, cache dir).
+- [ ] **Wiki and external links.** Tap the overflow wiki action with a browser installed: the wiki
+      opens externally; without a browser the `No browser is available.` toast appears and Help stays
+      open. External guide links open only after their explicit row tap. No external link loads
+      in-app.
+- [ ] **Companion status and privacy.** Companion apps shows installed/not-installed status for each
+      local companion package without network or extra permission; no account, sign-in, cloud sync,
+      telemetry, upload or automatic command appears on any Help screen. The manifest and installed
+      permission list are unchanged.
+- [ ] **Themes and accessibility.** Check dark and light chrome, large system font scale and TalkBack:
+      all text scales, touch targets are at least 48 dp, headings/landmarks are reachable, loading,
+      empty, no-match and error messages announce as polite live regions, and the reader error title
+      receives focus with scrollable content and reachable Retry/Back.

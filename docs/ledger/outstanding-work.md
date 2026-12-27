@@ -34,8 +34,8 @@ verification attempted on device, with the outcome recorded · `[limitation]` ac
 3. **Code and test gaps (§3)** — god-class splits and the missing test surface.
 4. **Build and platform (§4)** — R8/release hardening, Java 21, CI, bootstrap caching, JitPack.
 5. **Epics that need a spec cycle (§5)** — Termux:Float, 256-colour palette,
-   palette-version signal; still open: engine colour-reset API (§5.5), review remediation deferrals
-   (§5.6), offline Help hub (§5.9, spec approved, needs plan).
+   palette-version signal; still open: engine colour-reset API (§5.5) and review remediation
+   deferrals (§5.6). Offline Help hub Phase 1 shipped 2026-12-26 (§5.9); manual checks are pending.
 6. **Dependency refresh (§4.3)** — one commit per dependency, ascending blast radius,
    `compose-bom` last and separate.
 7. **Device and manual checks** — `manual-checks.md`; rows through D-60 are passed, while D-61, D-63,
@@ -1282,15 +1282,28 @@ checksums. Old `~/.config/termux-backup` config and `/sdcard/termux-backups` arc
 migrated. Verify, prune, safety-archive undo and per-backup compression/keep controls were removed;
 termux-sync prunes to `max_backups` itself. Device checks are in `manual-checks.md` §65.
 
-### 5.9 Offline Help hub — `[needs plan]` (spec approved 2026-12-26)
+### 5.9 Offline Help hub — `[done 2026-12-26]` Phase 1 (manual checks pending)
 
-Replace the wiki-only `HelpActivity` with an offline hub: structured Compose app guides, in-memory
-search, contextual topic routing from each Help button, a local `$PREFIX/share/man` browser, and a
-sandboxed `mandoc -T html` WebView. The wiki remains an explicit external-browser action only.
-Phase 1 is the hub; Phase 2 adds troubleshooting, local copy-diagnostics and setting deep links;
-Phase 3 adds guided walkthroughs with previewed, confirmed actions. Accounts are excluded from every
-phase. Design: `docs/specs/2026-12-26-offline-help-hub-design.md`. Next step: implementation plan
-and tests under `domain/help`, `data/help`, `ui/help` and `HelpActivity`.
+Shipped the offline hub replacing the wiki-only `HelpActivity`: nine structured Compose fork guides
+(`domain/help`, `data/help`, `data/help/content`), in-memory guide and manpage search, contextual
+Help routing from each existing entry point through `HelpActivity.start`/`intent`, a local
+`$PREFIX/share/man` browser with fixed-argv `apropos .` description enrichment, and a sandboxed
+`mandoc -T html` WebView reader with bounded timeout, failure/retry states and hidden-session
+cleanup. The wiki remains an explicit external-browser overflow action only. No accounts,
+sign-in, cloud sync, telemetry, network fetch in Help, new permission or new service API was added.
+
+Implementation records: `docs/specs/2026-12-26-offline-help-hub-design.md` and
+`docs/plans/2026-12-26-offline-help-hub.md`. Code lives under `app/src/main/java/com/termux/app/`
+`domain/help`, `data/help`, `ui/help` and `activities/HelpActivity.kt`; call sites are
+`TermuxActivity`, `SettingsActivity`, `KeyboardActivity`, `AdvancedActivity`, `AppearanceActivity`
+and `BackupActivity`. Verification: pure domain/data tests, Compose screen/reader tests,
+Activity/routing/flow Robolectric tests and `LayeringTest` under `app/src/test`. Final gate on
+2026-12-27: `./gradlew test` — BUILD SUCCESSFUL (15m 7s); `./gradlew lint` — BUILD SUCCESSFUL
+(3m 19s). Device/manual checks are in `manual-checks.md` §66 (D-65, pending).
+
+Phase 2 (troubleshooting, local copy-diagnostics and setting deep links) and Phase 3 (guided
+walkthroughs with visible preview and explicit confirmation) remain future work using the same
+block/architecture extension point. Accounts remain excluded from every phase.
 
 ---
 
