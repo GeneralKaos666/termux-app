@@ -842,6 +842,14 @@
     <string name="help_companion_styling">Termux:Styling</string>
     <string name="help_companion_float">Termux:Float</string>
     <string name="help_companion_tasker">Termux:Tasker</string>
+    <string name="help_reader_loading">Rendering manual page…</string>
+    <string name="help_reader_error_title">Could not open manual page</string>
+    <string name="help_reader_missing_tool">Manual page rendering requires mandoc. Install it with pkg install mandoc.</string>
+    <string name="help_reader_failure_render">The manual page could not be rendered.</string>
+    <string name="help_reader_failure_timeout">Rendering the manual page timed out.</string>
+    <string name="help_reader_failure_empty">The manual page produced no output.</string>
+    <string name="help_reader_failure_service">The terminal service is not connected. Try again after the service is available.</string>
+    <string name="help_reader_empty_index">This manual page is not in the local index.</string>
 
     <!-- Termux App Preferences -->
 

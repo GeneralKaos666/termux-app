@@ -39,6 +39,13 @@ internal object HelpTags {
     const val MANPAGES_SERVICE_UNAVAILABLE = "help_manpages_service_unavailable"
     const val MANPAGES_NO_MATCH = "help_manpages_no_match"
 
+    const val READER = "help_reader"
+    const val READER_CONTENT = "help_reader_content"
+    const val READER_BACK = "help_reader_back"
+    const val READER_BACK_ACTION = "help_reader_back_action"
+    const val READER_RETRY = "help_reader_retry"
+    const val READER_ERROR_TITLE = "help_reader_error_title"
+
     fun guideCard(id: HelpTopicId): String = "help_guide_card_${id.wire}"
 
     fun guideResult(id: HelpTopicId): String = "help_guide_result_${id.wire}"
