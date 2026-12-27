@@ -7,9 +7,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
 import com.termux.R
+import com.termux.app.domain.help.HelpTopicId
 import com.termux.app.ui.help.HelpTags
 import com.termux.shared.termux.TermuxConstants
 import org.junit.Assert.assertEquals
@@ -89,6 +92,24 @@ class HelpActivityTest {
             ShadowToast.getTextOfLatestToast(),
         )
         assertTrue(!activity.isFinishing)
+    }
+
+    @Test
+    fun `search query and results survive opening a guide and popping back`() {
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.HOME_SEARCH).performTextInput("keyboard")
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpTags.HOME_GUIDES_GROUP).assertExists()
+
+        compose.onNodeWithTag(HelpTags.guideResult(HelpTopicId.KEYBOARD)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpTags.TOPIC).assertExists()
+
+        compose.onNodeWithTag(HelpTags.TOPIC_BACK).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpTags.HOME_SEARCH).assertTextContains("keyboard")
+        compose.onNodeWithTag(HelpTags.guideResult(HelpTopicId.KEYBOARD)).assertExists()
     }
 
     private fun findWebView(view: View): WebView? {

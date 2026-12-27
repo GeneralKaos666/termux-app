@@ -46,6 +46,9 @@ class HelpStateHolderTest {
         holder.openManPage(key)
         assertEquals(HelpRoute.ManPageReader(key), holder.navigation.current)
 
+        holder.homeQuery = "git"
+        holder.manPageQuery = "ls"
+        holder.manPageSection = 1
         assertTrue(holder.back())
         assertEquals(HelpRoute.ManPages, holder.navigation.current)
         assertTrue(holder.back())
@@ -53,6 +56,9 @@ class HelpStateHolderTest {
         assertTrue(holder.back())
         assertEquals(HelpRoute.Home, holder.navigation.current)
         assertFalse(holder.back())
+        assertEquals("git", holder.homeQuery)
+        assertEquals("ls", holder.manPageQuery)
+        assertEquals(1, holder.manPageSection)
 
         holder.openTopic(HelpTopicId.APPEARANCE)
         holder.openHomeRoot()
