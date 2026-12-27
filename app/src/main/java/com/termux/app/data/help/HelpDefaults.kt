@@ -6,6 +6,9 @@ import java.io.File
 /** Fixed locations and timeouts shared by the Help index and manpage session flows. */
 object HelpDefaults {
 
+    /** Termux prefix root used for fixed command builder paths. */
+    val prefixDir: File = File(TermuxConstants.TERMUX_PREFIX_DIR_PATH)
+
     /** Root scanned for installed manual pages: `$PREFIX/share/man/man1` through `man8`. */
     val manDir: File = File(TermuxConstants.TERMUX_SHARE_PREFIX_DIR_PATH, "man")
 
