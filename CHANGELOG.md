@@ -3,6 +3,23 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.6.4] - 2026-12-27
+
+### Added
+
+- Offline Help hub with nine guides, local search, installed manual pages and a sandboxed manpage reader.
+- Contextual Help entry points from Keyboard, Appearance, Backup & restore, Advanced and Settings.
+
+### Changed
+
+- Help manpage browser uses a named section picker, lazy lists, filtered counts, copy actions and clearer empty, connecting and error states.
+- Appearance status-trigger and anchor controls collapse into compact choices; backup, settings and controls flows are polished.
+
+### Fixed
+
+- Help reconnect retry now restarts the terminal service and restored readers show loading instead of a blank screen.
+- Duplicate shared-preferences reload, floating exit animation with motion off, Snippets action-row anchoring, status-glyph previews, cursor-style wrapping and preview/touch-target layout issues.
+
 ## [3.6.3] - 2026-12-24
 
 ### Fixed
