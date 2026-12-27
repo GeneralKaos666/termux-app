@@ -1,0 +1,221 @@
+package com.termux.app.ui.help
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.termux.R
+import com.termux.app.domain.help.HelpCompanion
+import com.termux.app.domain.help.HelpTopicId
+import com.termux.app.ui.ShellIcons
+import com.termux.app.ui.liveRegionPolite
+
+/** A section heading inside a Help screen. */
+@Composable
+internal fun HelpSectionHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .padding(top = 16.dp, bottom = 8.dp, start = 4.dp)
+            .semantics { heading() },
+    )
+}
+
+/** A polite live-region status message used for loading, empty and error states. */
+@Composable
+internal fun HelpStatusMessage(
+    text: String,
+    tag: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 16.dp)
+            .testTag(tag)
+            .liveRegionPolite(),
+    )
+}
+
+/** A tappable Help row with a title, optional summary and trailing chevron. */
+@Composable
+internal fun HelpLinkRow(
+    title: String,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    titleStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag(tag)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = titleStyle,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!summary.isNullOrBlank()) {
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Icon(
+            imageVector = ShellIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+/** A rounded tonal card that groups Help rows. */
+@Composable
+internal fun HelpCard(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) { content() }
+    }
+}
+
+/** Shared Help search field. */
+@Composable
+internal fun HelpSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    tag: String,
+    modifier: Modifier = Modifier,
+    clearTag: String? = null,
+    clearDescription: String? = null,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        placeholder = { Text(placeholder) },
+        leadingIcon = {
+            Icon(
+                imageVector = ShellIcons.Search,
+                contentDescription = null,
+            )
+        },
+        trailingIcon = if (clearTag != null && value.isNotEmpty()) {
+            {
+                IconButton(
+                    onClick = { onValueChange("") },
+                    modifier = Modifier.testTag(clearTag),
+                ) {
+                    Icon(
+                        imageVector = ShellIcons.Close,
+                        contentDescription = clearDescription,
+                    )
+                }
+            }
+        } else {
+            null
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(tag),
+    )
+}
+
+/** A retry action with a 48 dp touch target. */
+@Composable
+internal fun HelpRetryButton(
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .testTag(tag),
+    ) {
+        Text(stringResource(R.string.help_retry_action))
+    }
+}
+
+/** Resolved guide title for a typed internal topic link. */
+@Composable
+internal fun helpTopicTitle(id: HelpTopicId): String = stringResource(
+    when (id) {
+        HelpTopicId.GETTING_STARTED -> R.string.help_topic_getting_started
+        HelpTopicId.SESSIONS_AND_FLOAT -> R.string.help_topic_sessions_and_float
+        HelpTopicId.KEYBOARD -> R.string.help_topic_keyboard
+        HelpTopicId.TERMINAL_CONTROLS -> R.string.help_topic_terminal_controls
+        HelpTopicId.APPEARANCE -> R.string.help_topic_appearance
+        HelpTopicId.SNIPPETS_AND_COMMAND_PALETTE -> R.string.help_topic_snippets_and_command_palette
+        HelpTopicId.BACKUP_RESTORE -> R.string.help_topic_backup_restore
+        HelpTopicId.ADVANCED_NOTIFICATIONS -> R.string.help_topic_advanced_notifications
+        HelpTopicId.COMPANION_APPS -> R.string.help_topic_companion_apps
+    },
+)
+
+/** Resolved companion app label. */
+@Composable
+internal fun helpCompanionLabel(id: HelpCompanion): String = stringResource(
+    when (id) {
+        HelpCompanion.API -> R.string.help_companion_api
+        HelpCompanion.X11 -> R.string.help_companion_x11
+        HelpCompanion.WIDGET -> R.string.help_companion_widget
+        HelpCompanion.BOOT -> R.string.help_companion_boot
+        HelpCompanion.STYLING -> R.string.help_companion_styling
+        HelpCompanion.FLOAT -> R.string.help_companion_float
+        HelpCompanion.TASKER -> R.string.help_companion_tasker
+    },
+)

@@ -1,0 +1,273 @@
+package com.termux.app.ui.help
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.termux.app.domain.help.HelpSearch
+import com.termux.app.domain.help.HelpTopic
+import com.termux.app.domain.help.HelpTopicId
+import com.termux.app.domain.help.ManPageEntry
+import com.termux.app.domain.help.ManPageKey
+import com.termux.app.ui.theme.TermuxShellTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.ConscryptMode
+
+@RunWith(RobolectricTestRunner::class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+class HelpHomeScreenTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val topics = listOf(
+        HelpTopic(
+            id = HelpTopicId.GETTING_STARTED,
+            title = "Getting started",
+            summary = "First steps",
+            keywords = listOf("install"),
+            blocks = emptyList(),
+        ),
+        HelpTopic(
+            id = HelpTopicId.KEYBOARD,
+            title = "Keyboard and extra keys",
+            summary = "Keys",
+            keywords = listOf("git"),
+            blocks = emptyList(),
+        ),
+        HelpTopic(
+            id = HelpTopicId.APPEARANCE,
+            title = "Appearance",
+            summary = "Theme",
+            keywords = listOf("colors"),
+            blocks = emptyList(),
+        ),
+    )
+
+    private val pages = listOf(
+        ManPageEntry(
+            key = ManPageKey("git", 1),
+            path = "/man/man1/git.1",
+            description = "distributed version control",
+        ),
+    )
+
+    @Test
+    fun `blank query shows guides, manpage entry, scrolls and routes clicks`() {
+        var openedTopic: HelpTopicId? = null
+        var openedManPages = false
+        var back = false
+
+        compose.setContent {
+            TermuxShellTheme {
+                HelpHomeScreen(
+                    topics = topics,
+                    query = "",
+                    searchResults = HelpSearch.search("", topics, pages),
+                    installedManPageCount = 3,
+                    manPageScanLoading = false,
+                    onQueryChange = {},
+                    onTopicClick = { openedTopic = it },
+                    onPageClick = {},
+                    onOpenManPages = { openedManPages = true },
+                    onOpenWiki = {},
+                    onRetryScan = {},
+                    onBack = { back = true },
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.HOME).assertExists()
+        compose.onNodeWithText("Help").assertExists()
+        compose.onNodeWithTag(HelpTags.HOME_CONTENT).assert(hasScrollAction())
+        topics.forEach { topic ->
+            compose.onNodeWithText(topic.title).assertExists()
+            compose.onNodeWithTag(HelpTags.guideCard(topic.id)).assertExists()
+        }
+        compose.onNodeWithText("Commands & man pages").assertExists()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_COUNT)
+            .assertTextContains("3 installed", substring = true)
+        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW_WIKI).assertDoesNotExist()
+
+        compose.onNodeWithTag(HelpTags.guideCard(HelpTopicId.KEYBOARD)).performClick()
+        assertEquals(HelpTopicId.KEYBOARD, openedTopic)
+
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_ENTRY).performClick()
+        assertTrue(openedManPages)
+
+        compose.onNodeWithTag(HelpTags.HOME_BACK).performClick()
+        assertTrue(back)
+    }
+
+    @Test
+    fun `search input updates query and nonblank results are grouped and clickable`() {
+        var query by mutableStateOf("")
+        var openedTopic: HelpTopicId? = null
+        var openedPage: ManPageKey? = null
+
+        compose.setContent {
+            TermuxShellTheme {
+                HelpHomeScreen(
+                    topics = topics,
+                    query = query,
+                    searchResults = HelpSearch.search(query, topics, pages),
+                    installedManPageCount = 1,
+                    manPageScanLoading = false,
+                    onQueryChange = { query = it },
+                    onTopicClick = { openedTopic = it },
+                    onPageClick = { openedPage = it.key },
+                    onOpenManPages = {},
+                    onOpenWiki = {},
+                    onRetryScan = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.HOME_SEARCH).performTextInput("git")
+        compose.waitForIdle()
+
+        assertEquals("git", query)
+        compose.onNodeWithText("Guides (1)").assertExists()
+        compose.onNodeWithText("Man pages (1)").assertExists()
+        compose.onNodeWithTag(HelpTags.HOME_GUIDES_GROUP).assertExists()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_GROUP).assertExists()
+        compose.onNodeWithText("Keyboard and extra keys").assertExists()
+        compose.onNodeWithText("git(1)").assertExists()
+
+        compose.onNodeWithTag(HelpTags.guideResult(HelpTopicId.KEYBOARD)).performClick()
+        assertEquals(HelpTopicId.KEYBOARD, openedTopic)
+
+        compose.onNodeWithTag(HelpTags.manPageResult(ManPageKey("git", 1))).performClick()
+        assertEquals(ManPageKey("git", 1), openedPage)
+    }
+
+    @Test
+    fun `nonblank search without matches shows a polite no-match message`() {
+        var query by mutableStateOf("")
+
+        compose.setContent {
+            TermuxShellTheme {
+                HelpHomeScreen(
+                    topics = topics,
+                    query = query,
+                    searchResults = HelpSearch.search(query, topics, pages),
+                    installedManPageCount = 1,
+                    manPageScanLoading = false,
+                    onQueryChange = { query = it },
+                    onTopicClick = {},
+                    onPageClick = {},
+                    onOpenManPages = {},
+                    onOpenWiki = {},
+                    onRetryScan = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.HOME_SEARCH).performTextInput("zzzz")
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.HOME_NO_RESULTS).assertExists()
+            .assertTextContains("No guides or man pages match your search.")
+        compose.onNodeWithTag(HelpTags.HOME_GUIDES_GROUP).assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_GROUP).assertDoesNotExist()
+    }
+
+    @Test
+    fun `wiki action is hidden until overflow is tapped and blank screen never launches it`() {
+        var wikiCalls = 0
+
+        compose.setContent {
+            TermuxShellTheme {
+                HelpHomeScreen(
+                    topics = topics,
+                    query = "",
+                    searchResults = HelpSearch.search("", topics, pages),
+                    installedManPageCount = 0,
+                    manPageScanLoading = false,
+                    onQueryChange = {},
+                    onTopicClick = {},
+                    onPageClick = {},
+                    onOpenManPages = {},
+                    onOpenWiki = { wikiCalls += 1 },
+                    onRetryScan = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        assertEquals(0, wikiCalls)
+        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW_WIKI).assertDoesNotExist()
+        compose.onNodeWithText("Open Termux wiki in browser").assertDoesNotExist()
+
+        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW).performClick()
+        compose.waitForIdle()
+        assertEquals(0, wikiCalls)
+        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW_WIKI).assertExists()
+        compose.onNodeWithText("Open Termux wiki in browser").assertExists()
+
+        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW_WIKI).performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, wikiCalls)
+    }
+
+    @Test
+    fun `loading scan shows scanning note and retry appears for an empty finished scan`() {
+        var loading by mutableStateOf(true)
+        var retryCalls = 0
+
+        compose.setContent {
+            TermuxShellTheme {
+                HelpHomeScreen(
+                    topics = topics,
+                    query = "",
+                    searchResults = HelpSearch.search("", topics, pages),
+                    installedManPageCount = 0,
+                    manPageScanLoading = loading,
+                    onQueryChange = {},
+                    onTopicClick = {},
+                    onPageClick = {},
+                    onOpenManPages = {},
+                    onOpenWiki = {},
+                    onRetryScan = { retryCalls += 1 },
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_LOADING).assertExists()
+        compose.onNodeWithText("Scanning installed man pages…").assertExists()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_COUNT).assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_RETRY).assertDoesNotExist()
+        assertFalse(retryCalls != 0)
+
+        loading = false
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_LOADING).assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_COUNT)
+            .assertTextContains("0 installed", substring = true)
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_RETRY).performClick()
+        assertEquals(1, retryCalls)
+    }
+}

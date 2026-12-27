@@ -55,3 +55,9 @@ enum class HelpCompanion {
     FLOAT,
     TASKER,
 }
+
+/** Local install status for one companion app, resolved outside the UI layer. */
+data class HelpCompanionStatus(
+    val companion: HelpCompanion,
+    val installed: Boolean,
+)
