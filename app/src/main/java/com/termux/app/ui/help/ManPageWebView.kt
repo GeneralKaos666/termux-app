@@ -22,6 +22,7 @@ import kotlin.math.roundToInt
 
 private const val DOCUMENT_URL = "about:blank"
 private const val DOCUMENT_ANCHOR_PREFIX = "$DOCUMENT_URL#"
+private const val DATA_DOCUMENT_URL = "data:text/html;charset=utf-8;base64,"
 
 /** Read-only, network-blocked WebView for already validated local manpage HTML. */
 @SuppressLint("SetJavaScriptEnabled")
@@ -120,7 +121,7 @@ private fun sandboxClient(onNavigationBlocked: (String) -> Unit): WebViewClient 
             request: WebResourceRequest,
         ): WebResourceResponse? {
             val url = request.url?.toString()
-            return if (isLocalDocumentUrl(url)) {
+            return if (isLocalDocumentRequest(url, request.isForMainFrame)) {
                 null
             } else {
                 WebResourceResponse(
@@ -146,5 +147,10 @@ private fun isSameDocumentAnchor(url: String?): Boolean =
         url.startsWith(DOCUMENT_ANCHOR_PREFIX) &&
         url.length > DOCUMENT_ANCHOR_PREFIX.length
 
-private fun isLocalDocumentUrl(url: String?): Boolean =
-    url != null && (url == DOCUMENT_URL || url.startsWith(DOCUMENT_ANCHOR_PREFIX))
+private fun isLocalDocumentRequest(url: String?, isForMainFrame: Boolean): Boolean {
+    if (url == null) return false
+    if (url == DOCUMENT_URL || url.startsWith(DOCUMENT_ANCHOR_PREFIX)) return true
+    // Chromium routes the loadDataWithBaseURL main frame through shouldInterceptRequest as a
+    // placeholder data: URL whose content is supplied separately by WebView.
+    return isForMainFrame && url == DATA_DOCUMENT_URL
+}

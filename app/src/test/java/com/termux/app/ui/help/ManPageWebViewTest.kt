@@ -97,7 +97,15 @@ class ManPageWebViewTest {
         assertFalse(client.shouldOverrideUrlLoading(webView, "about:blank#anchor"))
         assertTrue(blocked.isEmpty())
 
-        for (url in listOf("https://example.com", "file:///etc/passwd", "javascript:alert(1)", "about:blank")) {
+        for (
+            url in listOf(
+                "https://example.com",
+                "file:///etc/passwd",
+                "javascript:alert(1)",
+                "about:blank",
+                "data:text/html;charset=utf-8;base64,",
+            )
+        ) {
             assertTrue("expected $url to be blocked", client.shouldOverrideUrlLoading(webView, url))
             assertEquals(url, blocked.last())
         }
@@ -126,6 +134,24 @@ class ManPageWebViewTest {
     }
 
     @Test
+    fun `the main frame document data request is allowed while other data requests are refused`() {
+        compose.setContent {
+            ManPageWebView(html = "<p>man</p>", title = "man")
+        }
+        compose.waitForIdle()
+
+        val webView = compose.findWebView()
+        val client = shadowOf(webView).webViewClient
+        val documentUrl = "data:text/html;charset=utf-8;base64,"
+
+        assertNull(client.shouldInterceptRequest(webView, request(documentUrl, isForMainFrame = true)))
+
+        val subresource = client.shouldInterceptRequest(webView, request(documentUrl, isForMainFrame = false))
+        assertNotNull("expected a non-main-frame data document request to be refused", subresource)
+        assertEquals(403, subresource!!.statusCode)
+    }
+
+    @Test
     fun `leaving composition stops and destroys the WebView`() {
         var show by mutableStateOf(true)
         compose.setContent {
@@ -144,9 +170,9 @@ class ManPageWebViewTest {
         assertTrue(shadowOf(webView).wasDestroyCalled())
     }
 
-    private fun request(url: String): WebResourceRequest = object : WebResourceRequest {
+    private fun request(url: String, isForMainFrame: Boolean = true): WebResourceRequest = object : WebResourceRequest {
         override fun getUrl(): Uri = Uri.parse(url)
-        override fun isForMainFrame(): Boolean = true
+        override fun isForMainFrame(): Boolean = isForMainFrame
         override fun isRedirect(): Boolean = false
         override fun hasGesture(): Boolean = false
         override fun getMethod(): String = "GET"

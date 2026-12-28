@@ -1362,6 +1362,13 @@ the blocked-link notice timer restarts on repeated taps. Help suite 147 tests pa
 (`:app:testDebugUnitTest` filtered Help run, BUILD SUCCESSFUL 2m 19s); full `./gradlew test lint`
 BUILD SUCCESSFUL (15m 55s) on 2026-12-28.
 
+Manual manpage fix (2026-12-28): Chromium routes the `loadDataWithBaseURL` main-frame request through
+`shouldInterceptRequest` as the placeholder `data:text/html;charset=utf-8;base64,`; the 403 sandbox
+response caused the Chromium `ERR_HTTP_RESPONSE_CODE_FAILURE` error page on every manpage. The
+sandbox now lets only that exact main-frame document request through while still refusing
+non-main-frame data and every external URL. `ManPageWebViewTest` 6 tests and Help UI/Activity tests
+86 tests pass on 2026-12-28.
+
 Phase 3 (guided walkthroughs with visible preview and explicit confirmation) remains future work
 using the same block/architecture extension point. Accounts remain excluded from every phase.
 
