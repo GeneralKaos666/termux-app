@@ -1,6 +1,8 @@
 package com.termux.app.activities
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -30,11 +32,14 @@ import com.termux.app.data.help.HelpCommandOutcome
 import com.termux.app.data.help.HelpCommandRunner
 import com.termux.app.data.help.HelpCompanions
 import com.termux.app.data.help.HelpDefaults
+import com.termux.app.data.help.HelpDiagnosticsCollector
 import com.termux.app.data.help.HelpMainThreadGate
 import com.termux.app.data.help.HelpSessionClient
 import com.termux.app.data.help.HelpSessionGateway
 import com.termux.app.domain.customization.nightModeName
 import com.termux.app.domain.help.AproposParser
+import com.termux.app.domain.help.HelpAction
+import com.termux.app.domain.help.HelpDiagnosticsFormatter
 import com.termux.app.domain.help.HelpCompanionStatus
 import com.termux.app.domain.help.HelpNavState
 import com.termux.app.domain.help.HelpRoute
@@ -92,6 +97,7 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
     private lateinit var runtimeHooks: HelpActivityHooks
     private lateinit var companionStatuses: List<HelpCompanionStatus>
     private lateinit var commandBuilder: HelpCommandBuilder
+    private lateinit var diagnosticsCollector: HelpDiagnosticsCollector
     private lateinit var gateway: HelpSessionGateway
     private lateinit var renderRunner: HelpCommandRunner
     private lateinit var aproposRunner: HelpCommandRunner
@@ -143,6 +149,11 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
         runtimeHooks = hooks
         gateway = hooks.gateway ?: ServiceSessionGateway()
         commandBuilder = HelpCommandBuilder(HelpDefaults.prefixDir)
+        diagnosticsCollector = HelpDiagnosticsCollector(
+            this,
+            runtimeHooks.mandocPath,
+            runtimeHooks.aproposPath,
+        )
         renderRunner = HelpCommandRunner(commandBuilder, gateway)
         aproposRunner = HelpCommandRunner(commandBuilder, gateway)
         companionStatuses = queryCompanionStatuses()
@@ -191,6 +202,7 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
                                 onExternalLink = { openExternal(it) },
                                 onBrowseAllHelp = { openHomeRoot() },
                                 onBack = { navigateBack() },
+                                onAction = ::performHelpAction,
                             )
                         }
                     }
@@ -483,6 +495,41 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
         ) {
             beginReader(entry, push = false)
         }
+    }
+
+    internal fun performHelpAction(action: HelpAction) {
+        when (action) {
+            HelpAction.CopyDiagnostics -> copyDiagnostics()
+            is HelpAction.OpenSettings -> Unit // wired in Task 4
+        }
+    }
+
+    private fun copyDiagnostics() {
+        val facts = diagnosticsCollector.collect(
+            sessionCount = service?.getTermuxSessionsSize(),
+            manPageCount = if (manPageScanLoading) null else manPages.size,
+            manPageScanFailed = manPageScanFailed,
+            companionStatuses = companionStatuses,
+            nightMode = (application as? TermuxApplication)?.customizationRepository
+                ?.state?.value?.chrome?.mode?.nightModeName(),
+        )
+        val text = HelpDiagnosticsFormatter.format(facts)
+        val label = HelpDiagnosticsFormatter.HEADER
+        val copied = runtimeHooks.clipboardWriter?.invoke(label, text) ?: runCatching {
+            val clipboard = getSystemService(ClipboardManager::class.java)
+                ?: return@runCatching false
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+            true
+        }.getOrDefault(false)
+        Toast.makeText(
+            this,
+            if (copied) {
+                R.string.help_diagnostics_copied
+            } else {
+                R.string.help_diagnostics_copy_failed
+            },
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     private fun openTopic(id: HelpTopicId) {

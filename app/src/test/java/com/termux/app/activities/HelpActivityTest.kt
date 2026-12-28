@@ -1,5 +1,6 @@
 package com.termux.app.activities
 
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -11,7 +12,11 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.termux.R
+import com.termux.app.data.help.HelpCatalog
+import com.termux.app.domain.help.HelpAction
+import com.termux.app.domain.help.HelpBlock
 import com.termux.app.domain.help.HelpTopicId
 import com.termux.app.ui.help.HelpTags
 import com.termux.shared.termux.TermuxConstants
@@ -110,6 +115,31 @@ class HelpActivityTest {
         compose.waitForIdle()
         compose.onNodeWithTag(HelpTags.HOME_SEARCH).assertTextContains("keyboard")
         compose.onNodeWithTag(HelpTags.guideResult(HelpTopicId.KEYBOARD)).assertExists()
+    }
+
+    @Test
+    fun `copy diagnostics writes safe summary to clipboard and shows toast`() {
+        compose.waitForIdle()
+        val topic = requireNotNull(HelpCatalog.find(HelpTopicId.TROUBLESHOOTING_STARTUP))
+        val copyIndex = topic.blocks.indexOfFirst {
+            it is HelpBlock.Action && it.action == HelpAction.CopyDiagnostics
+        }
+        compose.onNodeWithTag(HelpTags.guideCard(HelpTopicId.TROUBLESHOOTING_STARTUP))
+            .performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpTags.action(copyIndex)).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        val clipboard = compose.activity.getSystemService(ClipboardManager::class.java)
+        val text = clipboard.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+        assertTrue(text.startsWith("Termux Help diagnostics\n"))
+        assertTrue(text.contains("Package: ${compose.activity.packageName}"))
+        assertTrue(text.contains("Android:"))
+        assertEquals(
+            compose.activity.getString(R.string.help_diagnostics_copied),
+            ShadowToast.getTextOfLatestToast(),
+        )
+        assertNull(shadowOf(compose.activity).nextStartedActivity)
     }
 
     private fun findWebView(view: View): WebView? {
