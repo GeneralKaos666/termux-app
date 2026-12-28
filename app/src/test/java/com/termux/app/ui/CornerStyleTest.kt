@@ -78,8 +78,10 @@ class CornerStyleTest {
     }
 
     @Test
-    fun `the chamfer is capped on a control smaller than the radius`() {
-        assertEquals(9f, chamferCutPx(24f, minSidePx = 20f), 0.001f)
+    fun `the chamfer clamps the radius to half the shorter side before cutting`() {
+        assertEquals(6.55f, chamferCutPx(24f, minSidePx = 20f), 0.001f)
+        assertEquals(12.28125f, chamferCutPx(24f, minSidePx = 37.5f), 0.001f)
+        assertEquals(15.72f, chamferCutPx(24f, minSidePx = 48f), 0.001f)
         assertEquals(0f, chamferCutPx(0f, minSidePx = 48f), 0.001f)
     }
 

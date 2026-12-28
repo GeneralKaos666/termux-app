@@ -58,8 +58,9 @@ internal fun segmentedButtonShape(
  *
  * `CutCornerShape(r)` cuts every corner by `r` along both edges, so `r` at half the shorter side
  * turns a square control into a diamond — 24 dp on the 48 dp handles does exactly that. Here the
- * chamfer removes about the area a rounded corner of the same radius removes (`c²/2 = r²(1 − π/4)`,
- * so `c ≈ 0.655 r`), and [chamferCutPx] caps it below half the shorter side whatever the size.
+ * chamfer clamps the radius to half the shorter side first (as rounded corners do) and removes
+ * about the area a rounded corner of that radius removes (`c²/2 = r²(1 − π/4)`, so `c ≈ 0.655 r`);
+ * [chamferCutPx] also caps the cut below half the shorter side whatever the size.
  */
 internal data class ChamferCornerShape(
     val radiusDp: Int,
@@ -126,11 +127,15 @@ internal const val CHAMFER_RATIO = 0.655f
  * The chamfer, in pixels, for a requested corner radius of [radiusPx] on a control whose shorter
  * side is [minSidePx].
  *
- * Capped one pixel below half the shorter side so two cuts can never meet at an edge midpoint and
- * collapse the outline into a diamond.
+ * The radius is clamped to half the shorter side first, matching rounded corners, then cut by
+ * [CHAMFER_RATIO] and capped one pixel below half the shorter side so two cuts can never meet at
+ * an edge midpoint and collapse the outline into a diamond.
  */
-internal fun chamferCutPx(radiusPx: Float, minSidePx: Float): Float =
-    (radiusPx * CHAMFER_RATIO).coerceAtMost((minSidePx / 2f - 1f).coerceAtLeast(0f))
+internal fun chamferCutPx(radiusPx: Float, minSidePx: Float): Float {
+    val halfSide = (minSidePx / 2f).coerceAtLeast(0f)
+    val cut = radiusPx.coerceIn(0f, halfSide) * CHAMFER_RATIO
+    return cut.coerceAtMost((halfSide - 1f).coerceAtLeast(0f))
+}
 
 
 /**

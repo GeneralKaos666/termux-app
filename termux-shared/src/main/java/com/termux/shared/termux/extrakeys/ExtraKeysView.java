@@ -1187,12 +1187,14 @@ public class ExtraKeysView extends GridLayout {
 
     /**
      * The chamfer, in pixels, for a requested corner radius of [radiusPx] on a keycap whose
-     * shorter side is [minSidePx]: cuts by 0.655 times the radius and caps one pixel below half
-     * the shorter side so opposite cuts never meet.
+     * shorter side is [minSidePx]: clamps the radius to half the shorter side first, as rounded
+     * corners do, then cuts by 0.655 times the clamped radius and caps one pixel below half the
+     * shorter side so opposite cuts never meet.
      */
     static float chamferCutPx(float radiusPx, float minSidePx) {
-        float cap = Math.max(0f, minSidePx / 2f - 1f);
-        return Math.min(Math.max(0f, radiusPx) * CHAMFER_RATIO, cap);
+        float halfSide = Math.max(0f, minSidePx / 2f);
+        float cut = Math.min(Math.max(0f, radiusPx), halfSide) * CHAMFER_RATIO;
+        return Math.min(cut, Math.max(0f, halfSide - 1f));
     }
 
     /** A chamfered keycap; still a GradientDrawable so callers can read its fill colour. */
