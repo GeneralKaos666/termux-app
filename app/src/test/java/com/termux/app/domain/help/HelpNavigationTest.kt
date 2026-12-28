@@ -11,7 +11,7 @@ class HelpNavigationTest {
 
     @Test
     fun `every topic id round trips through its wire value`() {
-        assertEquals(9, HelpTopicId.entries.size)
+        assertEquals(14, HelpTopicId.entries.size)
         for (topic in HelpTopicId.entries) {
             assertEquals(topic, HelpTopicId.fromWire(topic.wire))
         }
