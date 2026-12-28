@@ -27,15 +27,16 @@ internal val troubleshootingInputDisplayGuide = HelpTopic(
         HelpBlock.Paragraph(
             "If the soft keyboard does not appear, check the two keyboard switches in Keyboard " +
                 "settings. Extra keys, their preset pages and the swipe-up popup are configured " +
-                "from Appearance → Bar & keys and Extra keys; stage any edit and tap Apply to " +
-                "save it, or Discard to revert it.",
+                "in Appearance → Controls (Session bar and Extra keys); stage any edit and tap " +
+                "Apply to save it, or Discard to revert it.",
         ),
         HelpBlock.Bullets(
             listOf(
                 "Keyboard settings control the on-screen keyboard and the only-without-hardware option.",
-                "Appearance interface settings control theme, night mode and chrome colors.",
-                "Appearance terminal settings control terminal colors, font, cursor and background.",
-                "Appearance layout settings control margins, corner style and spacing.",
+                "Appearance → App theme controls theme source, brightness, colour scheme, accent colour and interface transparency.",
+                "Appearance → Terminal controls terminal colours, font, cursor and background, plus terminal padding and margins.",
+                "Appearance → Layout controls corner shapes, session bar placement, extra-key sizing, the command-palette trigger and the floating bubble.",
+                "Appearance → Controls edits session-bar buttons and both extra-key pages.",
                 "Status indicator settings control its visibility, text template and triggers.",
             ),
         ),
@@ -61,18 +62,18 @@ internal val troubleshootingInputDisplayGuide = HelpTopic(
             action = HelpAction.OpenSettings(HelpSettingsTarget.APPEARANCE),
         ),
         HelpBlock.Action(
-            label = "Open interface settings",
-            summary = "Opens Appearance on the interface and theme tab.",
+            label = "Open App theme settings",
+            summary = "Opens Appearance on the App theme tab.",
             action = HelpAction.OpenSettings(HelpSettingsTarget.APPEARANCE_INTERFACE),
         ),
         HelpBlock.Action(
             label = "Open terminal settings",
-            summary = "Opens Appearance on the terminal colors and font tab.",
+            summary = "Opens Appearance on the Terminal tab.",
             action = HelpAction.OpenSettings(HelpSettingsTarget.APPEARANCE_TERMINAL),
         ),
         HelpBlock.Action(
             label = "Open layout settings",
-            summary = "Opens Appearance on the layout and margins tab.",
+            summary = "Opens Appearance on the Layout tab.",
             action = HelpAction.OpenSettings(HelpSettingsTarget.APPEARANCE_LAYOUT),
         ),
         HelpBlock.Action(

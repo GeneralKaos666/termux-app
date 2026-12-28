@@ -229,6 +229,44 @@ class HelpTopicScreenTest {
     }
 
     @Test
+    fun `troubleshooting companion topic shows local companion statuses`() {
+        val topic = HelpTopic(
+            id = HelpTopicId.TROUBLESHOOTING_COMPANIONS_SERVICE,
+            title = "Troubleshooting companion apps and service",
+            summary = "Companion recovery",
+            keywords = emptyList(),
+            blocks = listOf(
+                HelpBlock.Paragraph("Companion details"),
+                HelpBlock.RelatedTopics(listOf(HelpTopicId.COMPANION_APPS)),
+            ),
+        )
+        compose.setContent {
+            TermuxShellTheme {
+                HelpTopicScreen(
+                    topic = topic,
+                    directEntry = false,
+                    companionStatuses = listOf(
+                        HelpCompanionStatus(HelpCompanion.API, installed = true),
+                        HelpCompanionStatus(HelpCompanion.X11, installed = false),
+                    ),
+                    onRelatedTopic = {},
+                    onExternalLink = {},
+                    onBrowseAllHelp = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.companion(HelpCompanion.API))
+            .assertTextContains("Termux:API", substring = true)
+            .assertTextContains("Installed", substring = true)
+        compose.onNodeWithTag(HelpTags.companion(HelpCompanion.X11))
+            .assertTextContains("Termux:X11", substring = true)
+            .assertTextContains("Not installed", substring = true)
+    }
+
+    @Test
     fun `companion status appears before related topics`() {
         val companionTopic = HelpTopic(
             id = HelpTopicId.COMPANION_APPS,

@@ -85,9 +85,11 @@ internal fun HelpTopicScreen(
                     Text(stringResource(R.string.help_browse_all))
                 }
             }
+            val showsCompanionStatus = topic.id == HelpTopicId.COMPANION_APPS ||
+                topic.id == HelpTopicId.TROUBLESHOOTING_COMPANIONS_SERVICE
             var companionStatusShown = false
             topic.blocks.forEachIndexed { index, block ->
-                if (topic.id == HelpTopicId.COMPANION_APPS &&
+                if (showsCompanionStatus &&
                     block is HelpBlock.RelatedTopics &&
                     companionStatuses.isNotEmpty() &&
                     !companionStatusShown
@@ -103,7 +105,7 @@ internal fun HelpTopicScreen(
                     onAction = onAction,
                 )
             }
-            if (topic.id == HelpTopicId.COMPANION_APPS &&
+            if (showsCompanionStatus &&
                 companionStatuses.isNotEmpty() &&
                 !companionStatusShown
             ) {

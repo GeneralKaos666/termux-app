@@ -223,6 +223,20 @@ class HelpCatalogTest {
     }
 
     @Test
+    fun `troubleshooting guides use visible Appearance tab names`() {
+        val input = HelpCatalog.textFor(HelpTopicId.TROUBLESHOOTING_INPUT_DISPLAY).lowercase()
+        assertTrue(input.contains("appearance → controls"))
+        assertTrue(input.contains("app theme"))
+        assertTrue(input.contains("terminal padding"))
+        assertFalse(input.contains("bar & keys"))
+        assertFalse(input.contains("interface settings"))
+
+        val companions = HelpCatalog.textFor(HelpTopicId.TROUBLESHOOTING_COMPANIONS_SERVICE).lowercase()
+        assertTrue(companions.contains("appearance → controls"))
+        assertFalse(companions.contains("bar & keys"))
+    }
+
+    @Test
     fun `content does not promise accounts or sign-in`() {
         for (topic in HelpCatalog.topics) {
             val text = HelpCatalog.textFor(topic.id).lowercase()

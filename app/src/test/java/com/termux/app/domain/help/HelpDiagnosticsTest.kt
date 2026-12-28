@@ -18,4 +18,15 @@ class HelpDiagnosticsTest {
         )
         assertEquals("Termux Help diagnostics", HelpDiagnosticsFormatter.format(emptyList()))
     }
+
+    @Test
+    fun `collapses all control line separators to single spaces`() {
+        val separators = listOf("\r", "\n", "\r\n", "\u000B", "\u000C", "\u0085", "\u2028", "\u2029")
+        for (separator in separators) {
+            val output = HelpDiagnosticsFormatter.format(
+                listOf(HelpDiagnosticFact("Device", "Pixel${separator}8")),
+            )
+            assertEquals("Termux Help diagnostics\nDevice: Pixel 8", output)
+        }
+    }
 }

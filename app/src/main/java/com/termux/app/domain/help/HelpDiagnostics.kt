@@ -7,7 +7,7 @@ data class HelpDiagnosticFact(val label: String, val value: String)
 object HelpDiagnosticsFormatter {
     const val HEADER = "Termux Help diagnostics"
 
-    private val lineBreaks = Regex("[\\r\\n]+")
+    private val lineBreaks = Regex("[\r\n\u000B\u000C\u0085\u2028\u2029]+")
 
     fun format(facts: List<HelpDiagnosticFact>): String {
         val lines = ArrayList<String>(facts.size + 1)

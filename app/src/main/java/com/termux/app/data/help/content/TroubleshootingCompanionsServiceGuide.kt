@@ -25,7 +25,7 @@ internal val troubleshootingCompanionsServiceGuide = HelpTopic(
     blocks = listOf(
         HelpBlock.Heading("Companion apps"),
         HelpBlock.Paragraph(
-            "The Companion apps guide lists local install status for Termux:API, Termux:X11, " +
+            "Local install status for Termux:API, Termux:X11, " +
                 "Termux:Widget, Termux:Boot, Termux:Styling, Termux:Float and Termux:Tasker. " +
                 "Termux:Float is built into this fork and Termux:Styling is replaced by Appearance. " +
                 "If a companion is missing or a Settings row is absent, confirm the local package " +
@@ -40,9 +40,9 @@ internal val troubleshootingCompanionsServiceGuide = HelpTopic(
                 "background work stops unexpectedly.",
         ),
         HelpBlock.Paragraph(
-            "Session bar controls, extra keys and extra-key presets live in Appearance → Bar & " +
-                "keys. Use the session bar or extra keys settings actions to jump there, and tap " +
-                "Apply to save staged changes.",
+            "Session bar controls, extra keys and extra-key presets live in Appearance → " +
+                "Controls (Session bar and Extra keys sub-tabs). Use the session bar or extra keys " +
+                "settings actions to jump there, and tap Apply to save staged changes.",
         ),
         HelpBlock.Action(
             label = "Copy diagnostics",
@@ -60,18 +60,18 @@ internal val troubleshootingCompanionsServiceGuide = HelpTopic(
             action = HelpAction.OpenSettings(HelpSettingsTarget.ADVANCED),
         ),
         HelpBlock.Action(
-            label = "Open bar & keys settings",
-            summary = "Opens Appearance on the bar and keys tab.",
+            label = "Open Controls settings",
+            summary = "Opens Appearance on the Controls tab.",
             action = HelpAction.OpenSettings(HelpSettingsTarget.APPEARANCE_BAR_KEYS),
         ),
         HelpBlock.Action(
             label = "Open session bar settings",
-            summary = "Opens Appearance on the session bar studio.",
+            summary = "Opens Appearance → Controls on the Session bar sub-tab.",
             action = HelpAction.OpenSettings(HelpSettingsTarget.APPEARANCE_SESSION_BAR),
         ),
         HelpBlock.Action(
             label = "Open extra keys settings",
-            summary = "Opens Appearance on the extra keys studio.",
+            summary = "Opens Appearance → Controls on the Extra keys sub-tab.",
             action = HelpAction.OpenSettings(HelpSettingsTarget.APPEARANCE_EXTRA_KEYS),
         ),
         HelpBlock.Note(
