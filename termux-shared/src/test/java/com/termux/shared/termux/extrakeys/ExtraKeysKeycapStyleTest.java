@@ -50,4 +50,12 @@ public class ExtraKeysKeycapStyleTest {
         assertEquals(0.5f, ExtraKeysView.chamferStrokeInsetPx(1), 0.001f);
         assertEquals(0f, ExtraKeysView.chamferStrokeInsetPx(0), 0.001f);
     }
+
+    @Test
+    public void chamferCutMatchesTheComposeRuleAndNeverReachesHalfTheSide() {
+        assertEquals(15.72f, ExtraKeysView.chamferCutPx(24f, 37.5f), 0.001f);
+        assertEquals(9f, ExtraKeysView.chamferCutPx(24f, 20f), 0.001f);
+        assertEquals(0f, ExtraKeysView.chamferCutPx(0f, 48f), 0.001f);
+        assertEquals(0f, ExtraKeysView.chamferCutPx(24f, 0f), 0.001f);
+    }
 }

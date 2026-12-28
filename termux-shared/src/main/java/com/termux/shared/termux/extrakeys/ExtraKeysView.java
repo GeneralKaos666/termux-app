@@ -1182,26 +1182,39 @@ public class ExtraKeysView extends GridLayout {
         return cap;
     }
 
+    /** Fraction of the requested radius a chamfer cuts, matching the Compose shell's rule. */
+    private static final float CHAMFER_RATIO = 0.655f;
+
+    /**
+     * The chamfer, in pixels, for a requested corner radius of [radiusPx] on a keycap whose
+     * shorter side is [minSidePx]: cuts by 0.655 times the radius and caps one pixel below half
+     * the shorter side so opposite cuts never meet.
+     */
+    static float chamferCutPx(float radiusPx, float minSidePx) {
+        float cap = Math.max(0f, minSidePx / 2f - 1f);
+        return Math.min(Math.max(0f, radiusPx) * CHAMFER_RATIO, cap);
+    }
+
     /** A chamfered keycap; still a GradientDrawable so callers can read its fill colour. */
     private static final class ChamferedKeycapDrawable extends GradientDrawable {
         private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int fillColor;
         private final int outlineColor;
-        private final float cutPx;
+        private final float radiusPx;
         private final int strokeWidthPx;
         private final float strokeInsetPx;
 
-        ChamferedKeycapDrawable(int fillColor, int outlineColor, int strokeWidthPx, float cutPx) {
+        ChamferedKeycapDrawable(int fillColor, int outlineColor, int strokeWidthPx, float radiusPx) {
             super();
             this.fillColor = fillColor;
             this.outlineColor = outlineColor;
-            this.cutPx = Math.max(0f, cutPx);
+            this.radiusPx = Math.max(0f, radiusPx);
             this.strokeWidthPx = strokeWidthPx;
             this.strokeInsetPx = chamferStrokeInsetPx(strokeWidthPx);
             setShape(GradientDrawable.RECTANGLE);
             setColor(fillColor);
-            setCornerRadius(this.cutPx);
+            setCornerRadius(this.radiusPx);
             if (strokeWidthPx > 0) setStroke(strokeWidthPx, outlineColor);
             fillPaint.setStyle(Paint.Style.FILL);
             fillPaint.setColor(fillColor);
@@ -1211,7 +1224,7 @@ public class ExtraKeysView extends GridLayout {
         }
 
         ChamferedKeycapDrawable copy() {
-            return new ChamferedKeycapDrawable(fillColor, outlineColor, strokeWidthPx, cutPx);
+            return new ChamferedKeycapDrawable(fillColor, outlineColor, strokeWidthPx, radiusPx);
         }
 
         @Override
@@ -1221,6 +1234,7 @@ public class ExtraKeysView extends GridLayout {
             float top = bounds.top;
             float right = bounds.right;
             float bottom = bounds.bottom;
+            float cutPx = chamferCutPx(radiusPx, Math.min(right - left, bottom - top));
             canvas.drawPath(chamferPath(left, top, right, bottom, cutPx), fillPaint);
             if (strokeWidthPx > 0) {
                 canvas.drawPath(

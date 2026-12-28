@@ -188,7 +188,7 @@ class ExtraKeysViewNativeRenderingTest {
         assertEquals("ChamferedKeycapDrawable", background.javaClass.simpleName)
         val strokeWidth = field(background, "strokeWidthPx") as Int
         assertEquals(max(1, (2f * density()).roundToInt()), strokeWidth)
-        assertEquals(cutDp * density(), field(background, "cutPx") as Float, 0.01f)
+        assertEquals(cutDp * density(), field(background, "radiusPx") as Float, 0.01f)
         assertEquals(fill, field(background, "fillColor"))
         assertEquals(outline, field(background, "outlineColor"))
         assertEquals(strokeWidth / 2f, field(background, "strokeInsetPx") as Float, 0.001f)
@@ -228,7 +228,7 @@ class ExtraKeysViewNativeRenderingTest {
         assertEquals(fill, field(popupBackground, "fillColor"))
         assertEquals(outline, field(popupBackground, "outlineColor"))
         assertEquals(max(1, (2f * density()).roundToInt()), field(popupBackground, "strokeWidthPx"))
-        assertEquals(6f * density(), field(popupBackground, "cutPx") as Float, 0.01f)
+        assertEquals(6f * density(), field(popupBackground, "radiusPx") as Float, 0.01f)
     }
 
     @Test
