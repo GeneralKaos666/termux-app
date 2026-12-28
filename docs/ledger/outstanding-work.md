@@ -35,7 +35,8 @@ verification attempted on device, with the outcome recorded · `[limitation]` ac
 4. **Build and platform (§4)** — R8/release hardening, Java 21, CI, bootstrap caching, JitPack.
 5. **Epics that need a spec cycle (§5)** — Termux:Float, 256-colour palette,
    palette-version signal; still open: engine colour-reset API (§5.5) and review remediation
-   deferrals (§5.6). Offline Help hub Phase 1 shipped 2026-12-26 (§5.9); manual checks are pending.
+   deferrals (§5.6). Offline Help hub Phase 1 + Phase 2 shipped 2026-12-26/27 (§5.9); Phase 3
+   remains future and manual checks are pending.
 6. **Dependency refresh (§4.3)** — one commit per dependency, ascending blast radius,
    `compose-bom` last and separate.
 7. **Device and manual checks** — `manual-checks.md`; rows through D-60 are passed, while D-61, D-63,
@@ -1282,7 +1283,7 @@ checksums. Old `~/.config/termux-backup` config and `/sdcard/termux-backups` arc
 migrated. Verify, prune, safety-archive undo and per-backup compression/keep controls were removed;
 termux-sync prunes to `max_backups` itself. Device checks are in `manual-checks.md` §65.
 
-### 5.9 Offline Help hub — `[done 2026-12-26]` Phase 1 (manual checks pending)
+### 5.9 Offline Help hub — Phase 1 `[done 2026-12-26]` + Phase 2 `[done 2026-12-27]` (manual checks pending)
 
 Shipped the offline hub replacing the wiki-only `HelpActivity`: nine structured Compose fork guides
 (`domain/help`, `data/help`, `data/help/content`), in-memory guide and manpage search, contextual
@@ -1312,9 +1313,21 @@ suite: 97 tests passed on 2026-12-27 (the full `:app:testDebugUnitTest` run reac
 no failures before the 10-minute tool timeout). Device/manual checks remain in
 `manual-checks.md` §66 (D-65, pending).
 
-Phase 2 (troubleshooting, local copy-diagnostics and setting deep links) and Phase 3 (guided
-walkthroughs with visible preview and explicit confirmation) remain future work using the same
-block/architecture extension point. Accounts remain excluded from every phase.
+Phase 2 (2026-12-27): added five searchable troubleshooting guides (`troubleshooting-startup`,
+`troubleshooting-input-display`, `troubleshooting-backup`, `troubleshooting-companions-service`,
+`troubleshooting-manpages`) using a typed `HelpBlock.Action`/`HelpAction`/`HelpSettingsTarget`
+model; added `HelpDiagnosticsCollector` and pure `HelpDiagnosticsFormatter` for the fixed safe local
+Copy diagnostics summary, clipboard-only copy with success/failure toasts (no upload/storage), and
+`HelpSettingsIntents` mapping every settings target (including Appearance tabs and Studio
+session-bar/extra-keys extras) from `HelpActivity`. Tests cover formatter/collector safety, action
+rendering/accessibility, search, clipboard/toast paths, all settings targets, failure toasts,
+rotation and layering. Phase 2 design: `docs/specs/2026-12-27-offline-help-hub-phase-2-design.md`;
+implementation plan: `docs/plans/2026-12-27-offline-help-hub-phase-2.md`. Final Phase 2 gate on
+2026-12-27: `./gradlew test` — BUILD SUCCESSFUL (11m 2s); `./gradlew lint` — BUILD SUCCESSFUL
+(2m 8s). Device/manual checks are in `manual-checks.md` §67 (D-66, pending).
+
+Phase 3 (guided walkthroughs with visible preview and explicit confirmation) remains future work
+using the same block/architecture extension point. Accounts remain excluded from every phase.
 
 ---
 

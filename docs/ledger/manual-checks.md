@@ -78,6 +78,7 @@ device shell, so quote it on the device side (`adb shell "input text '>'"`), and
 | D-63 | Settings IA reorganization: main groups, pinned global search, Terminal/Interface/Layout, deduplicated Advanced/Keyboard | **pending**; run §60 on the next debug build | §60 below |
 | D-64 | Core settings polish: search clear/count/no-results, live Keyboard/Advanced hub summaries, Floating terminal Toggle cue, plugin notice | **pending**; run §64 on the next debug build | §64 below |
 | D-65 | Offline Help hub: no-network launch, contextual routes, search, local manpages, sandbox, error states and accessibility | **pending**; run §66 on the next debug build | §66 below |
+| D-66 | Offline Help Phase 2: troubleshooting guides, clipboard-only safe diagnostics and settings actions | **pending**; run §67 on the next debug build | §67 below |
 | D-35 | Backup screen provisions `$PREFIX/lib/termux-backup` and shows the CLI status | **passed 2026-11-19** (hub search does not find "Backup") | §27 below |
 | D-36 | Backup from the screen (label + `xz`) with the list and the CLI agreeing | **passed 2026-11-19** | §27 below |
 | D-37 | A run survives leaving the backup screen | **passed 2026-11-19** | §27 below |
@@ -2065,7 +2066,7 @@ Run on a debug build with Termux:API, Termux:X11 and another companion installed
 at least one package providing `man` pages under `$PREFIX/share/man`.
 
 - [ ] **Offline launch.** Disable network (airplane mode/wifi off), then open Help from Settings or
-      the terminal context menu: Home shows all nine guides and the Installed man pages entry with the
+      the terminal context menu: Home shows all guide cards and the Installed man pages entry with the
       installed count, with no browser intent, no wiki request and no WebView created. Toggle the
       network back on and repeat: still nothing loads from the network automatically.
 - [ ] **Contextual Help routing.** Settings → Help and the terminal context menu Help open Home.
@@ -2123,3 +2124,32 @@ at least one package providing `man` pages under `$PREFIX/share/man`.
       labels, section names are announced, headings/landmarks are reachable, loading, idle,
       connecting, empty, no-match and error messages announce as polite live regions, and the reader
       error title receives focus with scrollable content and reachable Retry/Back.
+
+## 67. D-66 — Offline Help hub Phase 2 (2026-12-27) — pending
+
+Run on a debug build with Termux:API, Termux:X11 and another companion installed where available, and
+at least one package providing `man` pages under `$PREFIX/share/man`.
+
+- [ ] **Copy diagnostics.** Open Troubleshooting startup and tap Copy diagnostics: the toast
+      `Diagnostics copied to clipboard.` appears and the clipboard contains the fixed
+      `Termux Help diagnostics` header with the expected safe fields (version, package, Android/API,
+      ABIs, device, prefix/home, sessions, log level, night mode, soft keyboards, companion status,
+      mandoc/apropos/manpage count). Confirm no environment, token, log, history, file, command
+      output or browser/network launch is present. Stop the terminal service and repeat: copy still
+      succeeds with `Sessions: unavailable`. Where clipboard write fails, the
+      `Could not copy diagnostics.` toast appears and Help stays open.
+- [ ] **Settings actions.** On each troubleshooting guide, tap every settings action row: Settings,
+      Keyboard, Advanced, Backup & restore, Snippets, Appearance, each Appearance tab and the
+      session-bar/extra-keys Studio tabs open the matching screen/tab. System Back returns to the
+      same troubleshooting topic. An unavailable destination shows `Could not open settings.` and
+      Help stays open.
+- [ ] **Search, Home and rotation.** Search `Copy diagnostics`, `Open keyboard settings` and
+      `pkg install mandoc`: troubleshooting topics and results appear; Home lists troubleshooting
+      cards after the Phase 1 guides; opening a troubleshooting topic, rotating, and navigating back
+      preserves the topic stack and search state.
+- [ ] **Phase 1 regression.** Repeat the §66 offline launch, contextual routing, manpage rendering,
+      missing-`mandoc`/failure/empty/service states, wiki/external links, themes, large font and
+      TalkBack checks: all still pass with the troubleshooting guides present.
+- [ ] **Privacy and permissions.** No account, sign-in, cloud sync, telemetry, upload, automatic
+      command or new permission appears on any Help screen; the manifest and installed permission
+      list are unchanged.
