@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -437,7 +437,8 @@ fun ExtraKeysBar(
  * Compact interactive page dots floating transparently just above the bar's top edge. Tapping the
  * dots advances to the next page; when keys are collapsible they also carry the hide-keys chevron,
  * so collapsing never depends on a hidden swipe. The overlay sits outside the bar's measured height
- * and its 48dp targets end at the bar's top edge: it never changes terminal space or covers keys.
+ * and its 28dp-thick targets match the pill and end at the bar's top edge: it never changes
+ * terminal space or covers keys.
  */
 @Composable
 private fun PageDots(
@@ -458,27 +459,28 @@ private fun PageDots(
     } else {
         style.partOutlineColor().let { if (inactiveColorOverridden) it else it.copy(alpha = 0.55f) }
     }
+    val pillThickness = 28.dp
     val activeSize = (style?.size ?: 5f).coerceIn(2f, 8f).dp
     val inactiveSize = ((style?.size ?: 5f) - 1f).coerceIn(2f, 8f).dp
 
     // The overlay fills the bar's Box (matchParentSize) so it never contributes measured height.
-    // Each 48dp target ends at the bar's top edge, so the whole target floats over the terminal
-    // instead of overlapping the key grid. Visual content aligns to the bottom of each target.
+    // Each target is as thick as the visual pill and ends at the bar's top edge, so it neither
+    // overlaps the key grid nor intercepts terminal touches above the pill.
     Box(
         modifier = modifier,
         contentAlignment = Alignment.TopCenter,
     ) {
         Row(
             modifier = Modifier
-                .offset(y = (-48).dp)
-                .requiredHeight(48.dp),
+                .offset(y = -pillThickness)
+                .requiredHeight(pillThickness),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             val dots: @Composable () -> Unit = {
                 Row(
                     modifier = Modifier
-                        .height(28.dp)
+                        .height(pillThickness)
                         .testTag(ExtraKeysBarTags.PAGE_DOTS)
                         .padding(start = 6.dp, end = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -498,7 +500,8 @@ private fun PageDots(
             if (onNextPage != null) {
                 Box(
                     modifier = Modifier
-                        .requiredSize(48.dp)
+                        .requiredWidth(48.dp)
+                        .requiredHeight(pillThickness)
                         .clickable(role = Role.Button) {
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             onNextPage()
@@ -512,14 +515,20 @@ private fun PageDots(
                     dots()
                 }
             } else {
-                Box(modifier = Modifier.requiredSize(48.dp), contentAlignment = Alignment.BottomEnd) {
+                Box(
+                    modifier = Modifier
+                        .requiredWidth(48.dp)
+                        .requiredHeight(pillThickness),
+                    contentAlignment = Alignment.BottomEnd,
+                ) {
                     dots()
                 }
             }
             if (onHideKeys != null) {
                 Box(
                     modifier = Modifier
-                        .requiredSize(48.dp)
+                        .requiredWidth(48.dp)
+                        .requiredHeight(pillThickness)
                         .clickable(role = Role.Button) {
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             onHideKeys()
@@ -533,7 +542,7 @@ private fun PageDots(
                     Box(
                         modifier = Modifier
                             .padding(start = 2.dp)
-                            .height(28.dp),
+                            .height(pillThickness),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         Icon(
