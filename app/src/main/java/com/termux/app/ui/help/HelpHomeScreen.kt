@@ -17,6 +17,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +44,13 @@ import com.termux.app.ui.sessions.SessionIcons
 
 private const val HOME_MANPAGE_RESULT_LIMIT = 20
 
+/** Pinned blank-Home sections, so troubleshooting is one tap from the search field. */
+internal enum class HomeSection(val tag: String, val labelRes: Int) {
+    GUIDES(HelpTags.HOME_SECTION_GUIDES, R.string.help_guides_heading),
+    TROUBLESHOOTING(HelpTags.HOME_SECTION_TROUBLESHOOTING, R.string.help_troubleshooting_heading),
+    MANPAGES(HelpTags.HOME_SECTION_MANPAGES, R.string.help_manpages_tab),
+}
+
 /** Offline Help home: guide cards, local search and the installed manpage entry. */
 @Composable
 internal fun HelpHomeScreen(
@@ -60,6 +69,8 @@ internal fun HelpHomeScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenManPagesFromSearch: (String) -> Unit = { onOpenManPages() },
+    selectedSection: HomeSection = HomeSection.GUIDES,
+    onSectionChange: (HomeSection) -> Unit = {},
 ) {
     var overflowExpanded by remember { mutableStateOf(false) }
     val trimmedQuery = query.trim()
@@ -106,6 +117,24 @@ internal fun HelpHomeScreen(
                 clearDescription = stringResource(R.string.help_search_clear),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            if (trimmedQuery.isEmpty()) {
+                PrimaryScrollableTabRow(
+                    selectedTabIndex = selectedSection.ordinal,
+                    edgePadding = 0.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(HelpTags.HOME_SECTIONS_ROW),
+                ) {
+                    HomeSection.entries.forEach { section ->
+                        Tab(
+                            selected = section == selectedSection,
+                            onClick = { onSectionChange(section) },
+                            modifier = Modifier.testTag(section.tag),
+                            text = { Text(stringResource(section.labelRes)) },
+                        )
+                    }
+                }
+            }
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
@@ -118,6 +147,7 @@ internal fun HelpHomeScreen(
                     if (trimmedQuery.isEmpty()) {
                         HomeBlankContent(
                             topics = topics,
+                            selectedSection = selectedSection,
                             installedManPageCount = installedManPageCount,
                             manPageScanLoading = manPageScanLoading,
                             scanFailed = scanFailed,
@@ -131,7 +161,6 @@ internal fun HelpHomeScreen(
                             onTopicClick = onTopicClick,
                             onPageClick = onPageClick,
                             onQueryChange = onQueryChange,
-                            onOpenManPages = onOpenManPages,
                             onOpenManPagesFromSearch = onOpenManPagesFromSearch,
                         )
                     }
@@ -144,6 +173,7 @@ internal fun HelpHomeScreen(
 @Composable
 private fun HomeBlankContent(
     topics: List<HelpTopic>,
+    selectedSection: HomeSection,
     installedManPageCount: Int,
     manPageScanLoading: Boolean,
     scanFailed: Boolean,
@@ -158,30 +188,36 @@ private fun HomeBlankContent(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (guides.isNotEmpty()) {
-            HomeTopicGroup(
-                heading = stringResource(R.string.help_guides_heading),
-                topics = guides,
-                tag = HelpTags.HOME_BLANK_GUIDES_GROUP,
-                onTopicClick = onTopicClick,
-            )
-        }
-        if (troubleshooting.isNotEmpty()) {
-            HomeTopicGroup(
-                heading = stringResource(R.string.help_troubleshooting_heading),
-                topics = troubleshooting,
-                tag = HelpTags.HOME_BLANK_TROUBLESHOOTING_GROUP,
-                onTopicClick = onTopicClick,
-            )
-        }
-        Column(modifier = Modifier.testTag(HelpTags.HOME_BLANK_MANPAGES_GROUP)) {
-            HomeManPagesEntry(
-                installedManPageCount = installedManPageCount,
-                manPageScanLoading = manPageScanLoading,
-                scanFailed = scanFailed,
-                onOpenManPages = onOpenManPages,
-                onRetryScan = onRetryScan,
-            )
+        when (selectedSection) {
+            HomeSection.GUIDES -> if (guides.isNotEmpty()) {
+                HomeTopicGroup(
+                    heading = stringResource(R.string.help_guides_heading),
+                    topics = guides,
+                    tag = HelpTags.HOME_BLANK_GUIDES_GROUP,
+                    onTopicClick = onTopicClick,
+                )
+            }
+
+            HomeSection.TROUBLESHOOTING -> if (troubleshooting.isNotEmpty()) {
+                HomeTopicGroup(
+                    heading = stringResource(R.string.help_troubleshooting_heading),
+                    topics = troubleshooting,
+                    tag = HelpTags.HOME_BLANK_TROUBLESHOOTING_GROUP,
+                    onTopicClick = onTopicClick,
+                )
+            }
+
+            HomeSection.MANPAGES -> Column(
+                modifier = Modifier.testTag(HelpTags.HOME_BLANK_MANPAGES_GROUP),
+            ) {
+                HomeManPagesEntry(
+                    installedManPageCount = installedManPageCount,
+                    manPageScanLoading = manPageScanLoading,
+                    scanFailed = scanFailed,
+                    onOpenManPages = onOpenManPages,
+                    onRetryScan = onRetryScan,
+                )
+            }
         }
     }
 }
@@ -316,7 +352,6 @@ private fun HomeSearchContent(
     onTopicClick: (HelpTopicId) -> Unit,
     onPageClick: (ManPageEntry) -> Unit,
     onQueryChange: (String) -> Unit,
-    onOpenManPages: () -> Unit,
     onOpenManPagesFromSearch: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -400,12 +435,12 @@ private fun HomeSearchContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
-                    HelpActionButton(
-                        text = stringResource(R.string.help_manpages_open_all),
-                        tag = HelpTags.HOME_MANPAGES_MORE,
-                        onClick = { onOpenManPagesFromSearch(searchResults.query) },
-                    )
                 }
+                HelpActionButton(
+                    text = stringResource(R.string.help_manpages_open_all),
+                    tag = HelpTags.HOME_MANPAGES_MORE,
+                    onClick = { onOpenManPagesFromSearch(searchResults.query) },
+                )
             }
         }
     }

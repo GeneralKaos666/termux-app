@@ -29,6 +29,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.data.help.HelpManPageHtml
@@ -92,23 +93,23 @@ internal fun HelpReaderScreen(
                         accentArgb = accentArgb,
                     )
                 }
-                var linkBlocked by remember(state.html) { mutableStateOf(false) }
-                LaunchedEffect(linkBlocked) {
-                    if (linkBlocked) {
+                var linkBlockedCount by remember(state.html) { mutableStateOf(0) }
+                LaunchedEffect(linkBlockedCount) {
+                    if (linkBlockedCount > 0) {
                         delay(LINK_BLOCKED_NOTICE_MS)
-                        linkBlocked = false
+                        linkBlockedCount = 0
                     }
                 }
                 Column(modifier = bodyModifier) {
                     ManPageWebView(
                         html = wrapped,
                         title = title,
-                        onNavigationBlocked = { linkBlocked = true },
+                        onNavigationBlocked = { linkBlockedCount += 1 },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
                     )
-                    if (linkBlocked) {
+                    if (linkBlockedCount > 0) {
                         Surface(
                             color = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -128,7 +129,7 @@ internal fun HelpReaderScreen(
                                         .liveRegionPolite(),
                                 )
                                 TextButton(
-                                    onClick = { linkBlocked = false },
+                                    onClick = { linkBlockedCount = 0 },
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .testTag(HelpTags.READER_LINK_BLOCKED_DISMISS),
@@ -206,6 +207,19 @@ private fun ReaderErrorBody(
     LaunchedEffect(title, message) {
         runCatching { focusRequester.requestFocus() }
     }
+    LaunchedEffect(copyStatus) {
+        if (copyStatus != ReaderCopyStatus.IDLE) {
+            delay(COPY_FEEDBACK_MS)
+            copyStatus = ReaderCopyStatus.IDLE
+        }
+    }
+    val copyLabel = stringResource(
+        when (copyStatus) {
+            ReaderCopyStatus.IDLE -> R.string.help_copy_install_command
+            ReaderCopyStatus.COPIED -> R.string.help_copied
+            ReaderCopyStatus.FAILED -> R.string.help_copy_failed
+        },
+    )
 
     Column(
         modifier = bodyModifier
@@ -214,63 +228,44 @@ private fun ReaderErrorBody(
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
+        Column(
             modifier = Modifier
+                .fillMaxWidth()
                 .testTag(HelpTags.READER_ERROR_TITLE)
                 .focusRequester(focusRequester)
                 .focusable()
-                .liveRegionPolite(),
-        )
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(HelpReaderTags.READER_ERROR),
-        )
+                .liveRegionPolite()
+                .semantics(mergeDescendants = true) {},
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (copyCommand != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            OutlinedButton(
+                onClick = {
+                    copyStatus = if (
+                        copyPlainText(context, HELP_CLIPBOARD_LABEL, copyCommand)
+                    ) {
+                        ReaderCopyStatus.COPIED
+                    } else {
+                        ReaderCopyStatus.FAILED
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag(HelpTags.READER_COPY_INSTALL)
+                    .liveRegionPolite(),
             ) {
-                OutlinedButton(
-                    onClick = {
-                        copyStatus = if (
-                            copyPlainText(context, copyCommand, copyCommand)
-                        ) {
-                            ReaderCopyStatus.COPIED
-                        } else {
-                            ReaderCopyStatus.FAILED
-                        }
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag(HelpTags.READER_COPY_INSTALL),
-                ) {
-                    Text(stringResource(R.string.help_copy_install_command))
-                }
-                when (copyStatus) {
-                    ReaderCopyStatus.COPIED -> Text(
-                        text = stringResource(R.string.help_copied),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .testTag(HelpTags.READER_COPIED)
-                            .liveRegionPolite(),
-                    )
-
-                    ReaderCopyStatus.FAILED -> Text(
-                        text = stringResource(R.string.help_copy_failed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .testTag(HelpTags.READER_COPY_FAILED)
-                            .liveRegionPolite(),
-                    )
-
-                    ReaderCopyStatus.IDLE -> Unit
-                }
+                Text(copyLabel)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -307,3 +302,4 @@ private fun failureMessage(reason: ManPageFailure): String = stringResource(
 )
 
 private const val LINK_BLOCKED_NOTICE_MS = 4_000L
+private const val COPY_FEEDBACK_MS = 2_000L

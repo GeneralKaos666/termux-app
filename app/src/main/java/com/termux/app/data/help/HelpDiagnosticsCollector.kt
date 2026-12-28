@@ -87,8 +87,8 @@ class HelpDiagnosticsCollector(
             HelpDiagnosticFact("Sessions", sessionCount?.toString() ?: UNAVAILABLE),
             HelpDiagnosticFact("Log level", logLevel),
             HelpDiagnosticFact(
-                "Night mode",
-                readableNightMode(nightMode) ?: UNAVAILABLE,
+                "Brightness",
+                readableBrightness(nightMode) ?: UNAVAILABLE,
             ),
             HelpDiagnosticFact("Soft keyboard", softKeyboard),
             HelpDiagnosticFact(
@@ -102,7 +102,7 @@ class HelpDiagnosticsCollector(
         )
     }
 
-    private fun readableNightMode(raw: String?): String? {
+    private fun readableBrightness(raw: String?): String? {
         val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return when (value.lowercase()) {
             "true" -> "dark"

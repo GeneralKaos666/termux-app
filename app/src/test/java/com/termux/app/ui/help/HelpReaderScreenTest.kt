@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -23,8 +24,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import com.termux.app.data.help.HelpManPageHtml
 import com.termux.app.domain.help.ManPageFailure
 import com.termux.app.domain.help.ManPageReaderState
@@ -74,7 +77,7 @@ class HelpReaderScreenTest {
         compose.onNodeWithTag(HelpReaderTags.READER_LOADING)
             .assertExists()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
-        compose.onNodeWithTag(HelpReaderTags.READER_ERROR).assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.READER_ERROR_TITLE).assertDoesNotExist()
 
         compose.onNodeWithTag(HelpTags.READER_BACK).performClick()
         assertTrue(back)
@@ -160,9 +163,10 @@ class HelpReaderScreenTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithTag(HelpReaderTags.READER_ERROR).assertExists()
+        compose.onNodeWithTag(HelpTags.READER_ERROR_TITLE).assertExists()
+            .assertTextContains("Could not open manual page")
             .assertTextContains("pkg install mandoc", substring = true)
-        compose.onNodeWithTag(HelpTags.READER_ERROR_TITLE).assertIsFocused()
+            .assertIsFocused()
         compose.onNodeWithTag(HelpTags.READER_COPY_INSTALL).performClick()
         compose.waitForIdle()
         val clipboard = compose.activity.getSystemService(ClipboardManager::class.java)
@@ -170,8 +174,13 @@ class HelpReaderScreenTest {
             "pkg install mandoc",
             clipboard.primaryClip?.getItemAt(0)?.text?.toString(),
         )
-        compose.onNodeWithTag(HelpTags.READER_COPIED).assertExists()
+        assertEquals(
+            "Termux Help",
+            clipboard.primaryClip?.description?.label?.toString(),
+        )
+        compose.onNodeWithTag(HelpTags.READER_COPY_INSTALL)
             .assertTextContains("Copied")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
         compose.onNodeWithTag(HelpTags.READER_RETRY).performClick()
         assertEquals(1, retries)
         compose.onNodeWithTag(HelpTags.READER_BACK_ACTION).performClick()
@@ -212,11 +221,10 @@ class HelpReaderScreenTest {
             state = ManPageReaderState.Failed(reason)
             compose.waitForIdle()
 
-            compose.onNodeWithTag(HelpReaderTags.READER_ERROR)
-                .assertExists()
-                .assertTextContains(message)
             compose.onNodeWithTag(HelpTags.READER_ERROR_TITLE)
                 .assertExists()
+                .assertTextContains("Could not open manual page")
+                .assertTextContains(message)
                 .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
                 .assertIsFocused()
             compose.onNodeWithTag(HelpTags.READER_CONTENT).assert(hasScrollAction())
@@ -243,7 +251,7 @@ class HelpReaderScreenTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithTag(HelpReaderTags.READER_ERROR).assertExists()
+        compose.onNodeWithTag(HelpTags.READER_ERROR_TITLE).assertExists()
             .assertTextContains("This manual page is not in the local index.")
         compose.onNodeWithTag(HelpTags.READER_BACK_ACTION).assertExists()
     }
@@ -301,9 +309,35 @@ class HelpReaderScreenTest {
 
         compose.onNodeWithTag(HelpTags.READER_COPY_INSTALL).performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(HelpTags.READER_COPIED).assertDoesNotExist()
-        compose.onNodeWithTag(HelpTags.READER_COPY_FAILED).assertExists()
+        compose.onNodeWithTag(HelpTags.READER_COPY_INSTALL)
             .assertTextContains("Could not copy")
+    }
+
+    @Test
+    fun `install copy feedback stays full width and visible at large font scales`() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(2f, 2f)) {
+                TermuxShellTheme {
+                    HelpReaderScreen(
+                        title = "git(1)",
+                        state = ManPageReaderState.MissingTool,
+                        backgroundArgb = background,
+                        foregroundArgb = foreground,
+                        accentArgb = accent,
+                        onRetry = {},
+                        onBack = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.READER_COPY_INSTALL).performClick()
+        compose.waitForIdle()
+        val status = compose.onNodeWithTag(HelpTags.READER_COPY_INSTALL)
+            .assertTextContains("Copied")
+        assertTrue(status.getUnclippedBoundsInRoot().width > 0.dp)
+        assertTrue(status.getUnclippedBoundsInRoot().height >= 48.dp)
     }
 
     @Test

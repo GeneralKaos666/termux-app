@@ -126,6 +126,8 @@ class HelpActivityTest {
         val copyIndex = topic.blocks.indexOfFirst {
             it is HelpBlock.Action && it.action == HelpAction.CopyDiagnostics
         }
+        compose.onNodeWithTag(HelpTags.HOME_SECTION_TROUBLESHOOTING).performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag(HelpTags.guideCard(HelpTopicId.TROUBLESHOOTING_STARTUP))
             .performScrollTo().performClick()
         compose.waitForIdle()
@@ -139,8 +141,8 @@ class HelpActivityTest {
         assertTrue(text.contains("Android:"))
         assertTrue(text.contains("Termux:Float: Built in"))
         assertTrue(text.contains("Termux:Styling: Replaced by Appearance"))
-        assertFalse(text.contains("Night mode: true"))
-        assertFalse(text.contains("Night mode: false"))
+        assertFalse(text.contains("Brightness: true"))
+        assertFalse(text.contains("Brightness: false"))
         assertEquals(
             compose.activity.getString(R.string.help_diagnostics_copied),
             ShadowToast.getTextOfLatestToast(),
@@ -156,6 +158,8 @@ class HelpActivityTest {
             it is HelpBlock.Action &&
                 it.action == HelpAction.OpenSettings(HelpSettingsTarget.SETTINGS)
         }
+        compose.onNodeWithTag(HelpTags.HOME_SECTION_TROUBLESHOOTING).performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag(HelpTags.guideCard(HelpTopicId.TROUBLESHOOTING_STARTUP))
             .performScrollTo().performClick()
         compose.waitForIdle()

@@ -199,6 +199,8 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
                             onRetryScan = { retryManPageScan() },
                             onBack = { navigateBack() },
                             onOpenManPagesFromSearch = { openManPagesFromSearch(it) },
+                            selectedSection = stateHolder.homeSection,
+                            onSectionChange = { stateHolder.homeSection = it },
                         )
                     }
 

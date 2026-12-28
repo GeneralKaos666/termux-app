@@ -4,6 +4,7 @@ import com.termux.app.domain.help.HelpAction
 import com.termux.app.domain.help.HelpBlock
 import com.termux.app.domain.help.HelpCompanion
 import com.termux.app.domain.help.HelpSearch
+import com.termux.app.domain.help.HelpSearchMatch
 import com.termux.app.domain.help.HelpSettingsTarget
 import com.termux.app.domain.help.HelpTopicId
 import org.junit.Assert.assertEquals
@@ -176,6 +177,19 @@ class HelpCatalogTest {
             offered += settings
         }
         assertEquals(HelpSettingsTarget.entries.toSet(), offered)
+    }
+
+    @Test
+    fun `diagnostics search explains every troubleshooting guide with the copy action`() {
+        val results = HelpSearch.search("diagnostics", HelpCatalog.topics, emptyList())
+        for (topic in HelpCatalog.topics.filter { it.id.isTroubleshooting }) {
+            val match = results.guides.firstOrNull { it.topic.id == topic.id }?.match
+            assertEquals(
+                "expected visible action context for ${topic.id}",
+                HelpSearchMatch.Action("Copy diagnostics"),
+                match,
+            )
+        }
     }
 
     @Test

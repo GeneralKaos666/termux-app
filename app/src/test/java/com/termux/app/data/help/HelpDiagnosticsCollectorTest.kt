@@ -50,7 +50,7 @@ class HelpDiagnosticsCollectorTest {
         assertEquals(
             listOf(
                 "App version", "Package", "Android", "ABIs", "Device", "Prefix", "Home",
-                "Sessions", "Log level", "Night mode", "Soft keyboard",
+                "Sessions", "Log level", "Brightness", "Soft keyboard",
                 "Soft keyboard only without hardware", "Companions", "mandoc", "apropos",
                 "Man pages",
             ),
@@ -61,7 +61,7 @@ class HelpDiagnosticsCollectorTest {
         assertEquals(TermuxConstants.TERMUX_PREFIX_DIR_PATH, byLabel.getValue("Prefix"))
         assertEquals(TermuxConstants.TERMUX_HOME_DIR_PATH, byLabel.getValue("Home"))
         assertEquals("unavailable", byLabel.getValue("Sessions"))
-        assertEquals("unavailable", byLabel.getValue("Night mode"))
+        assertEquals("unavailable", byLabel.getValue("Brightness"))
         assertEquals("present", byLabel.getValue("mandoc"))
         assertEquals("present", byLabel.getValue("apropos"))
         assertEquals("unavailable (scan failed)", byLabel.getValue("Man pages"))
@@ -99,7 +99,7 @@ class HelpDiagnosticsCollectorTest {
         ).associate { it.label to it.value }
 
         assertEquals("2", facts.getValue("Sessions"))
-        assertEquals("dark", facts.getValue("Night mode"))
+        assertEquals("dark", facts.getValue("Brightness"))
         assertEquals("disabled", facts.getValue("Soft keyboard"))
         assertEquals("enabled", facts.getValue("Soft keyboard only without hardware"))
         assertEquals(Logger.getLogLevelLabel(context, 2, true), facts.getValue("Log level"))
@@ -129,7 +129,7 @@ class HelpDiagnosticsCollectorTest {
                 AppearanceMode.DARK -> "dark"
                 AppearanceMode.SYSTEM -> "system"
             }
-            assertEquals(expected, facts.getValue("Night mode"))
+            assertEquals(expected, facts.getValue("Brightness"))
         }
         val formatted = HelpDiagnosticsFormatter.format(
             collector.collect(
@@ -140,10 +140,10 @@ class HelpDiagnosticsCollectorTest {
                 nightMode = AppearanceMode.DARK.nightModeName(),
             ),
         )
-        assertTrue(formatted.contains("Night mode: dark"))
+        assertTrue(formatted.contains("Brightness: dark"))
         assertTrue(formatted.contains("Termux:Float: Built in"))
         assertTrue(formatted.contains("Termux:Styling: Replaced by Appearance"))
-        assertFalse(formatted.contains("Night mode: true"))
+        assertFalse(formatted.contains("Brightness: true"))
     }
 
     @Test

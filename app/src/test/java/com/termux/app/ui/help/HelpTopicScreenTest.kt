@@ -101,13 +101,27 @@ class HelpTopicScreenTest {
         compose.onNodeWithText("Bullet one").assertExists()
         compose.onNodeWithText("Bullet two").assertExists()
         compose.onNodeWithText("echo hello").assertExists()
-        compose.onNodeWithTag(HelpTags.codeCopy(3)).performScrollTo().performClick()
+        compose.onNodeWithTag(HelpTags.codeCopy(3))
+            .performScrollTo()
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ContentDescription,
+                    listOf("Copy echo hello"),
+                ),
+            )
+            .performClick()
         compose.waitForIdle()
         val clipboard = RuntimeEnvironment.getApplication()
             .getSystemService(ClipboardManager::class.java)
         assertEquals("echo hello", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
-        compose.onNodeWithTag(HelpTags.codeCopied(3)).performScrollTo().assertExists()
-            .assertTextContains("Copied")
+        compose.onNodeWithTag(HelpTags.codeCopy(3))
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ContentDescription,
+                    listOf("Copied"),
+                ),
+            )
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
         compose.onNodeWithText("Remember this").assertExists()
         compose.onNodeWithText("Project site").assertExists()
         compose.onNodeWithText("https://example.com/docs").assertDoesNotExist()
@@ -223,9 +237,13 @@ class HelpTopicScreenTest {
 
         compose.onNodeWithTag(HelpTags.codeCopy(0)).performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(HelpTags.codeCopied(0)).assertDoesNotExist()
-        compose.onNodeWithTag(HelpTags.codeCopyFailed(0)).assertExists()
-            .assertTextContains("Could not copy")
+        compose.onNodeWithTag(HelpTags.codeCopy(0))
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ContentDescription,
+                    listOf("Could not copy"),
+                ),
+            )
     }
 
     @Test
@@ -379,6 +397,76 @@ class HelpTopicScreenTest {
             .getUnclippedBoundsInRoot().top
         assertTrue("status should follow its intro paragraph", statusTop < laterHeadingTop)
         assertTrue("status should render before related topics", statusTop < relatedTop)
+    }
+
+    @Test
+    fun `multi block topic copy buttons name their commands`() {
+        val codeTopic = HelpTopic(
+            id = HelpTopicId.TROUBLESHOOTING_STARTUP,
+            title = "Troubleshooting startup",
+            summary = "Startup help",
+            keywords = emptyList(),
+            blocks = listOf(
+                HelpBlock.Code("pkg update\npkg install python"),
+                HelpBlock.Code("pkg install python"),
+            ),
+        )
+        compose.setContent {
+            TermuxShellTheme {
+                HelpTopicScreen(
+                    topic = codeTopic,
+                    directEntry = false,
+                    companionStatuses = emptyList(),
+                    onRelatedTopic = {},
+                    onExternalLink = {},
+                    onBrowseAllHelp = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.codeCopy(0))
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ContentDescription,
+                    listOf("Copy pkg update"),
+                ),
+            )
+        compose.onNodeWithTag(HelpTags.codeCopy(1))
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ContentDescription,
+                    listOf("Copy pkg install python"),
+                ),
+            )
+    }
+
+    @Test
+    fun `full topic title wraps as article heading at large font scales`() {
+        val longTitle = "Troubleshooting companion apps and service binding problems"
+        val longTopic = topic.copy(title = longTitle)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(2f, 2f)) {
+                TermuxShellTheme {
+                    HelpTopicScreen(
+                        topic = longTopic,
+                        directEntry = false,
+                        companionStatuses = emptyList(),
+                        onRelatedTopic = {},
+                        onExternalLink = {},
+                        onBrowseAllHelp = {},
+                        onBack = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.TOPIC_TITLE)
+            .assertExists()
+            .assertTextContains(longTitle)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
     private class NoClipboardContext(base: Context) : ContextWrapper(base) {

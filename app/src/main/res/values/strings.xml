@@ -810,6 +810,7 @@
     <string name="help_manpages_title">Installed man pages</string>
     <string name="help_guides_heading">Guides</string>
     <string name="help_troubleshooting_heading">Troubleshooting</string>
+    <string name="help_manpages_tab">Man pages</string>
     <string name="help_manpages_group">Man pages (%1$d)</string>
     <string name="help_manpages_installed">%1$d installed</string>
     <string name="help_manpages_count_filtered">%1$d of %2$d man pages</string>
@@ -828,7 +829,7 @@
     <string name="help_manpages_clear_filters">Clear search and filter</string>
     <string name="help_manpages_reconnect">Reconnect</string>
     <string name="help_manpages_preview_more">Showing first %1$d of %2$d matches.</string>
-    <string name="help_manpages_open_all">Open Installed man pages</string>
+    <string name="help_manpages_open_all">Open installed man pages</string>
     <string name="help_no_results">No guides or man pages match your search.</string>
     <string name="help_no_local_man_pages">No local man pages found. Install packages to add manual pages.</string>
     <string name="help_manpages_scan_failed">Could not scan installed man pages.</string>
@@ -878,6 +879,7 @@
     <string name="help_reader_link_blocked">Links are disabled in offline manual pages.</string>
     <string name="help_reader_link_blocked_dismiss">Dismiss</string>
     <string name="help_copy_action">Copy</string>
+    <string name="help_copy_action_command">Copy %1$s</string>
     <string name="help_copied">Copied</string>
     <string name="help_copy_failed">Could not copy</string>
     <string name="help_diagnostics_copied">Diagnostics copied to clipboard.</string>

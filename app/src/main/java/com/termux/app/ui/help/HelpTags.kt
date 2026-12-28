@@ -26,11 +26,16 @@ internal object HelpTags {
     const val HOME_NO_RESULTS = "help_home_no_results"
     const val HOME_NO_RESULTS_CLEAR = "help_home_no_results_clear"
     const val HOME_BACK = "help_home_back"
+    const val HOME_SECTIONS_ROW = "help_home_sections_row"
+    const val HOME_SECTION_GUIDES = "help_home_section_guides"
+    const val HOME_SECTION_TROUBLESHOOTING = "help_home_section_troubleshooting"
+    const val HOME_SECTION_MANPAGES = "help_home_section_manpages"
 
     const val TOPIC = "help_topic"
     const val TOPIC_CONTENT = "help_topic_content"
     const val TOPIC_BACK = "help_topic_back"
     const val TOPIC_BROWSE_ALL = "help_topic_browse_all"
+    const val TOPIC_TITLE = "help_topic_title"
     const val ACTIONS_GROUP = "help_topic_actions_group"
 
     const val MANPAGES = "help_manpages"
@@ -58,8 +63,6 @@ internal object HelpTags {
     const val READER_BACK_ACTION = "help_reader_back_action"
     const val READER_RETRY = "help_reader_retry"
     const val READER_COPY_INSTALL = "help_reader_copy_install"
-    const val READER_COPIED = "help_reader_copied"
-    const val READER_COPY_FAILED = "help_reader_copy_failed"
     const val READER_LINK_BLOCKED = "help_reader_link_blocked"
     const val READER_LINK_BLOCKED_DISMISS = "help_reader_link_blocked_dismiss"
     const val READER_ERROR_TITLE = "help_reader_error_title"
@@ -76,10 +79,6 @@ internal object HelpTags {
 
     fun action(index: Int): String = "help_topic_action_$index"
 
-    fun codeCopied(index: Int): String = "help_topic_block_copied_$index"
-
-    fun codeCopyFailed(index: Int): String = "help_topic_block_copy_failed_$index"
-
     fun related(id: HelpTopicId): String = "help_topic_related_${id.wire}"
 
     fun externalLink(index: Int): String = "help_topic_external_$index"
@@ -95,5 +94,4 @@ internal object HelpTags {
 internal object HelpReaderTags {
     const val READER_WEBVIEW = "help_reader_webview"
     const val READER_LOADING = "help_reader_loading"
-    const val READER_ERROR = "help_reader_error"
 }

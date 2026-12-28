@@ -98,7 +98,7 @@ class HelpSearchTest {
         )
 
         assertEquals(
-            HelpSearchMatch.Keyword("mandoc"),
+            HelpSearchMatch.Code("pkg install mandoc"),
             HelpSearch.search("mandoc", topics, emptyList()).guides.single().match,
         )
         assertEquals(

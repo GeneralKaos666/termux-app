@@ -100,11 +100,17 @@ object HelpSearch {
     }
 
     private fun findBodyMatch(topic: HelpTopic, needle: String): HelpSearchMatch? {
-        if (topic.summary.contains(needle, ignoreCase = true)) {
-            return HelpSearchMatch.Text(snippet(topic.summary, needle))
-        }
-        val keyword = topic.keywords.firstOrNull { it.contains(needle, ignoreCase = true) }
-        if (keyword != null) return HelpSearchMatch.Keyword(keyword)
+        // Visible action labels explain a hit best, then visible body content, then the summary
+        // and finally hidden search keywords.
+        topic.blocks.firstNotNullOfOrNull { block ->
+            if (block !is HelpBlock.Action) return@firstNotNullOfOrNull null
+            block.label
+                .takeIf {
+                    it.contains(needle, ignoreCase = true) ||
+                        block.summary.contains(needle, ignoreCase = true)
+                }
+                ?.let { HelpSearchMatch.Action(it) }
+        }?.let { return it }
         for (block in topic.blocks) {
             val match = when (block) {
                 is HelpBlock.Heading -> block.text.takeIf { it.contains(needle, ignoreCase = true) }
@@ -122,15 +128,15 @@ object HelpSearch {
                 is HelpBlock.ExternalLink -> block.label
                     .takeIf { it.contains(needle, ignoreCase = true) }
                     ?.let { HelpSearchMatch.Link(it) }
-                is HelpBlock.Action -> block.label
-                    .takeIf {
-                        it.contains(needle, ignoreCase = true) ||
-                            block.summary.contains(needle, ignoreCase = true)
-                    }
-                    ?.let { HelpSearchMatch.Action(it) }
+                is HelpBlock.Action -> null
             }
             if (match != null) return match
         }
+        if (topic.summary.contains(needle, ignoreCase = true)) {
+            return HelpSearchMatch.Text(snippet(topic.summary, needle))
+        }
+        val keyword = topic.keywords.firstOrNull { it.contains(needle, ignoreCase = true) }
+        if (keyword != null) return HelpSearchMatch.Keyword(keyword)
         return null
     }
 

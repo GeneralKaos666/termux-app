@@ -14,11 +14,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +48,7 @@ import com.termux.app.ui.ShellIcons
 import com.termux.app.ui.liveRegionPolite
 import com.termux.app.ui.sessions.SessionBarIcons
 import java.net.URI
+import kotlinx.coroutines.delay
 
 private enum class CopyStatus {
     IDLE,
@@ -69,6 +72,7 @@ internal fun HelpTopicScreen(
     ScreenScaffold(
         title = topic.title,
         onBack = onBack,
+        showTitle = false,
         modifier = modifier.testTag(HelpTags.TOPIC),
         backTestTag = HelpTags.TOPIC_BACK,
     ) { bodyModifier ->
@@ -79,6 +83,13 @@ internal fun HelpTopicScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Text(
+                text = topic.title,
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier
+                    .testTag(HelpTags.TOPIC_TITLE)
+                    .semantics { heading() },
+            )
             if (topic.summary.isNotBlank()) {
                 Text(
                     text = topic.summary,
@@ -290,76 +301,72 @@ private fun CodeBlock(
 ) {
     val context = LocalContext.current
     var copyStatus by remember(text) { mutableStateOf(CopyStatus.IDLE) }
+    val copyTarget = remember(text) {
+        text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+    }
+    val idleDescription = if (copyTarget.isEmpty()) {
+        stringResource(R.string.help_copy_action)
+    } else {
+        stringResource(R.string.help_copy_action_command, copyTarget)
+    }
+    LaunchedEffect(copyStatus) {
+        if (copyStatus != CopyStatus.IDLE) {
+            delay(COPY_FEEDBACK_MS)
+            copyStatus = CopyStatus.IDLE
+        }
+    }
     Surface(
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column {
-            Row(verticalAlignment = Alignment.Top) {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(12.dp),
-                )
-                IconButton(
-                    onClick = {
-                        copyStatus = if (
-                            copyPlainText(context, HELP_CLIPBOARD_LABEL, text)
-                        ) {
-                            CopyStatus.COPIED
-                        } else {
-                            CopyStatus.FAILED
-                        }
+        Row(verticalAlignment = Alignment.Top) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(12.dp),
+            )
+            IconButton(
+                onClick = {
+                    copyStatus = if (
+                        copyPlainText(context, HELP_CLIPBOARD_LABEL, text)
+                    ) {
+                        CopyStatus.COPIED
+                    } else {
+                        CopyStatus.FAILED
+                    }
+                },
+                modifier = Modifier
+                    .testTag(HelpTags.codeCopy(index))
+                    .liveRegionPolite(),
+            ) {
+                Icon(
+                    imageVector = when (copyStatus) {
+                        CopyStatus.COPIED -> ShellIcons.Check
+                        CopyStatus.FAILED -> ShellIcons.Close
+                        CopyStatus.IDLE -> ShellIcons.Copy
                     },
-                    modifier = Modifier.testTag(HelpTags.codeCopy(index)),
-                ) {
-                    Icon(
-                        imageVector = if (copyStatus == CopyStatus.COPIED) {
-                            ShellIcons.Check
-                        } else {
-                            ShellIcons.Copy
-                        },
-                        contentDescription = stringResource(
-                            when (copyStatus) {
-                                CopyStatus.COPIED -> R.string.help_copied
-                                CopyStatus.FAILED -> R.string.help_copy_failed
-                                CopyStatus.IDLE -> R.string.help_copy_action
-                            },
-                        ),
-                    )
-                }
-            }
-            when (copyStatus) {
-                CopyStatus.COPIED -> Text(
-                    text = stringResource(R.string.help_copied),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
-                        .testTag(HelpTags.codeCopied(index))
-                        .liveRegionPolite(),
+                    contentDescription = when (copyStatus) {
+                        CopyStatus.COPIED -> stringResource(R.string.help_copied)
+                        CopyStatus.FAILED -> stringResource(R.string.help_copy_failed)
+                        CopyStatus.IDLE -> idleDescription
+                    },
+                    tint = if (copyStatus == CopyStatus.FAILED) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        LocalContentColor.current
+                    },
                 )
-
-                CopyStatus.FAILED -> Text(
-                    text = stringResource(R.string.help_copy_failed),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier
-                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
-                        .testTag(HelpTags.codeCopyFailed(index))
-                        .liveRegionPolite(),
-                )
-
-                CopyStatus.IDLE -> Unit
             }
         }
     }
 }
+
+private const val COPY_FEEDBACK_MS = 2_000L
 
 private fun compactExternalDestination(url: String): String = runCatching {
     val uri = URI(url)

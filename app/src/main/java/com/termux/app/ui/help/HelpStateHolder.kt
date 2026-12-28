@@ -15,6 +15,7 @@ internal object HelpStateKeys {
     const val HOME_QUERY = "help_state_home_query"
     const val MAN_QUERY = "help_state_man_query"
     const val MAN_SECTION = "help_state_man_section"
+    const val HOME_SECTION = "help_state_home_section"
 
     fun kind(index: Int): String = "help_state_kind_$index"
 
@@ -43,6 +44,8 @@ internal class HelpStateHolder(
     var manPageQuery: String by mutableStateOf(savedState?.getString(HelpStateKeys.MAN_QUERY).orEmpty())
 
     var manPageSection: Int? by mutableStateOf(restoreSection(savedState))
+
+    var homeSection: HomeSection by mutableStateOf(restoreHomeSection(savedState))
 
     fun openTopic(id: HelpTopicId) {
         navigation = navigation.openTopic(id)
@@ -88,11 +91,17 @@ internal class HelpStateHolder(
         outState.putString(HelpStateKeys.HOME_QUERY, homeQuery)
         outState.putString(HelpStateKeys.MAN_QUERY, manPageQuery)
         outState.putInt(HelpStateKeys.MAN_SECTION, manPageSection ?: -1)
+        outState.putString(HelpStateKeys.HOME_SECTION, homeSection.name)
     }
 
     private companion object {
         fun restoreSection(savedState: Bundle?): Int? =
             savedState?.getInt(HelpStateKeys.MAN_SECTION, -1)?.takeIf { it in 1..8 }
+
+        fun restoreHomeSection(savedState: Bundle?): HomeSection =
+            savedState?.getString(HelpStateKeys.HOME_SECTION)?.let { name ->
+                HomeSection.entries.firstOrNull { it.name == name }
+            } ?: HomeSection.GUIDES
 
         fun restoreNavigation(savedState: Bundle?, initial: HelpNavState): HelpNavState {
             if (savedState == null) return initial

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -47,6 +48,7 @@ fun ScreenScaffold(
     modifier: Modifier = Modifier,
     backTestTag: String? = null,
     onHelp: (() -> Unit)? = null,
+    showTitle: Boolean = true,
     titleMaxLines: Int = 2,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (Modifier) -> Unit,
@@ -82,15 +84,19 @@ fun ScreenScaffold(
                     contentDescription = stringResource(R.string.settings_back),
                 )
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = titleMaxLines,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(vertical = 4.dp),
-            )
+            if (showTitle) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = titleMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 4.dp),
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
             if (onHelp != null) {
                 IconButton(onClick = onHelp) {
                     Icon(

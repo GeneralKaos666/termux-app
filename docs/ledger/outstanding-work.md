@@ -1349,6 +1349,19 @@ out below the WebView; and polite live regions on filter/result/count updates. V
 Help suite 142 tests passed, full `:app:testDebugUnitTest` BUILD SUCCESSFUL (14m 20s), and
 `./gradlew lint` BUILD SUCCESSFUL (3m 1s) on 2026-12-28.
 
+Second design critique follow-up (2026-12-28, 34/40): closed every remaining P2 and P3 finding —
+pinned blank-Home section tabs (`Guides | Troubleshooting | Man pages`) restored in saved state so
+troubleshooting is one tap from search; reader install copy feedback folded into the full-width
+button label and stacked below the merged title/message error live region; code-block copy buttons
+name their first command line and show transient in-place icon/state feedback without adding a
+line; search context now prefers visible action and body matches over hidden keywords; every
+manpage hit keeps the `Open installed man pages` action with its query while the preview caption
+appears only when truncated; topic titles render in full as the article heading with no truncated
+app-bar title; consistent 16dp manpage row inset; diagnostics label renamed to `Brightness`; and
+the blocked-link notice timer restarts on repeated taps. Help suite 147 tests passed
+(`:app:testDebugUnitTest` filtered Help run, BUILD SUCCESSFUL 2m 19s); full `./gradlew test lint`
+BUILD SUCCESSFUL (15m 55s) on 2026-12-28.
+
 Phase 3 (guided walkthroughs with visible preview and explicit confirmation) remains future work
 using the same block/architecture extension point. Accounts remain excluded from every phase.
 

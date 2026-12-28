@@ -293,7 +293,7 @@ private fun ManPageRow(
             .alpha(if (enabled) 1f else 0.6f)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .testTag(HelpTags.manPage(entry.key))
-            .padding(horizontal = 8.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Text(
             text = "${entry.key.name}(${entry.key.section})",

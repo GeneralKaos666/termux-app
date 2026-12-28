@@ -69,6 +69,7 @@ class HelpStateHolderTest {
     fun `save and restore keep stack queries section and reader key without paths or html`() {
         val holder = HelpStateHolder(null)
         holder.homeQuery = "git"
+        holder.homeSection = HomeSection.TROUBLESHOOTING
         holder.manPageQuery = "ls"
         holder.manPageSection = 3
         holder.openTopic(HelpTopicId.COMPANION_APPS)
@@ -86,6 +87,7 @@ class HelpStateHolderTest {
         val restored = HelpStateHolder(saved)
         assertEquals(holder.navigation, restored.navigation)
         assertEquals("git", restored.homeQuery)
+        assertEquals(HomeSection.TROUBLESHOOTING, restored.homeSection)
         assertEquals("ls", restored.manPageQuery)
         assertEquals(3, restored.manPageSection)
         assertEquals(HelpRoute.ManPageReader(key), restored.navigation.current)
