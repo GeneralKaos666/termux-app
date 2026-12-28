@@ -1,5 +1,6 @@
 package com.termux.app.data.help
 
+import android.content.Intent
 import android.os.Handler
 import com.termux.app.domain.help.HelpCommand
 import com.termux.app.domain.help.ManPageEntry
@@ -44,6 +45,7 @@ data class HelpActivityHooks(
     val renderTimeoutMs: Long = HelpDefaults.renderTimeoutMs,
     val aproposTimeoutMs: Long = HelpDefaults.aproposTimeoutMs,
     val clipboardWriter: ((String, String) -> Boolean)? = null,
+    val launchActivity: ((Intent) -> Unit)? = null,
 )
 
 /**

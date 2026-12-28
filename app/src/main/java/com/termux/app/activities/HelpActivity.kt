@@ -44,6 +44,7 @@ import com.termux.app.domain.help.HelpCompanionStatus
 import com.termux.app.domain.help.HelpNavState
 import com.termux.app.domain.help.HelpRoute
 import com.termux.app.domain.help.HelpSearch
+import com.termux.app.domain.help.HelpSettingsTarget
 import com.termux.app.domain.help.HelpTopicId
 import com.termux.app.domain.help.ManPageEntry
 import com.termux.app.domain.help.ManPageFailure
@@ -500,7 +501,16 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
     internal fun performHelpAction(action: HelpAction) {
         when (action) {
             HelpAction.CopyDiagnostics -> copyDiagnostics()
-            is HelpAction.OpenSettings -> Unit // wired in Task 4
+            is HelpAction.OpenSettings -> openHelpSettings(action.target)
+        }
+    }
+
+    private fun openHelpSettings(target: HelpSettingsTarget) {
+        val intent = helpSettingsIntent(this, target)
+        try {
+            runtimeHooks.launchActivity?.invoke(intent) ?: startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.help_settings_unavailable, Toast.LENGTH_SHORT).show()
         }
     }
 

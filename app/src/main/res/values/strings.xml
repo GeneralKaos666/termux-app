@@ -877,6 +877,7 @@
     <string name="help_copied">Copied</string>
     <string name="help_diagnostics_copied">Diagnostics copied to clipboard.</string>
     <string name="help_diagnostics_copy_failed">Could not copy diagnostics.</string>
+    <string name="help_settings_unavailable">Could not open settings.</string>
     <string name="help_copy_install_command">Copy install command</string>
 
     <!-- Termux App Preferences -->

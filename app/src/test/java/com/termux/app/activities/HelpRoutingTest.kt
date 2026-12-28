@@ -105,6 +105,25 @@ class HelpRoutingTest {
     }
 
     @Test
+    fun `direct troubleshooting topic survives rotation and back finishes`() {
+        val intent = HelpActivity.intent(context, HelpTopicId.TROUBLESHOOTING_MANPAGES)
+        val controller = Robolectric.buildActivity(HelpActivity::class.java, intent).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val state = Bundle()
+        controller.saveInstanceState(state)
+
+        val restored = Robolectric.buildActivity(HelpActivity::class.java, intent)
+            .setup(state).get()
+        shadowOf(Looper.getMainLooper()).idle()
+        val expected = HelpRoute.Topic(HelpTopicId.TROUBLESHOOTING_MANPAGES, directEntry = true)
+        assertEquals(expected, restored.stateHolder.navigation.current)
+
+        restored.onBackPressedDispatcher.onBackPressed()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(restored.isFinishing)
+    }
+
+    @Test
     fun `home back finishes`() {
         val controller = Robolectric.buildActivity(
             HelpActivity::class.java,

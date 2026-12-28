@@ -17,6 +17,7 @@ import com.termux.R
 import com.termux.app.data.help.HelpCatalog
 import com.termux.app.domain.help.HelpAction
 import com.termux.app.domain.help.HelpBlock
+import com.termux.app.domain.help.HelpSettingsTarget
 import com.termux.app.domain.help.HelpTopicId
 import com.termux.app.ui.help.HelpTags
 import com.termux.shared.termux.TermuxConstants
@@ -140,6 +141,26 @@ class HelpActivityTest {
             ShadowToast.getTextOfLatestToast(),
         )
         assertNull(shadowOf(compose.activity).nextStartedActivity)
+    }
+
+    @Test
+    fun `settings action row opens the mapped screen`() {
+        compose.waitForIdle()
+        val topic = requireNotNull(HelpCatalog.find(HelpTopicId.TROUBLESHOOTING_STARTUP))
+        val settingsIndex = topic.blocks.indexOfFirst {
+            it is HelpBlock.Action &&
+                it.action == HelpAction.OpenSettings(HelpSettingsTarget.SETTINGS)
+        }
+        compose.onNodeWithTag(HelpTags.guideCard(HelpTopicId.TROUBLESHOOTING_STARTUP))
+            .performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpTags.action(settingsIndex)).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(
+            SettingsActivity::class.java.name,
+            shadowOf(compose.activity).nextStartedActivity?.component?.className,
+        )
     }
 
     private fun findWebView(view: View): WebView? {
