@@ -54,7 +54,7 @@ class HelpCatalogTest {
     }
 
     @Test
-    fun `catalog lists the nine spec topics in order with unique ids`() {
+    fun `catalog lists the fourteen spec topics in order with unique ids`() {
         assertEquals(expectedOrder, HelpCatalog.topics.map { it.id })
         assertEquals(expectedOrder.size, HelpCatalog.topics.map { it.id }.distinct().size)
         assertEquals(HelpCatalog.topics.first(), HelpCatalog.find(expectedOrder.first()))
