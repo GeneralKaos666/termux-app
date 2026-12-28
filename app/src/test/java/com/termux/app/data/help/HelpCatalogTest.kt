@@ -1,7 +1,10 @@
 package com.termux.app.data.help
 
+import com.termux.app.domain.help.HelpAction
 import com.termux.app.domain.help.HelpBlock
 import com.termux.app.domain.help.HelpCompanion
+import com.termux.app.domain.help.HelpSearch
+import com.termux.app.domain.help.HelpSettingsTarget
 import com.termux.app.domain.help.HelpTopicId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,6 +24,11 @@ class HelpCatalogTest {
         HelpTopicId.BACKUP_RESTORE,
         HelpTopicId.ADVANCED_NOTIFICATIONS,
         HelpTopicId.COMPANION_APPS,
+        HelpTopicId.TROUBLESHOOTING_STARTUP,
+        HelpTopicId.TROUBLESHOOTING_INPUT_DISPLAY,
+        HelpTopicId.TROUBLESHOOTING_BACKUP,
+        HelpTopicId.TROUBLESHOOTING_COMPANIONS_SERVICE,
+        HelpTopicId.TROUBLESHOOTING_MANPAGES,
     )
 
     private fun HelpCatalog.textFor(id: HelpTopicId): String {
@@ -147,6 +155,71 @@ class HelpCatalogTest {
         )) {
             assertTrue("missing $label", companions.contains(label))
         }
+    }
+
+    @Test
+    fun `troubleshooting topics offer copy diagnostics and all settings targets`() {
+        val troubleshootingIds = listOf(
+            HelpTopicId.TROUBLESHOOTING_STARTUP,
+            HelpTopicId.TROUBLESHOOTING_INPUT_DISPLAY,
+            HelpTopicId.TROUBLESHOOTING_BACKUP,
+            HelpTopicId.TROUBLESHOOTING_COMPANIONS_SERVICE,
+            HelpTopicId.TROUBLESHOOTING_MANPAGES,
+        )
+        val offered = HashSet<HelpSettingsTarget>()
+        for (id in troubleshootingIds) {
+            val topic = requireNotNull(HelpCatalog.find(id))
+            val actions = topic.blocks.filterIsInstance<HelpBlock.Action>()
+            assertTrue("$id should copy diagnostics", actions.any { it.action == HelpAction.CopyDiagnostics })
+            val settings = actions.mapNotNull { (it.action as? HelpAction.OpenSettings)?.target }
+            assertTrue("$id should open settings", settings.isNotEmpty())
+            offered += settings
+        }
+        assertEquals(HelpSettingsTarget.entries.toSet(), offered)
+    }
+
+    @Test
+    fun `troubleshooting topics describe fork recovery paths and are searchable by action`() {
+        val startup = HelpCatalog.textFor(HelpTopicId.TROUBLESHOOTING_STARTUP).lowercase()
+        assertTrue(startup.contains("bootstrap"))
+        assertTrue(startup.contains("storage"))
+        assertTrue(startup.contains("pkg"))
+
+        val input = HelpCatalog.textFor(HelpTopicId.TROUBLESHOOTING_INPUT_DISPLAY).lowercase()
+        assertTrue(input.contains("extra keys"))
+        assertTrue(input.contains("keyboard"))
+        assertTrue(input.contains("appearance"))
+        assertTrue(input.contains("snippet"))
+
+        val backup = HelpCatalog.textFor(HelpTopicId.TROUBLESHOOTING_BACKUP).lowercase()
+        assertTrue(backup.contains("termux-sync"))
+        assertTrue(backup.contains("python"))
+        assertTrue(backup.contains("rich"))
+        assertTrue(backup.contains("restore"))
+
+        val companions = HelpCatalog.textFor(HelpTopicId.TROUBLESHOOTING_COMPANIONS_SERVICE).lowercase()
+        assertTrue(companions.contains("companion"))
+        assertTrue(companions.contains("service"))
+        assertTrue(companions.contains("logging"))
+        assertTrue(companions.contains("session bar"))
+
+        val manpages = HelpCatalog.textFor(HelpTopicId.TROUBLESHOOTING_MANPAGES).lowercase()
+        assertTrue(manpages.contains("pkg install mandoc"))
+        assertTrue(manpages.contains("apropos"))
+        assertTrue(manpages.contains("timeout"))
+
+        val copyMatches = HelpSearch.search("Copy diagnostics", HelpCatalog.topics, emptyList()).guides
+        assertTrue(copyMatches.map { it.id }.containsAll(listOf(
+            HelpTopicId.TROUBLESHOOTING_STARTUP,
+            HelpTopicId.TROUBLESHOOTING_INPUT_DISPLAY,
+            HelpTopicId.TROUBLESHOOTING_BACKUP,
+            HelpTopicId.TROUBLESHOOTING_COMPANIONS_SERVICE,
+            HelpTopicId.TROUBLESHOOTING_MANPAGES,
+        )))
+        assertTrue(HelpSearch.search("Open keyboard settings", HelpCatalog.topics, emptyList()).guides
+            .any { it.id == HelpTopicId.TROUBLESHOOTING_INPUT_DISPLAY })
+        assertTrue(HelpSearch.search("pkg install mandoc", HelpCatalog.topics, emptyList()).guides
+            .any { it.id == HelpTopicId.TROUBLESHOOTING_MANPAGES })
     }
 
     @Test

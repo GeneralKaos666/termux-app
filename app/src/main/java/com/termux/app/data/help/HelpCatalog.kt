@@ -9,6 +9,11 @@ import com.termux.app.data.help.content.keyboardGuide
 import com.termux.app.data.help.content.sessionsAndFloatGuide
 import com.termux.app.data.help.content.snippetsPaletteGuide
 import com.termux.app.data.help.content.terminalControlsGuide
+import com.termux.app.data.help.content.troubleshootingBackupGuide
+import com.termux.app.data.help.content.troubleshootingCompanionsServiceGuide
+import com.termux.app.data.help.content.troubleshootingInputDisplayGuide
+import com.termux.app.data.help.content.troubleshootingManpagesGuide
+import com.termux.app.data.help.content.troubleshootingStartupGuide
 import com.termux.app.domain.help.HelpTopic
 import com.termux.app.domain.help.HelpTopicId
 
@@ -25,6 +30,11 @@ object HelpCatalog {
         backupRestoreGuide,
         advancedNotificationsGuide,
         companionAppsGuide,
+        troubleshootingStartupGuide,
+        troubleshootingInputDisplayGuide,
+        troubleshootingBackupGuide,
+        troubleshootingCompanionsServiceGuide,
+        troubleshootingManpagesGuide,
     )
 
     fun find(id: HelpTopicId): HelpTopic? = topics.firstOrNull { it.id == id }
