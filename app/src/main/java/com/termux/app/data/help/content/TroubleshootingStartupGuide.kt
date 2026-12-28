@@ -28,19 +28,20 @@ internal val troubleshootingStartupGuide = HelpTopic(
                 "restricting shared storage can leave the prefix or storage links incomplete.",
         ),
         HelpBlock.Paragraph(
-            "Run pkg update and pkg install in a terminal session with network access; these are " +
-                "ordinary terminal commands, not automatic repairs from Help.",
+            "Run the update and install commands shown below in a terminal session with network " +
+                "access; these are ordinary terminal commands, not automatic repairs from Help.",
         ),
         HelpBlock.Code("pkg update\npkg install python"),
         HelpBlock.Heading("Storage links and settings"),
         HelpBlock.Bullets(
             listOf(
                 "The prefix and HOME paths are shown by Copy diagnostics below so you can compare them with your shell.",
-                "If shared storage is denied, grant storage access in Android settings and recreate ~/storage links from a session.",
+                "If shared storage is denied, grant storage access in Android settings and recreate the shared storage links at the path shown below from a session.",
                 "Settings search finds Keyboard, Appearance, Backup and Advanced screens; use Open Settings to return to the hub.",
                 "Raise the log level in Advanced while reproducing a problem, then lower it again.",
             ),
         ),
+        HelpBlock.Code("~/storage"),
         HelpBlock.Action(
             label = "Copy diagnostics",
             summary = "Copies the fixed local app, device, path and tool summary to the clipboard.",

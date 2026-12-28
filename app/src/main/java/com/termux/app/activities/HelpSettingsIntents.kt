@@ -17,7 +17,6 @@ internal fun helpSettingsIntent(context: Context, target: HelpSettingsTarget): I
         HelpSettingsTarget.ADVANCED -> Intent(context, AdvancedActivity::class.java)
         HelpSettingsTarget.BACKUP_RESTORE -> Intent(context, BackupActivity::class.java)
         HelpSettingsTarget.SNIPPETS -> Intent(context, SnippetsActivity::class.java)
-        HelpSettingsTarget.APPEARANCE -> Intent(context, AppearanceActivity::class.java)
         HelpSettingsTarget.APPEARANCE_TERMINAL ->
             appearanceTabIntent(context, AppearanceTab.TERMINAL)
         HelpSettingsTarget.APPEARANCE_INTERFACE ->
@@ -26,8 +25,6 @@ internal fun helpSettingsIntent(context: Context, target: HelpSettingsTarget): I
             appearanceTabIntent(context, AppearanceTab.LAYOUT)
         HelpSettingsTarget.APPEARANCE_STATUS_INDICATOR ->
             appearanceTabIntent(context, AppearanceTab.STATUS_INDICATOR)
-        HelpSettingsTarget.APPEARANCE_BAR_KEYS ->
-            appearanceTabIntent(context, AppearanceTab.BAR_KEYS)
         HelpSettingsTarget.APPEARANCE_SESSION_BAR ->
             appearanceStudioIntent(context, StudioTab.SESSION_BAR)
         HelpSettingsTarget.APPEARANCE_EXTRA_KEYS ->

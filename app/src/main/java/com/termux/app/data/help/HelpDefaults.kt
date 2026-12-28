@@ -24,6 +24,9 @@ object HelpDefaults {
     /** Upper bound for rendering one manual page with `mandoc`. */
     const val renderTimeoutMs: Long = 10_000L
 
+    /** Upper bound for reconnecting the terminal service before showing a retry state. */
+    const val connectTimeoutMs: Long = 6_000L
+
     /** The only online destination, opened from the explicit overflow action. */
     val wikiUrl: String = TermuxConstants.TERMUX_WIKI_URL
 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.domain.help.HelpSearchMatch
 import com.termux.app.domain.help.HelpSearchResults
 import com.termux.app.domain.help.HelpTopic
 import com.termux.app.domain.help.HelpTopicId
@@ -58,6 +59,7 @@ internal fun HelpHomeScreen(
     onRetryScan: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenManPagesFromSearch: (String) -> Unit = { onOpenManPages() },
 ) {
     var overflowExpanded by remember { mutableStateOf(false) }
     val trimmedQuery = query.trim()
@@ -130,6 +132,7 @@ internal fun HelpHomeScreen(
                             onPageClick = onPageClick,
                             onQueryChange = onQueryChange,
                             onOpenManPages = onOpenManPages,
+                            onOpenManPagesFromSearch = onOpenManPagesFromSearch,
                         )
                     }
                 }
@@ -149,113 +152,160 @@ private fun HomeBlankContent(
     onRetryScan: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val guides = topics.filterNot { it.id.isTroubleshooting }
+    val troubleshooting = topics.filter { it.id.isTroubleshooting }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (guides.isNotEmpty()) {
+            HomeTopicGroup(
+                heading = stringResource(R.string.help_guides_heading),
+                topics = guides,
+                tag = HelpTags.HOME_BLANK_GUIDES_GROUP,
+                onTopicClick = onTopicClick,
+            )
+        }
+        if (troubleshooting.isNotEmpty()) {
+            HomeTopicGroup(
+                heading = stringResource(R.string.help_troubleshooting_heading),
+                topics = troubleshooting,
+                tag = HelpTags.HOME_BLANK_TROUBLESHOOTING_GROUP,
+                onTopicClick = onTopicClick,
+            )
+        }
+        Column(modifier = Modifier.testTag(HelpTags.HOME_BLANK_MANPAGES_GROUP)) {
+            HomeManPagesEntry(
+                installedManPageCount = installedManPageCount,
+                manPageScanLoading = manPageScanLoading,
+                scanFailed = scanFailed,
+                onOpenManPages = onOpenManPages,
+                onRetryScan = onRetryScan,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeTopicGroup(
+    heading: String,
+    topics: List<HelpTopic>,
+    tag: String,
+    onTopicClick: (HelpTopicId) -> Unit,
+) {
+    Column(modifier = Modifier.testTag(tag)) {
+        HelpSectionHeader(heading)
         HelpCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClick = onOpenManPages)
-                    .testTag(HelpTags.HOME_MANPAGES_ENTRY)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.help_manpages_title),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    imageVector = ShellIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            when {
-                manPageScanLoading -> Text(
-                    text = stringResource(R.string.help_manpages_scanning),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                        .testTag(HelpTags.HOME_MANPAGES_LOADING)
-                        .liveRegionPolite(),
-                )
-
-                scanFailed -> Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.help_manpages_scan_failed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag(HelpTags.HOME_MANPAGES_SCAN_FAILED)
-                            .liveRegionPolite(),
-                    )
-                    HelpRetryButton(
-                        tag = HelpTags.HOME_MANPAGES_RETRY,
-                        onClick = onRetryScan,
+            topics.forEachIndexed { index, topic ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
-
-                installedManPageCount == 0 -> Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.help_no_local_man_pages),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag(HelpTags.HOME_MANPAGES_COUNT),
-                    )
-                    HelpRetryButton(
-                        tag = HelpTags.HOME_MANPAGES_RETRY,
-                        onClick = onRetryScan,
-                    )
-                }
-
-                else -> Text(
-                    text = stringResource(R.string.help_manpages_installed, installedManPageCount),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                        .testTag(HelpTags.HOME_MANPAGES_COUNT),
+                HelpLinkRow(
+                    title = topic.title,
+                    summary = topic.summary,
+                    tag = HelpTags.guideCard(topic.id),
+                    onClick = { onTopicClick(topic.id) },
                 )
             }
         }
+    }
+}
 
-        if (topics.isNotEmpty()) {
-            HelpSectionHeader(stringResource(R.string.help_guides_heading))
-            HelpCard {
-                topics.forEachIndexed { index, topic ->
-                    if (index > 0) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                    }
-                    HelpLinkRow(
-                        title = topic.title,
-                        summary = topic.summary,
-                        tag = HelpTags.guideCard(topic.id),
-                        onClick = { onTopicClick(topic.id) },
-                    )
-                }
+@Composable
+private fun HomeManPagesEntry(
+    installedManPageCount: Int,
+    manPageScanLoading: Boolean,
+    scanFailed: Boolean,
+    onOpenManPages: () -> Unit,
+    onRetryScan: () -> Unit,
+) {
+    HelpCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onOpenManPages)
+                .testTag(HelpTags.HOME_MANPAGES_ENTRY)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.help_manpages_title),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = ShellIcons.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        when {
+            manPageScanLoading -> Text(
+                text = stringResource(R.string.help_manpages_scanning),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    .testTag(HelpTags.HOME_MANPAGES_LOADING)
+                    .liveRegionPolite(),
+            )
+
+            scanFailed -> Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.help_manpages_scan_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag(HelpTags.HOME_MANPAGES_SCAN_FAILED)
+                        .liveRegionPolite(),
+                )
+                HelpRetryButton(
+                    tag = HelpTags.HOME_MANPAGES_RETRY,
+                    onClick = onRetryScan,
+                )
             }
+
+            installedManPageCount == 0 -> Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.help_no_local_man_pages),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag(HelpTags.HOME_MANPAGES_COUNT)
+                        .liveRegionPolite(),
+                )
+                HelpRetryButton(
+                    tag = HelpTags.HOME_MANPAGES_RETRY,
+                    onClick = onRetryScan,
+                )
+            }
+
+            else -> Text(
+                text = stringResource(R.string.help_manpages_installed, installedManPageCount),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    .testTag(HelpTags.HOME_MANPAGES_COUNT)
+                    .liveRegionPolite(),
+            )
         }
     }
 }
@@ -267,6 +317,7 @@ private fun HomeSearchContent(
     onPageClick: (ManPageEntry) -> Unit,
     onQueryChange: (String) -> Unit,
     onOpenManPages: () -> Unit,
+    onOpenManPagesFromSearch: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val guides = searchResults.guides
@@ -290,18 +341,23 @@ private fun HomeSearchContent(
 
         if (guides.isNotEmpty()) {
             Column(modifier = Modifier.testTag(HelpTags.HOME_GUIDES_GROUP)) {
-                HelpSectionHeader(stringResource(R.string.help_guides_group, guides.size))
+                HelpSectionHeader(
+                    text = stringResource(R.string.help_guides_group, guides.size),
+                    liveRegion = true,
+                )
                 HelpCard {
-                    guides.forEachIndexed { index, topic ->
+                    guides.forEachIndexed { index, guide ->
                         if (index > 0) {
                             HorizontalDivider(
                                 color = MaterialTheme.colorScheme.outlineVariant,
                                 modifier = Modifier.padding(horizontal = 16.dp),
                             )
                         }
+                        val topic = guide.topic
                         HelpLinkRow(
                             title = topic.title,
                             summary = topic.summary,
+                            matchContext = searchMatchContext(guide.match),
                             tag = HelpTags.guideResult(topic.id),
                             onClick = { onTopicClick(topic.id) },
                         )
@@ -313,7 +369,10 @@ private fun HomeSearchContent(
         if (manPages.isNotEmpty()) {
             val visibleManPages = manPages.take(HOME_MANPAGE_RESULT_LIMIT)
             Column(modifier = Modifier.testTag(HelpTags.HOME_MANPAGES_GROUP)) {
-                HelpSectionHeader(stringResource(R.string.help_manpages_group, manPages.size))
+                HelpSectionHeader(
+                    text = stringResource(R.string.help_manpages_group, manPages.size),
+                    liveRegion = true,
+                )
                 HelpCard {
                     visibleManPages.forEachIndexed { index, entry ->
                         if (index > 0) {
@@ -344,10 +403,21 @@ private fun HomeSearchContent(
                     HelpActionButton(
                         text = stringResource(R.string.help_manpages_open_all),
                         tag = HelpTags.HOME_MANPAGES_MORE,
-                        onClick = onOpenManPages,
+                        onClick = { onOpenManPagesFromSearch(searchResults.query) },
                     )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun searchMatchContext(match: HelpSearchMatch?): String? = when (match) {
+    null -> null
+    is HelpSearchMatch.Action -> stringResource(R.string.help_search_match_action, match.label)
+    is HelpSearchMatch.Keyword -> stringResource(R.string.help_search_match_keyword, match.keyword)
+    is HelpSearchMatch.Section -> stringResource(R.string.help_search_match_section, match.heading)
+    is HelpSearchMatch.Text -> stringResource(R.string.help_search_match_text, match.snippet)
+    is HelpSearchMatch.Code -> stringResource(R.string.help_search_match_code, match.snippet)
+    is HelpSearchMatch.Link -> stringResource(R.string.help_search_match_link, match.label)
 }

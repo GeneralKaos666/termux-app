@@ -17,6 +17,7 @@ import com.termux.shared.shell.command.ExecutionCommand
 import com.termux.shared.termux.TermuxConstants
 import com.termux.terminal.TerminalSession
 import java.io.File
+import java.time.Duration
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -300,6 +301,77 @@ class HelpManPageFlowTest {
         val restarted = shadowOf(activity).nextStartedService
         assertNotNull("retry should start the terminal service again", restarted)
         assertEquals(TermuxService::class.java.name, restarted.component?.className)
+        controller.destroy()
+    }
+
+    @Test
+    fun `reader retry times out to failure state when reconnect never becomes available`() {
+        gateway.available = false
+        HelpActivity.testHooks = HelpActivityHooks(
+            gateway = gateway,
+            scan = { listOf(gitEntry) },
+            mandocPath = mandocFile,
+            aproposPath = aproposFile,
+            connectTimeoutMs = 100,
+        )
+
+        val controller = Robolectric.buildActivity(
+            HelpActivity::class.java,
+            HelpActivity.intent(RuntimeEnvironment.getApplication()),
+        ).setup()
+        val activity = controller.get()
+        waitUntil("page list should load") { activity.manPages.size == 1 }
+        activity.openManPage(activity.manPages.single())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(activity.readerState is ManPageReaderState.Failed)
+
+        activity.retryManPageReader()
+        assertEquals(ManPageReaderState.Connecting, activity.readerState)
+        assertEquals(1, gateway.reconnectCalls)
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250))
+        assertEquals(
+            ManPageReaderState.Failed(ManPageFailure.SERVICE_UNAVAILABLE),
+            activity.readerState,
+        )
+
+        activity.retryManPageReader()
+        assertEquals(ManPageReaderState.Connecting, activity.readerState)
+        assertEquals(2, gateway.reconnectCalls)
+        controller.destroy()
+    }
+
+    @Test
+    fun `man pages reconnect shows connecting then times out to retry state`() {
+        gateway.available = false
+        HelpActivity.testHooks = HelpActivityHooks(
+            gateway = gateway,
+            scan = { listOf(gitEntry) },
+            mandocPath = mandocFile,
+            aproposPath = aproposFile,
+            connectTimeoutMs = 100,
+        )
+
+        val controller = Robolectric.buildActivity(
+            HelpActivity::class.java,
+            HelpActivity.intent(RuntimeEnvironment.getApplication()),
+        ).setup()
+        val activity = controller.get()
+        waitUntil("page list should load") { activity.manPages.size == 1 }
+
+        activity.reconnectManPagesService()
+        assertTrue(activity.manPagesServiceConnecting)
+        assertFalse(activity.manPagesServiceConnectFailed)
+        assertEquals(1, gateway.reconnectCalls)
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250))
+        assertFalse(activity.manPagesServiceConnecting)
+        assertTrue(activity.manPagesServiceConnectFailed)
+
+        activity.reconnectManPagesService()
+        assertTrue(activity.manPagesServiceConnecting)
+        assertFalse(activity.manPagesServiceConnectFailed)
+        assertEquals(2, gateway.reconnectCalls)
         controller.destroy()
     }
 

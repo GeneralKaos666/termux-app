@@ -1,9 +1,14 @@
 package com.termux.app.ui.help
 
 import android.content.ClipboardManager
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -16,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import com.termux.app.domain.help.HelpAction
@@ -166,6 +172,10 @@ class HelpTopicScreenTest {
         }
         compose.waitForIdle()
 
+        compose.onNodeWithTag(HelpTags.ACTIONS_GROUP).assertExists()
+        compose.onNodeWithText("Next steps").assertExists()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        compose.onNodeWithTag(HelpTags.block(0)).assertExists()
         compose.onNodeWithTag(HelpTags.action(0)).assertExists()
             .assertTextContains("Copy diagnostics", substring = true)
             .assertTextContains("Local summary only", substring = true)
@@ -181,6 +191,69 @@ class HelpTopicScreenTest {
         assertTrue(
             compose.onNodeWithTag(HelpTags.action(0)).getUnclippedBoundsInRoot().height >= 48.dp,
         )
+    }
+
+    @Test
+    fun `code copy reports failure when the clipboard is unavailable`() {
+        val codeTopic = HelpTopic(
+            id = HelpTopicId.KEYBOARD,
+            title = "Code topic",
+            summary = "Code summary",
+            keywords = emptyList(),
+            blocks = listOf(HelpBlock.Code("pkg update")),
+        )
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalContext provides NoClipboardContext(RuntimeEnvironment.getApplication()),
+            ) {
+                TermuxShellTheme {
+                    HelpTopicScreen(
+                        topic = codeTopic,
+                        directEntry = false,
+                        companionStatuses = emptyList(),
+                        onRelatedTopic = {},
+                        onExternalLink = {},
+                        onBrowseAllHelp = {},
+                        onBack = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.codeCopy(0)).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpTags.codeCopied(0)).assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.codeCopyFailed(0)).assertExists()
+            .assertTextContains("Could not copy")
+    }
+
+    @Test
+    fun `long topic title stays usable at large font scales`() {
+        val longTitle = "Troubleshooting companion apps and service binding problems"
+        val longTopic = topic.copy(title = longTitle)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(2f, 2f)) {
+                TermuxShellTheme {
+                    HelpTopicScreen(
+                        topic = longTopic,
+                        directEntry = false,
+                        companionStatuses = emptyList(),
+                        onRelatedTopic = {},
+                        onExternalLink = {},
+                        onBrowseAllHelp = {},
+                        onBack = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.TOPIC).assertExists()
+        compose.onNodeWithText(longTitle).assertExists()
+        val backHeight = compose.onNodeWithTag(HelpTags.TOPIC_BACK)
+            .getUnclippedBoundsInRoot().height
+        assertTrue("back control height was $backHeight", backHeight >= 48.dp)
     }
 
     @Test
@@ -267,7 +340,7 @@ class HelpTopicScreenTest {
     }
 
     @Test
-    fun `companion status appears before related topics`() {
+    fun `companion status appears after intro paragraph and before related topics`() {
         val companionTopic = HelpTopic(
             id = HelpTopicId.COMPANION_APPS,
             title = "Companion apps",
@@ -275,6 +348,8 @@ class HelpTopicScreenTest {
             keywords = emptyList(),
             blocks = listOf(
                 HelpBlock.Paragraph("Companion details"),
+                HelpBlock.Heading("Later section"),
+                HelpBlock.Paragraph("More details"),
                 HelpBlock.RelatedTopics(listOf(HelpTopicId.APPEARANCE)),
             ),
         )
@@ -298,8 +373,16 @@ class HelpTopicScreenTest {
 
         val statusTop = compose.onNodeWithTag(HelpTags.companion(HelpCompanion.API))
             .getUnclippedBoundsInRoot().top
+        val laterHeadingTop = compose.onNodeWithText("Later section")
+            .getUnclippedBoundsInRoot().top
         val relatedTop = compose.onNodeWithTag(HelpTags.related(HelpTopicId.APPEARANCE))
             .getUnclippedBoundsInRoot().top
+        assertTrue("status should follow its intro paragraph", statusTop < laterHeadingTop)
         assertTrue("status should render before related topics", statusTop < relatedTop)
+    }
+
+    private class NoClipboardContext(base: Context) : ContextWrapper(base) {
+        override fun getSystemService(name: String): Any? =
+            if (name == Context.CLIPBOARD_SERVICE) null else super.getSystemService(name)
     }
 }

@@ -154,3 +154,10 @@ fun AppearanceMode.nightModeName(): String = when (this) {
     AppearanceMode.DARK -> "true"
     AppearanceMode.SYSTEM -> "system"
 }
+
+/** Readable mode label used in the copied Help diagnostics summary. */
+fun AppearanceMode.diagnosticsLabel(): String = when (this) {
+    AppearanceMode.LIGHT -> "light"
+    AppearanceMode.DARK -> "dark"
+    AppearanceMode.SYSTEM -> "system"
+}

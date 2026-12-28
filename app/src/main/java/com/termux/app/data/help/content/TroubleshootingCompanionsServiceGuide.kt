@@ -60,11 +60,6 @@ internal val troubleshootingCompanionsServiceGuide = HelpTopic(
             action = HelpAction.OpenSettings(HelpSettingsTarget.ADVANCED),
         ),
         HelpBlock.Action(
-            label = "Open Controls settings",
-            summary = "Opens Appearance on the Controls tab.",
-            action = HelpAction.OpenSettings(HelpSettingsTarget.APPEARANCE_BAR_KEYS),
-        ),
-        HelpBlock.Action(
             label = "Open session bar settings",
             summary = "Opens Appearance → Controls on the Session bar sub-tab.",
             action = HelpAction.OpenSettings(HelpSettingsTarget.APPEARANCE_SESSION_BAR),

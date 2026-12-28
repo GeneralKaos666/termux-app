@@ -8,7 +8,9 @@ import android.os.Looper
 import androidx.compose.ui.platform.ComposeView
 import com.termux.R
 import com.termux.app.data.help.HelpActivityHooks
+import com.termux.app.data.help.HelpCatalog
 import com.termux.app.domain.help.HelpAction
+import com.termux.app.domain.help.HelpBlock
 import com.termux.app.domain.help.HelpRoute
 import com.termux.app.domain.help.HelpSettingsTarget
 import com.termux.app.domain.help.HelpTopicId
@@ -292,7 +294,6 @@ class HelpRoutingTest {
             HelpSettingsTarget.ADVANCED to AdvancedActivity::class.java,
             HelpSettingsTarget.BACKUP_RESTORE to BackupActivity::class.java,
             HelpSettingsTarget.SNIPPETS to SnippetsActivity::class.java,
-            HelpSettingsTarget.APPEARANCE to AppearanceActivity::class.java,
         )
         for ((target, activity) in expectedActivities) {
             val intent = helpSettingsIntent(context, target)
@@ -304,7 +305,6 @@ class HelpRoutingTest {
             HelpSettingsTarget.APPEARANCE_INTERFACE to AppearanceTab.INTERFACE,
             HelpSettingsTarget.APPEARANCE_LAYOUT to AppearanceTab.LAYOUT,
             HelpSettingsTarget.APPEARANCE_STATUS_INDICATOR to AppearanceTab.STATUS_INDICATOR,
-            HelpSettingsTarget.APPEARANCE_BAR_KEYS to AppearanceTab.BAR_KEYS,
         )
         for ((target, tab) in tabs) {
             val intent = helpSettingsIntent(context, target)
@@ -327,5 +327,79 @@ class HelpRoutingTest {
             StudioTab.EXTRA_KEYS.name,
             extraKeys.getStringExtra(AppearanceActivity.EXTRA_INITIAL_STUDIO_TAB),
         )
+    }
+
+    @Test
+    fun `troubleshooting actions have unique destinations and exact destination labels`() {
+        val expectedLabels = mapOf(
+            HelpSettingsTarget.SETTINGS to "Open Settings",
+            HelpSettingsTarget.KEYBOARD to "Open keyboard settings",
+            HelpSettingsTarget.ADVANCED to "Open advanced settings",
+            HelpSettingsTarget.BACKUP_RESTORE to "Open Backup & restore",
+            HelpSettingsTarget.SNIPPETS to "Open snippets settings",
+            HelpSettingsTarget.APPEARANCE_TERMINAL to "Open terminal settings",
+            HelpSettingsTarget.APPEARANCE_INTERFACE to "Open App theme settings",
+            HelpSettingsTarget.APPEARANCE_LAYOUT to "Open layout settings",
+            HelpSettingsTarget.APPEARANCE_STATUS_INDICATOR to "Open status indicator settings",
+            HelpSettingsTarget.APPEARANCE_SESSION_BAR to "Open session bar settings",
+            HelpSettingsTarget.APPEARANCE_EXTRA_KEYS to "Open extra keys settings",
+        )
+        val troubleshootingTopics = HelpCatalog.topics.filter { it.id.isTroubleshooting }
+        for (topic in troubleshootingTopics) {
+            val actions = topic.blocks.filterIsInstance<HelpBlock.Action>()
+            val settingsActions = actions.mapNotNull { block ->
+                (block.action as? HelpAction.OpenSettings)?.let { block to it.target }
+            }
+            val signatures = settingsActions.map { (_, target) ->
+                val intent = helpSettingsIntent(context, target)
+                Triple(
+                    intent.component?.className,
+                    intent.getStringExtra(AppearanceActivity.EXTRA_INITIAL_TAB),
+                    intent.getStringExtra(AppearanceActivity.EXTRA_INITIAL_STUDIO_TAB),
+                )
+            }
+            assertEquals(
+                "${topic.id} has duplicate settings destinations",
+                signatures.size,
+                signatures.distinct().size,
+            )
+            for ((block, target) in settingsActions) {
+                assertEquals(
+                    "${topic.id} label for $target",
+                    expectedLabels.getValue(target),
+                    block.label,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `home search overflow hands query to man pages and back restores home query`() {
+        HelpActivity.testHooks = HelpActivityHooks(scan = { emptyList() })
+        val controller = Robolectric.buildActivity(
+            HelpActivity::class.java,
+            HelpActivity.intent(context),
+        ).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val activity = controller.get()
+
+        activity.stateHolder.homeQuery = "man"
+        activity.stateHolder.manPageQuery = "ls"
+        activity.stateHolder.manPageSection = 3
+        activity.openManPagesFromSearch("  man  ")
+        assertEquals(HelpRoute.ManPages, activity.stateHolder.navigation.current)
+        assertEquals("man", activity.stateHolder.manPageQuery)
+        assertNull(activity.stateHolder.manPageSection)
+
+        activity.onBackPressedDispatcher.onBackPressed()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(HelpRoute.Home, activity.stateHolder.navigation.current)
+        assertEquals("man", activity.stateHolder.homeQuery)
+
+        activity.stateHolder.manPageQuery = "ls"
+        activity.stateHolder.manPageSection = 2
+        activity.openManPagesFromSearch("   ")
+        assertEquals("ls", activity.stateHolder.manPageQuery)
+        assertEquals(2, activity.stateHolder.manPageSection)
     }
 }

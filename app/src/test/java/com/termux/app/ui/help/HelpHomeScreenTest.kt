@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -15,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import com.termux.app.domain.help.HelpAction
+import com.termux.app.domain.help.HelpBlock
 import com.termux.app.domain.help.HelpSearch
 import com.termux.app.domain.help.HelpTopic
 import com.termux.app.domain.help.HelpTopicId
@@ -104,13 +107,15 @@ class HelpHomeScreenTest {
         }
         compose.onNodeWithText("Installed man pages").assertExists()
         compose.onNodeWithTag(HelpTags.HOME_MANPAGES_COUNT)
+            .performScrollTo()
             .assertTextContains("3 installed", substring = true)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
         compose.onNodeWithTag(HelpTags.HOME_OVERFLOW_WIKI).assertDoesNotExist()
 
         compose.onNodeWithTag(HelpTags.guideCard(HelpTopicId.KEYBOARD)).performClick()
         assertEquals(HelpTopicId.KEYBOARD, openedTopic)
 
-        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_ENTRY).performClick()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_ENTRY).performScrollTo().performClick()
         assertTrue(openedManPages)
 
         compose.onNodeWithTag(HelpTags.HOME_BACK).performClick()
@@ -148,7 +153,9 @@ class HelpHomeScreenTest {
 
         assertEquals("git", query)
         compose.onNodeWithText("Guides (1)").assertExists()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
         compose.onNodeWithText("Man pages (1)").assertExists()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
         compose.onNodeWithTag(HelpTags.HOME_GUIDES_GROUP).assertExists()
         compose.onNodeWithTag(HelpTags.HOME_MANPAGES_GROUP).assertExists()
         compose.onNodeWithText("Keyboard and extra keys").assertExists()
@@ -271,7 +278,7 @@ class HelpHomeScreenTest {
         compose.onNodeWithTag(HelpTags.HOME_MANPAGES_LOADING).assertDoesNotExist()
         compose.onNodeWithTag(HelpTags.HOME_MANPAGES_COUNT)
             .assertTextContains("Install packages to add manual pages", substring = true)
-        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_RETRY).performClick()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_RETRY).performScrollTo().performClick()
         assertEquals(1, retryCalls)
     }
 
@@ -304,7 +311,7 @@ class HelpHomeScreenTest {
         compose.onNodeWithTag(HelpTags.HOME_MANPAGES_SCAN_FAILED).assertExists()
             .assertTextContains("Could not scan installed man pages.")
         compose.onNodeWithText("0 installed").assertDoesNotExist()
-        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_RETRY).performClick()
+        compose.onNodeWithTag(HelpTags.HOME_MANPAGES_RETRY).performScrollTo().performClick()
         assertEquals(1, retries)
 
         failed = false
@@ -369,6 +376,7 @@ class HelpHomeScreenTest {
             )
         }
         var openedManPages = false
+        var openedQuery: String? = null
 
         compose.setContent {
             TermuxShellTheme {
@@ -385,6 +393,7 @@ class HelpHomeScreenTest {
                     onOpenWiki = {},
                     onRetryScan = {},
                     onBack = {},
+                    onOpenManPagesFromSearch = { openedQuery = it },
                 )
             }
         }
@@ -397,6 +406,96 @@ class HelpHomeScreenTest {
         compose.onNodeWithText("Showing first 20 of 40 matches.").assertExists()
         compose.onNodeWithTag(HelpTags.HOME_MANPAGES_MORE).performScrollTo().performClick()
         compose.waitForIdle()
-        assertTrue(openedManPages)
+        assertEquals("man", openedQuery)
+        assertFalse(openedManPages)
+    }
+
+    @Test
+    fun `blank home groups guides before troubleshooting with man pages last`() {
+        val allTopics = topics + HelpTopic(
+            id = HelpTopicId.TROUBLESHOOTING_STARTUP,
+            title = "Troubleshooting startup",
+            summary = "Startup recovery",
+            keywords = listOf("bootstrap"),
+            blocks = emptyList(),
+        )
+        compose.setContent {
+            TermuxShellTheme {
+                HelpHomeScreen(
+                    topics = allTopics,
+                    query = "",
+                    searchResults = HelpSearch.search("", allTopics, pages),
+                    installedManPageCount = 1,
+                    manPageScanLoading = false,
+                    onQueryChange = {},
+                    onTopicClick = {},
+                    onPageClick = {},
+                    onOpenManPages = {},
+                    onOpenWiki = {},
+                    onRetryScan = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.HOME_BLANK_GUIDES_GROUP).assertExists()
+        compose.onNodeWithTag(HelpTags.HOME_BLANK_TROUBLESHOOTING_GROUP).assertExists()
+        compose.onNodeWithTag(HelpTags.HOME_BLANK_MANPAGES_GROUP).assertExists()
+        compose.onNodeWithText("Guides").assertExists()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        compose.onNodeWithText("Troubleshooting").assertExists()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        val guidesTop = compose.onNodeWithTag(HelpTags.HOME_BLANK_GUIDES_GROUP)
+            .getUnclippedBoundsInRoot().top
+        val troubleshootingTop = compose.onNodeWithTag(HelpTags.HOME_BLANK_TROUBLESHOOTING_GROUP)
+            .getUnclippedBoundsInRoot().top
+        val manPagesTop = compose.onNodeWithTag(HelpTags.HOME_BLANK_MANPAGES_GROUP)
+            .getUnclippedBoundsInRoot().top
+        assertTrue(guidesTop < troubleshootingTop)
+        assertTrue(troubleshootingTop < manPagesTop)
+        compose.onNodeWithTag(HelpTags.guideCard(HelpTopicId.TROUBLESHOOTING_STARTUP)).assertExists()
+    }
+
+    @Test
+    fun `action body search results show match context`() {
+        val actionTopics = listOf(
+            HelpTopic(
+                id = HelpTopicId.TROUBLESHOOTING_STARTUP,
+                title = "Troubleshooting startup",
+                summary = "Startup recovery",
+                keywords = emptyList(),
+                blocks = listOf(
+                    HelpBlock.Action(
+                        label = "Copy diagnostics",
+                        summary = "Copies local diagnostics safely.",
+                        action = HelpAction.CopyDiagnostics,
+                    ),
+                ),
+            ),
+        )
+        compose.setContent {
+            TermuxShellTheme {
+                HelpHomeScreen(
+                    topics = actionTopics,
+                    query = "diagnostics",
+                    searchResults = HelpSearch.search("diagnostics", actionTopics, emptyList()),
+                    installedManPageCount = 0,
+                    manPageScanLoading = false,
+                    onQueryChange = {},
+                    onTopicClick = {},
+                    onPageClick = {},
+                    onOpenManPages = {},
+                    onOpenWiki = {},
+                    onRetryScan = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.guideResult(HelpTopicId.TROUBLESHOOTING_STARTUP))
+            .assertExists()
+            .assertTextContains("Action: Copy diagnostics", substring = true)
     }
 }

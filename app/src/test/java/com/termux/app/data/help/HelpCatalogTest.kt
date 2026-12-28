@@ -209,7 +209,7 @@ class HelpCatalogTest {
         assertTrue(manpages.contains("timeout"))
 
         val copyMatches = HelpSearch.search("Copy diagnostics", HelpCatalog.topics, emptyList()).guides
-        assertTrue(copyMatches.map { it.id }.containsAll(listOf(
+        assertTrue(copyMatches.map { it.topic.id }.containsAll(listOf(
             HelpTopicId.TROUBLESHOOTING_STARTUP,
             HelpTopicId.TROUBLESHOOTING_INPUT_DISPLAY,
             HelpTopicId.TROUBLESHOOTING_BACKUP,
@@ -217,9 +217,9 @@ class HelpCatalogTest {
             HelpTopicId.TROUBLESHOOTING_MANPAGES,
         )))
         assertTrue(HelpSearch.search("Open keyboard settings", HelpCatalog.topics, emptyList()).guides
-            .any { it.id == HelpTopicId.TROUBLESHOOTING_INPUT_DISPLAY })
+            .any { it.topic.id == HelpTopicId.TROUBLESHOOTING_INPUT_DISPLAY })
         assertTrue(HelpSearch.search("pkg install mandoc", HelpCatalog.topics, emptyList()).guides
-            .any { it.id == HelpTopicId.TROUBLESHOOTING_MANPAGES })
+            .any { it.topic.id == HelpTopicId.TROUBLESHOOTING_MANPAGES })
     }
 
     @Test
@@ -234,6 +234,27 @@ class HelpCatalogTest {
         val companions = HelpCatalog.textFor(HelpTopicId.TROUBLESHOOTING_COMPANIONS_SERVICE).lowercase()
         assertTrue(companions.contains("appearance → controls"))
         assertFalse(companions.contains("bar & keys"))
+    }
+
+    @Test
+    fun `commands and paths cited in guide prose have copyable code blocks`() {
+        fun codeText(id: HelpTopicId): String = requireNotNull(HelpCatalog.find(id))
+            .blocks
+            .filterIsInstance<HelpBlock.Code>()
+            .joinToString("\n") { it.text }
+
+        assertTrue(codeText(HelpTopicId.GETTING_STARTED).contains("pkg update"))
+        assertTrue(codeText(HelpTopicId.TROUBLESHOOTING_STARTUP).contains("pkg install"))
+        assertTrue(codeText(HelpTopicId.TROUBLESHOOTING_STARTUP).contains("~/storage"))
+        assertTrue(codeText(HelpTopicId.KEYBOARD).contains("~/.termux/termux.properties"))
+        assertTrue(codeText(HelpTopicId.APPEARANCE).contains("~/.termux/colors"))
+        assertTrue(codeText(HelpTopicId.BACKUP_RESTORE).contains("~/.config/termux-sync/config.json"))
+        assertTrue(
+            codeText(HelpTopicId.TROUBLESHOOTING_BACKUP)
+                .contains("~/.config/termux-sync/config.json"),
+        )
+        assertTrue(codeText(HelpTopicId.TROUBLESHOOTING_MANPAGES).contains("pkg install mandoc"))
+        assertTrue(codeText(HelpTopicId.TROUBLESHOOTING_MANPAGES).contains("\$PREFIX/share/man"))
     }
 
     @Test

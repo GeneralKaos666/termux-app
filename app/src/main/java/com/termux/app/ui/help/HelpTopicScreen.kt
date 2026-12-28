@@ -2,12 +2,14 @@ package com.termux.app.ui.help
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -23,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -33,14 +36,22 @@ import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.help.HelpAction
 import com.termux.app.domain.help.HelpBlock
-import com.termux.app.domain.help.HelpCompanion
+import com.termux.app.domain.help.HelpCompanionState
 import com.termux.app.domain.help.HelpCompanionStatus
 import com.termux.app.domain.help.HelpTopic
 import com.termux.app.domain.help.HelpTopicId
+import com.termux.app.domain.help.presentationState
 import com.termux.app.ui.ScreenScaffold
 import com.termux.app.ui.ShellIcons
 import com.termux.app.ui.liveRegionPolite
+import com.termux.app.ui.sessions.SessionBarIcons
 import java.net.URI
+
+private enum class CopyStatus {
+    IDLE,
+    COPIED,
+    FAILED,
+}
 
 /** One offline guide article rendered from its structured block model. */
 @Composable
@@ -88,14 +99,17 @@ internal fun HelpTopicScreen(
             val showsCompanionStatus = topic.id == HelpTopicId.COMPANION_APPS ||
                 topic.id == HelpTopicId.TROUBLESHOOTING_COMPANIONS_SERVICE
             var companionStatusShown = false
-            topic.blocks.forEachIndexed { index, block ->
-                if (showsCompanionStatus &&
-                    block is HelpBlock.RelatedTopics &&
-                    companionStatuses.isNotEmpty() &&
-                    !companionStatusShown
-                ) {
-                    CompanionStatusSection(companionStatuses)
-                    companionStatusShown = true
+            var index = 0
+            while (index < topic.blocks.size) {
+                val block = topic.blocks[index]
+                if (block is HelpBlock.Action) {
+                    val actions = ArrayList<Pair<Int, HelpBlock.Action>>()
+                    while (index < topic.blocks.size && topic.blocks[index] is HelpBlock.Action) {
+                        actions += index to (topic.blocks[index] as HelpBlock.Action)
+                        index += 1
+                    }
+                    HelpActionsSection(actions = actions, onAction = onAction)
+                    continue
                 }
                 HelpBlockView(
                     index = index,
@@ -104,6 +118,15 @@ internal fun HelpTopicScreen(
                     onExternalLink = onExternalLink,
                     onAction = onAction,
                 )
+                if (showsCompanionStatus &&
+                    companionStatuses.isNotEmpty() &&
+                    !companionStatusShown &&
+                    block is HelpBlock.Paragraph
+                ) {
+                    CompanionStatusSection(companionStatuses)
+                    companionStatusShown = true
+                }
+                index += 1
             }
             if (showsCompanionStatus &&
                 companionStatuses.isNotEmpty() &&
@@ -137,26 +160,30 @@ private fun HelpBlockView(
                     .semantics { heading() },
             )
 
-            is HelpBlock.Paragraph -> Text(
-                text = block.text,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            is HelpBlock.Paragraph -> SelectionContainer {
+                Text(
+                    text = block.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
 
-            is HelpBlock.Bullets -> Column(
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                block.items.forEach { item ->
-                    Row(verticalAlignment = Alignment.Top) {
-                        Text(
-                            text = "•",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
-                        Text(
-                            text = item,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
+            is HelpBlock.Bullets -> SelectionContainer {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    block.items.forEach { item ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(
+                                text = "•",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(end = 8.dp),
+                            )
+                            Text(
+                                text = item,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
@@ -170,11 +197,13 @@ private fun HelpBlockView(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = block.text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(12.dp),
-                )
+                SelectionContainer {
+                    Text(
+                        text = block.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
             }
 
             is HelpBlock.RelatedTopics -> HelpCard {
@@ -201,9 +230,10 @@ private fun HelpBlockView(
                 onClick = { onExternalLink(block.url) },
             )
 
-            is HelpBlock.Action -> HelpLinkRow(
+            is HelpBlock.Action -> HelpActionRow(
                 title = block.label,
                 summary = block.summary,
+                icon = actionIcon(block.action),
                 tag = HelpTags.action(index),
                 onClick = { onAction(block.action) },
             )
@@ -212,12 +242,54 @@ private fun HelpBlockView(
 }
 
 @Composable
+private fun HelpActionsSection(
+    actions: List<Pair<Int, HelpBlock.Action>>,
+    onAction: (HelpAction) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(HelpTags.ACTIONS_GROUP),
+    ) {
+        HelpSectionHeader(stringResource(R.string.help_actions_heading))
+        HelpCard {
+            actions.forEachIndexed { position, (blockIndex, block) ->
+                if (position > 0) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(HelpTags.block(blockIndex)),
+                ) {
+                    HelpActionRow(
+                        title = block.label,
+                        summary = block.summary,
+                        icon = actionIcon(block.action),
+                        tag = HelpTags.action(blockIndex),
+                        onClick = { onAction(block.action) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun actionIcon(action: HelpAction): ImageVector = when (action) {
+    HelpAction.CopyDiagnostics -> ShellIcons.Copy
+    is HelpAction.OpenSettings -> SessionBarIcons.Settings
+}
+
+@Composable
 private fun CodeBlock(
     index: Int,
     text: String,
 ) {
     val context = LocalContext.current
-    var copied by remember(text) { mutableStateOf(false) }
+    var copyStatus by remember(text) { mutableStateOf(CopyStatus.IDLE) }
     Surface(
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -236,21 +308,34 @@ private fun CodeBlock(
                 )
                 IconButton(
                     onClick = {
-                        copyPlainText(context, "termux command", text)
-                        copied = true
+                        copyStatus = if (
+                            copyPlainText(context, HELP_CLIPBOARD_LABEL, text)
+                        ) {
+                            CopyStatus.COPIED
+                        } else {
+                            CopyStatus.FAILED
+                        }
                     },
                     modifier = Modifier.testTag(HelpTags.codeCopy(index)),
                 ) {
                     Icon(
-                        imageVector = if (copied) ShellIcons.Check else ShellIcons.Copy,
+                        imageVector = if (copyStatus == CopyStatus.COPIED) {
+                            ShellIcons.Check
+                        } else {
+                            ShellIcons.Copy
+                        },
                         contentDescription = stringResource(
-                            if (copied) R.string.help_copied else R.string.help_copy_action,
+                            when (copyStatus) {
+                                CopyStatus.COPIED -> R.string.help_copied
+                                CopyStatus.FAILED -> R.string.help_copy_failed
+                                CopyStatus.IDLE -> R.string.help_copy_action
+                            },
                         ),
                     )
                 }
             }
-            if (copied) {
-                Text(
+            when (copyStatus) {
+                CopyStatus.COPIED -> Text(
                     text = stringResource(R.string.help_copied),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
@@ -259,6 +344,18 @@ private fun CodeBlock(
                         .testTag(HelpTags.codeCopied(index))
                         .liveRegionPolite(),
                 )
+
+                CopyStatus.FAILED -> Text(
+                    text = stringResource(R.string.help_copy_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                        .testTag(HelpTags.codeCopyFailed(index))
+                        .liveRegionPolite(),
+                )
+
+                CopyStatus.IDLE -> Unit
             }
         }
     }
@@ -283,12 +380,13 @@ private fun CompanionStatusSection(statuses: List<HelpCompanionStatus>) {
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
+                val state = status.presentationState()
                 val statusText = stringResource(
-                    when {
-                        status.installed -> R.string.help_companion_installed
-                        status.companion == HelpCompanion.FLOAT -> R.string.help_companion_built_in
-                        status.companion == HelpCompanion.STYLING -> R.string.help_companion_replaced
-                        else -> R.string.help_companion_not_installed
+                    when (state) {
+                        HelpCompanionState.INSTALLED -> R.string.help_companion_installed
+                        HelpCompanionState.BUILT_IN -> R.string.help_companion_built_in
+                        HelpCompanionState.REPLACED -> R.string.help_companion_replaced
+                        HelpCompanionState.NOT_INSTALLED -> R.string.help_companion_not_installed
                     },
                 )
                 Column(
@@ -306,7 +404,7 @@ private fun CompanionStatusSection(statuses: List<HelpCompanionStatus>) {
                     Text(
                         text = statusText,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (status.installed) {
+                        color = if (state == HelpCompanionState.INSTALLED) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant

@@ -1,13 +1,17 @@
 package com.termux.app.ui.help
 
 import android.content.ClipboardManager
+import android.content.Context
+import android.content.ContextWrapper
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -269,6 +273,37 @@ class HelpReaderScreenTest {
 
         compose.onNodeWithTag(HelpTags.READER_LINK_BLOCKED).assertExists()
             .assertTextContains("Links are disabled in offline manual pages.")
+        compose.onNodeWithTag(HelpTags.READER_LINK_BLOCKED_DISMISS).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpTags.READER_LINK_BLOCKED).assertDoesNotExist()
+    }
+
+    @Test
+    fun `missing tool copy reports failure when the clipboard is unavailable`() {
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalContext provides NoClipboardContext(compose.activity),
+            ) {
+                TermuxShellTheme {
+                    HelpReaderScreen(
+                        title = "git(1)",
+                        state = ManPageReaderState.MissingTool,
+                        backgroundArgb = background,
+                        foregroundArgb = foreground,
+                        accentArgb = accent,
+                        onRetry = {},
+                        onBack = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.READER_COPY_INSTALL).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpTags.READER_COPIED).assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.READER_COPY_FAILED).assertExists()
+            .assertTextContains("Could not copy")
     }
 
     @Test
@@ -306,5 +341,10 @@ class HelpReaderScreenTest {
             }
         }
         return null
+    }
+
+    private class NoClipboardContext(base: Context) : ContextWrapper(base) {
+        override fun getSystemService(name: String): Any? =
+            if (name == Context.CLIPBOARD_SERVICE) null else super.getSystemService(name)
     }
 }

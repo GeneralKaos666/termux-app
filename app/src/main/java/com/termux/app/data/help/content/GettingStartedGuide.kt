@@ -32,8 +32,8 @@ internal val gettingStartedGuide = HelpTopic(
         ),
         HelpBlock.Heading("Install and update packages"),
         HelpBlock.Paragraph(
-            "Run pkg install to add a package and pkg update to upgrade the installed package lists. " +
-                "Package names are passed as arguments, not typed into a shell string from Help.",
+            "Run the package commands shown below in a terminal session. Package names are passed " +
+                "as arguments, not typed into a shell string from Help.",
         ),
         HelpBlock.Code("pkg update\npkg install python\npkg install git"),
         HelpBlock.Heading("Find a setting quickly"),

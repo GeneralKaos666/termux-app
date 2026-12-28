@@ -1327,12 +1327,27 @@ implementation plan: `docs/plans/2026-12-27-offline-help-hub-phase-2.md`. Final 
 (2m 8s). Device/manual checks are in `manual-checks.md` §67 (D-66, pending).
 
 Deferred Phase 2 follow-ups (logged 2026-12-27):
-- `[deferred]` Readable diagnostics night-mode labels: the copied summary currently uses the
-  customization property spelling (`true`/`false`/`system`); map it to readable `dark`/`light`/
-  `system` labels and assert the line in Activity/collector tests.
-- `[deferred]` Real diagnostics failure-path tests: exercise unavailable preferences/packageInfo and
-  null/throwing clipboard service paths; current tests cover null inputs and an injected false
-  clipboard hook.
+- `[done 2026-12-28]` Readable diagnostics night-mode labels: map the customization property
+  spelling (`true`/`false`/`system`) to readable `dark`/`light`/`system` labels and assert the
+  line through the real `nightModeName()` path in collector and Activity tests.
+- `[partial 2026-12-28]` Real diagnostics failure-path tests: null clipboard paths are covered for
+  code blocks and the reader install command; unavailable preferences/packageInfo and throwing
+  clipboard service paths remain to exercise.
+
+Design critique follow-up (2026-12-28): closed every P2 and P3 finding from the 2026-12-28 Help
+critique (31/40) — grouped `Next steps` action cards with action icons and dividers; duplicate
+settings actions removed and destinations/labels tested unique; readable diagnostics night mode,
+companion `Installed`/`Not installed`/`Built in`/`Replaced by Appearance` states and end-to-end
+payload tests; bounded service reconnect timeout and forced rebind/stale-binding clearing for the
+reader and Man pages, with persistent-failure tests; Home guide/troubleshooting groups with man
+pages demoted below them; Home-search query handoff into Man pages with Back state preserved;
+clipboard copy success/failure states for code blocks and reader install command; companion status
+placed after its intro paragraph; search match context for action/body hits; two-line ellipsized
+app-bar headers with a 48dp back target and large-font test; selectable guide prose with inline
+commands/paths moved into copyable code blocks; dismissible/auto-hiding offline-link notice laid
+out below the WebView; and polite live regions on filter/result/count updates. Verification:
+Help suite 142 tests passed, full `:app:testDebugUnitTest` BUILD SUCCESSFUL (14m 20s), and
+`./gradlew lint` BUILD SUCCESSFUL (3m 1s) on 2026-12-28.
 
 Phase 3 (guided walkthroughs with visible preview and explicit confirmation) remains future work
 using the same block/architecture extension point. Accounts remain excluded from every phase.

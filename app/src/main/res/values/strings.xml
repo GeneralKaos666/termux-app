@@ -809,6 +809,7 @@
     <string name="help_guides_group">Guides (%1$d)</string>
     <string name="help_manpages_title">Installed man pages</string>
     <string name="help_guides_heading">Guides</string>
+    <string name="help_troubleshooting_heading">Troubleshooting</string>
     <string name="help_manpages_group">Man pages (%1$d)</string>
     <string name="help_manpages_installed">%1$d installed</string>
     <string name="help_manpages_count_filtered">%1$d of %2$d man pages</string>
@@ -833,6 +834,8 @@
     <string name="help_manpages_scan_failed">Could not scan installed man pages.</string>
     <string name="help_manpages_no_match">No man pages match this search and section.</string>
     <string name="help_manpages_service_unavailable">Manual pages cannot open until the terminal is ready.</string>
+    <string name="help_manpages_connecting">Connecting to terminal…</string>
+    <string name="help_manpages_connect_failed">Could not connect to the terminal. Try again.</string>
     <string name="help_open_wiki">Open Termux wiki in browser</string>
     <string name="help_browse_all">Browse all help</string>
     <string name="help_companion_status_heading">Local companion status</string>
@@ -873,12 +876,21 @@
     <string name="help_reader_failure_service">Manual pages cannot open because the terminal is not ready. Try again.</string>
     <string name="help_reader_empty_index">This manual page is not in the local index.</string>
     <string name="help_reader_link_blocked">Links are disabled in offline manual pages.</string>
+    <string name="help_reader_link_blocked_dismiss">Dismiss</string>
     <string name="help_copy_action">Copy</string>
     <string name="help_copied">Copied</string>
+    <string name="help_copy_failed">Could not copy</string>
     <string name="help_diagnostics_copied">Diagnostics copied to clipboard.</string>
     <string name="help_diagnostics_copy_failed">Could not copy diagnostics.</string>
     <string name="help_settings_unavailable">Could not open settings.</string>
     <string name="help_copy_install_command">Copy install command</string>
+    <string name="help_actions_heading">Next steps</string>
+    <string name="help_search_match_action">Action: %1$s</string>
+    <string name="help_search_match_keyword">Keyword: %1$s</string>
+    <string name="help_search_match_section">Section: %1$s</string>
+    <string name="help_search_match_text">Match: %1$s</string>
+    <string name="help_search_match_code">Code: %1$s</string>
+    <string name="help_search_match_link">Link: %1$s</string>
 
     <!-- Termux App Preferences -->
 

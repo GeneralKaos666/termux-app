@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -79,6 +80,7 @@ class HelpManPagesScreenTest {
         compose.onNodeWithTag(HelpTags.MANPAGES_CONTENT).assert(hasScrollAction())
         compose.onNodeWithTag(HelpTags.MANPAGES_COUNT)
             .assertTextContains("3 installed", substring = true)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
         pages.forEach { entry ->
             compose.onNodeWithTag(HelpTags.manPage(entry.key)).assertExists()
         }
@@ -266,6 +268,55 @@ class HelpManPagesScreenTest {
         assertEquals(null, clicked)
         compose.onNodeWithTag(HelpTags.MANPAGES_RECONNECT).performClick()
         assertEquals(1, reconnects)
+    }
+
+    @Test
+    fun `reconnect shows connecting with disabled button and a timeout retry state`() {
+        var connecting by mutableStateOf(false)
+        var failed by mutableStateOf(false)
+        var reconnects = 0
+        compose.setContent {
+            TermuxShellTheme {
+                HelpManPagesScreen(
+                    pages = pages,
+                    query = "",
+                    section = null,
+                    loading = false,
+                    scanFailed = false,
+                    serviceAvailable = false,
+                    serviceConnecting = connecting,
+                    serviceConnectFailed = failed,
+                    onQueryChange = {},
+                    onSectionChange = {},
+                    onPageClick = {},
+                    onRetryScan = {},
+                    onBack = {},
+                    onReconnectService = { reconnects += 1 },
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.MANPAGES_SERVICE_UNAVAILABLE).assertExists()
+        compose.onNodeWithTag(HelpTags.MANPAGES_RECONNECT).performClick()
+        assertEquals(1, reconnects)
+
+        connecting = true
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpTags.MANPAGES_SERVICE_CONNECTING).assertExists()
+            .assertTextContains("Connecting to terminal", substring = true)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+        compose.onNodeWithTag(HelpTags.MANPAGES_RECONNECT).assertIsNotEnabled()
+
+        connecting = false
+        failed = true
+        compose.waitForIdle()
+        compose.onNodeWithTag(HelpTags.MANPAGES_SERVICE_CONNECT_FAILED).assertExists()
+            .assertTextContains("Could not connect to the terminal", substring = true)
+        compose.onNodeWithTag(HelpTags.MANPAGES_RECONNECT)
+            .assertTextContains("Retry")
+            .performClick()
+        assertEquals(2, reconnects)
     }
 
     @Test

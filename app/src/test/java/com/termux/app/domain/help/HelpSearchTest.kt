@@ -19,7 +19,7 @@ class HelpSearchTest {
         blocks = blocks,
     )
 
-    private fun names(results: List<HelpTopic>) = results.map { it.title }
+    private fun names(results: List<HelpGuideMatch>) = results.map { it.topic.title }
 
     @Test
     fun `guide ranking puts exact title before prefix before substring before body`() {
@@ -75,7 +75,43 @@ class HelpSearchTest {
         for (query in listOf("diagnostics", "local facts", "clipboard")) {
             assertEquals("query: $query", 1, HelpSearch.search(query, topics, emptyList()).guides.size)
         }
+        val match = HelpSearch.search("diagnostics", topics, emptyList()).guides.single()
+        assertEquals(HelpSearchMatch.Action("Copy diagnostics"), match.match)
         assertTrue(HelpSearch.search("unrelated", topics, emptyList()).guides.isEmpty())
+    }
+
+    @Test
+    fun `body matches return matched section code or text context`() {
+        val topics = listOf(
+            topic(
+                id = HelpTopicId.TROUBLESHOOTING_MANPAGES,
+                title = "Troubleshooting Help and man pages",
+                keywords = listOf("mandoc"),
+                blocks = listOf(
+                    HelpBlock.Heading("Missing pages and tools"),
+                    HelpBlock.Paragraph(
+                        "Help scans the local manual directories shown below and reports missing pages locally.",
+                    ),
+                    HelpBlock.Code("pkg install mandoc"),
+                ),
+            ),
+        )
+
+        assertEquals(
+            HelpSearchMatch.Keyword("mandoc"),
+            HelpSearch.search("mandoc", topics, emptyList()).guides.single().match,
+        )
+        assertEquals(
+            HelpSearchMatch.Section("Missing pages and tools"),
+            HelpSearch.search("Missing pages", topics, emptyList()).guides.single().match,
+        )
+        val paragraphMatch = HelpSearch.search("directories", topics, emptyList()).guides.single().match
+        assertTrue(paragraphMatch is HelpSearchMatch.Text)
+        assertTrue((paragraphMatch as HelpSearchMatch.Text).snippet.contains("directories"))
+        assertEquals(
+            HelpSearchMatch.Code("pkg install mandoc"),
+            HelpSearch.search("pkg install", topics, emptyList()).guides.single().match,
+        )
     }
 
     @Test
@@ -110,6 +146,13 @@ class HelpSearchTest {
 
         val equal = HelpSearch.search("COMMON", topics, emptyList())
         assertEquals(listOf("Alpha", "Beta"), names(equal.guides))
+        assertEquals(
+            listOf(
+                HelpSearchMatch.Text("common text"),
+                HelpSearchMatch.Text("common text"),
+            ),
+            equal.guides.map { it.match },
+        )
     }
 
     private val pages = listOf(

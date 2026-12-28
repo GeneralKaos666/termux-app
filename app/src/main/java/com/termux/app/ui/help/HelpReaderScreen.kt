@@ -2,10 +2,8 @@ package com.termux.app.ui.help
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +36,13 @@ import com.termux.app.domain.help.ManPageFailure
 import com.termux.app.domain.help.ManPageReaderState
 import com.termux.app.ui.ScreenScaffold
 import com.termux.app.ui.liveRegionPolite
+import kotlinx.coroutines.delay
+
+private enum class ReaderCopyStatus {
+    IDLE,
+    COPIED,
+    FAILED,
+}
 
 /** Hosts one rendered local manual page, including loading, failure and retry states. */
 @Composable
@@ -87,30 +93,49 @@ internal fun HelpReaderScreen(
                     )
                 }
                 var linkBlocked by remember(state.html) { mutableStateOf(false) }
-                Box(modifier = bodyModifier) {
+                LaunchedEffect(linkBlocked) {
+                    if (linkBlocked) {
+                        delay(LINK_BLOCKED_NOTICE_MS)
+                        linkBlocked = false
+                    }
+                }
+                Column(modifier = bodyModifier) {
                     ManPageWebView(
                         html = wrapped,
                         title = title,
                         onNavigationBlocked = { linkBlocked = true },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                     )
                     if (linkBlocked) {
                         Surface(
                             color = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .padding(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = stringResource(R.string.help_reader_link_blocked),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier
-                                    .padding(12.dp)
-                                    .testTag(HelpTags.READER_LINK_BLOCKED)
-                                    .liveRegionPolite(),
-                            )
+                            Row(
+                                modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.help_reader_link_blocked),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(vertical = 12.dp)
+                                        .testTag(HelpTags.READER_LINK_BLOCKED)
+                                        .liveRegionPolite(),
+                                )
+                                TextButton(
+                                    onClick = { linkBlocked = false },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag(HelpTags.READER_LINK_BLOCKED_DISMISS),
+                                ) {
+                                    Text(stringResource(R.string.help_reader_link_blocked_dismiss))
+                                }
+                            }
                         }
                     }
                 }
@@ -176,7 +201,7 @@ private fun ReaderErrorBody(
 ) {
     val title = stringResource(R.string.help_reader_error_title)
     val focusRequester = remember { FocusRequester() }
-    var copied by remember(copyCommand) { mutableStateOf(false) }
+    var copyStatus by remember(copyCommand) { mutableStateOf(ReaderCopyStatus.IDLE) }
     val context = LocalContext.current
     LaunchedEffect(title, message) {
         runCatching { focusRequester.requestFocus() }
@@ -211,8 +236,13 @@ private fun ReaderErrorBody(
             ) {
                 OutlinedButton(
                     onClick = {
-                        copyPlainText(context, "pkg install mandoc", copyCommand)
-                        copied = true
+                        copyStatus = if (
+                            copyPlainText(context, copyCommand, copyCommand)
+                        ) {
+                            ReaderCopyStatus.COPIED
+                        } else {
+                            ReaderCopyStatus.FAILED
+                        }
                     },
                     modifier = Modifier
                         .heightIn(min = 48.dp)
@@ -220,8 +250,8 @@ private fun ReaderErrorBody(
                 ) {
                     Text(stringResource(R.string.help_copy_install_command))
                 }
-                if (copied) {
-                    Text(
+                when (copyStatus) {
+                    ReaderCopyStatus.COPIED -> Text(
                         text = stringResource(R.string.help_copied),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
@@ -229,6 +259,17 @@ private fun ReaderErrorBody(
                             .testTag(HelpTags.READER_COPIED)
                             .liveRegionPolite(),
                     )
+
+                    ReaderCopyStatus.FAILED -> Text(
+                        text = stringResource(R.string.help_copy_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier
+                            .testTag(HelpTags.READER_COPY_FAILED)
+                            .liveRegionPolite(),
+                    )
+
+                    ReaderCopyStatus.IDLE -> Unit
                 }
             }
         }
@@ -264,3 +305,5 @@ private fun failureMessage(reason: ManPageFailure): String = stringResource(
         ManPageFailure.SERVICE_UNAVAILABLE -> R.string.help_reader_failure_service
     },
 )
+
+private const val LINK_BLOCKED_NOTICE_MS = 4_000L

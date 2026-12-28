@@ -20,6 +20,9 @@ internal object HelpTags {
     const val HOME_MANPAGES_MORE = "help_home_manpages_more"
     const val HOME_GUIDES_GROUP = "help_home_guides_group"
     const val HOME_MANPAGES_GROUP = "help_home_manpages_group"
+    const val HOME_BLANK_GUIDES_GROUP = "help_home_blank_guides_group"
+    const val HOME_BLANK_TROUBLESHOOTING_GROUP = "help_home_blank_troubleshooting_group"
+    const val HOME_BLANK_MANPAGES_GROUP = "help_home_blank_manpages_group"
     const val HOME_NO_RESULTS = "help_home_no_results"
     const val HOME_NO_RESULTS_CLEAR = "help_home_no_results_clear"
     const val HOME_BACK = "help_home_back"
@@ -28,6 +31,7 @@ internal object HelpTags {
     const val TOPIC_CONTENT = "help_topic_content"
     const val TOPIC_BACK = "help_topic_back"
     const val TOPIC_BROWSE_ALL = "help_topic_browse_all"
+    const val ACTIONS_GROUP = "help_topic_actions_group"
 
     const val MANPAGES = "help_manpages"
     const val MANPAGES_CONTENT = "help_manpages_content"
@@ -42,6 +46,8 @@ internal object HelpTags {
     const val MANPAGES_SCAN_FAILED = "help_manpages_scan_failed"
     const val MANPAGES_RETRY = "help_manpages_retry"
     const val MANPAGES_SERVICE_UNAVAILABLE = "help_manpages_service_unavailable"
+    const val MANPAGES_SERVICE_CONNECTING = "help_manpages_service_connecting"
+    const val MANPAGES_SERVICE_CONNECT_FAILED = "help_manpages_service_connect_failed"
     const val MANPAGES_RECONNECT = "help_manpages_reconnect"
     const val MANPAGES_NO_MATCH = "help_manpages_no_match"
     const val MANPAGES_NO_MATCH_CLEAR = "help_manpages_no_match_clear"
@@ -53,7 +59,9 @@ internal object HelpTags {
     const val READER_RETRY = "help_reader_retry"
     const val READER_COPY_INSTALL = "help_reader_copy_install"
     const val READER_COPIED = "help_reader_copied"
+    const val READER_COPY_FAILED = "help_reader_copy_failed"
     const val READER_LINK_BLOCKED = "help_reader_link_blocked"
+    const val READER_LINK_BLOCKED_DISMISS = "help_reader_link_blocked_dismiss"
     const val READER_ERROR_TITLE = "help_reader_error_title"
 
     fun guideCard(id: HelpTopicId): String = "help_guide_card_${id.wire}"
@@ -69,6 +77,8 @@ internal object HelpTags {
     fun action(index: Int): String = "help_topic_action_$index"
 
     fun codeCopied(index: Int): String = "help_topic_block_copied_$index"
+
+    fun codeCopyFailed(index: Int): String = "help_topic_block_copy_failed_$index"
 
     fun related(id: HelpTopicId): String = "help_topic_related_${id.wire}"
 

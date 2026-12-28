@@ -2,6 +2,8 @@ package com.termux.app.data.help
 
 import com.termux.app.data.settings.TermuxAdvancedPreferences
 import com.termux.app.data.settings.TermuxKeyboardPreferences
+import com.termux.app.domain.customization.AppearanceMode
+import com.termux.app.domain.customization.nightModeName
 import com.termux.app.domain.help.HelpCompanion
 import com.termux.app.domain.help.HelpCompanionStatus
 import com.termux.app.domain.help.HelpDiagnosticFact
@@ -63,8 +65,12 @@ class HelpDiagnosticsCollectorTest {
         assertEquals("present", byLabel.getValue("mandoc"))
         assertEquals("present", byLabel.getValue("apropos"))
         assertEquals("unavailable (scan failed)", byLabel.getValue("Man pages"))
-        assertTrue(byLabel.getValue("Companions").contains("Termux:API: installed"))
-        assertTrue(byLabel.getValue("Companions").contains("Termux:X11: not installed"))
+        assertTrue(byLabel.getValue("Companions").contains("Termux:API: Installed"))
+        assertTrue(byLabel.getValue("Companions").contains("Termux:X11: Not installed"))
+        assertTrue(byLabel.getValue("Companions").contains("Termux:Float: Built in"))
+        assertTrue(
+            byLabel.getValue("Companions").contains("Termux:Styling: Replaced by Appearance"),
+        )
         val text = HelpDiagnosticsFormatter.format(facts)
         assertTrue(text.startsWith("Termux Help diagnostics\n"))
         assertFalse(facts.any { it.label.contains("fingerprint", ignoreCase = true) })
@@ -100,6 +106,44 @@ class HelpDiagnosticsCollectorTest {
         assertEquals("not present", facts.getValue("mandoc"))
         assertEquals("not present", facts.getValue("apropos"))
         assertEquals("5", facts.getValue("Man pages"))
+    }
+
+    @Test
+    fun `maps night mode spellings to readable labels and uses companion presentation states`() {
+        val context = RuntimeEnvironment.getApplication()
+        val collector = HelpDiagnosticsCollector(context, File(temp.root, "m"), File(temp.root, "a"))
+        val statuses = HelpCompanions.apps.map { app ->
+            HelpCompanionStatus(app.id, installed = app.id == HelpCompanion.API)
+        }
+
+        for (mode in AppearanceMode.entries) {
+            val facts = collector.collect(
+                sessionCount = null,
+                manPageCount = null,
+                manPageScanFailed = false,
+                companionStatuses = statuses,
+                nightMode = mode.nightModeName(),
+            ).associate { it.label to it.value }
+            val expected = when (mode) {
+                AppearanceMode.LIGHT -> "light"
+                AppearanceMode.DARK -> "dark"
+                AppearanceMode.SYSTEM -> "system"
+            }
+            assertEquals(expected, facts.getValue("Night mode"))
+        }
+        val formatted = HelpDiagnosticsFormatter.format(
+            collector.collect(
+                sessionCount = null,
+                manPageCount = null,
+                manPageScanFailed = false,
+                companionStatuses = statuses,
+                nightMode = AppearanceMode.DARK.nightModeName(),
+            ),
+        )
+        assertTrue(formatted.contains("Night mode: dark"))
+        assertTrue(formatted.contains("Termux:Float: Built in"))
+        assertTrue(formatted.contains("Termux:Styling: Replaced by Appearance"))
+        assertFalse(formatted.contains("Night mode: true"))
     }
 
     @Test

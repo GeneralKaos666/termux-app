@@ -45,9 +45,10 @@ internal val keyboardGuide = HelpTopic(
         ),
         HelpBlock.Heading("Saved layout precedence"),
         HelpBlock.Paragraph(
-            "A saved app layout overrides extra-keys and extra-keys-page2 in " +
-                "~/.termux/termux.properties. Those keys override presets and defaults.",
+            "A saved app layout overrides extra-keys and extra-keys-page2 in the properties file " +
+                "shown below. Those keys override presets and defaults.",
         ),
+        HelpBlock.Code("~/.termux/termux.properties"),
         HelpBlock.Note(
             "The Controls editor also offers presets and live previews, so you can try a layout " +
                 "before keeping it.",

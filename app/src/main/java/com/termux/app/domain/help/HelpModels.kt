@@ -18,6 +18,9 @@ enum class HelpTopicId(val wire: String) {
     TROUBLESHOOTING_MANPAGES("troubleshooting-manpages"),
     ;
 
+    val isTroubleshooting: Boolean
+        get() = name.startsWith("TROUBLESHOOTING_")
+
     companion object {
         fun fromWire(value: String?): HelpTopicId? =
             entries.firstOrNull { it.wire == value }
@@ -72,3 +75,18 @@ data class HelpCompanionStatus(
     val companion: HelpCompanion,
     val installed: Boolean,
 )
+
+/** Presentation state shared by the companion guide UI and copied diagnostics. */
+enum class HelpCompanionState {
+    INSTALLED,
+    NOT_INSTALLED,
+    BUILT_IN,
+    REPLACED,
+}
+
+fun HelpCompanionStatus.presentationState(): HelpCompanionState = when {
+    installed -> HelpCompanionState.INSTALLED
+    companion == HelpCompanion.FLOAT -> HelpCompanionState.BUILT_IN
+    companion == HelpCompanion.STYLING -> HelpCompanionState.REPLACED
+    else -> HelpCompanionState.NOT_INSTALLED
+}

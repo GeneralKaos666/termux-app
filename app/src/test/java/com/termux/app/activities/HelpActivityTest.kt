@@ -22,6 +22,7 @@ import com.termux.app.domain.help.HelpTopicId
 import com.termux.app.ui.help.HelpTags
 import com.termux.shared.termux.TermuxConstants
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -136,6 +137,10 @@ class HelpActivityTest {
         assertTrue(text.startsWith("Termux Help diagnostics\n"))
         assertTrue(text.contains("Package: ${compose.activity.packageName}"))
         assertTrue(text.contains("Android:"))
+        assertTrue(text.contains("Termux:Float: Built in"))
+        assertTrue(text.contains("Termux:Styling: Replaced by Appearance"))
+        assertFalse(text.contains("Night mode: true"))
+        assertFalse(text.contains("Night mode: false"))
         assertEquals(
             compose.activity.getString(R.string.help_diagnostics_copied),
             ShadowToast.getTextOfLatestToast(),

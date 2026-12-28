@@ -43,6 +43,8 @@ internal fun HelpManPagesScreen(
     loading: Boolean,
     scanFailed: Boolean,
     serviceAvailable: Boolean,
+    serviceConnecting: Boolean = false,
+    serviceConnectFailed: Boolean = false,
     onQueryChange: (String) -> Unit,
     onSectionChange: (Int?) -> Unit,
     onPageClick: (ManPageEntry) -> Unit,
@@ -133,7 +135,8 @@ internal fun HelpManPagesScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .padding(top = 8.dp)
-                            .testTag(HelpTags.MANPAGES_COUNT),
+                            .testTag(HelpTags.MANPAGES_COUNT)
+                            .liveRegionPolite(),
                     )
                 }
 
@@ -143,19 +146,38 @@ internal fun HelpManPagesScreen(
                             .fillMaxWidth()
                             .padding(top = 8.dp),
                     ) {
+                        val statusText = stringResource(
+                            when {
+                                serviceConnecting -> R.string.help_manpages_connecting
+                                serviceConnectFailed -> R.string.help_manpages_connect_failed
+                                else -> R.string.help_manpages_service_unavailable
+                            },
+                        )
+                        val statusTag = when {
+                            serviceConnecting -> HelpTags.MANPAGES_SERVICE_CONNECTING
+                            serviceConnectFailed -> HelpTags.MANPAGES_SERVICE_CONNECT_FAILED
+                            else -> HelpTags.MANPAGES_SERVICE_UNAVAILABLE
+                        }
                         Text(
-                            text = stringResource(R.string.help_manpages_service_unavailable),
+                            text = statusText,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag(HelpTags.MANPAGES_SERVICE_UNAVAILABLE)
+                                .testTag(statusTag)
                                 .liveRegionPolite(),
                         )
                         HelpActionButton(
-                            text = stringResource(R.string.help_manpages_reconnect),
+                            text = stringResource(
+                                if (serviceConnectFailed) {
+                                    R.string.help_retry_action
+                                } else {
+                                    R.string.help_manpages_reconnect
+                                },
+                            ),
                             tag = HelpTags.MANPAGES_RECONNECT,
                             onClick = onReconnectService,
+                            enabled = !serviceConnecting,
                         )
                     }
                 }

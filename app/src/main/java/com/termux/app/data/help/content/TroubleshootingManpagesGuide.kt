@@ -25,13 +25,13 @@ internal val troubleshootingManpagesGuide = HelpTopic(
     blocks = listOf(
         HelpBlock.Heading("Missing pages and tools"),
         HelpBlock.Paragraph(
-            "Help scans \$PREFIX/share/man/man1 through man8 locally. If the Man pages screen says " +
+            "Help scans the local manual directories shown below. If the Man pages screen says " +
                 "no local man pages were found, no package has installed pages there or the man " +
                 "directory is missing. Help does not install pages or packages for you; install " +
                 "manual pages from a terminal with your package manager, for example installing " +
                 "mandoc when the reader reports it is missing:",
         ),
-        HelpBlock.Code("pkg install mandoc"),
+        HelpBlock.Code("\$PREFIX/share/man\npkg install mandoc"),
         HelpBlock.Paragraph(
             "When mandoc is missing the reader shows the package hint with Retry and Back. If " +
                 "apropos or the local manpage database is missing, descriptions are simply omitted; " +

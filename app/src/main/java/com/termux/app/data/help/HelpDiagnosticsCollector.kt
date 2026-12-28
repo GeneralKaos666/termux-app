@@ -4,8 +4,10 @@ import android.content.Context
 import android.os.Build
 import com.termux.app.data.settings.TermuxAdvancedPreferences
 import com.termux.app.data.settings.TermuxKeyboardPreferences
+import com.termux.app.domain.help.HelpCompanionState
 import com.termux.app.domain.help.HelpCompanionStatus
 import com.termux.app.domain.help.HelpDiagnosticFact
+import com.termux.app.domain.help.presentationState
 import com.termux.shared.logger.Logger
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
@@ -52,8 +54,15 @@ class HelpDiagnosticsCollector(
         } ?: UNAVAILABLE
         val statuses = companionStatuses.associateBy { it.companion }
         val companions = HelpCompanions.apps.joinToString("; ") { app ->
-            val installed = statuses[app.id]?.installed == true
-            "${app.label}: ${if (installed) "installed" else "not installed"}"
+            val state = statuses[app.id]?.presentationState()
+                ?: HelpCompanionState.NOT_INSTALLED
+            val label = when (state) {
+                HelpCompanionState.INSTALLED -> "Installed"
+                HelpCompanionState.NOT_INSTALLED -> "Not installed"
+                HelpCompanionState.BUILT_IN -> "Built in"
+                HelpCompanionState.REPLACED -> "Replaced by Appearance"
+            }
+            "${app.label}: $label"
         }
         val manPages = when {
             manPageScanFailed -> "unavailable (scan failed)"
@@ -79,7 +88,7 @@ class HelpDiagnosticsCollector(
             HelpDiagnosticFact("Log level", logLevel),
             HelpDiagnosticFact(
                 "Night mode",
-                nightMode?.takeIf { it.isNotBlank() } ?: UNAVAILABLE,
+                readableNightMode(nightMode) ?: UNAVAILABLE,
             ),
             HelpDiagnosticFact("Soft keyboard", softKeyboard),
             HelpDiagnosticFact(
@@ -91,6 +100,15 @@ class HelpDiagnosticsCollector(
             HelpDiagnosticFact("apropos", if (aproposPath.isFile) "present" else "not present"),
             HelpDiagnosticFact("Man pages", manPages),
         )
+    }
+
+    private fun readableNightMode(raw: String?): String? {
+        val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return when (value.lowercase()) {
+            "true" -> "dark"
+            "false" -> "light"
+            else -> value
+        }
     }
 
     private companion object {

@@ -36,6 +36,7 @@ import com.termux.app.data.help.HelpDiagnosticsCollector
 import com.termux.app.data.help.HelpMainThreadGate
 import com.termux.app.data.help.HelpSessionClient
 import com.termux.app.data.help.HelpSessionGateway
+import com.termux.app.domain.customization.diagnosticsLabel
 import com.termux.app.domain.customization.nightModeName
 import com.termux.app.domain.help.AproposParser
 import com.termux.app.domain.help.HelpAction
@@ -93,6 +94,12 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
     internal var readerState by mutableStateOf<ManPageReaderState>(ManPageReaderState.Idle)
         private set
 
+    internal var manPagesServiceConnecting by mutableStateOf(false)
+        private set
+
+    internal var manPagesServiceConnectFailed by mutableStateOf(false)
+        private set
+
     private var serviceAvailable by mutableStateOf(false)
 
     private lateinit var runtimeHooks: HelpActivityHooks
@@ -111,6 +118,8 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
     private var renderJob: Job? = null
     private var renderGeneration = 0
     private var aproposDone = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var serviceConnectTimeout: Runnable? = null
     private var scannedPages: List<ManPageEntry> = emptyList()
     private var descriptions: Map<ManPageKey, String> = emptyMap()
 
@@ -189,6 +198,7 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
                             onOpenWiki = { openExternal(HelpDefaults.wikiUrl) },
                             onRetryScan = { retryManPageScan() },
                             onBack = { navigateBack() },
+                            onOpenManPagesFromSearch = { openManPagesFromSearch(it) },
                         )
                     }
 
@@ -216,6 +226,8 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
                             loading = manPageScanLoading,
                             scanFailed = manPageScanFailed,
                             serviceAvailable = serviceAvailable,
+                            serviceConnecting = manPagesServiceConnecting,
+                            serviceConnectFailed = manPagesServiceConnectFailed,
                             onQueryChange = { stateHolder.manPageQuery = it },
                             onSectionChange = { stateHolder.manPageSection = it },
                             onPageClick = { openManPage(it) },
@@ -257,11 +269,20 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
 
     override fun onServiceDisconnected(name: ComponentName?) {
         service = null
+        if (bound) {
+            runCatching { unbindService(this) }
+            bound = false
+        }
+        clearServiceConnectTimeout()
         refreshServiceState()
         aproposJob?.cancel()
         aproposJob = null
         aproposRunner.cancel()
         aproposDone = false
+        if (manPagesServiceConnecting) {
+            manPagesServiceConnecting = false
+            manPagesServiceConnectFailed = true
+        }
         val route = stateHolder.navigation.current
         if (route is HelpRoute.ManPageReader &&
             (readerState == ManPageReaderState.Connecting ||
@@ -281,6 +302,10 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
         onServiceDisconnected(name)
     }
 
+    override fun onNullBinding(name: ComponentName?) {
+        onServiceDisconnected(name)
+    }
+
     internal fun retryManPageScan() {
         startScan()
     }
@@ -296,20 +321,39 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
         refreshServiceState()
         if (!serviceAvailable) {
             cancelReaderJobOnly()
+            clearServiceConnectTimeout()
             readerState = ManPageReaderState.Connecting
             gateway.reconnect()
             refreshServiceState()
-            if (!serviceAvailable) return
-            if (readerState != ManPageReaderState.Connecting) return
+            if (serviceAvailable) {
+                onServiceBecameAvailable()
+                return
+            }
+            scheduleServiceConnectTimeout()
+            return
         }
+        clearServiceConnectTimeout()
         beginReader(entry, push = false)
     }
 
     internal fun reconnectManPagesService() {
         refreshServiceState()
-        if (serviceAvailable) return
+        if (serviceAvailable) {
+            clearServiceConnectTimeout()
+            manPagesServiceConnecting = false
+            manPagesServiceConnectFailed = false
+            return
+        }
+        clearServiceConnectTimeout()
+        manPagesServiceConnecting = true
+        manPagesServiceConnectFailed = false
         gateway.reconnect()
         refreshServiceState()
+        if (serviceAvailable) {
+            onServiceBecameAvailable()
+            return
+        }
+        scheduleServiceConnectTimeout()
     }
 
     internal fun openManPage(entry: ManPageEntry) {
@@ -485,6 +529,9 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
     }
 
     private fun onServiceBecameAvailable() {
+        clearServiceConnectTimeout()
+        manPagesServiceConnecting = false
+        manPagesServiceConnectFailed = false
         maybeRunApropos()
         val route = stateHolder.navigation.current as? HelpRoute.ManPageReader ?: return
         val entry = manPages.firstOrNull { it.key == route.key } ?: return
@@ -496,6 +543,37 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
         ) {
             beginReader(entry, push = false)
         }
+    }
+
+    private fun scheduleServiceConnectTimeout() {
+        clearServiceConnectTimeout()
+        val timeoutMs = runtimeHooks.connectTimeoutMs.coerceAtLeast(1L)
+        val timeout = Runnable {
+            serviceConnectTimeout = null
+            refreshServiceState()
+            if (serviceAvailable) {
+                onServiceBecameAvailable()
+                return@Runnable
+            }
+            val route = stateHolder.navigation.current
+            if (route is HelpRoute.ManPageReader &&
+                readerState == ManPageReaderState.Connecting
+            ) {
+                cancelReaderJobOnly()
+                readerState = ManPageReaderState.Failed(ManPageFailure.SERVICE_UNAVAILABLE)
+            }
+            if (manPagesServiceConnecting) {
+                manPagesServiceConnecting = false
+                manPagesServiceConnectFailed = true
+            }
+        }
+        serviceConnectTimeout = timeout
+        mainHandler.postDelayed(timeout, timeoutMs)
+    }
+
+    private fun clearServiceConnectTimeout() {
+        serviceConnectTimeout?.let { mainHandler.removeCallbacks(it) }
+        serviceConnectTimeout = null
     }
 
     internal fun performHelpAction(action: HelpAction) {
@@ -521,7 +599,7 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
             manPageScanFailed = manPageScanFailed,
             companionStatuses = companionStatuses,
             nightMode = (application as? TermuxApplication)?.customizationRepository
-                ?.state?.value?.chrome?.mode?.nightModeName(),
+                ?.state?.value?.chrome?.mode?.diagnosticsLabel(),
         )
         val text = HelpDiagnosticsFormatter.format(facts)
         val label = HelpDiagnosticsFormatter.HEADER
@@ -552,6 +630,15 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
         stateHolder.openManPages()
     }
 
+    internal fun openManPagesFromSearch(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isNotEmpty()) {
+            stateHolder.manPageQuery = trimmed
+            stateHolder.manPageSection = null
+        }
+        openManPages()
+    }
+
     private fun openHomeRoot() {
         leaveReaderIfNeeded()
         stateHolder.openHomeRoot()
@@ -576,7 +663,11 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
         if (runtimeHooks.gateway != null) return
         val serviceIntent = Intent(this, TermuxService::class.java)
         runCatching { startService(serviceIntent) }
-        if (!bound && service == null) {
+        if (service == null && bound) {
+            runCatching { unbindService(this) }
+            bound = false
+        }
+        if (!bound) {
             bound = runCatching {
                 bindService(serviceIntent, this, Context.BIND_AUTO_CREATE)
             }.getOrDefault(false)
@@ -611,6 +702,7 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
     }
 
     override fun onDestroy() {
+        clearServiceConnectTimeout()
         cancelReader()
         aproposJob?.cancel()
         aproposJob = null

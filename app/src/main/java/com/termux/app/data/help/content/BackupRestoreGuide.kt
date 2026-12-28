@@ -43,8 +43,8 @@ internal val backupRestoreGuide = HelpTopic(
         HelpBlock.Heading("Configure termux-sync"),
         HelpBlock.Paragraph(
             "Configure remote connection details, schedule, exclusions, compression and max_backups " +
-                "in the terminal with termux-sync setup. The setup is stored in " +
-                "~/.config/termux-sync/config.json.",
+                "in the terminal with the setup command shown below. The setup is stored in the " +
+                "config file shown below.",
         ),
         HelpBlock.Code("termux-sync setup\n~/.config/termux-sync/config.json"),
         HelpBlock.Heading("Restoring safely"),

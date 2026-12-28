@@ -44,6 +44,7 @@ data class HelpActivityHooks(
     val aproposPath: File = HelpDefaults.aproposPath,
     val renderTimeoutMs: Long = HelpDefaults.renderTimeoutMs,
     val aproposTimeoutMs: Long = HelpDefaults.aproposTimeoutMs,
+    val connectTimeoutMs: Long = HelpDefaults.connectTimeoutMs,
     val clipboardWriter: ((String, String) -> Boolean)? = null,
     val launchActivity: ((Intent) -> Unit)? = null,
 )

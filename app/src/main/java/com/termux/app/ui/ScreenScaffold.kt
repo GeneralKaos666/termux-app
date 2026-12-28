@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ColorScheme
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.ui.keys.QuickActionIcons
@@ -45,6 +47,7 @@ fun ScreenScaffold(
     modifier: Modifier = Modifier,
     backTestTag: String? = null,
     onHelp: (() -> Unit)? = null,
+    titleMaxLines: Int = 2,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
@@ -71,7 +74,8 @@ fun ScreenScaffold(
         ) {
             IconButton(
                 onClick = onBack,
-                modifier = if (backTestTag != null) Modifier.testTag(backTestTag) else Modifier,
+                modifier = (if (backTestTag != null) Modifier.testTag(backTestTag) else Modifier)
+                    .size(48.dp),
             ) {
                 Icon(
                     imageVector = QuickActionIcons.ArrowBack,
@@ -81,7 +85,11 @@ fun ScreenScaffold(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
+                maxLines = titleMaxLines,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 4.dp),
             )
             if (onHelp != null) {
                 IconButton(onClick = onHelp) {

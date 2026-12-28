@@ -57,11 +57,6 @@ internal val troubleshootingInputDisplayGuide = HelpTopic(
             action = HelpAction.OpenSettings(HelpSettingsTarget.KEYBOARD),
         ),
         HelpBlock.Action(
-            label = "Open Appearance",
-            summary = "Opens the staged Appearance editor.",
-            action = HelpAction.OpenSettings(HelpSettingsTarget.APPEARANCE),
-        ),
-        HelpBlock.Action(
             label = "Open App theme settings",
             summary = "Opens Appearance on the App theme tab.",
             action = HelpAction.OpenSettings(HelpSettingsTarget.APPEARANCE_INTERFACE),

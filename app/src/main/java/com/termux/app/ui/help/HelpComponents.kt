@@ -22,12 +22,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.help.HelpCompanion
@@ -40,14 +42,22 @@ import com.termux.app.ui.liveRegionPolite
 internal fun HelpSectionHeader(
     text: String,
     modifier: Modifier = Modifier,
+    liveRegion: Boolean = false,
 ) {
+    val semanticsModifier = if (liveRegion) {
+        Modifier
+            .semantics { heading() }
+            .liveRegionPolite()
+    } else {
+        Modifier.semantics { heading() }
+    }
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
             .padding(top = 16.dp, bottom = 8.dp, start = 4.dp)
-            .semantics { heading() },
+            .then(semanticsModifier),
     )
 }
 
@@ -78,7 +88,8 @@ internal fun HelpLinkRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     summary: String? = null,
-    titleStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
+    matchContext: String? = null,
+    titleStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     external: Boolean = false,
 ) {
     Row(
@@ -100,6 +111,13 @@ internal fun HelpLinkRow(
                     text = summary,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (!matchContext.isNullOrBlank()) {
+                Text(
+                    text = matchContext,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }
@@ -200,9 +218,11 @@ internal fun HelpActionButton(
     tag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     TextButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier
             .heightIn(min = 48.dp)
             .testTag(tag),
@@ -211,10 +231,63 @@ internal fun HelpActionButton(
     }
 }
 
-/** Copies plain text to the device clipboard. */
-internal fun copyPlainText(context: Context, label: String, text: String) {
-    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+/** A typed Help action row with a leading action icon instead of a navigation chevron. */
+@Composable
+internal fun HelpActionRow(
+    title: String,
+    tag: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag(tag)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp),
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (!summary.isNullOrBlank()) {
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Neutral clipboard label shared by Help code and inline copy actions. */
+internal const val HELP_CLIPBOARD_LABEL = "Termux Help"
+
+/** Copies plain text to the device clipboard and reports whether it succeeded. */
+internal fun copyPlainText(context: Context, label: String, text: String): Boolean {
+    val clipboard = runCatching {
+        context.getSystemService(ClipboardManager::class.java)
+    }.getOrNull() ?: return false
+    return runCatching {
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        true
+    }.getOrDefault(false)
 }
 
 /** Resolved guide title for a typed internal topic link. */

@@ -34,10 +34,10 @@ internal val appearanceGuide = HelpTopic(
         HelpBlock.Heading("Terminal tab"),
         HelpBlock.Paragraph(
             "Choose from fifteen bundled colour schemes, or import, export and load schemes from " +
-                "~/.termux/colors. Edit background, foreground, cursor colours and the 256-colour " +
-                "palette. Set font, size, weight and ligatures; choose cursor style and blink. Pick " +
-                "a solid colour, system wallpaper or image background with fit, tint, dim, blur and " +
-                "opacity, then adjust terminal margins and link handling.",
+                "the colours file shown below. Edit background, foreground, cursor colours and the " +
+                "256-colour palette. Set font, size, weight and ligatures; choose cursor style and " +
+                "blink. Pick a solid colour, system wallpaper or image background with fit, tint, " +
+                "dim, blur and opacity, then adjust terminal margins and link handling.",
         ),
         HelpBlock.Heading("App theme and layout"),
         HelpBlock.Paragraph(
