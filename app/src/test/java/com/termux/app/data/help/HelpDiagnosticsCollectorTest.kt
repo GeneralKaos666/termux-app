@@ -4,6 +4,7 @@ import com.termux.app.data.settings.TermuxAdvancedPreferences
 import com.termux.app.data.settings.TermuxKeyboardPreferences
 import com.termux.app.domain.help.HelpCompanion
 import com.termux.app.domain.help.HelpCompanionStatus
+import com.termux.app.domain.help.HelpDiagnosticFact
 import com.termux.app.domain.help.HelpDiagnosticsFormatter
 import com.termux.shared.logger.Logger
 import com.termux.shared.termux.TermuxConstants
@@ -99,5 +100,30 @@ class HelpDiagnosticsCollectorTest {
         assertEquals("not present", facts.getValue("mandoc"))
         assertEquals("not present", facts.getValue("apropos"))
         assertEquals("5", facts.getValue("Man pages"))
+    }
+
+    @Test
+    fun `formats fixed facts with header and collapses line breaks`() {
+        val facts = listOf(
+            HelpDiagnosticFact("App version", "Termux 3.6.4 (364)"),
+            HelpDiagnosticFact("Device\r\nModel", "Pixel\n8"),
+            HelpDiagnosticFact("   ", "ignored"),
+        )
+        assertEquals(
+            "Termux Help diagnostics\nApp version: Termux 3.6.4 (364)\nDevice Model: Pixel 8",
+            HelpDiagnosticsFormatter.format(facts),
+        )
+        assertEquals("Termux Help diagnostics", HelpDiagnosticsFormatter.format(emptyList()))
+    }
+
+    @Test
+    fun `collapses all control line separators to single spaces`() {
+        val separators = listOf("\r", "\n", "\r\n", "\u000B", "\u000C", "\u0085", "\u2028", "\u2029")
+        for (separator in separators) {
+            val output = HelpDiagnosticsFormatter.format(
+                listOf(HelpDiagnosticFact("Device", "Pixel${separator}8")),
+            )
+            assertEquals("Termux Help diagnostics\nDevice: Pixel 8", output)
+        }
     }
 }
