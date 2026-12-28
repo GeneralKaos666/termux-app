@@ -1326,6 +1326,14 @@ implementation plan: `docs/plans/2026-12-27-offline-help-hub-phase-2.md`. Final 
 2026-12-27: `./gradlew test` — BUILD SUCCESSFUL (11m 2s); `./gradlew lint` — BUILD SUCCESSFUL
 (2m 8s). Device/manual checks are in `manual-checks.md` §67 (D-66, pending).
 
+Deferred Phase 2 follow-ups (logged 2026-12-27):
+- `[deferred]` Readable diagnostics night-mode labels: the copied summary currently uses the
+  customization property spelling (`true`/`false`/`system`); map it to readable `dark`/`light`/
+  `system` labels and assert the line in Activity/collector tests.
+- `[deferred]` Real diagnostics failure-path tests: exercise unavailable preferences/packageInfo and
+  null/throwing clipboard service paths; current tests cover null inputs and an injected false
+  clipboard hook.
+
 Phase 3 (guided walkthroughs with visible preview and explicit confirmation) remains future work
 using the same block/architecture extension point. Accounts remain excluded from every phase.
 
