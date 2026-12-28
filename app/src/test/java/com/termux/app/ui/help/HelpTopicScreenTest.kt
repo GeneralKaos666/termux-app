@@ -16,9 +16,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import com.termux.app.domain.help.HelpAction
 import com.termux.app.domain.help.HelpBlock
 import com.termux.app.domain.help.HelpCompanion
 import com.termux.app.domain.help.HelpCompanionStatus
+import com.termux.app.domain.help.HelpSettingsTarget
 import com.termux.app.domain.help.HelpTopic
 import com.termux.app.domain.help.HelpTopicId
 import com.termux.app.ui.theme.TermuxShellTheme
@@ -123,6 +127,60 @@ class HelpTopicScreenTest {
 
         compose.onNodeWithTag(HelpTags.TOPIC_BACK).performClick()
         assertTrue(back)
+    }
+
+    @Test
+    fun `topic renders action rows with labels summaries and callbacks`() {
+        val actionTopic = HelpTopic(
+            id = HelpTopicId.TROUBLESHOOTING_STARTUP,
+            title = "Troubleshooting startup",
+            summary = "Startup help",
+            keywords = emptyList(),
+            blocks = listOf(
+                HelpBlock.Action(
+                    label = "Copy diagnostics",
+                    summary = "Local summary only",
+                    action = HelpAction.CopyDiagnostics,
+                ),
+                HelpBlock.Action(
+                    label = "Open keyboard settings",
+                    summary = "",
+                    action = HelpAction.OpenSettings(HelpSettingsTarget.KEYBOARD),
+                ),
+            ),
+        )
+        val clicked = mutableListOf<HelpAction>()
+        compose.setContent {
+            TermuxShellTheme {
+                HelpTopicScreen(
+                    topic = actionTopic,
+                    directEntry = false,
+                    companionStatuses = emptyList(),
+                    onRelatedTopic = {},
+                    onExternalLink = {},
+                    onBrowseAllHelp = {},
+                    onBack = {},
+                    onAction = { clicked += it },
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(HelpTags.action(0)).assertExists()
+            .assertTextContains("Copy diagnostics", substring = true)
+            .assertTextContains("Local summary only", substring = true)
+            .performScrollTo().performClick()
+        compose.onNodeWithTag(HelpTags.action(1)).performScrollTo().performClick()
+        assertEquals(
+            listOf(
+                HelpAction.CopyDiagnostics,
+                HelpAction.OpenSettings(HelpSettingsTarget.KEYBOARD),
+            ),
+            clicked,
+        )
+        assertTrue(
+            compose.onNodeWithTag(HelpTags.action(0)).getUnclippedBoundsInRoot().height >= 48.dp,
+        )
     }
 
     @Test

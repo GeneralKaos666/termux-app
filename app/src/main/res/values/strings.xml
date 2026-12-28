@@ -850,6 +850,11 @@
     <string name="help_topic_backup_restore">Backup and restore</string>
     <string name="help_topic_advanced_notifications">Advanced settings and notifications</string>
     <string name="help_topic_companion_apps">Companion apps</string>
+    <string name="help_topic_troubleshooting_startup">Troubleshooting startup, packages and storage</string>
+    <string name="help_topic_troubleshooting_input_display">Troubleshooting keyboard and display</string>
+    <string name="help_topic_troubleshooting_backup">Troubleshooting backup and restore</string>
+    <string name="help_topic_troubleshooting_companions_service">Troubleshooting companion apps and service</string>
+    <string name="help_topic_troubleshooting_manpages">Troubleshooting Help and man pages</string>
     <string name="help_companion_api">Termux:API</string>
     <string name="help_companion_x11">Termux:X11</string>
     <string name="help_companion_widget">Termux:Widget</string>

@@ -85,6 +85,8 @@ object HelpSearch {
                 is HelpBlock.Note -> block.text.contains(needle, ignoreCase = true)
                 is HelpBlock.RelatedTopics -> false
                 is HelpBlock.ExternalLink -> block.label.contains(needle, ignoreCase = true)
+                is HelpBlock.Action -> block.label.contains(needle, ignoreCase = true) ||
+                    block.summary.contains(needle, ignoreCase = true)
             }
             if (match) return true
         }

@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.app.domain.help.HelpAction
 import com.termux.app.domain.help.HelpBlock
 import com.termux.app.domain.help.HelpCompanion
 import com.termux.app.domain.help.HelpCompanionStatus
@@ -51,6 +52,7 @@ internal fun HelpTopicScreen(
     onExternalLink: (String) -> Unit,
     onBrowseAllHelp: () -> Unit,
     onBack: () -> Unit,
+    onAction: (HelpAction) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     ScreenScaffold(
@@ -98,6 +100,7 @@ internal fun HelpTopicScreen(
                     block = block,
                     onRelatedTopic = onRelatedTopic,
                     onExternalLink = onExternalLink,
+                    onAction = onAction,
                 )
             }
             if (topic.id == HelpTopicId.COMPANION_APPS &&
@@ -116,6 +119,7 @@ private fun HelpBlockView(
     block: HelpBlock,
     onRelatedTopic: (HelpTopicId) -> Unit,
     onExternalLink: (String) -> Unit,
+    onAction: (HelpAction) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -193,6 +197,13 @@ private fun HelpBlockView(
                 tag = HelpTags.externalLink(index),
                 external = true,
                 onClick = { onExternalLink(block.url) },
+            )
+
+            is HelpBlock.Action -> HelpLinkRow(
+                title = block.label,
+                summary = block.summary,
+                tag = HelpTags.action(index),
+                onClick = { onAction(block.action) },
             )
         }
     }

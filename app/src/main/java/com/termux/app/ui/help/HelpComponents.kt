@@ -230,6 +230,12 @@ internal fun helpTopicTitle(id: HelpTopicId): String = stringResource(
         HelpTopicId.BACKUP_RESTORE -> R.string.help_topic_backup_restore
         HelpTopicId.ADVANCED_NOTIFICATIONS -> R.string.help_topic_advanced_notifications
         HelpTopicId.COMPANION_APPS -> R.string.help_topic_companion_apps
+        HelpTopicId.TROUBLESHOOTING_STARTUP -> R.string.help_topic_troubleshooting_startup
+        HelpTopicId.TROUBLESHOOTING_INPUT_DISPLAY -> R.string.help_topic_troubleshooting_input_display
+        HelpTopicId.TROUBLESHOOTING_BACKUP -> R.string.help_topic_troubleshooting_backup
+        HelpTopicId.TROUBLESHOOTING_COMPANIONS_SERVICE ->
+            R.string.help_topic_troubleshooting_companions_service
+        HelpTopicId.TROUBLESHOOTING_MANPAGES -> R.string.help_topic_troubleshooting_manpages
     },
 )
 

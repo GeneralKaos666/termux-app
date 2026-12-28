@@ -58,6 +58,27 @@ class HelpSearchTest {
     }
 
     @Test
+    fun `guide search matches action labels and summaries`() {
+        val topics = listOf(
+            topic(
+                id = HelpTopicId.TROUBLESHOOTING_STARTUP,
+                title = "Troubleshooting startup",
+                blocks = listOf(
+                    HelpBlock.Action(
+                        label = "Copy diagnostics",
+                        summary = "Copies local facts to the clipboard",
+                        action = HelpAction.CopyDiagnostics,
+                    ),
+                ),
+            ),
+        )
+        for (query in listOf("diagnostics", "local facts", "clipboard")) {
+            assertEquals("query: $query", 1, HelpSearch.search(query, topics, emptyList()).guides.size)
+        }
+        assertTrue(HelpSearch.search("unrelated", topics, emptyList()).guides.isEmpty())
+    }
+
+    @Test
     fun `related topic links alone do not create guide matches`() {
         val topics = listOf(
             topic(

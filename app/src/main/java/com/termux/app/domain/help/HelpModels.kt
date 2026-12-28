@@ -11,6 +11,11 @@ enum class HelpTopicId(val wire: String) {
     BACKUP_RESTORE("backup-restore"),
     ADVANCED_NOTIFICATIONS("advanced-notifications"),
     COMPANION_APPS("companion-apps"),
+    TROUBLESHOOTING_STARTUP("troubleshooting-startup"),
+    TROUBLESHOOTING_INPUT_DISPLAY("troubleshooting-input-display"),
+    TROUBLESHOOTING_BACKUP("troubleshooting-backup"),
+    TROUBLESHOOTING_COMPANIONS_SERVICE("troubleshooting-companions-service"),
+    TROUBLESHOOTING_MANPAGES("troubleshooting-manpages"),
     ;
 
     companion object {
@@ -34,6 +39,12 @@ sealed interface HelpBlock {
     data class RelatedTopics(val topics: List<HelpTopicId>) : HelpBlock
 
     data class ExternalLink(val label: String, val url: String) : HelpBlock
+
+    data class Action(
+        val label: String,
+        val summary: String = "",
+        val action: HelpAction,
+    ) : HelpBlock
 }
 
 /** One searchable, offline guide article. */

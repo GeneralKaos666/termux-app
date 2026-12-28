@@ -66,6 +66,8 @@ internal object HelpTags {
 
     fun codeCopy(index: Int): String = "help_topic_block_copy_$index"
 
+    fun action(index: Int): String = "help_topic_action_$index"
+
     fun codeCopied(index: Int): String = "help_topic_block_copied_$index"
 
     fun related(id: HelpTopicId): String = "help_topic_related_${id.wire}"

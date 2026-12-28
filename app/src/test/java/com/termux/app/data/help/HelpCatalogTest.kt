@@ -38,6 +38,7 @@ class HelpCatalogTest {
                     is HelpBlock.Note -> append(block.text)
                     is HelpBlock.RelatedTopics -> append(block.topics.joinToString(" ") { it.wire })
                     is HelpBlock.ExternalLink -> append(block.label)
+                    is HelpBlock.Action -> append(block.label).append(' ').append(block.summary)
                 }
                 append(' ')
             }
@@ -85,6 +86,10 @@ class HelpCatalogTest {
                     is HelpBlock.ExternalLink -> {
                         assertTrue(block.label.isNotBlank())
                         assertTrue(block.url.startsWith("https://"))
+                    }
+                    is HelpBlock.Action -> {
+                        assertTrue(block.label.isNotBlank())
+                        assertTrue(block.summary.isNotBlank())
                     }
                 }
             }
