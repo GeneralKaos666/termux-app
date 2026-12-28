@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.os.Looper
 import com.termux.app.TermuxService
 import com.termux.app.data.help.HelpActivityHooks
+import com.termux.app.data.help.HelpDefaults
 import com.termux.app.data.help.HelpSessionClient
 import com.termux.app.data.help.HelpSessionGateway
 import com.termux.app.domain.help.HelpRoute
@@ -130,6 +131,28 @@ class HelpManPageFlowTest {
         assertTrue(outputPath.isAbsolute)
         assertTrue(outputPath.path.startsWith(File(activity.cacheDir, "help").path))
         assertFalse("apropos temp output should be cleared", outputPath.exists())
+    }
+
+    @Test
+    fun `scan seam receives the termux prefix root`() {
+        var scanned: File? = null
+        HelpActivity.testHooks = HelpActivityHooks(
+            gateway = gateway,
+            scan = {
+                scanned = it
+                listOf(gitEntry)
+            },
+            mandocPath = mandocFile,
+            aproposPath = aproposFile,
+        )
+
+        Robolectric.buildActivity(
+            HelpActivity::class.java,
+            HelpActivity.intent(RuntimeEnvironment.getApplication()),
+        ).setup()
+        waitUntil("scan should run") { scanned != null }
+
+        assertEquals(HelpDefaults.prefixDir, scanned)
     }
 
     @Test

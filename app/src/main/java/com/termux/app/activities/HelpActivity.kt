@@ -314,7 +314,7 @@ class HelpActivity : AppCompatActivity(), ServiceConnection {
         manPageScanLoading = true
         val hooks = runtimeHooks
         scanJob = workScope.launch {
-            val result = runCatching { hooks.scan(HelpDefaults.manDir) }
+            val result = runCatching { hooks.scan(HelpDefaults.prefixDir) }
             withContext(Dispatchers.Main) {
                 if (isDestroyed) return@withContext
                 manPageScanLoading = false
