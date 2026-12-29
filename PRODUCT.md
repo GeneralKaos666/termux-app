@@ -43,7 +43,7 @@ Product name is Termux. This repository is the standalone fork (`GeneralKaos666/
 ## Evidence on Hand
 
 - `README.md` feature summary and install instructions; `CHANGELOG.md` release history.
-- `docs/screenshots/` plain device captures from NX769J, Android 16 / API 36, debug build 3.5.1 (terminal, settings, appearance, backup, keyboard, advanced, snippets).
+- `docs/screenshots/` plain device captures from NX769J, Android 16 / API 36, debug build 3.6.5 (terminal, settings, appearance, backup, keyboard, advanced, snippets).
 - `docs/specs/` design records (engine colour reset, settings consolidation, customization, motion, style tokens, IA reorg, status indicator, settings clarity, core settings polish).
 - `docs/ui-review-2026-12-21.md` and `.impeccable/critique/` existing UX review findings; `docs/ledger/outstanding-work.md` and `docs/ledger/manual-checks.md`.
 - `scripts/termux-sync/` vendored upstream source, LICENSE and provenance pin for `djunekz/termux-sync` v1.4.0.
