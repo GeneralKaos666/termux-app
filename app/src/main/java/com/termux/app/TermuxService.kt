@@ -13,6 +13,7 @@ import android.os.Looper
 import androidx.core.content.IntentCompat
 import com.termux.R
 import com.termux.app.terminal.notifications.ServiceNotification
+import com.termux.app.data.backup.HiddenSessionClient
 import com.termux.app.data.wakelock.WakeLockController
 import com.termux.app.domain.notifications.shouldStopService
 import com.termux.app.domain.sessions.moveItemInPlace
@@ -47,7 +48,6 @@ import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import java.util.ArrayList
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * A service holding a list of [TermuxSession] in [TermuxShellManager.mTermuxSessions] and background [AppShell]
@@ -666,17 +666,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
     ): TermuxSession? {
         // A session must decrement the count exactly once, even if its client reports the finish
         // twice; a double decrement would pin the service alive forever.
-        val reportedFinished = AtomicBoolean(false)
-        val trackingClient = object : TerminalSessionClient by terminalSessionClient {
-            override fun onSessionFinished(finishedSession: TerminalSession) {
-                try {
-                    terminalSessionClient.onSessionFinished(finishedSession)
-                } finally {
-                    // The delegate runs first, so a throw there cannot leave the count stuck.
-                    if (reportedFinished.compareAndSet(false, true)) onHiddenSessionFinished(finishedSession)
-                }
-            }
-        }
+        val trackingClient = HiddenSessionClient(terminalSessionClient) { onHiddenSessionFinished(it) }
 
         // Count before the shell can start, so a session that exits at once still decrements a
         // count that already includes it.
@@ -693,7 +683,7 @@ class TermuxService : Service(), AppShell.AppShellClient, TermuxSession.TermuxSe
         }
         // A session that already reported its finish was decremented by the client, so tracking it
         // would leave an entry that nothing ever removes.
-        if (!reportedFinished.get()) hiddenSessions.add(termuxSession)
+        if (!trackingClient.reportedFinished) hiddenSessions.add(termuxSession)
         // A hidden session has no TerminalView, so nothing else sizes it and the pty is never
         // created: the shell would never start and its pid would stay 0. Give it a fixed geometry.
         termuxSession.terminalSession.updateSize(BACKUP_SESSION_COLUMNS, BACKUP_SESSION_ROWS, 0, 0)
