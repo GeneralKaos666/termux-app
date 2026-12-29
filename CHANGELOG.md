@@ -3,6 +3,21 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.6.5] - 2026-12-29
+
+### Added
+
+- Offline Help troubleshooting guides with settings shortcuts and a Copy diagnostics action for local device and app state.
+
+### Changed
+
+- Extra-keys keycap chamfer and page-dot pill spacing now match the app's cut and rounded shape rules.
+
+### Fixed
+
+- Help manpage scanning, sandboxed manpage data requests, Help navigation and status guidance, and hidden backup session callbacks.
+- Remaining Help, extra-keys and session UI design review findings.
+
 ## [3.6.4] - 2026-12-27
 
 ### Added
