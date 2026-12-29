@@ -188,13 +188,17 @@ class BackupViewModel(
     /** Rewrites the installed tool from the APK assets. */
     fun reinstallScript() {
         if (!commandInFlight.compareAndSet(false, true)) return
-        mutableState.update { it.copy(busy = true, message = null, messageIsError = true) }
+        mutableState.update {
+            it.copy(busy = true, reinstallingScript = true, message = null, messageIsError = true)
+        }
         async {
             try {
                 val provision = provisioner.provision(force = true)
                 publishProvision(provision)
+                mutableState.update { it.copy(reinstallingScript = false) }
                 if (provision !is ProvisionResult.Failed) loadAll()
             } finally {
+                mutableState.update { it.copy(reinstallingScript = false) }
                 clearCommandFlight()
             }
         }

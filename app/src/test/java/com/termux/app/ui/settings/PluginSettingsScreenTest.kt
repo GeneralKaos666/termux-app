@@ -2,9 +2,11 @@ package com.termux.app.ui.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.R
 import com.termux.app.domain.settings.FakePluginPreferences
 import com.termux.app.domain.settings.LogLevels
@@ -108,5 +110,22 @@ class PluginSettingsScreenTest {
         compose.onNodeWithText("Companion app not installed").assertExists()
         compose.onNodeWithTag(PluginSettingsTags.LOG_LEVEL).performClick()
         compose.onNodeWithTag(PluginSettingsTags.option(LogLevels.VALUES.last())).assertDoesNotExist()
+    }
+
+    @Test
+    fun `help action opens the companion apps topic`() {
+        var help = false
+        compose.setContent {
+            TermuxShellTheme {
+                PluginSettingsScreen(
+                    state = PluginSettingsState(PluginKind.API, FakePluginPreferences()),
+                    onBack = {},
+                    onHelp = { help = true },
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("Help").performClick()
+        assertEquals(true, help)
     }
 }

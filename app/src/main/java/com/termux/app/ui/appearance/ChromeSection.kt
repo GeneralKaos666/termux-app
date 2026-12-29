@@ -1,5 +1,6 @@
 package com.termux.app.ui.appearance
 
+import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -28,8 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +47,7 @@ import com.termux.app.domain.customization.ChromeThemeSource
 import com.termux.app.ui.ShellChromeState
 import com.termux.app.ui.chromeBackgroundAlpha
 import com.termux.app.ui.chromeTransparencyNeedsContrastWarning
+import com.termux.app.ui.theme.resolveChromeScheme
 
 private enum class ChromeCategory { SOURCE, MODE, SCHEME, TRANSPARENCY }
 
@@ -87,10 +89,12 @@ internal fun ChromeSection(
     val preset = ColorSchemes.byName(chrome.presetName)
         ?: customPresets.firstOrNull { it.name == chrome.presetName }
         ?: ColorSchemes.TERMUX_DEFAULT
-    val previewColors = when (chrome.source) {
+    // A preset's low-contrast warning is about the chosen palette; System colours has no preset
+    // and is corrected by Material You, so it is not checked against the bundled fallback.
+    val contrastCheckedColors = when (chrome.source) {
         ChromeThemeSource.FOLLOW_TERMINAL -> terminalColors
         ChromeThemeSource.BUNDLED -> preset.colors
-        ChromeThemeSource.SYSTEM_DYNAMIC -> preset.colors
+        ChromeThemeSource.SYSTEM_DYNAMIC -> null
     }
     val sourceChanged = appliedChrome?.let { chrome.source != it.source } == true
     val modeChanged = appliedChrome?.let { chrome.mode != it.mode } == true
@@ -165,12 +169,12 @@ internal fun ChromeSection(
                 summary = preset.name,
                 expanded = schemeExpanded,
                 onToggle = { schemeExpanded = !schemeExpanded },
-                swatches = previewColors.ansi.take(8),
+                swatches = preset.colors.ansi.take(8),
                 changed = schemeChanged,
             ) {
                 TargetAnchor(targetKey, "leaf.chrome.theme")
                 ThemeGallery(
-                    selected = previewColors,
+                    selected = preset.colors,
                     onSelect = { colors ->
                         val match = (ColorSchemes.presets + customPresets)
                             .firstOrNull { it.colors == colors }
@@ -200,7 +204,7 @@ internal fun ChromeSection(
         }
 
         TargetAnchor(targetKey, "leaf.chrome.contrast")
-        if (hasLowContrast(previewColors)) {
+        if (contrastCheckedColors != null && hasLowContrast(contrastCheckedColors)) {
             Text(
                 text = stringResource(R.string.appearance_chrome_contrast_warning),
                 style = MaterialTheme.typography.bodySmall,
@@ -278,6 +282,44 @@ internal fun ChromeSection(
 internal fun appThemePreviewAlpha(transparencyPercent: Int): Float =
     chromeBackgroundAlpha(transparencyPercent)
 
+/** Colours the App theme preview draws, resolved from the same runtime scheme Apply produces. */
+internal data class AppThemePreviewColors(
+    val terminalBackground: Color,
+    val backdrop: Color,
+    val onBackdrop: Color,
+    val accent: Color,
+    val alpha: Float,
+)
+
+/**
+ * Resolves the preview's colours through the runtime chrome-scheme builder so System brightness
+ * and Material You System colours render exactly as the applied shell will.
+ */
+internal fun appThemePreviewColors(
+    context: Context,
+    chrome: ChromeThemeSettings,
+    display: DisplaySettings,
+    terminalColors: TerminalColorSet,
+    customPresets: List<ColorSchemePreset> = emptyList(),
+    systemDark: Boolean = false,
+): AppThemePreviewColors {
+    val scheme = resolveChromeScheme(
+        context = context,
+        settings = chrome,
+        terminalColors = terminalColors,
+        terminalAvailable = true,
+        systemDark = systemDark,
+        customPresets = customPresets,
+    )
+    return AppThemePreviewColors(
+        terminalBackground = Color(terminalColors.background),
+        backdrop = scheme.background,
+        onBackdrop = scheme.onBackground,
+        accent = scheme.primary,
+        alpha = appThemePreviewAlpha(display.interfaceTransparency),
+    )
+}
+
 /** A small chrome sample using the staged source, brightness, scheme, accent and transparency. */
 @Composable
 internal fun AppThemePreview(
@@ -287,39 +329,16 @@ internal fun AppThemePreview(
     modifier: Modifier = Modifier,
     customPresets: List<ColorSchemePreset> = emptyList(),
 ) {
-    val preset = ColorSchemes.byName(chrome.presetName)
-        ?: customPresets.firstOrNull { it.name == chrome.presetName }
-        ?: ColorSchemes.TERMUX_DEFAULT
-    val previewColors = when (chrome.source) {
-        ChromeThemeSource.FOLLOW_TERMINAL -> terminalColors
-        ChromeThemeSource.BUNDLED -> preset.colors
-        ChromeThemeSource.SYSTEM_DYNAMIC -> preset.colors
+    val context = LocalContext.current
+    val systemDark = isSystemInDarkTheme()
+    val colors = remember(context, chrome, display, terminalColors, customPresets, systemDark) {
+        appThemePreviewColors(context, chrome, display, terminalColors, customPresets, systemDark)
     }
-    val accent = Color(chrome.accent ?: previewColors.ansi[4])
-    val terminalBackground = Color(previewColors.background)
-    val schemeBackground = Color(previewColors.background)
-    val schemeIsLight = relativeLuminance(schemeBackground.toArgb()) > 0.5
-    val backdrop = when (chrome.mode) {
-        AppearanceMode.LIGHT -> if (schemeIsLight) {
-            schemeBackground
-        } else {
-            lerp(schemeBackground, Color(0xFFF5F2F8), 0.82f)
-        }
-
-        AppearanceMode.DARK -> if (!schemeIsLight) {
-            schemeBackground
-        } else {
-            lerp(schemeBackground, Color(0xFF111318), 0.82f)
-        }
-
-        AppearanceMode.SYSTEM -> schemeBackground
-    }
-    val onBackdrop = if (relativeLuminance(backdrop.toArgb()) > 0.5) {
-        Color(0xFF1B1B1F)
-    } else {
-        Color(0xFFE7E1E5)
-    }
-    val alpha = appThemePreviewAlpha(display.interfaceTransparency)
+    val accent = colors.accent
+    val terminalBackground = colors.terminalBackground
+    val backdrop = colors.backdrop
+    val onBackdrop = colors.onBackdrop
+    val alpha = colors.alpha
     val shape = RoundedCornerShape(14.dp)
     val description = stringResource(R.string.appearance_preview_chrome_label)
 

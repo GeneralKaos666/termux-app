@@ -26,7 +26,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import com.termux.R
+import com.termux.app.domain.settings.PluginKind
 import com.termux.app.domain.settings.SettingsDestination
 import com.termux.app.domain.settings.SettingsTarget
 import com.termux.app.ui.ScreenScaffold
@@ -47,6 +49,36 @@ object SettingsTags {
 }
 
 /**
+ * Switches between the Settings hub and a companion app screen while retaining each screen's
+ * saveable state, so returning from a companion keeps the search query and scroll position.
+ */
+@Composable
+internal fun SettingsScreenHost(
+    state: SettingsState,
+    sections: List<SettingsSection>,
+    pluginScreen: PluginKind?,
+    onNavigate: (SettingsTarget, String) -> Unit,
+    onBack: () -> Unit,
+    pluginContent: @Composable (PluginKind) -> Unit,
+) {
+    val saveableStateHolder = rememberSaveableStateHolder()
+    if (pluginScreen == null) {
+        saveableStateHolder.SaveableStateProvider("settings") {
+            SettingsScreen(
+                state = state,
+                sections = sections,
+                onNavigate = onNavigate,
+                onBack = onBack,
+            )
+        }
+    } else {
+        saveableStateHolder.SaveableStateProvider("plugin_${pluginScreen.name}") {
+            pluginContent(pluginScreen)
+        }
+    }
+}
+
+/**
  * The single Settings screen: one search field, then the sectioned catalog.
  *
  * While a query is present the sections collapse into one result list, so a leaf setting found by
@@ -63,7 +95,15 @@ internal fun SettingsScreen(
     val focusRequester = remember { FocusRequester() }
     val scrollState = rememberScrollState()
     val matches = if (query.isNotBlank()) state.matches(query) else emptyList()
-    LaunchedEffect(query) { scrollState.scrollTo(0) }
+    // Reset to the top only when the query changes, not when the screen re-enters composition
+    // after a companion screen restored the same query and scroll position.
+    val lastResetQuery = remember { mutableStateOf(query) }
+    LaunchedEffect(query) {
+        if (lastResetQuery.value != query) {
+            lastResetQuery.value = query
+            scrollState.scrollTo(0)
+        }
+    }
 
     ScreenScaffold(
         title = stringResource(R.string.title_activity_termux_settings),

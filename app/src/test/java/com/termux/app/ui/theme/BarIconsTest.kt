@@ -49,4 +49,56 @@ class BarIconsTest {
     fun `translucent bars are left untouched`() {
         assertEquals(transparent, secondaryBarColor(transparent, white))
     }
+
+    @Test
+    fun `light chrome over a dark terminal keeps light icons behind translucent bars`() {
+        val chromeBackground = white
+        val terminalBackground = black
+        val backing = barBackingColor(
+            barColor = transparent,
+            chromeBackground = chromeBackground,
+            decorBackground = terminalBackground,
+            terminalBackground = terminalBackground,
+        )
+        assertEquals(terminalBackground, backing)
+        assertTrue("light icons over the dark terminal", barIconsShouldBeLight(transparent, backing))
+    }
+
+    @Test
+    fun `light chrome over a light terminal gets dark icons behind translucent bars`() {
+        val chromeBackground = white
+        val terminalBackground = 0xFFF8F8F2.toInt()
+        val backing = barBackingColor(
+            barColor = transparent,
+            chromeBackground = chromeBackground,
+            decorBackground = terminalBackground,
+            terminalBackground = terminalBackground,
+        )
+        assertEquals(terminalBackground, backing)
+        assertFalse("dark icons over the light terminal", barIconsShouldBeLight(transparent, backing))
+    }
+
+    @Test
+    fun `a non-solid decor falls back to the terminal palette background`() {
+        val backing = barBackingColor(
+            barColor = transparent,
+            chromeBackground = white,
+            decorBackground = null,
+            terminalBackground = black,
+        )
+        assertEquals(black, backing)
+        assertTrue(barIconsShouldBeLight(transparent, backing))
+    }
+
+    @Test
+    fun `an opaque bar uses its own colour over the terminal backing`() {
+        val backing = barBackingColor(
+            barColor = white,
+            chromeBackground = black,
+            decorBackground = black,
+            terminalBackground = black,
+        )
+        assertEquals(white, backing)
+        assertFalse(barIconsShouldBeLight(white, backing))
+    }
 }

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -95,6 +96,34 @@ class HelpManPagesScreenTest {
 
         compose.onNodeWithTag(HelpTags.MANPAGES_BACK).performClick()
         assertTrue(back)
+    }
+
+    @Test
+    fun `man page rows align with the search field edge`() {
+        compose.setContent {
+            TermuxShellTheme {
+                HelpManPagesScreen(
+                    pages = pages,
+                    query = "",
+                    section = null,
+                    loading = false,
+                    scanFailed = false,
+                    serviceAvailable = true,
+                    onQueryChange = {},
+                    onSectionChange = {},
+                    onPageClick = {},
+                    onRetryScan = {},
+                    onBack = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        val searchLeft = compose.onNodeWithTag(HelpTags.MANPAGES_SEARCH)
+            .getUnclippedBoundsInRoot().left
+        val rowTextLeft = compose.onNodeWithText("git(1)")
+            .getUnclippedBoundsInRoot().left
+        assertEquals(searchLeft.value, rowTextLeft.value, 1f)
     }
 
     @Test

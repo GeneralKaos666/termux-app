@@ -29,7 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,7 +108,10 @@ internal fun SessionStatusIconsEditor(
     onStatusChange: (SessionStatusCustomization) -> Unit,
     onPickColor: (Int, (Int) -> Unit) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf<SessionStatus?>(null) }
+    var expandedName by rememberSaveable { mutableStateOf<String?>(null) }
+    val expanded = expandedName?.let { name ->
+        SessionStatus.entries.firstOrNull { it.name == name }
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.studio_status_icons_title),
@@ -139,7 +142,9 @@ internal fun SessionStatusIconsEditor(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clickable { expanded = if (isExpanded) null else sessionStatus }
+                        .clickable {
+                            expandedName = if (isExpanded) null else sessionStatus.name
+                        }
                         .semantics(mergeDescendants = true) { role = Role.Button }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,

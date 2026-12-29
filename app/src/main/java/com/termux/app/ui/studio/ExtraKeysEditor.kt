@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -83,12 +84,18 @@ internal fun ExtraKeysEditor(
     } else {
         sourceSnapshot.presetPage1Selected
     }
-    var confirmUseSource by remember { mutableStateOf(false) }
-    var editTarget by remember { mutableStateOf<KeyEditTarget?>(null) }
+    var confirmUseSource by rememberSaveable { mutableStateOf(false) }
+    var editTarget by rememberSaveable(stateSaver = KeyEditTargetSaver) {
+        mutableStateOf<KeyEditTarget?>(null)
+    }
+    val lastPage = remember { mutableStateOf(page) }
 
     LaunchedEffect(page) {
-        confirmUseSource = false
-        editTarget = null
+        if (lastPage.value != page) {
+            lastPage.value = page
+            confirmUseSource = false
+            editTarget = null
+        }
     }
 
     fun updatePage(transform: (ExtraKeysPage) -> ExtraKeysPage) {

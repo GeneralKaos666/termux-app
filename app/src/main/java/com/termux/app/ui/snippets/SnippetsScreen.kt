@@ -45,6 +45,7 @@ fun SnippetsScreen(
     onDiscard: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = onDiscard,
+    onHelp: (() -> Unit)? = null,
 ) {
     var confirmDiscard by remember { mutableStateOf(false) }
 
@@ -57,6 +58,7 @@ fun SnippetsScreen(
             if (state.dirty) confirmDiscard = true else onBack()
         },
         modifier = modifier,
+        onHelp = onHelp,
     ) { bodyModifier ->
         Column(modifier = bodyModifier) {
         if (state.items.isEmpty()) {

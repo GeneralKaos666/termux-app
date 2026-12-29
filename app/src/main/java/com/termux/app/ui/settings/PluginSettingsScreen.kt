@@ -16,7 +16,11 @@ object PluginSettingsTags {
 
 /** One companion app's settings, currently its logging level. */
 @Composable
-internal fun PluginSettingsScreen(state: PluginSettingsState, onBack: () -> Unit) {
+internal fun PluginSettingsScreen(
+    state: PluginSettingsState,
+    onBack: () -> Unit,
+    onHelp: (() -> Unit)? = null,
+) {
     val pluginName = stringResource(titleRes(state.kind))
     val availableLabel = rememberLogLevelLabel()
     val unavailableValue = stringResource(R.string.plugin_settings_unavailable_value)
@@ -24,6 +28,7 @@ internal fun PluginSettingsScreen(state: PluginSettingsState, onBack: () -> Unit
         title = pluginName,
         onBack = onBack,
         backTestTag = PluginSettingsTags.BACK,
+        onHelp = onHelp,
     ) { bodyModifier ->
         SettingsScrollColumn(bodyModifier) {
             if (state.enabled) {

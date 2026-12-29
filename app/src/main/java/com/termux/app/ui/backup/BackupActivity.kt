@@ -34,7 +34,6 @@ import com.termux.app.data.backup.BackupScriptProvisioner
 import com.termux.app.data.backup.BackupTransferCoordinator
 import com.termux.app.data.backup.ProcessRichProbe
 import com.termux.app.domain.backup.BackupEntry
-import com.termux.app.domain.backup.BackupRunState
 import com.termux.app.ui.theme.ShellConfirmDialog
 import com.termux.app.ui.theme.TermuxShellTheme
 import com.termux.shared.termux.TermuxConstants
@@ -57,7 +56,7 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
     private lateinit var viewModel: BackupViewModel
     private var bound = false
     private var pendingExport: BackupEntry? = null
-    private var confirmLeave by mutableStateOf(false)
+    private var pendingLeave by mutableStateOf<BackupLeavePrompt?>(null)
     @Volatile
     private var sweptImports = false
 
@@ -137,17 +136,31 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
                         HelpActivity.start(this, HelpTopicId.BACKUP_RESTORE)
                     },
                 )
-                if (confirmLeave) {
+                pendingLeave?.let { prompt ->
+                    val titleRes = when (prompt) {
+                        BackupLeavePrompt.RUN -> R.string.backup_leave_title
+                        BackupLeavePrompt.TRANSFER -> R.string.backup_leave_transfer_title
+                        BackupLeavePrompt.INSTALL_DEPENDENCIES -> R.string.backup_leave_install_title
+                        BackupLeavePrompt.REINSTALL_SCRIPT -> R.string.backup_leave_reinstall_title
+                        BackupLeavePrompt.NONE -> R.string.backup_leave_title
+                    }
+                    val messageRes = when (prompt) {
+                        BackupLeavePrompt.RUN -> R.string.backup_leave_message
+                        BackupLeavePrompt.TRANSFER -> R.string.backup_leave_transfer_message
+                        BackupLeavePrompt.INSTALL_DEPENDENCIES -> R.string.backup_leave_install_message
+                        BackupLeavePrompt.REINSTALL_SCRIPT -> R.string.backup_leave_reinstall_message
+                        BackupLeavePrompt.NONE -> R.string.backup_leave_message
+                    }
                     ShellConfirmDialog(
-                        title = stringResource(R.string.backup_leave_title),
-                        message = stringResource(R.string.backup_leave_message),
+                        title = stringResource(titleRes),
+                        message = stringResource(messageRes),
                         confirmLabel = stringResource(R.string.backup_leave_confirm),
                         dismissLabel = stringResource(R.string.backup_leave_stay),
                         onConfirm = {
-                            confirmLeave = false
+                            pendingLeave = null
                             finish()
                         },
-                        onDismiss = { confirmLeave = false },
+                        onDismiss = { pendingLeave = null },
                     )
                 }
             }
@@ -266,9 +279,9 @@ class BackupActivity : ComponentActivity(), ServiceConnection {
      * disappear. Ask before that happens, not after.
      */
     private fun requestBack() {
-        val state = viewModel.state.value
-        if (state.busy || state.run?.state is BackupRunState.Running || state.transfer?.running == true) {
-            confirmLeave = true
+        val prompt = backupLeavePrompt(viewModel.state.value)
+        if (prompt != BackupLeavePrompt.NONE) {
+            pendingLeave = prompt
         } else {
             finish()
         }

@@ -85,7 +85,7 @@ class BackupTransferCoordinatorTest {
         awaitIdle(coordinator)
 
         assertEquals(TransferResult.Success("termux_backup_x"), coordinator.state.value.result)
-        assertNull(coordinator.state.value.operation)
+        assertEquals("export", coordinator.state.value.operation)
     }
 
     @Test

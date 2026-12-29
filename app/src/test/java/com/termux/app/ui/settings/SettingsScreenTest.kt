@@ -1,5 +1,8 @@
 package com.termux.app.ui.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
@@ -215,6 +218,68 @@ class SettingsScreenTest {
         restorer.emulateSavedInstanceStateRestore()
 
         compose.onNodeWithText("Font size").assertExists()
+    }
+
+    @Test
+    fun `returning from a companion keeps the search query`() {
+        var pluginScreen by mutableStateOf<PluginKind?>(null)
+        val state = state()
+        compose.setContent {
+            TermuxShellTheme {
+                SettingsScreenHost(
+                    state = state,
+                    sections = settingsCatalog(state.plugins),
+                    pluginScreen = pluginScreen,
+                    onNavigate = { target, _ ->
+                        if (target is SettingsTarget.Plugin) pluginScreen = target.kind
+                    },
+                    onBack = {},
+                    pluginContent = { kind ->
+                        androidx.compose.material3.Text("Plugin ${kind.name}")
+                    },
+                )
+            }
+        }
+
+        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("Termux:API")
+        compose.onNodeWithTag(SettingsTags.row("termux_api")).performClick()
+        compose.onNodeWithText("Plugin API").assertExists()
+
+        compose.runOnUiThread { pluginScreen = null }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(SettingsTags.SEARCH_RESULTS_GROUP).assertExists()
+        compose.onNodeWithTag(SettingsTags.row("termux_api")).assertExists()
+    }
+
+    @Test
+    fun `returning from a companion keeps the scroll position`() {
+        var pluginScreen by mutableStateOf<PluginKind?>(null)
+        val state = state()
+        compose.setContent {
+            TermuxShellTheme {
+                SettingsScreenHost(
+                    state = state,
+                    sections = settingsCatalog(state.plugins),
+                    pluginScreen = pluginScreen,
+                    onNavigate = { target, _ ->
+                        if (target is SettingsTarget.Plugin) pluginScreen = target.kind
+                    },
+                    onBack = {},
+                    pluginContent = { kind ->
+                        androidx.compose.material3.Text("Plugin ${kind.name}")
+                    },
+                )
+            }
+        }
+
+        compose.onNodeWithTag(SettingsTags.row("termux_api")).performScrollTo().performClick()
+        compose.onNodeWithText("Plugin API").assertExists()
+
+        compose.runOnUiThread { pluginScreen = null }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(SettingsTags.row("termux_api")).assertIsDisplayed()
     }
 
     @Test

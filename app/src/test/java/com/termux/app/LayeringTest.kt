@@ -148,6 +148,7 @@ internal object LayerRules {
             allowedFiles = setOf(
                 "com/termux/app/ui/appearance/AppearanceActivity.kt",
                 "com/termux/app/ui/backup/BackupActivity.kt",
+                "com/termux/app/ui/snippets/SnippetsActivity.kt",
             ),
         ),
     )

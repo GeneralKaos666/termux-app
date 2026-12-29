@@ -113,6 +113,8 @@ class BackupScreenComponentsTest {
             )
         }
 
+        compose.onNodeWithTag(BackupListTag)
+            .performScrollToNode(hasText("Python package 'rich' is missing."))
         compose.onNodeWithText("Python package 'rich' is missing.").assertExists()
         compose.onNodeWithText("Install dependencies").performClick()
         assertTrue(installed)
@@ -163,6 +165,8 @@ class BackupScreenComponentsTest {
             )
         }
 
+        compose.onNodeWithTag(BackupListTag)
+            .performScrollToNode(hasText("Installing dependencies…"))
         compose.onNodeWithText("Installing dependencies…").assertExists()
         compose.onNodeWithText("Cancel").performScrollTo().performClick()
         assertTrue(cancelled)

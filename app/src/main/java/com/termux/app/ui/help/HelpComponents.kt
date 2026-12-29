@@ -157,7 +157,7 @@ internal fun HelpCard(
 internal fun HelpSearchField(
     value: String,
     onValueChange: (String) -> Unit,
-    placeholder: String,
+    label: String,
     tag: String,
     modifier: Modifier = Modifier,
     clearTag: String? = null,
@@ -167,7 +167,7 @@ internal fun HelpSearchField(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
-        placeholder = { Text(placeholder) },
+        label = { Text(label) },
         leadingIcon = {
             Icon(
                 imageVector = ShellIcons.Search,
@@ -192,7 +192,7 @@ internal fun HelpSearchField(
         modifier = modifier
             .fillMaxWidth()
             .testTag(tag)
-            .semantics { contentDescription = placeholder },
+            .semantics { contentDescription = label },
     )
 }
 

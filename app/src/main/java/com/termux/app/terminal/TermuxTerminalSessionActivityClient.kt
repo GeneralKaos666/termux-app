@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.media.AudioAttributes
 import android.media.SoundPool
 import com.termux.R
@@ -15,7 +16,10 @@ import com.termux.app.domain.appearance.DEFAULT_FONT_WEIGHT
 import com.termux.app.domain.appearance.sanitizeFontWeight
 import com.termux.app.data.appearance.CursorPreferences
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.core.view.WindowCompat
 import com.termux.app.ui.theme.ShellDialogTheming
+import com.termux.app.ui.theme.barBackingColor
+import com.termux.app.ui.theme.barIconsShouldBeLight
 import com.termux.app.ui.theme.shellAccentColor
 import com.termux.app.ui.theme.shellColors
 import com.termux.shared.interact.ShareUtils
@@ -561,7 +565,33 @@ class TermuxTerminalSessionActivityClient(activity: TermuxActivity) : TermuxTerm
         }
         val session = mActivity.getCurrentSession()
         if (session != null && session.emulator != null) {
-            mActivity.getWindow().getDecorView().setBackgroundColor(session.emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND])
+            val terminalBackground = session.emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND]
+            val window = mActivity.getWindow()
+            val decor = window.decorView
+            decor.setBackgroundColor(terminalBackground)
+            // Transparent system bars show the terminal background painted on the decor, so their
+            // icons must follow that surface rather than the chrome colour scheme.
+            val chromeBackground = shellColors(mActivity).background
+            @Suppress("DEPRECATION")
+            val statusBarColor = window.statusBarColor
+            @Suppress("DEPRECATION")
+            val navigationBarColor = window.navigationBarColor
+            val statusBacking = barBackingColor(
+                statusBarColor,
+                chromeBackground,
+                (decor.background as? ColorDrawable)?.color ?: terminalBackground,
+                terminalBackground,
+            )
+            val navigationBacking = barBackingColor(
+                navigationBarColor,
+                chromeBackground,
+                (decor.background as? ColorDrawable)?.color ?: terminalBackground,
+                terminalBackground,
+            )
+            WindowCompat.getInsetsController(window, decor).apply {
+                isAppearanceLightStatusBars = !barIconsShouldBeLight(statusBarColor, statusBacking)
+                isAppearanceLightNavigationBars = !barIconsShouldBeLight(navigationBarColor, navigationBacking)
+            }
         }
     }
 

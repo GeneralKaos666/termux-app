@@ -23,6 +23,7 @@ import com.termux.app.data.settings.AndroidPluginPreferences
 import com.termux.app.data.settings.TermuxAdvancedPreferences
 import com.termux.app.data.settings.TermuxKeyboardPreferences
 import com.termux.app.domain.customization.nightModeName
+import com.termux.app.domain.help.HelpTopicId
 import com.termux.app.domain.settings.PluginKind
 import com.termux.app.domain.settings.SettingsDestination
 import com.termux.app.domain.settings.SettingsEntry
@@ -36,7 +37,7 @@ import com.termux.app.ui.settings.AdvancedState
 import com.termux.app.ui.settings.KeyboardState
 import com.termux.app.ui.settings.PluginSettingsScreen
 import com.termux.app.ui.settings.PluginSettingsState
-import com.termux.app.ui.settings.SettingsScreen
+import com.termux.app.ui.settings.SettingsScreenHost
 import com.termux.app.ui.settings.SettingsState
 import com.termux.app.ui.settings.SettingsSummaries
 import com.termux.app.ui.settings.buildSettingsSummaries
@@ -98,25 +99,27 @@ class SettingsActivity : AppCompatActivity() {
 
                 BackHandler(enabled = pluginScreen != null) { pluginScreen = null }
 
-                val current = pluginScreen
-                if (current == null) {
-                    SettingsScreen(
-                        state = state,
-                        sections = settingsCatalog(state.plugins),
-                        onNavigate = { target, key ->
-                            handleTarget(target, key, plugins) { pluginScreen = it }
-                        },
-                        onBack = { finish() },
-                    )
-                } else {
-                    val pluginState = remember(current) {
-                        PluginSettingsState(current, plugins.preferences(current))
-                    }
-                    PluginSettingsScreen(
-                        state = pluginState,
-                        onBack = { pluginScreen = null },
-                    )
-                }
+                SettingsScreenHost(
+                    state = state,
+                    sections = settingsCatalog(state.plugins),
+                    pluginScreen = pluginScreen,
+                    onNavigate = { target, key ->
+                        handleTarget(target, key, plugins) { pluginScreen = it }
+                    },
+                    onBack = { finish() },
+                    pluginContent = { kind ->
+                        val pluginState = remember(kind) {
+                            PluginSettingsState(kind, plugins.preferences(kind))
+                        }
+                        PluginSettingsScreen(
+                            state = pluginState,
+                            onBack = { pluginScreen = null },
+                            onHelp = {
+                                HelpActivity.start(this@SettingsActivity, HelpTopicId.COMPANION_APPS)
+                            },
+                        )
+                    },
+                )
             }
         }
 

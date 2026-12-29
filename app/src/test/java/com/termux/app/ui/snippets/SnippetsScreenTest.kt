@@ -3,8 +3,10 @@ package com.termux.app.ui.snippets
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.termux.app.data.snippets.SnippetStore
 import com.termux.app.data.ui.UiPreferences
@@ -73,5 +75,24 @@ class SnippetsScreenTest {
         show(state)
 
         assertActionsBottomAnchored()
+    }
+
+    @Test
+    fun `help action opens the snippets topic`() {
+        var help = false
+        compose.setContent {
+            TermuxShellTheme {
+                SnippetsScreen(
+                    state = state(),
+                    onApply = {},
+                    onDiscard = {},
+                    onHelp = { help = true },
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Help").performClick()
+        assertTrue(help)
     }
 }

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import android.database.ContentObserver
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -108,13 +109,12 @@ internal fun shellColorScheme(context: Context): ColorScheme {
     val terminalColors = repository?.terminalColors?.value ?: ColorSchemes.TERMUX_DEFAULT.colors
     val terminalAvailable = repository?.terminalColorsAvailable?.value ?: true
     val customPresets = repository?.colorSchemes?.value ?: emptyList()
-    val dark = resolveDarkMode(customization.chrome.mode, isSystemNight(context))
-    return buildChromeScheme(
+    return resolveChromeScheme(
         context,
         customization.chrome,
         terminalColors,
         terminalAvailable,
-        dark,
+        isSystemNight(context),
         customPresets,
     )
 }
@@ -167,6 +167,25 @@ internal fun barIconsShouldBeLight(barColor: Int, contentBackground: Int): Boole
     return lightIconsForLuminance(ColorMath.relativeLuminance(effective))
 }
 
+/**
+ * The colour actually behind a system bar.
+ *
+ * An opaque bar draws its own colour. A transparent bar shows the decor background when that is a
+ * solid colour (the terminal session's background is painted there), otherwise the terminal
+ * palette background instead of the chrome background, which is not what sits behind the bar.
+ */
+internal fun barBackingColor(
+    barColor: Int,
+    chromeBackground: Int,
+    decorBackground: Int?,
+    terminalBackground: Int,
+): Int = when {
+    barColor ushr 24 != 0 -> barColor
+    decorBackground != null && decorBackground ushr 24 == 0xFF -> decorBackground
+    terminalBackground ushr 24 == 0xFF -> terminalBackground
+    else -> chromeBackground
+}
+
 internal fun lightIconsForLuminance(luminance: Double): Boolean =
     1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05
 
@@ -193,6 +212,24 @@ fun selectionToolbarStyleRes(shellBackground: Int): Int =
 private fun isSystemNight(context: Context): Boolean =
     context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
         Configuration.UI_MODE_NIGHT_YES
+
+/**
+ * Resolves the runtime chrome scheme for [settings] against the current system brightness.
+ *
+ * Shared by the shell theme and the App theme preview so a staged preview shows the palette Apply
+ * will actually produce, including Material You dynamic colours and System brightness.
+ */
+internal fun resolveChromeScheme(
+    context: Context,
+    settings: ChromeThemeSettings,
+    terminalColors: TerminalColorSet,
+    terminalAvailable: Boolean,
+    systemDark: Boolean,
+    customPresets: List<ColorSchemePreset> = emptyList(),
+): ColorScheme {
+    val dark = resolveDarkMode(settings.mode, systemDark)
+    return buildChromeScheme(context, settings, terminalColors, terminalAvailable, dark, customPresets)
+}
 
 /** Picks the dynamic palette when requested and available, otherwise the derived palette. */
 private fun buildChromeScheme(
@@ -265,15 +302,15 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
     val customPresets = currentColorSchemes()
     val transparency = currentTransparency()
     val animationsEnabled = shellAnimationsEnabled()
-    val dark = resolveDarkMode(customization.chrome.mode, isSystemInDarkTheme())
+    val systemDark = isSystemInDarkTheme()
     val view = LocalView.current
-    val colorScheme = remember(context, customization.chrome, terminalColors, terminalAvailable, dark, customPresets) {
-        buildChromeScheme(
+    val colorScheme = remember(context, customization.chrome, terminalColors, terminalAvailable, systemDark, customPresets) {
+        resolveChromeScheme(
             context,
             customization.chrome,
             terminalColors,
             terminalAvailable,
-            dark,
+            systemDark,
             customPresets,
         )
     }
@@ -303,9 +340,12 @@ fun TermuxShellTheme(content: @Composable () -> Unit) {
         if (statusBarColor != currentStatusBarColor) window.statusBarColor = statusBarColor
         @Suppress("DEPRECATION")
         if (navigationBarColor != currentNavigationBarColor) window.navigationBarColor = navigationBarColor
+        val decorBackground = (window.decorView.background as? ColorDrawable)?.color
+        val statusBacking = barBackingColor(statusBarColor, background, decorBackground, terminalColors.background)
+        val navigationBacking = barBackingColor(navigationBarColor, background, decorBackground, terminalColors.background)
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = !barIconsShouldBeLight(statusBarColor, background)
-            isAppearanceLightNavigationBars = !barIconsShouldBeLight(navigationBarColor, background)
+            isAppearanceLightStatusBars = !barIconsShouldBeLight(statusBarColor, statusBacking)
+            isAppearanceLightNavigationBars = !barIconsShouldBeLight(navigationBarColor, navigationBacking)
         }
     }
     MaterialTheme(colorScheme = colorScheme, typography = TermuxTypography, shapes = shapes) {

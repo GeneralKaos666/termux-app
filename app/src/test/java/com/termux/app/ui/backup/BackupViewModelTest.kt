@@ -772,8 +772,12 @@ class BackupViewModelTest {
         async.flush()
 
         vm.reinstallScript()
+        assertTrue(vm.state.value.reinstallingScript)
+        assertEquals(BackupLeavePrompt.REINSTALL_SCRIPT, backupLeavePrompt(vm.state.value))
         async.flush()
 
         assertEquals(listOf(false, true), provisioner.forceCalls)
+        assertFalse(vm.state.value.reinstallingScript)
+        assertEquals(BackupLeavePrompt.NONE, backupLeavePrompt(vm.state.value))
     }
 }

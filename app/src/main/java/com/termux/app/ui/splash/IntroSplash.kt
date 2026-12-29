@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +45,19 @@ import kotlinx.coroutines.delay
 private const val WORD = "termux"
 private const val TYPING_MS = 420
 
+/** The splash follows the resolved shell scheme so Light brightness does not flash a black screen. */
+internal data class IntroSplashColors(
+    val background: Color,
+    val onBackground: Color,
+    val primary: Color,
+)
+
+internal fun introSplashColors(scheme: ColorScheme): IntroSplashColors = IntroSplashColors(
+    background = scheme.background,
+    onBackground = scheme.onBackground,
+    primary = scheme.primary,
+)
+
 /**
  * The cold-start intro: a terminal prompt with the word `termux` typed out, then the whole overlay
  * fades away. Skipped entirely when animations are disabled, so it never delays a user who asked
@@ -56,6 +70,7 @@ fun IntroSplash(visible: Boolean, onDone: () -> Unit) {
     val animationsEnabled = LocalShellAnimationsEnabled.current
     val duration = splashDurationMs(animationsEnabled)
     val currentOnDone by rememberUpdatedState(onDone)
+    val colors = introSplashColors(MaterialTheme.colorScheme)
 
     // Back during the intro leaves it the same way the timer does instead of closing the app.
     BackHandler(enabled = visible) { currentOnDone() }
@@ -83,7 +98,7 @@ fun IntroSplash(visible: Boolean, onDone: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black)
+                .background(colors.background)
                 // The intro is painted over the shell, so it must consume touches or a tap during
                 // the animation reaches the Install/Skip buttons or the terminal below. A
                 // completed tap still finishes the intro at once instead of waiting out the timer.
@@ -109,15 +124,15 @@ fun IntroSplash(visible: Boolean, onDone: () -> Unit) {
             ) {
                 Text(
                     text = "> ",
-                    color = MaterialTheme.colorScheme.primary,
+                    color = colors.primary,
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
                     text = WORD.take(typedCount),
-                    color = Color.White,
+                    color = colors.onBackground,
                     style = MaterialTheme.typography.titleLarge,
                 )
-                Cursor(animationsEnabled)
+                Cursor(animationsEnabled, colors.onBackground)
             }
         }
     }
@@ -125,7 +140,7 @@ fun IntroSplash(visible: Boolean, onDone: () -> Unit) {
 
 /** A block cursor that blinks while the word is typed; solid when animations are off. */
 @Composable
-private fun Cursor(animationsEnabled: Boolean) {
+private fun Cursor(animationsEnabled: Boolean, color: Color) {
     val alpha = if (animationsEnabled) {
         val transition = rememberInfiniteTransition(label = "splashCursor")
         val value by transition.animateFloat(
@@ -144,6 +159,6 @@ private fun Cursor(animationsEnabled: Boolean) {
             .padding(start = 2.dp)
             .width(10.dp)
             .height(20.dp)
-            .background(Color.White.copy(alpha = alpha)),
+            .background(color.copy(alpha = alpha)),
     )
 }

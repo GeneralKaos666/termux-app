@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -70,10 +71,13 @@ internal fun SessionBarEditor(
         }
     }
 
-    var expandedParts by remember { mutableStateOf(setOf<SessionBarStylePart>()) }
+    var expandedPartNames by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val expandedParts = expandedPartNames.mapNotNull { name ->
+        SessionBarStylePart.entries.firstOrNull { it.name == name }
+    }.toSet()
     var capBlocked by remember { mutableStateOf(false) }
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingControlId by remember { mutableStateOf<String?>(null) }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var editingControlId by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -193,11 +197,8 @@ internal fun SessionBarEditor(
                 resolved = resolvedStyle,
                 expanded = expanded,
                 onToggle = {
-                    expandedParts = if (expanded) {
-                        expandedParts - part
-                    } else {
-                        expandedParts + part
-                    }
+                    val next = if (expanded) expandedParts - part else expandedParts + part
+                    expandedPartNames = next.map { it.name }
                 },
                 onPickColor = onPickColor,
                 onStyleChange = { next ->

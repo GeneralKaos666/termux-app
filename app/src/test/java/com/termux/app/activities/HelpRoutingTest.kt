@@ -177,6 +177,10 @@ class HelpRoutingTest {
                 "HelpActivity.start(this, HelpTopicId.BACKUP_RESTORE)",
             "activities/AdvancedActivity.kt" to
                 "HelpActivity.start(this, HelpTopicId.ADVANCED_NOTIFICATIONS)",
+            "ui/snippets/SnippetsActivity.kt" to
+                "HelpActivity.start(this, HelpTopicId.SNIPPETS_AND_COMMAND_PALETTE)",
+            "activities/SettingsActivity.kt" to
+                "HelpActivity.start(this@SettingsActivity, HelpTopicId.COMPANION_APPS)",
         )
         for ((path, call) in expectedRoutes) {
             val source = sources[path]

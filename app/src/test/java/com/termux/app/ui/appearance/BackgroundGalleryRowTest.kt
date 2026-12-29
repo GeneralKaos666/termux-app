@@ -46,10 +46,26 @@ class BackgroundGalleryRowTest {
         assertTrue(tile.getUnclippedBoundsInRoot().height >= 48.dp)
         tile.performClick()
         assertTrue(selected == file)
-        val remove = compose.onNodeWithContentDescription("Remove from gallery")
+        val remove = compose.onNodeWithContentDescription("Remove bg.jpg from gallery")
         remove.assertExists()
         assertTrue(remove.getUnclippedBoundsInRoot().height >= 48.dp)
         remove.performClick()
         assertTrue(removed == file)
+    }
+
+    @Test
+    fun `each recent picture names itself in its remove action`() {
+        val first = File(temp.root, "one.jpg").apply { writeBytes(byteArrayOf(1)) }
+        val second = File(temp.root, "two.jpg").apply { writeBytes(byteArrayOf(2)) }
+        compose.setContent {
+            BackgroundGalleryRow(
+                entries = listOf(first, second),
+                onSelect = {},
+                onRemove = {},
+            )
+        }
+
+        compose.onNodeWithContentDescription("Remove one.jpg from gallery").assertExists()
+        compose.onNodeWithContentDescription("Remove two.jpg from gallery").assertExists()
     }
 }

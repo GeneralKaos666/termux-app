@@ -260,7 +260,7 @@
     <string name="appearance_background_fit_fill">Fill</string>
     <string name="appearance_background_preview_description">Background image preview</string>
     <string name="appearance_background_recent">Recent pictures</string>
-    <string name="appearance_gallery_remove">Remove from gallery</string>
+    <string name="appearance_gallery_remove_description">Remove %1$s from gallery</string>
     <string name="appearance_gallery_use_hint">Tap a picture to use it</string>
     <string name="appearance_gallery_use_description">Use picture %1$s</string>
     <string name="appearance_background_tint">Tint</string>
@@ -1157,6 +1157,12 @@
     <string name="backup_cancel_action">Cancel</string>
     <string name="backup_leave_title">Run still in progress</string>
     <string name="backup_leave_message">Leaving this screen keeps the run going, but hides its Cancel button and final result. Leave anyway?</string>
+    <string name="backup_leave_transfer_title">Transfer still in progress</string>
+    <string name="backup_leave_transfer_message">Leaving this screen keeps the transfer going, but hides its Cancel button and final result. Leave anyway?</string>
+    <string name="backup_leave_install_title">Install still in progress</string>
+    <string name="backup_leave_install_message">Leaving this screen hides the install progress and final result. Leave anyway?</string>
+    <string name="backup_leave_reinstall_title">Reinstall still running</string>
+    <string name="backup_leave_reinstall_message">Leaving this screen cancels the script reinstall. Leave anyway?</string>
     <string name="backup_leave_confirm">Leave</string>
     <string name="backup_leave_stay">Stay</string>
     <string name="backup_reinstall_action">Reinstall script</string>
@@ -1206,6 +1212,14 @@
     <string name="backup_result_failure_exit_code">Exit code: %1$d</string>
     <string name="backup_result_cancelled">Run cancelled</string>
     <string name="backup_transfer_cancelled">Transfer cancelled</string>
+    <string name="backup_transfer_exporting">Exporting backup</string>
+    <string name="backup_transfer_importing">Importing backup</string>
+    <string name="backup_transfer_export_complete">Export complete</string>
+    <string name="backup_transfer_import_complete">Import complete</string>
+    <string name="backup_transfer_export_failed">Export failed</string>
+    <string name="backup_transfer_import_failed">Import failed</string>
+    <string name="backup_transfer_title">Transfer</string>
+    <string name="backup_transfer_complete">Transfer complete</string>
     <string name="backup_unsupported_protocol">This app requires termux-sync protocol version 2; found version %1$d.</string>
     <string name="backup_invalid_label">Use up to 48 letters, digits, dots, dashes and underscores only.</string>
     <string name="backup_sdcard_warning">This directory is shared storage: other apps can read the backups, including any secrets they contain.</string>

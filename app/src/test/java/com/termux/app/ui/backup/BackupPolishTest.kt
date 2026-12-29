@@ -1,10 +1,14 @@
 package com.termux.app.ui.backup
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.termux.app.data.backup.DependencyStatus
@@ -14,6 +18,7 @@ import com.termux.app.data.backup.TransferState
 import com.termux.app.domain.backup.BackupCommand
 import com.termux.app.domain.backup.BackupEntry
 import com.termux.app.domain.backup.BackupProgress
+import com.termux.app.domain.backup.BackupRunState
 import com.termux.app.domain.backup.BackupStatus
 import com.termux.app.domain.backup.formatBytes
 import com.termux.app.ui.theme.TermuxShellTheme
@@ -26,6 +31,7 @@ import java.util.Locale
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -351,5 +357,102 @@ class BackupPolishTest {
     fun `current result card formatting covers size and packages`() {
         val text = formatBytes(entry.sizeBytes)
         assertEquals("10 B", text)
+    }
+
+    @Test
+    fun `back-out prompt follows only active work`() {
+        val base = state()
+        assertEquals(BackupLeavePrompt.NONE, backupLeavePrompt(base))
+        assertEquals(
+            BackupLeavePrompt.NONE,
+            backupLeavePrompt(base.copy(busy = true, loading = true)),
+        )
+        assertEquals(
+            BackupLeavePrompt.NONE,
+            backupLeavePrompt(base.copy(busy = true, run = BackupProgress(BackupRunState.Idle))),
+        )
+        assertEquals(
+            BackupLeavePrompt.NONE,
+            backupLeavePrompt(
+                base.copy(
+                    busy = true,
+                    run = BackupProgress(
+                        BackupRunState.Finished(
+                            command = "list",
+                            exitCode = 0,
+                            ok = true,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            BackupLeavePrompt.RUN,
+            backupLeavePrompt(
+                base.copy(
+                    run = BackupProgress(
+                        BackupRunState.Running(command = "backup", stage = null),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            BackupLeavePrompt.TRANSFER,
+            backupLeavePrompt(base.copy(transfer = TransferState(running = true, operation = "export"))),
+        )
+        assertEquals(
+            BackupLeavePrompt.INSTALL_DEPENDENCIES,
+            backupLeavePrompt(base.copy(installingDependencies = true)),
+        )
+        assertEquals(
+            BackupLeavePrompt.REINSTALL_SCRIPT,
+            backupLeavePrompt(base.copy(reinstallingScript = true)),
+        )
+    }
+
+    @Test
+    fun `long backup location stacks under its label and stays complete`() {
+        val longTarget = "/storage/emulated/0/Android/data/com.termux/files/very/long/backup/directory"
+        compose.setContent {
+            TermuxShellTheme {
+                StatusCard(status().copy(target = longTarget), onGrantStorage = {})
+            }
+        }
+
+        val label = compose.onNodeWithText("Location").getUnclippedBoundsInRoot()
+        val value = compose.onNodeWithText(longTarget).getUnclippedBoundsInRoot()
+        assertTrue("value must sit below its label", value.top >= label.bottom)
+        assertTrue("value must start at the label edge", value.left <= label.left)
+    }
+
+    @Test
+    fun `transfer card localizes operation and completion labels`() {
+        var transfer by mutableStateOf(
+            TransferState(running = true, operation = "export"),
+        )
+        compose.setContent {
+            TermuxShellTheme {
+                TransferCard(transfer, onCancel = {})
+            }
+        }
+
+        compose.onNodeWithText("Exporting backup").assertExists()
+        compose.onNodeWithText("EXPORT").assertDoesNotExist()
+
+        transfer = TransferState(
+            operation = "export",
+            result = TransferResult.Success("termux_backup_x"),
+        )
+        compose.waitForIdle()
+        compose.onNodeWithText("Export complete").assertExists()
+        compose.onNodeWithText("termux_backup_x").assertExists()
+
+        transfer = TransferState(
+            operation = "import",
+            result = TransferResult.Success("termux_backup_y"),
+        )
+        compose.waitForIdle()
+        compose.onNodeWithText("Import complete").assertExists()
+        compose.onNodeWithText("termux_backup_y").assertExists()
     }
 }

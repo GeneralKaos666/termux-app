@@ -804,6 +804,34 @@ class ExtraKeysEditorTest {
     }
 
     @Test
+    fun `open key editor draft survives state restoration`() {
+        val state = StudioState(ComponentCustomization())
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            TermuxShellTheme {
+                BarKeysTab(
+                    state = studioAppearanceState(state),
+                    tab = StudioTab.EXTRA_KEYS,
+                    onTabChange = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ExtraKeysEditorTags.key(0, 0)).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextClearance()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).performTextInput("DRAFT")
+        compose.waitForIdle()
+
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_DIALOG).assertExists()
+        compose.onNodeWithTag(ExtraKeysEditorTags.KEY_VALUE).assertTextContains("DRAFT")
+    }
+
+    @Test
     fun `use property or preset clears app page only after confirmation and save`() {
         val store = RecordingStore()
         val repo = ComponentCustomizationRepository(store)

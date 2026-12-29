@@ -107,7 +107,7 @@ class BackupTransferCoordinator private constructor(
                 }
                 clearState()
                 mutableState.update {
-                    it.copy(running = false, operation = null, result = result, progress = null)
+                    it.copy(running = false, result = result, progress = null)
                 }
             }
         } finally {

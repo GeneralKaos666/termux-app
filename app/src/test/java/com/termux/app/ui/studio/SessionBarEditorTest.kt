@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -151,6 +152,46 @@ class SessionBarEditorTest {
             .performClick()
         compose.waitForIdle()
         assertEquals(SessionStatusCustomization(), state.draft.sessionBar.status)
+    }
+
+    @Test
+    fun `expanded status and style sections survive state restoration`() {
+        val state = StudioState(ComponentCustomization())
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            TermuxShellTheme {
+                BarKeysTab(
+                    state = studioAppearanceState(state),
+                    tab = StudioTab.SESSION_BAR,
+                    onTabChange = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(StudioEditorTags.statusRow(SessionStatus.BUSY))
+            .performScrollTo()
+            .performClick()
+        compose.onNodeWithTag(StudioEditorTags.part(SessionBarStylePart.BAR))
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(StudioEditorTags.statusGlyph(SessionStatus.BUSY, null))
+            .performScrollTo()
+            .assertExists()
+        compose.onNodeWithTag(StudioEditorTags.partReset(SessionBarStylePart.BAR))
+            .performScrollTo()
+            .assertExists()
+
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(StudioEditorTags.statusGlyph(SessionStatus.BUSY, null))
+            .performScrollTo()
+            .assertExists()
+        compose.onNodeWithTag(StudioEditorTags.partReset(SessionBarStylePart.BAR))
+            .performScrollTo()
+            .assertExists()
     }
 
     @Test

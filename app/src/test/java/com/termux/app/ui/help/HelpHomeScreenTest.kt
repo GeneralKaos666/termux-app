@@ -371,6 +371,7 @@ class HelpHomeScreenTest {
         compose.onNodeWithTag(HelpTags.HOME_SEARCH).performTextInput("zzzz")
         compose.waitForIdle()
         compose.onNodeWithTag(HelpTags.HOME_SEARCH).assert(labelled)
+        compose.onNodeWithText("Search guides and man pages", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag(HelpTags.HOME_NO_RESULTS_CLEAR).performClick()
         compose.waitForIdle()
         assertEquals("", query)

@@ -24,7 +24,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -43,6 +44,11 @@ internal data class KeyEditTarget(
     val keyIndex: Int,
 )
 
+internal val KeyEditTargetSaver = listSaver<KeyEditTarget?, Int>(
+    save = { target -> target?.let { listOf(it.page, it.rowIndex, it.keyIndex) } ?: emptyList() },
+    restore = { values -> if (values.size == 3) KeyEditTarget(values[0], values[1], values[2]) else null },
+)
+
 @Composable
 internal fun ExtraKeyEditorDialog(
     initial: ExtraKeySpec,
@@ -54,13 +60,13 @@ internal fun ExtraKeyEditorDialog(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var value by remember { mutableStateOf(initial.value) }
-    var label by remember { mutableStateOf(initial.label.orEmpty()) }
-    var isMacro by remember { mutableStateOf(initial.isMacro) }
-    var popupEnabled by remember { mutableStateOf(initial.popup != null) }
-    var popupValue by remember { mutableStateOf(initial.popup?.value.orEmpty()) }
-    var popupLabel by remember { mutableStateOf(initial.popup?.label.orEmpty()) }
-    var popupIsMacro by remember { mutableStateOf(initial.popup?.isMacro == true) }
+    var value by rememberSaveable { mutableStateOf(initial.value) }
+    var label by rememberSaveable { mutableStateOf(initial.label.orEmpty()) }
+    var isMacro by rememberSaveable { mutableStateOf(initial.isMacro) }
+    var popupEnabled by rememberSaveable { mutableStateOf(initial.popup != null) }
+    var popupValue by rememberSaveable { mutableStateOf(initial.popup?.value.orEmpty()) }
+    var popupLabel by rememberSaveable { mutableStateOf(initial.popup?.label.orEmpty()) }
+    var popupIsMacro by rememberSaveable { mutableStateOf(initial.popup?.isMacro == true) }
 
     val valueInvalid = value.trim().isEmpty()
     val popupInvalid = popupEnabled && popupValue.trim().isEmpty()

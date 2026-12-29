@@ -2,6 +2,8 @@ package com.termux.app.ui.splash
 
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -55,5 +57,19 @@ class IntroSplashTest {
         compose.waitForIdle()
 
         assertEquals("back must skip the rest of the intro", 1, done)
+    }
+
+    @Test
+    fun `light theme splash uses the scheme background and text colours`() {
+        val scheme = lightColorScheme(
+            background = Color(0xFFF5F2F8),
+            onBackground = Color(0xFF1B1B1F),
+            primary = Color(0xFF6750A4),
+        )
+        val colors = introSplashColors(scheme)
+
+        assertEquals(Color(0xFFF5F2F8), colors.background)
+        assertEquals(Color(0xFF1B1B1F), colors.onBackground)
+        assertEquals(Color(0xFF6750A4), colors.primary)
     }
 }

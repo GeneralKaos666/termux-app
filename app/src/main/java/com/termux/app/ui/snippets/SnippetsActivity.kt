@@ -3,7 +3,9 @@ package com.termux.app.ui.snippets
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import com.termux.app.activities.HelpActivity
 import com.termux.app.data.snippets.SnippetStore
+import com.termux.app.domain.help.HelpTopicId
 import com.termux.app.data.ui.AndroidUiPreferences
 import com.termux.app.ui.theme.TermuxShellTheme
 
@@ -32,6 +34,9 @@ class SnippetsActivity : ComponentActivity() {
                         finish()
                     },
                     onDiscard = { finish() },
+                    onHelp = {
+                        HelpActivity.start(this, HelpTopicId.SNIPPETS_AND_COMMAND_PALETTE)
+                    },
                 )
             }
         }

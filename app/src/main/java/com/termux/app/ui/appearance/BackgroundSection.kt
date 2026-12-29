@@ -215,7 +215,6 @@ internal fun BackgroundGalleryRow(
     onRemove: (File) -> Unit,
 ) {
     if (entries.isEmpty()) return
-    val removeLabel = stringResource(R.string.appearance_gallery_remove)
     Text(
         text = stringResource(R.string.appearance_background_recent),
         style = MaterialTheme.typography.bodySmall,
@@ -235,6 +234,7 @@ internal fun BackgroundGalleryRow(
                 }
             }
             val useLabel = stringResource(R.string.appearance_gallery_use_description, file.name)
+            val removeLabel = stringResource(R.string.appearance_gallery_remove_description, file.name)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier

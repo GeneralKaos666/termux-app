@@ -111,7 +111,7 @@ internal fun HelpHomeScreen(
             HelpSearchField(
                 value = query,
                 onValueChange = onQueryChange,
-                placeholder = stringResource(R.string.help_search_placeholder),
+                label = stringResource(R.string.help_search_placeholder),
                 tag = HelpTags.HOME_SEARCH,
                 clearTag = HelpTags.HOME_SEARCH_CLEAR,
                 clearDescription = stringResource(R.string.help_search_clear),

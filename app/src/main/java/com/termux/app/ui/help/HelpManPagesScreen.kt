@@ -77,7 +77,7 @@ internal fun HelpManPagesScreen(
                 HelpSearchField(
                     value = query,
                     onValueChange = onQueryChange,
-                    placeholder = stringResource(R.string.help_manpages_search_placeholder),
+                    label = stringResource(R.string.help_manpages_search_placeholder),
                     tag = HelpTags.MANPAGES_SEARCH,
                     clearTag = HelpTags.MANPAGES_SEARCH_CLEAR,
                     clearDescription = stringResource(R.string.help_search_clear),
@@ -293,7 +293,7 @@ private fun ManPageRow(
             .alpha(if (enabled) 1f else 0.6f)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .testTag(HelpTags.manPage(entry.key))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(vertical = 12.dp),
     ) {
         Text(
             text = "${entry.key.name}(${entry.key.section})",

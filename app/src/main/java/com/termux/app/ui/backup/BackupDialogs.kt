@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -24,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.data.backup.DependencyStatus
@@ -240,14 +240,43 @@ internal fun RestartDialog(onRestart: () -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
+private fun transferTitle(transfer: TransferState): String? {
+    if (transfer.result == TransferResult.Cancelled) return null
+    val failed = transfer.result is TransferResult.Failed
+    val success = transfer.result is TransferResult.Success
+    return when (transfer.operation) {
+        "export" -> stringResource(
+            when {
+                failed -> R.string.backup_transfer_export_failed
+                success -> R.string.backup_transfer_export_complete
+                else -> R.string.backup_transfer_exporting
+            },
+        )
+        "import" -> stringResource(
+            when {
+                failed -> R.string.backup_transfer_import_failed
+                success -> R.string.backup_transfer_import_complete
+                else -> R.string.backup_transfer_importing
+            },
+        )
+        null, "" -> if (failed) stringResource(R.string.backup_transfer_title) else null
+        else -> stringResource(
+            if (success) R.string.backup_transfer_complete else R.string.backup_transfer_title,
+        )
+    }
+}
+
+@Composable
 internal fun TransferCard(transfer: TransferState, onCancel: () -> Unit) {
     BackupCard {
         val progress = transfer.progress
-        Text(
-            text = transfer.operation?.uppercase().orEmpty(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        transferTitle(transfer)?.let { title ->
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         when {
             transfer.running && progress != null && progress.indeterminate -> {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -360,20 +389,23 @@ private fun CancelButtonRow(onCancel: () -> Unit) {
 
 @Composable
 internal fun LabeledValue(labelRes: Int, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+    ) {
         Text(
             text = stringResource(labelRes),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
         )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 8.dp),
-        )
+        SelectionContainer {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
