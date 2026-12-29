@@ -1449,9 +1449,11 @@ Also dropped: raising `targetSdkVersion`; tab pinning; the Android-integration m
 the settings root-screen tidy/`termux.properties` surfacing; the setup wizard; live-session restore
 (decided 2026-12-22).
 
-Accepted exception: **do not change extra-keys dp row sizing** (default row height 37.5dp). It is a
-deliberate dense-keyboard trade-off, not an open 48dp defect; impeccable critique finding F3 is
-waived and must not be revisited.
+Accepted exception: **do not change extra-keys dp sizing** — row height (default 37.5dp) and the
+page-dots pill and its touch targets (28dp thick, flush with the bar's top edge so they never cover
+keys). Both are deliberate dense-keyboard trade-offs, not open 48dp defects; impeccable critique
+findings F3 (2026-12-26 extra-key row height, and 2026-12-28 page-dot targets) are waived and must
+not be revisited.
 
 ---
 
