@@ -9,7 +9,7 @@ The interface is built with Kotlin and Jetpack Compose. Release history is in
 
 ## Screenshots
 
-Plain device captures on Android 16; capture details are in
+Plain device captures on Android 16 from the 3.6.5 debug build; capture details are in
 [`docs/screenshots/README.md`](docs/screenshots/README.md).
 
 | Terminal | Settings |
@@ -18,7 +18,7 @@ Plain device captures on Android 16; capture details are in
 
 | Appearance | Backup & restore |
 |---|---|
-| ![Appearance, Terminal tab](docs/screenshots/appearance-full.png) | ![Backup and restore](docs/screenshots/backup-full.png) |
+| ![Appearance, Terminal tab](docs/screenshots/appearance-full.png) | ![Backup & restore, empty list](docs/screenshots/backup-full.png) |
 
 | Keyboard | Advanced | Snippets |
 |---|---|---|
@@ -28,33 +28,37 @@ Plain device captures on Android 16; capture details are in
 
 - **Sessions bar** across the top by default, one 48dp touch target tall: tap a tab to switch;
   touch and hold a tab and drag to reorder it; use the tab menu (⋮) to rename, close or move the
-  session left or right. A chevron collapses the bar to a small restore handle; drag the handle
-  anywhere over the terminal or tap it to bring the bar back.
+  session left or right. Tabs show per-state status glyphs for idle, working, new output, exited
+  and failed sessions, with customizable glyphs and colours. A chevron collapses the bar to a small
+  restore handle; drag the handle anywhere over the terminal or tap it to bring the bar back.
 - **Extra-keys bar** below the terminal with one or two key grids plus a text-send field, swiped
   left and right:
   1. a key grid (the classic Termux extra keys),
   2. an optional **second key grid with its own layout**, and
   3. a **text-send field** with a back arrow that returns to the first grid.
-  A draggable chevron floating on the bar collapses the keys; while collapsed the same chevron
-  becomes the restore handle. Both grids use the shared `ExtraKeysView` engine, so custom layouts,
-  modifier keys, swipe-up popups and long-press repeat keep working unchanged.
-- **Controls editor** in Settings → Appearance → Controls: edit both extra-key pages row by row
+  A transparent page-dots pill floats just above the bar; tapping the dots advances to the next
+  grid, and when the bar is collapsible the same pill carries the hide-keys chevron, which collapses
+  the keys to a floating restore handle. Both grids use the shared `ExtraKeysView` engine, so custom
+  layouts, modifier keys, swipe-up popups and long-press repeat keep working unchanged.
+- **Controls editor** in Settings → Display & theme → Appearance → Controls: edit both extra-key pages row by row
   (keys, labels, popups and macros); add session-bar buttons for collapsing the bar, new sessions,
   the floating terminal, the command palette, sending text, running commands or inserting snippets;
-  and style every part of the session bar and extra keys with live previews. A saved app layout
-  takes precedence over `extra-keys` and `extra-keys-page2` in `~/.termux/termux.properties`, which
-  take precedence over presets and defaults.
-- **Appearance screen** from Settings → Appearance: one staged editor across five tabs with a
-  shared Apply/Discard bar, collapsible sections and a live terminal preview:
+  customize session-tab status icons; and style the session bar, extra keys and page-dots pill with
+  live previews. A saved app layout takes precedence over `extra-keys` and `extra-keys-page2` in
+  `~/.termux/termux.properties`, which take precedence over presets and defaults.
+- **Appearance screen** from Settings → Display & theme → Appearance: one staged editor across five
+  tabs (Terminal, App theme, Layout, Status indicator, Controls) with a shared Apply/Discard bar,
+  collapsible sections and live previews:
   - **Terminal**: fifteen bundled colour schemes plus import/export and user schemes from
     `~/.termux/colors`; background, foreground, cursor and 256-colour palette editors; font, size,
-    weight and ligatures; cursor style and blink; solid, system-wallpaper or image backgrounds with
-    fit, tint, dim, blur and opacity; terminal margins and link handling.
-  - **App theme**: theme source (follow terminal, bundled or system dynamic), light/dark/system
-    brightness, app colour scheme gallery, accent colour, and interface transparency up to 100%.
-  - **Layout**: session-bar placement and density; extra-key height, keycap style, page count and
-    chevron switch; command-palette trigger; floating-bubble size; and corner style, radius,
-    outline colour and transparency.
+    weight and ligatures; cursor style and blink; solid colour, system-wallpaper or image
+    backgrounds with fit, tint, dim, blur and opacity; terminal padding and link handling.
+  - **App theme**: theme source (Match terminal, Built-in palettes or System colours), brightness
+    (Light, Dark or System), app colour scheme gallery with contrast warning, accent colour, and
+    app transparency up to 100%.
+  - **Layout**: session-bar placement (top or bottom) and density; extra-key height, keycap style,
+    page count and page-dots chevron switch; command-palette trigger; floating-bubble size;
+    terminal padding; and corner style, radius, outline colour and transparency.
   - **Status indicator**: a customizable temporary card replacing session-change toasts, with
     per-event triggers for tab switch, new session, closed session, exited session, title change
     and bell, plus template tokens, icon and event glyphs, placement, size, colours, shadow and
@@ -76,20 +80,28 @@ Plain device captures on Android 16; capture details are in
   session-bar controls.
 - **Settings search** pinned at the top of main Settings across every row and leaf setting, with a
   clear button, result count and no-match hint; each result opens its screen, tab or section.
+- **Offline Help hub** from Settings → Help & about → Help, the terminal context menu, and the
+  contextual Help buttons on Appearance, Keyboard, Advanced, Snippets, Backup & restore and
+  companion log screens: nine guides plus five troubleshooting topics, local search across guides
+  and man pages, installed manual pages with section filters and a sandboxed `mandoc` reader, local
+  companion-app status, **Copy diagnostics**, and troubleshooting actions that open the matching
+  settings screen. Help content and manual pages work offline; only the explicit Termux wiki action
+  opens a browser.
 - **Keyboard and Advanced settings**: choose when the on-screen keyboard appears in Settings →
   Input → Keyboard, and set the log level, terminal-view key logging, plugin-error and crash-report
-  notifications in Settings → System → Advanced. Installed companion apps get their own log-level
-  screens. Main Settings shows live Keyboard and Advanced summaries that refresh after returning
-  from those screens.
+  notifications in Settings → System → Advanced. Installed Termux:API, Termux:Widget and
+  Termux:Tasker get their own log-level screens. Main Settings shows live Keyboard and Advanced
+  summaries that refresh after returning from those screens.
 - **Command palette** for starting a session or floating session, opening Appearance or Settings,
   toggling extra keys, pasting the clipboard, finding in the terminal, jumping to a session and
   running a saved snippet. Open it from the session bar (or its overflow menu) or with
-  `Ctrl+Shift+K` when enabled; choose the trigger in Appearance → Layout.
+  `Ctrl+Shift+K`; choose Session bar, Hardware shortcut or Both as the trigger in Appearance →
+  Layout.
 - **Find in terminal** with case, regular-expression and whole-word toggles, match highlighting and
   previous/next navigation. Escape closes the find bar.
 - **Backup and restore screen** under Settings → Data → Backup & restore for create, list, restore,
-  delete, share, export and import with termux-sync. See
-  [Backup and restore](#backup-and-restore) below.
+  delete, export, share and import with termux-sync; it also shows the storage backend, location,
+  backup count and free space. See [Backup and restore](#backup-and-restore) below.
 - **Engine upgrades** in the terminal itself: tap-to-open `OSC 8` hyperlinks, per-cell coloured
   underlines (`SGR 58`), richer underline styles, ligatures (toggle in Appearance) and grapheme
   shaping, sixel images, kitty graphics with static images, animations and Unicode placeholders,
