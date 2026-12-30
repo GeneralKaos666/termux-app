@@ -265,7 +265,7 @@ private fun HomeManPagesEntry(
                 .heightIn(min = 48.dp)
                 .clickable(role = Role.Button, onClick = onOpenManPages)
                 .testTag(HelpTags.HOME_MANPAGES_ENTRY)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

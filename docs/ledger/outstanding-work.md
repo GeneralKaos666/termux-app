@@ -1369,6 +1369,14 @@ sandbox now lets only that exact main-frame document request through while still
 non-main-frame data and every external URL. `ManPageWebViewTest` 6 tests and Help UI/Activity tests
 86 tests pass on 2026-12-28.
 
+Polish pass (2026-12-30): re-read the 34/40 2026-12-28 Help critique (snapshot stale after the
+fix commits; all P2/P3 fixes present) and aligned the remaining off-scale Help spacing — article
+block gap 10→12dp, bullet gap 6→8dp, Home man pages row vertical padding 10→12dp — plus theme
+error color on the reader install-copy failure label. Help-related tests (`ui/help`,
+`domain/help`, `data/help`, `HelpRoutingTest`, `HelpActivityTest`) and `./gradlew lint` passed.
+Help screens have no `@Preview` and the simulator launch timed out, so pixel verification stays in
+the D-65/D-66 manual checks.
+
 Phase 3 (guided walkthroughs with visible preview and explicit confirmation) remains future work
 using the same block/architecture extension point. Accounts remain excluded from every phase.
 

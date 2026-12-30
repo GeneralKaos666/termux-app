@@ -81,7 +81,7 @@ internal fun HelpTopicScreen(
                 .verticalScroll(rememberScrollState())
                 .testTag(HelpTags.TOPIC_CONTENT)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = topic.title,
@@ -180,7 +180,7 @@ private fun HelpBlockView(
 
             is HelpBlock.Bullets -> SelectionContainer {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     block.items.forEach { item ->
                         Row(verticalAlignment = Alignment.Top) {
