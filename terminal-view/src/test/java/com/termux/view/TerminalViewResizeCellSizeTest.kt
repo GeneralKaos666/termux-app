@@ -2,6 +2,7 @@ package com.termux.view
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
 import com.termux.terminal.TerminalEmulator
@@ -12,8 +13,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 private class ResizeOutput : TerminalOutput() {
     override fun write(data: ByteArray, offset: Int, count: Int) {}
@@ -72,6 +75,28 @@ class TerminalViewResizeCellSizeTest {
         val field = TerminalSession::class.java.getDeclaredField("mEmulator")
         field.isAccessible = true
         field.set(session, emulator)
+    }
+
+
+    @Test
+    fun gridResizeWaitsForInFlightOutputBeforeApplying() {
+        val view = TerminalView(RuntimeEnvironment.getApplication(), null)
+        view.setTerminalViewClient(ResizeClient())
+        val emulator = TerminalEmulator(ResizeOutput(), 10, 4, 10, 20, 100, null)
+        val session = TerminalSession("/bin/sh", "/", emptyArray(), emptyArray(), 100, null)
+        attachEmulator(session, emulator)
+        view.mTermSession = session
+        view.mRenderer = TerminalRenderer(14, Typeface.MONOSPACE, true, MetricsPaint(10.5f, 20f, -15f), null)
+        view.layout(0, 0, 105, 85)
+        assertEquals(4, emulator.mRows)
+
+        // Growing from 4 to 7 rows (the keyboard hiding) waits one short settle window so output
+        // already produced for the old grid is processed before the grid changes.
+        view.layout(0, 0, 105, 145)
+        assertEquals("grid resize must wait for in-flight output", 4, emulator.mRows)
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        assertEquals(7, emulator.mRows)
     }
 
     @Test

@@ -285,6 +285,43 @@ class JohNanFacadeBehaviorTest {
         assertEquals(listOf<Pair<String?, String?>>(null to "build", "build" to "foo"), output.titles)
     }
 
+    @Test
+    fun cursorUpAtTopStopsAtTheMarginInsteadOfScrollingDown() {
+        val emu = newEmulator(columns = 10, rows = 4)
+        emu.feed("L1\r\nL2\r\nL3\r\nL4")
+
+        emu.feed("\u001B[1;1H\u001B[A")
+
+        assertEquals(0, emu.cursorRow)
+        val text = emu.screen.getTranscriptTextWithFullLinesJoined()
+        for (line in listOf("L1", "L2", "L3", "L4")) {
+            assertTrue("missing $line after cursor-up at top:\n$text", text.contains(line))
+        }
+    }
+
+    @Test
+    fun oversizedCursorUpClampsToTheTopMargin() {
+        val emu = newEmulator(columns = 10, rows = 5)
+        emu.feed("L1\r\nL2\r\nL3\r\nL4\r\nL5")
+
+        emu.feed("\u001B[3A")
+        assertEquals(1, emu.cursorRow)
+
+        emu.feed("\u001B[9A")
+        assertEquals(0, emu.cursorRow)
+        assertTrue(emu.screen.getTranscriptTextWithFullLinesJoined().contains("L5"))
+    }
+
+    @Test
+    fun splitCursorUpSequenceStillClampsAtTheTop() {
+        val emu = newEmulator(columns = 10, rows = 4)
+        emu.feed("L1\r\nL2\r\nL3\r\nL4")
+        for (ch in "\u001B[1;1H\u001B[2A") emu.feed(ch.toString())
+
+        assertEquals(0, emu.cursorRow)
+        assertTrue(emu.screen.getTranscriptTextWithFullLinesJoined().contains("L4"))
+    }
+
     private fun rowText(emu: TerminalEmulator, row: Int): String =
         String(emu.screen.snapshotRow(row).text).trim()
 

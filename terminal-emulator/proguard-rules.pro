@@ -23,10 +23,19 @@
     *** maxScrollback;
     *** scrollbackVersion;
     *** pendingWrap;
+    *** scrollTop;
+    *** scrollBottom;
 }
 -keepclassmembers class com.johnan.terminal.core.TerminalRow {
     public int getCols();
     public int getNonDefaultCells();
+    public *** copy();
+}
+-keepclassmembers class com.johnan.terminal.core.TerminalEmulator {
+    *** ansiParser;
+}
+-keepclassmembers class com.johnan.terminal.core.AnsiParser {
+    public void processBytes(byte[], int);
 }
 
 # If your project uses WebView with JS, uncomment the following

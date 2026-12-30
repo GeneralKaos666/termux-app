@@ -55,6 +55,8 @@ public final class TerminalSession extends TerminalOutput {
      * terminal emulator.
      */
     final ByteQueue mProcessToTerminalIOQueue = new ByteQueue(64 * 1024);
+    /** Main-thread scratch buffer shared by the output handler and pre-resize draining. */
+    private final byte[] mProcessOutputBuffer = new byte[64 * 1024];
     /**
      * A queue written to from the main thread due to user interaction, and read by another thread which forwards by
      * writing to the {@link #mTerminalFileDescriptor}.
@@ -122,10 +124,26 @@ public final class TerminalSession extends TerminalOutput {
         if (mEmulator == null) {
             initializeEmulator(columns, rows, cellWidthPixels, cellHeightPixels);
         } else {
+            // Apply output already read from the pty at the old geometry before changing it.
+            // Otherwise bytes produced before the child saw the resize can land on the new grid
+            // and overwrite unrelated lines (a shorter-screen TUI box after the keyboard hides).
+            if (processPendingOutput()) notifyScreenUpdate();
             if (mShellPid > 0 && mTerminalFileDescriptor >= 0)
                 JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
             mEmulator.resize(columns, rows, cellWidthPixels, cellHeightPixels);
         }
+    }
+
+    /** Drains output already queued by the pty reader into the emulator on the main thread. */
+    private boolean processPendingOutput() {
+        if (mEmulator == null) return false;
+        boolean appended = false;
+        int bytesRead;
+        while ((bytesRead = mProcessToTerminalIOQueue.read(mProcessOutputBuffer, false)) > 0) {
+            mEmulator.append(mProcessOutputBuffer, bytesRead);
+            appended = true;
+        }
+        return appended;
     }
 
     /** The terminal title as set through escape sequences or null if none set. */
@@ -390,23 +408,14 @@ public final class TerminalSession extends TerminalOutput {
     @SuppressLint("HandlerLeak")
     class MainThreadHandler extends Handler {
 
-        final byte[] mReceiveBuffer = new byte[64 * 1024];
-
         @Override
         public void handleMessage(Message msg) {
-            int bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false);
-            if (bytesRead > 0) {
-                mEmulator.append(mReceiveBuffer, bytesRead);
-                notifyScreenUpdate();
-            }
+            if (processPendingOutput()) notifyScreenUpdate();
 
             if (msg.what == MSG_PROCESS_EXITED) {
                 // The reader is done by now, so take whatever else it queued before this message:
                 // a run that fails fast can leave its whole output behind the exit announcement.
-                while ((bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false)) > 0) {
-                    mEmulator.append(mReceiveBuffer, bytesRead);
-                    notifyScreenUpdate();
-                }
+                if (processPendingOutput()) notifyScreenUpdate();
                 int exitCode = (Integer) msg.obj;
                 cleanupResources(exitCode);
 

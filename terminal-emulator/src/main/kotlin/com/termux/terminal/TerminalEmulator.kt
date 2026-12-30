@@ -152,6 +152,8 @@ class TerminalEmulator(
         val maxScrollback: Field?,
         val scrollbackVersion: Field?,
         val pendingWrap: Field?,
+        val scrollTop: Field?,
+        val scrollBottom: Field?,
     ) {
         companion object {
             @Volatile
@@ -186,6 +188,8 @@ class TerminalEmulator(
                 maxScrollback = screenClass.fieldOrNull("maxScrollback"),
                 scrollbackVersion = screenClass.fieldOrNull("scrollbackVersion"),
                 pendingWrap = screenClass.fieldOrNull("pendingWrap"),
+                scrollTop = screenClass.fieldOrNull("scrollTop"),
+                scrollBottom = screenClass.fieldOrNull("scrollBottom"),
             )
 
             private fun Class<*>.fieldOrNull(name: String): Field? =
@@ -292,6 +296,398 @@ class TerminalEmulator(
 
     private var pendingColorReset: Boolean = false
 
+    /** Tracks DECSTBM and cursor-up sequences across chunks for scrollback/cursor recovery. */
+    private val scrollRegionScanner = ScrollRegionSequenceScanner()
+
+    /** Trailing bytes of an escape sequence split across chunks; not fed until it completes. */
+    private var pendingSequence = ByteArray(0)
+
+    /** Direct parser access used while recovering scrollback rows from partial scroll regions. */
+    private val engineParser: Any? by lazy {
+        try {
+            johNan.javaClass.getDeclaredField("ansiParser").apply { isAccessible = true }.get(johNan)
+        } catch (t: Throwable) {
+            warnReflectionOnce("Cannot reach the engine parser for scrollback recovery: $t")
+            null
+        }
+    }
+
+    private val engineProcessBytes: java.lang.reflect.Method? by lazy {
+        try {
+            engineParser?.javaClass?.getMethod("processBytes", ByteArray::class.java, Int::class.javaPrimitiveType)
+        } catch (t: Throwable) {
+            warnReflectionOnce("Cannot reach AnsiParser.processBytes for scrollback recovery: $t")
+            null
+        }
+    }
+
+    private var parserScratch = ByteArray(0)
+
+    @Volatile
+    private var cachedRowCopyMethod: java.lang.reflect.Method? = null
+
+    @Volatile
+    private var cachedRowCopyClass: Class<*>? = null
+
+    private class SegmentSnapshot(
+        val buffer: Array<Any?>,
+        val refs: Array<Any?>,
+        val copies: Array<Any>,
+        val scrollbackVersion: Long,
+    )
+
+    /**
+     * Feeds output chunks to the engine. A partial scroll region (top 0, bottom above the last
+     * row, as `apt` uses for its progress line) scrolls rows out without the engine saving them in
+     * scrollback. While such a region is active — or a chunk can enter one — feed the chunk in
+     * small segments and copy each row the engine drops into scrollback.
+     */
+    private fun processOutput(buffer: ByteArray, length: Int) {
+        val screen = johNan.getScreenBuffer()
+        val fields = try {
+            ScreenBufferFields.forScreenClass(screen.javaClass)
+        } catch (t: Throwable) {
+            warnReflectionOnce("Cannot read the screen buffer for scrollback recovery: $t")
+            null
+        }
+        if (fields == null || length <= 0) {
+            if (length > 0) johNan.processOutputSync(buffer, length)
+            return
+        }
+        val input: ByteArray
+        val inputLength: Int
+        if (pendingSequence.isEmpty()) {
+            input = buffer
+            inputLength = length
+        } else {
+            inputLength = pendingSequence.size + length
+            input = ByteArray(inputLength)
+            System.arraycopy(pendingSequence, 0, input, 0, pendingSequence.size)
+            System.arraycopy(buffer, 0, input, pendingSequence.size, length)
+        }
+        val scan = scrollRegionScanner.scan(input, inputLength)
+        var feedLength = inputLength
+        if (scan.pendingStart >= 0 &&
+            inputLength - scan.pendingStart <= ScrollRegionSequenceScanner.MAX_PENDING_SEQUENCE
+        ) {
+            pendingSequence = input.copyOfRange(scan.pendingStart, inputLength)
+            feedLength = scan.pendingStart
+        } else {
+            pendingSequence = ByteArray(0)
+        }
+        if (feedLength <= 0) return
+        val partialRegionActive = isPartialTopScrollRegion(screen, fields)
+        if (!partialRegionActive && scan.flags == 0) {
+            johNan.processOutputSync(input, feedLength)
+            return
+        }
+        val parser = engineParser
+        val processBytes = engineProcessBytes
+        if (parser == null || processBytes == null || fields.scrollTop == null || fields.scrollBottom == null) {
+            johNan.processOutputSync(input, feedLength)
+            return
+        }
+        val columns = screen.cols.coerceAtLeast(1)
+        var offset = 0
+        while (offset < feedLength) {
+            val end = nextOutputSegmentEnd(input, offset, feedLength, columns)
+            val segmentLength = end - offset
+            val snapshotEligible = partialRegionActive || isPartialTopScrollRegion(screen, fields)
+            val maxDroppedRows = if (snapshotEligible) {
+                maxScrollUpRowsForSegment(input, offset, segmentLength)
+            } else {
+                0
+            }
+            val snapshot = if (maxDroppedRows > 0) {
+                captureSegmentSnapshot(screen, fields, maxDroppedRows)
+            } else {
+                null
+            }
+            if (parserScratch.size < segmentLength + 8) parserScratch = ByteArray(segmentLength + 8)
+            System.arraycopy(input, offset, parserScratch, 0, segmentLength)
+            val segmentFeedLength = rewriteUpwardCursorMove(parserScratch, segmentLength, screen, fields)
+            processBytes.invoke(parser, parserScratch, segmentFeedLength)
+            recoverPartialScrollRow(screen, fields, snapshot, input, offset, segmentLength)
+            offset = end
+        }
+        // Match processOutputSync's state publication: synchronized output defers snapshots.
+        if (!johNan.synchronizedOutputEnabled) johNan.snapshotScreenState()
+    }
+
+    private fun isPartialTopScrollRegion(
+        screen: com.johnan.terminal.core.ScreenBuffer,
+        fields: ScreenBufferFields,
+    ): Boolean {
+        if (screen.isUsingAlternateScreen()) return false
+        val top = fields.scrollTop ?: return false
+        val bottom = fields.scrollBottom ?: return false
+        return try {
+            top.getInt(screen) == 0 && bottom.getInt(screen) < screen.rows - 1
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * Clamps a CUU/CPL/VPB count so the engine never scrolls down at the top margin. terminal-core
+     * calls scrollDown() when cursorUp crosses the top margin, which loses the bottom row; VT
+     * cursor-up stops at the margin.
+     */
+    private fun rewriteUpwardCursorMove(
+        bytes: ByteArray,
+        length: Int,
+        screen: com.johnan.terminal.core.ScreenBuffer,
+        fields: ScreenBufferFields,
+    ): Int {
+        if (length < 3 || bytes[0] != 0x1B.toByte() || bytes[1] != '['.code.toByte()) return length
+        val final = bytes[length - 1].toInt() and 0xFF
+        if (final != 'A'.code && final != 'F'.code && final != 'k'.code) return length
+        for (i in 2 until length - 1) {
+            val b = bytes[i].toInt() and 0xFF
+            if (b !in '0'.code..'9'.code) return length
+        }
+        val count = if (length == 3) {
+            1
+        } else {
+            var value = 0
+            for (i in 2 until length - 1) {
+                val digit = (bytes[i].toInt() and 0xFF) - '0'.code
+                value = if (value > (Int.MAX_VALUE - digit) / 10) Int.MAX_VALUE else value * 10 + digit
+            }
+            value
+        }
+        if (count == 0) return length
+        val top = try {
+            fields.scrollTop?.getInt(screen)
+        } catch (_: Throwable) {
+            null
+        } ?: return length
+        val cursorRow = screen.cursorRow
+        if (cursorRow < top) return length
+        val maxUp = cursorRow - top
+        if (count <= maxUp) return length
+        val replacement = "\u001B[$maxUp${final.toChar()}"
+        for (i in replacement.indices) bytes[i] = replacement[i].code.toByte()
+        return replacement.length
+    }
+
+    /** Splits one chunk into pieces that can scroll a partial region at most once per line/control. */
+    private fun nextOutputSegmentEnd(bytes: ByteArray, start: Int, length: Int, maxBytes: Int): Int {
+        if (bytes[start] == '\n'.code.toByte()) return start + 1
+        if (bytes[start] == 0x1B.toByte()) {
+            val limit = minOf(length, start + maxOf(maxBytes.coerceAtLeast(1), 64))
+            if (start + 1 >= limit) return start + 1
+            val kind = bytes[start + 1].toInt() and 0xFF
+            if (kind == '['.code || kind == ']'.code || kind == 'P'.code || kind == '^'.code || kind == '_'.code) {
+                var i = start + 2
+                while (i < limit) {
+                    val b = bytes[i].toInt() and 0xFF
+                    if (kind == '['.code && b in 0x40..0x7E) return i + 1
+                    if (kind == ']'.code && b == 0x07) return i + 1
+                    if (kind != '['.code && b == 0x1B && i + 1 < limit && bytes[i + 1] == '\\'.code.toByte()) {
+                        return i + 2
+                    }
+                    i++
+                }
+                return limit
+            }
+            return minOf(limit, start + 2)
+        }
+        val first = bytes[start].toInt() and 0xFF
+        if (first < 0x20 || first == 0x7F) return start + 1
+        val limit = minOf(length, start + maxBytes.coerceAtLeast(1))
+        var end = start
+        while (end < limit) {
+            val b = bytes[end].toInt() and 0xFF
+            if (end > start && (b < 0x20 || b == 0x7F || b == 0x1B)) break
+            end++
+        }
+        return end.coerceAtLeast(start + 1)
+    }
+
+    /**
+     * Upper bound on rows a segment can drop through a partial-region scrollUp. Used to copy
+     * the rows before the engine clears and recycles them; zero means no scrollback row is needed.
+     */
+    private fun maxScrollUpRowsForSegment(bytes: ByteArray, start: Int, length: Int): Int {
+        if (length <= 0) return 0
+        val first = bytes[start].toInt() and 0xFF
+        if (first == '\n'.code) return 1
+        if (first == 0x1B) {
+            if (length < 2) return 0
+            val kind = bytes[start + 1].toInt() and 0xFF
+            if (kind == 'D'.code || kind == 'E'.code) return 1
+            if (kind != '['.code || length < 3) return 0
+            val final = bytes[start + length - 1].toInt() and 0xFF
+            if (final != 'S'.code) return 0
+            var value = 0
+            var digits = false
+            for (i in start + 2 until start + length - 1) {
+                val b = bytes[i].toInt() and 0xFF
+                if (b !in '0'.code..'9'.code) break
+                digits = true
+                val digit = b - '0'.code
+                value = if (value > (Int.MAX_VALUE - digit) / 10) Int.MAX_VALUE else value * 10 + digit
+            }
+            if (!digits) return 1
+            return if (value <= 0) 1 else value
+        }
+        if (first < 0x20 || first == 0x7F) return 1
+        return 1
+    }
+
+    private fun captureSegmentSnapshot(
+        screen: com.johnan.terminal.core.ScreenBuffer,
+        fields: ScreenBufferFields,
+        maxDroppedRows: Int,
+    ): SegmentSnapshot? {
+        if (screen.isUsingAlternateScreen()) return null
+        val buffer = try {
+            fields.buffer.get(screen) as? Array<Any?>
+        } catch (_: Throwable) {
+            null
+        } ?: return null
+        if (buffer.isEmpty()) return null
+        val copyCount = minOf(maxDroppedRows.coerceAtLeast(1), buffer.size)
+        val copies = ArrayList<Any>(copyCount)
+        for (i in 0 until copyCount) {
+            val row = buffer[i] ?: return null
+            val copy = copyRow(row) ?: return null
+            copies.add(copy)
+        }
+        val refs = Array(buffer.size) { buffer[it] }
+        val version = try {
+            fields.scrollbackVersion?.getLong(screen) ?: 0L
+        } catch (_: Throwable) {
+            0L
+        }
+        return SegmentSnapshot(buffer, refs, copies.toTypedArray(), version)
+    }
+
+    private fun copyRow(row: Any): Any? {
+        return try {
+            val rowClass = row.javaClass
+            val method = if (cachedRowCopyClass === rowClass) {
+                cachedRowCopyMethod
+            } else {
+                rowClass.getMethod("copy").also {
+                    cachedRowCopyMethod = it
+                    cachedRowCopyClass = rowClass
+                }
+            } ?: return null
+            method.invoke(row)
+        } catch (t: Throwable) {
+            warnReflectionOnce("Cannot copy an engine row for scrollback: $t")
+            null
+        }
+    }
+
+    /**
+     * Pushes the rows a partial-region scrollUp dropped into scrollback. The engine rotates the
+     * region's row references and clears the recycled rows, so identity rotation identifies both
+     * the scroll count and the region; scrollDown or a full-screen scroll (which already saved
+     * its rows) never matches.
+     */
+    private fun recoverPartialScrollRow(
+        screen: com.johnan.terminal.core.ScreenBuffer,
+        fields: ScreenBufferFields,
+        snapshot: SegmentSnapshot?,
+        chunk: ByteArray,
+        segmentOffset: Int,
+        segmentLength: Int,
+    ) {
+        if (snapshot == null || screen.isUsingAlternateScreen()) return
+        if (isDeleteLinesSequence(chunk, segmentOffset, segmentLength)) return
+        val after = try {
+            fields.buffer.get(screen) as? Array<Any?>
+        } catch (_: Throwable) {
+            null
+        } ?: return
+        if (after !== snapshot.buffer) return
+        val versionField = fields.scrollbackVersion ?: return
+        val version = try {
+            versionField.getLong(screen)
+        } catch (_: Throwable) {
+            return
+        }
+        if (version != snapshot.scrollbackVersion) return
+        val rows = minOf(after.size, snapshot.refs.size)
+        val maxShift = minOf(snapshot.copies.size, rows - 1)
+        var shift = 0
+        search@ for (candidate in 1..maxShift) {
+            for (regionRows in candidate + 1..rows) {
+                val rotationStart = regionRows - candidate
+                if (after[rotationStart] !== snapshot.refs[0]) continue
+                var matches = true
+                for (i in 0 until rotationStart) {
+                    if (after[i] !== snapshot.refs[i + candidate]) {
+                        matches = false
+                        break
+                    }
+                }
+                if (!matches) continue
+                for (j in 1 until candidate) {
+                    if (after[rotationStart + j] !== snapshot.refs[j]) {
+                        matches = false
+                        break
+                    }
+                }
+                if (!matches) continue
+                if (regionRows == 2) {
+                    // A two-row region rotates to the same references for scrollUp and scrollDown;
+                    // the dropped top row is blanked by scrollUp, while scrollDown keeps its text.
+                    val topWasBlank = try {
+                        isBlankRow(snapshot.copies[0])
+                    } catch (_: Throwable) {
+                        true
+                    }
+                    val topNowBlank = try {
+                        isBlankRow(after[1]!!)
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    if (topWasBlank || !topNowBlank) continue
+                }
+                shift = candidate
+                break@search
+            }
+        }
+        if (shift == 0) return
+        val scrollback = try {
+            fields.scrollback.get(screen) as? ArrayDeque<Any?>
+        } catch (_: Throwable) {
+            null
+        } ?: return
+        val maxScrollback = try {
+            fields.maxScrollback?.getInt(screen) ?: maxScrollbackRows
+        } catch (_: Throwable) {
+            maxScrollbackRows
+        }
+        if (maxScrollback <= 0) return
+        for (i in 0 until shift) {
+            if (scrollback.size >= maxScrollback) scrollback.removeFirst()
+            scrollback.addLast(snapshot.copies[i])
+        }
+        try {
+            versionField.setLong(screen, version + shift)
+        } catch (_: Throwable) {
+            // The rows are already in scrollback; only the engine's snapshot cache lags.
+        }
+    }
+
+    private fun isDeleteLinesSequence(bytes: ByteArray, start: Int, length: Int): Boolean {
+        if (length < 3 || bytes[start] != 0x1B.toByte() || bytes[start + 1] != '['.code.toByte()) {
+            return false
+        }
+        val last = bytes[start + length - 1]
+        if (last != 'M'.code.toByte()) return false
+        for (i in start + 2 until start + length - 1) {
+            val b = bytes[i].toInt() and 0xFF
+            if (b !in 0x20..0x3F && b !in '0'.code..'9'.code && b != ';'.code) return false
+        }
+        return true
+    }
+
     /**
      * Whether the engine still holds dynamic palette, foreground, background, or cursor
      * overrides. A reset injected while the parser was mid-escape can leave these behind.
@@ -316,12 +712,12 @@ class TerminalEmulator(
     }
 
     fun append(buffer: ByteArray, length: Int) {
-        if (pendingColorReset) flushColorReset()
-        johNan.processOutputSync(buffer, length)
+        if (pendingColorReset && pendingSequence.isEmpty()) flushColorReset()
+        processOutput(buffer, length)
         // The chunk may have completed the sequence that swallowed the reload's reset; retry
         // now that the parser is back at a boundary. A reset can still be swallowed if the
         // chunk itself ends mid-escape, in which case the flag stays set for the next chunk.
-        if (pendingColorReset && flushColorReset()) {
+        if (pendingColorReset && pendingSequence.isEmpty() && flushColorReset()) {
             pendingColorReset = false
         }
         syncWindowTitle()
@@ -418,6 +814,7 @@ class TerminalEmulator(
 
     fun reset() {
         pendingColorReset = false
+        pendingSequence = ByteArray(0)
         johNan.resetSync()
         mColumns = johNan.getScreenBuffer().cols
         mRows = johNan.getScreenBuffer().rows

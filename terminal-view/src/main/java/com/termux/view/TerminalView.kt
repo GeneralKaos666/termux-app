@@ -96,6 +96,10 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
     /** The top row of text to display; the clamp rules live in [TerminalViewport]. */
     private val mViewport = TerminalViewport()
 
+    /** Applies a keyboard/layout grid resize after in-flight output has settled on the old grid. */
+    private val mGridResizeHandler = Handler(Looper.getMainLooper())
+    private val mDeferredGridResize = Runnable { updateSize() }
+
     /** Search hits in absolute rows, plus the index of the active one. */
     private var mSearchMatches: List<SearchMatch> = emptyList()
     private var mSearchActiveIndex = -1
@@ -614,11 +618,27 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
      * hierarchy, you're called with the old values of 0.
      */
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        updateSize()
+        val renderer = mRenderer
+        val emulator = mEmulator
+        if (oldw == 0 || oldh == 0 || mTermSession == null || renderer == null || emulator == null) {
+            updateSize()
+            return
+        }
+        val newColumns = TerminalSizePolicy.columns(w, renderer.mFontWidth)
+        val newRows = TerminalSizePolicy.rows(
+            h, renderer.mFontLineSpacingAndAscent, renderer.mFontLineSpacing,
+        )
+        if (newColumns == emulator.mColumns && newRows == emulator.mRows) {
+            updateSize()
+            return
+        }
+        mGridResizeHandler.removeCallbacks(mDeferredGridResize)
+        mGridResizeHandler.postDelayed(mDeferredGridResize, GRID_RESIZE_SETTLE_MS)
     }
 
     /** Check if the terminal size in rows and columns should be updated. */
     fun updateSize() {
+        mGridResizeHandler.removeCallbacks(mDeferredGridResize)
         val viewWidth = width
         val viewHeight = height
         if (viewWidth == 0 || viewHeight == 0 || mTermSession == null) return
@@ -1158,6 +1178,7 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        mGridResizeHandler.removeCallbacks(mDeferredGridResize)
         mAnimator.stopTicking()
 
         // A detached view still gets its frame callbacks, so stop the loop rather than fade a cursor
@@ -1205,6 +1226,9 @@ class TerminalView(context: Context, attributes: AttributeSet?) : View(context, 
         const val KEY_EVENT_SOURCE_SOFT_KEYBOARD = 0
 
         internal const val LOG_TAG = "TerminalView"
+
+        /** Grace period for output already in flight before a keyboard-driven grid resize. */
+        private const val GRID_RESIZE_SETTLE_MS = 48L
 
         /**
          * @return the sanitized link URI at the given screen cell, or `null` when there is no

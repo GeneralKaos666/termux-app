@@ -1,6 +1,7 @@
 package com.termux.terminal
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -47,6 +48,14 @@ class AptProgressTest {
     private fun assertAptProgressVisible(emu: TerminalEmulator) {
         assertEquals("Setting up nodejs (26.15.0-1) ...", rowText(emu, 3))
         assertEquals(progressLine(40), rowText(emu, 5))
+        val transcript = emu.screen.getTranscriptTextWithFullLinesJoined()
+        for (line in listOf(
+            "l1", "l2", "l3", "l4", "l5", "l6",
+            "Unpacking nodejs (26.15.0-1) over (26.15.0) ...",
+            "Setting up nodejs (26.15.0-1) ...",
+        )) {
+            assertTrue("missing \"$line\" from transcript:\n$transcript", transcript.contains(line))
+        }
     }
 
     @Test
