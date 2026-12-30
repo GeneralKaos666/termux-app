@@ -246,7 +246,7 @@ object BackupProgressParser {
 
         val state: BackupRunState = when {
             unsupported != null -> unsupported
-            terminal != null -> terminal!!
+            terminal != null -> terminal
             running -> BackupRunState.Running(command, stage, stageLabel)
             else -> BackupRunState.Idle
         }

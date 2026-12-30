@@ -24,7 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -410,7 +410,7 @@ internal fun AppearanceScreen(
                 )
             }
         }
-        ScrollableTabRow(
+        PrimaryScrollableTabRow(
             selectedTabIndex = tab.ordinal,
             edgePadding = 0.dp,
         ) { tabs() }

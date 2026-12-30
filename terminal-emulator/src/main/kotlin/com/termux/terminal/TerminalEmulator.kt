@@ -330,7 +330,7 @@ class TerminalEmulator(
     private var cachedRowCopyClass: Class<*>? = null
 
     private class SegmentSnapshot(
-        val buffer: Array<Any?>,
+        val buffer: Array<*>,
         val refs: Array<Any?>,
         val copies: Array<Any>,
         val scrollbackVersion: Long,
@@ -543,7 +543,7 @@ class TerminalEmulator(
     ): SegmentSnapshot? {
         if (screen.isUsingAlternateScreen()) return null
         val buffer = try {
-            fields.buffer.get(screen) as? Array<Any?>
+            fields.buffer.get(screen) as? Array<*>
         } catch (_: Throwable) {
             null
         } ?: return null
@@ -599,7 +599,7 @@ class TerminalEmulator(
         if (snapshot == null || screen.isUsingAlternateScreen()) return
         if (isDeleteLinesSequence(chunk, segmentOffset, segmentLength)) return
         val after = try {
-            fields.buffer.get(screen) as? Array<Any?>
+            fields.buffer.get(screen) as? Array<*>
         } catch (_: Throwable) {
             null
         } ?: return
@@ -653,6 +653,7 @@ class TerminalEmulator(
             }
         }
         if (shift == 0) return
+        @Suppress("UNCHECKED_CAST")
         val scrollback = try {
             fields.scrollback.get(screen) as? ArrayDeque<Any?>
         } catch (_: Throwable) {
