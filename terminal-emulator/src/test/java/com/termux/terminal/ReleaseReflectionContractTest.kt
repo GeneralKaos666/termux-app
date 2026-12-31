@@ -31,6 +31,16 @@ class ReleaseReflectionContractTest {
     }
 
     @Test
+    fun screenBufferKeepRuleRetainsSavedCursor() {
+        val body = classMembersRule("com.johnan.terminal.core.ScreenBuffer")
+        assertTrue(
+            "ScreenBuffer keep rule must declare savedCursorRow and savedCursorCol; body was:\n$body",
+            Regex("""\bsavedCursorRow\s*;""").containsMatchIn(body) &&
+                Regex("""\bsavedCursorCol\s*;""").containsMatchIn(body),
+        )
+    }
+
+    @Test
     fun terminalRowKeepRuleRetainsGetCols() {
         val body = classMembersRule("com.johnan.terminal.core.TerminalRow")
         assertTrue(

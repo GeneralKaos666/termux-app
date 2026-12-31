@@ -25,6 +25,8 @@
     *** pendingWrap;
     *** scrollTop;
     *** scrollBottom;
+    *** savedCursorRow;
+    *** savedCursorCol;
 }
 -keepclassmembers class com.johnan.terminal.core.TerminalRow {
     public int getCols();

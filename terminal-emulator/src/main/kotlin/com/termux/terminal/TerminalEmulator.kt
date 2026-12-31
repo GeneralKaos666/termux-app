@@ -154,6 +154,8 @@ class TerminalEmulator(
         val pendingWrap: Field?,
         val scrollTop: Field?,
         val scrollBottom: Field?,
+        val savedCursorRow: Field?,
+        val savedCursorCol: Field?,
     ) {
         companion object {
             @Volatile
@@ -190,6 +192,8 @@ class TerminalEmulator(
                 pendingWrap = screenClass.fieldOrNull("pendingWrap"),
                 scrollTop = screenClass.fieldOrNull("scrollTop"),
                 scrollBottom = screenClass.fieldOrNull("scrollBottom"),
+                savedCursorRow = screenClass.fieldOrNull("savedCursorRow"),
+                savedCursorCol = screenClass.fieldOrNull("savedCursorCol"),
             )
 
             private fun Class<*>.fieldOrNull(name: String): Field? =
@@ -299,6 +303,16 @@ class TerminalEmulator(
     /** Tracks DECSTBM and cursor-up sequences across chunks for scrollback/cursor recovery. */
     private val scrollRegionScanner = ScrollRegionSequenceScanner()
 
+    /**
+     * Primary-screen cursor saved when a program enters the alternate screen. terminal-core has
+     * one DECSC slot shared by both screens, so an alt-screen save (`CSI s`) would otherwise
+     * replace the cursor to restore when the program exits. Kept here until the matching exit.
+     */
+    private var primaryCursorBeforeAlternate: IntArray? = null
+
+    /** Primary-screen DECSC position to restore into the engine after an alternate-screen exit. */
+    private var primarySavedCursorBeforeAlternate: IntArray? = null
+
     /** Trailing bytes of an escape sequence split across chunks; not fed until it completes. */
     private var pendingSequence = ByteArray(0)
 
@@ -377,21 +391,41 @@ class TerminalEmulator(
         }
         if (feedLength <= 0) return
         val partialRegionActive = isPartialTopScrollRegion(screen, fields)
-        if (!partialRegionActive && scan.flags == 0) {
+        if (!partialRegionActive && scan.flags == 0 && !scan.hasAlternateSwitch) {
             johNan.processOutputSync(input, feedLength)
             return
         }
         val parser = engineParser
         val processBytes = engineProcessBytes
+        val columns = screen.cols.coerceAtLeast(1)
         if (parser == null || processBytes == null || fields.scrollTop == null || fields.scrollBottom == null) {
-            johNan.processOutputSync(input, feedLength)
+            if (!scan.hasAlternateSwitch) {
+                johNan.processOutputSync(input, feedLength)
+                return
+            }
+            var offset = 0
+            while (offset < feedLength) {
+                val end = nextOutputSegmentEnd(input, offset, feedLength, columns)
+                val segmentLength = end - offset
+                val switchKind = ScrollRegionSequenceScanner.alternateScreenSwitch(input, offset, segmentLength)
+                capturePrimaryCursorForAlternate(screen, fields, switchKind)
+                johNan.processOutputSync(input.copyOfRange(offset, end), segmentLength)
+                restorePrimaryCursorAfterAlternate(screen, fields, switchKind)
+                offset = end
+            }
+            if (!johNan.synchronizedOutputEnabled) johNan.snapshotScreenState()
             return
         }
-        val columns = screen.cols.coerceAtLeast(1)
         var offset = 0
         while (offset < feedLength) {
             val end = nextOutputSegmentEnd(input, offset, feedLength, columns)
             val segmentLength = end - offset
+            val switchKind = if (scan.hasAlternateSwitch) {
+                ScrollRegionSequenceScanner.alternateScreenSwitch(input, offset, segmentLength)
+            } else {
+                ScrollRegionSequenceScanner.SWITCH_NONE
+            }
+            capturePrimaryCursorForAlternate(screen, fields, switchKind)
             val snapshotEligible = partialRegionActive || isPartialTopScrollRegion(screen, fields)
             val maxDroppedRows = if (snapshotEligible) {
                 maxScrollUpRowsForSegment(input, offset, segmentLength)
@@ -408,10 +442,63 @@ class TerminalEmulator(
             val segmentFeedLength = rewriteUpwardCursorMove(parserScratch, segmentLength, screen, fields)
             processBytes.invoke(parser, parserScratch, segmentFeedLength)
             recoverPartialScrollRow(screen, fields, snapshot, input, offset, segmentLength)
+            restorePrimaryCursorAfterAlternate(screen, fields, switchKind)
             offset = end
         }
         // Match processOutputSync's state publication: synchronized output defers snapshots.
         if (!johNan.synchronizedOutputEnabled) johNan.snapshotScreenState()
+    }
+
+    /** Remembers the primary cursor before an alt-screen switch; the engine's shared DECSC slot clobbers it. */
+    private fun capturePrimaryCursorForAlternate(
+        screen: com.johnan.terminal.core.ScreenBuffer,
+        fields: ScreenBufferFields,
+        switchKind: Int,
+    ) {
+        if (switchKind != ScrollRegionSequenceScanner.SWITCH_ENTER) return
+        if (screen.isUsingAlternateScreen()) return
+        primaryCursorBeforeAlternate = intArrayOf(screen.cursorRow, screen.cursorCol)
+        primarySavedCursorBeforeAlternate = readSavedCursor(screen, fields)
+    }
+
+    /** Restores the pre-alternate primary cursor and DECSC position after `?47/1047/1049l`. */
+    private fun restorePrimaryCursorAfterAlternate(
+        screen: com.johnan.terminal.core.ScreenBuffer,
+        fields: ScreenBufferFields,
+        switchKind: Int,
+    ) {
+        if (switchKind != ScrollRegionSequenceScanner.SWITCH_EXIT) return
+        val cursor = primaryCursorBeforeAlternate ?: return
+        screen.setCursorPosition(cursor[0], cursor[1], false)
+        primarySavedCursorBeforeAlternate?.let { writeSavedCursor(screen, fields, it) }
+        primaryCursorBeforeAlternate = null
+        primarySavedCursorBeforeAlternate = null
+    }
+
+    private fun readSavedCursor(
+        screen: com.johnan.terminal.core.ScreenBuffer,
+        fields: ScreenBufferFields,
+    ): IntArray? {
+        val rowField = fields.savedCursorRow ?: return null
+        val colField = fields.savedCursorCol ?: return null
+        return try {
+            intArrayOf(rowField.getInt(screen), colField.getInt(screen))
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun writeSavedCursor(
+        screen: com.johnan.terminal.core.ScreenBuffer,
+        fields: ScreenBufferFields,
+        cursor: IntArray,
+    ) {
+        try {
+            fields.savedCursorRow?.setInt(screen, cursor[0])
+            fields.savedCursorCol?.setInt(screen, cursor[1])
+        } catch (_: Throwable) {
+            // The live cursor is already restored; only a later DECRC on primary may differ.
+        }
     }
 
     private fun isPartialTopScrollRegion(
@@ -816,6 +903,8 @@ class TerminalEmulator(
     fun reset() {
         pendingColorReset = false
         pendingSequence = ByteArray(0)
+        primaryCursorBeforeAlternate = null
+        primarySavedCursorBeforeAlternate = null
         johNan.resetSync()
         mColumns = johNan.getScreenBuffer().cols
         mRows = johNan.getScreenBuffer().rows
