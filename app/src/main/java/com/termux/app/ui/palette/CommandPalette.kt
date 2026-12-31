@@ -39,11 +39,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.palette.PaletteEntry
+import com.termux.app.domain.palette.PaletteSection
+import com.termux.app.domain.palette.section
 import com.termux.app.ui.liveRegionPolite
 import com.termux.app.ui.theme.AnimatedShellDialog
 import com.termux.app.ui.theme.DialogFocusEffect
@@ -171,6 +175,18 @@ fun CommandPalette(
                                 items = state.filtered,
                                 key = { _, entry -> entry.id },
                             ) { index, entry ->
+                                val section = entry.action.section()
+                                if (index == 0 || state.filtered[index - 1].action.section() != section) {
+                                    Text(
+                                        text = stringResource(section.labelRes()),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+                                            .semantics { heading() },
+                                    )
+                                }
                                 val selected = index == state.selectedIndex
                                 Column(
                                     modifier = Modifier
@@ -213,4 +229,10 @@ fun CommandPalette(
             }
         }
     }
+}
+
+private fun PaletteSection.labelRes(): Int = when (this) {
+    PaletteSection.ACTIONS -> R.string.palette_section_actions
+    PaletteSection.SESSIONS -> R.string.palette_section_sessions
+    PaletteSection.SNIPPETS -> R.string.palette_section_snippets
 }

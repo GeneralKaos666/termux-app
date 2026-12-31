@@ -83,7 +83,7 @@ class KeyboardScreenTest {
         compose.onNodeWithText("Choose when the on-screen keyboard appears in terminal sessions.").assertExists()
         compose.onNodeWithText("On-screen keyboard").assertExists()
         compose.onNodeWithText("Soft keyboard").assertExists()
-        compose.onNodeWithText("Only without a hardware keyboard").assertExists()
+        compose.onNodeWithText("Hide soft keyboard with a hardware keyboard").assertExists()
         compose.onNodeWithText("Keep the on-screen keyboard hidden.").assertExists()
         compose.onNodeWithText("Turn on the on-screen keyboard to change this.").assertExists()
         compose.onNodeWithTag(KeyboardTags.SOFT_KEYBOARD_ONLY_IF_NO_HARDWARE).assertIsNotEnabled()
@@ -99,9 +99,10 @@ class KeyboardScreenTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag(KeyboardTags.SOFT_KEYBOARD_ONLY_IF_NO_HARDWARE).assertIsEnabled()
-        compose.onNodeWithText("Show it even when a physical keyboard is connected. (Default)").assertExists()
+        compose.onNodeWithText("Shown even when a physical keyboard is connected. (Default)").assertExists()
         compose.onNodeWithTag(KeyboardTags.SOFT_KEYBOARD_ONLY_IF_NO_HARDWARE).performClick()
         compose.waitForIdle()
         assertTrue(preferences.onlyIfNoHardware)
+        compose.onNodeWithText("Hidden while a physical keyboard is connected.").assertExists()
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StatusIndicatorColorsTest {
@@ -59,6 +60,39 @@ class StatusIndicatorColorsTest {
         )
 
         assertEquals(themeBorder.copy(alpha = 0.5f), resolved.border)
+    }
+
+    @Test
+    fun `low contrast text gets an accessible suggestion`() {
+        val settings = StatusIndicatorSettings(
+            backgroundArgb = 0xFFFFFFFF.toInt(),
+            textArgb = 0xFFFFFFFF.toInt(),
+        )
+
+        val contrast = statusIndicatorContrast(settings, 0xFF000000.toInt(), 0xFFE0E0E0.toInt())
+
+        assertEquals(1.0, contrast.baseRatio, 0.01)
+        assertEquals(1.0, contrast.worstTransparentRatio, 0.01)
+        assertTrue(
+            com.termux.app.domain.customization.ColorMath.contrastRatio(
+                contrast.suggestedTextArgb,
+                settings.backgroundArgb!!,
+            ) >= 4.5,
+        )
+    }
+
+    @Test
+    fun `translucent background warns about worst case contrast`() {
+        val settings = StatusIndicatorSettings(
+            backgroundArgb = 0xFF000000.toInt(),
+            textArgb = 0xFFFFFFFF.toInt(),
+            opacityPercent = 50,
+        )
+
+        val contrast = statusIndicatorContrast(settings, 0xFF000000.toInt(), 0xFFFFFFFF.toInt())
+
+        assertTrue(contrast.baseRatio >= 4.5)
+        assertTrue(contrast.worstTransparentRatio < 4.5)
     }
 
     @Test

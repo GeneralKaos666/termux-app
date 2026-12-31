@@ -2,7 +2,6 @@ package com.termux.app.ui.help
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,8 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,10 +18,6 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -40,7 +33,6 @@ import com.termux.app.domain.help.ManPageEntry
 import com.termux.app.ui.ScreenScaffold
 import com.termux.app.ui.ShellIcons
 import com.termux.app.ui.liveRegionPolite
-import com.termux.app.ui.sessions.SessionIcons
 
 private const val HOME_MANPAGE_RESULT_LIMIT = 20
 
@@ -72,7 +64,6 @@ internal fun HelpHomeScreen(
     selectedSection: HomeSection = HomeSection.GUIDES,
     onSectionChange: (HomeSection) -> Unit = {},
 ) {
-    var overflowExpanded by remember { mutableStateOf(false) }
     val trimmedQuery = query.trim()
 
     ScreenScaffold(
@@ -81,29 +72,14 @@ internal fun HelpHomeScreen(
         modifier = modifier.testTag(HelpTags.HOME),
         backTestTag = HelpTags.HOME_BACK,
         actions = {
-            Box {
-                IconButton(
-                    onClick = { overflowExpanded = true },
-                    modifier = Modifier.testTag(HelpTags.HOME_OVERFLOW),
-                ) {
-                    Icon(
-                        imageVector = SessionIcons.MoreVert,
-                        contentDescription = stringResource(R.string.help_more_options),
-                    )
-                }
-                DropdownMenu(
-                    expanded = overflowExpanded,
-                    onDismissRequest = { overflowExpanded = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.help_open_wiki)) },
-                        onClick = {
-                            overflowExpanded = false
-                            onOpenWiki()
-                        },
-                        modifier = Modifier.testTag(HelpTags.HOME_OVERFLOW_WIKI),
-                    )
-                }
+            IconButton(
+                onClick = onOpenWiki,
+                modifier = Modifier.testTag(HelpTags.HOME_WIKI),
+            ) {
+                Icon(
+                    imageVector = ShellIcons.OpenInNew,
+                    contentDescription = stringResource(R.string.help_open_wiki),
+                )
             }
         },
     ) { bodyModifier ->

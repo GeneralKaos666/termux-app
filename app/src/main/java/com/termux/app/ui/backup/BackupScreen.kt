@@ -187,20 +187,29 @@ fun BackupScreen(
                     TextButton(onClick = actions.onRetry, enabled = idle) {
                         Text(stringResource(R.string.backup_refresh_action))
                     }
-                    if (localBackend) {
+                    if (localBackend || state.status == null) {
                         OverflowMenu(
                             expanded = overflowExpanded,
                             onExpand = { overflowExpanded = true },
                             onDismiss = { overflowExpanded = false },
                             contentDescription = stringResource(R.string.backup_more_actions),
-                            enabled = transfersEnabled,
+                            enabled = (localBackend && transfersEnabled) || reinstallEnabled,
                         ) {
+                            if (localBackend) {
+                                OverflowMenuItem(
+                                    labelRes = R.string.backup_import_action,
+                                    enabled = transfersEnabled,
+                                ) {
+                                    overflowExpanded = false
+                                    actions.onImport()
+                                }
+                            }
                             OverflowMenuItem(
-                                labelRes = R.string.backup_import_action,
-                                enabled = transfersEnabled,
+                                labelRes = R.string.backup_reinstall_action,
+                                enabled = reinstallEnabled,
                             ) {
                                 overflowExpanded = false
-                                actions.onImport()
+                                actions.onReinstallScript()
                             }
                         }
                     }
@@ -228,13 +237,6 @@ fun BackupScreen(
                 }
             }
 
-            item(key = "flow_reinstall") {
-                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                    TextButton(onClick = actions.onReinstallScript, enabled = reinstallEnabled) {
-                        Text(stringResource(R.string.backup_reinstall_action))
-                    }
-                }
-            }
         }
     }
 

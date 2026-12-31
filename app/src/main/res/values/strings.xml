@@ -176,7 +176,7 @@
     <string name="appearance_tab_terminal_intro">Font, colours, background and cursor for the terminal.</string>
     <string name="appearance_tab_chrome_intro">Colours and brightness for app bars, menus and dialogs.</string>
     <string name="appearance_tab_layout_intro">Session bar, extra keys, command palette, bubble and corner shapes.</string>
-    <string name="appearance_tab_status_indicator_intro">A temporary card shown when background sessions change.</string>
+    <string name="appearance_tab_status_indicator_intro">A temporary card shown for the session events you enable.</string>
     <string name="appearance_tab_bar_keys_intro">Edit session-bar buttons and extra-key pages.</string>
     <string name="appearance_value_edit_value">Value</string>
     <string name="appearance_value_edit_error">Enter a whole number from %1$d to %2$d.</string>
@@ -369,6 +369,9 @@
     <string name="appearance_status_indicator_section_content">Content</string>
     <string name="appearance_status_indicator_section_position">Position</string>
     <string name="appearance_status_indicator_section_look">Look</string>
+    <string name="appearance_status_indicator_contrast_warning">Low contrast: text may be unreadable against this background.</string>
+    <string name="appearance_status_indicator_contrast_fix">Use accessible text colour</string>
+    <string name="appearance_status_indicator_opacity_contrast_warning">At %1$d%% opacity, text can lose contrast over terminal content.</string>
     <string name="appearance_status_indicator_look_size">Size</string>
     <string name="appearance_status_indicator_look_shape">Shape &amp; padding</string>
     <string name="appearance_status_indicator_look_border">Border &amp; shadow</string>
@@ -803,7 +806,6 @@
     <string name="settings_help_summary">Offline guides, search and installed manual pages</string>
     <string name="help_retry_action">Retry</string>
     <string name="help_no_browser">No browser is available.</string>
-    <string name="help_more_options">More options</string>
     <string name="help_search_placeholder">Search guides and man pages</string>
     <string name="help_search_clear">Clear search</string>
     <string name="help_guides_group">Guides (%1$d)</string>
@@ -915,7 +917,7 @@
 
                 <!-- Terminal View Key Logging -->
                 <string name="termux_terminal_view_key_logging_enabled_title">Terminal view key logging</string>
-                <string name="termux_terminal_view_key_logging_enabled_off">Do not log terminal view keys. (Default)</string>
+                <string name="termux_terminal_view_key_logging_enabled_off">Logging off. Keys are not written to logcat. (Default)</string>
                 <string name="termux_terminal_view_key_logging_enabled_on">Write every terminal key to logcat. Verbose; can slow the terminal.</string>
 
                 <!-- Plugin Error Notifications -->
@@ -936,7 +938,7 @@
 
         <!-- Display Preferences -->
         <string name="termux_display_preferences_title">Appearance</string>
-        <string name="termux_display_preferences_summary">Terminal colours, font, background, app theme and layout</string>
+        <string name="termux_display_preferences_summary">Terminal colours, font, background, app theme, layout, status indicator and controls</string>
 
             <string name="termux_display_interface_transparency_title">Interface transparency</string>
             <string name="termux_display_interface_transparency_summary" formatted="false">Fade the session bar and floating window over the terminal background. 0% is fully opaque; above 30%, labels can lose contrast over bright or busy backgrounds.</string>
@@ -947,7 +949,7 @@
         <string name="termux_keyboard_preferences_summary">On-screen keyboard</string>
         <string name="settings_keyboard_summary_on">On-screen keyboard on</string>
         <string name="settings_keyboard_summary_off">On-screen keyboard off</string>
-        <string name="settings_keyboard_summary_only_no_hardware">Only without a hardware keyboard</string>
+        <string name="settings_keyboard_summary_only_no_hardware">Hidden with hardware keyboard</string>
         <string name="settings_advanced_summary_log_level">Log level: %1$s</string>
 
             <!-- Soft Keyboard Category -->
@@ -965,9 +967,9 @@
                 <string name="termux_soft_keyboard_enabled_on">Show the on-screen keyboard. (Default)</string>
 
                 <!-- Soft Keyboard Only If No Hardware-->
-                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_title">Only without a hardware keyboard</string>
-                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_off">Show it even when a physical keyboard is connected. (Default)</string>
-                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_on">Show it only when no physical keyboard is connected.</string>
+                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_title">Hide soft keyboard with a hardware keyboard</string>
+                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_off">Shown even when a physical keyboard is connected. (Default)</string>
+                <string name="termux_soft_keyboard_enabled_only_if_no_hardware_on">Hidden while a physical keyboard is connected.</string>
                 <string name="termux_soft_keyboard_enabled_only_if_no_hardware_unavailable">Turn on the on-screen keyboard to change this.</string>
 
 
@@ -1047,6 +1049,9 @@
     <string name="starter_command_pkg_install_neofetch">Install neofetch</string>
     <string name="starter_command_ls">List files</string>
     <string name="palette_hint">Search actions and sessions</string>
+    <string name="palette_section_actions">Actions</string>
+    <string name="palette_section_sessions">Sessions</string>
+    <string name="palette_section_snippets">Snippets</string>
     <string name="palette_no_match">No matching action or session</string>
     <string name="palette_action_new_session">New session</string>
     <string name="palette_action_new_float_session">New floating session</string>
@@ -1079,6 +1084,9 @@
     <string name="snippets_delete">Delete snippet</string>
     <string name="snippets_delete_named">Delete %1$s</string>
     <string name="snippets_empty">No snippets yet. Add one to insert it from the command palette or session bar.</string>
+    <string name="snippets_unsaved">Unsaved changes</string>
+    <string name="snippets_deleted">Snippet deleted</string>
+    <string name="snippets_undo">Undo</string>
     <string name="snippets_discard_title">Discard snippet changes?</string>
     <string name="snippets_discard_message">You have unsaved snippet changes.</string>
     <string name="first_run_next_steps">After the install, try:</string>
@@ -1108,7 +1116,14 @@
 
     <string name="backup_directory_label">Backup directory</string>
     <string name="backup_writable_label">Writable</string>
-    <string name="backup_storage_label">Shared storage</string>
+    <string name="backup_storage_label">Storage access</string>
+    <string name="backup_status_details_show">Show storage details</string>
+    <string name="backup_status_details_hide">Hide storage details</string>
+    <plurals name="backup_summary_backups">
+        <item quantity="one">%1$d backup</item>
+        <item quantity="other">%1$d backups</item>
+    </plurals>
+    <string name="backup_summary_free_space">%1$s free</string>
     <string name="backup_free_space_label">Free space</string>
     <string name="backup_count_label">Backups</string>
     <string name="backup_status_backend_label">Storage</string>
@@ -1165,7 +1180,7 @@
     <string name="backup_leave_reinstall_message">Leaving this screen cancels the script reinstall. Leave anyway?</string>
     <string name="backup_leave_confirm">Leave</string>
     <string name="backup_leave_stay">Stay</string>
-    <string name="backup_reinstall_action">Reinstall script</string>
+    <string name="backup_reinstall_action">Reinstall backup script</string>
     <string name="backup_grant_storage_action">Grant storage access</string>
     <string name="backup_refresh_action">Refresh</string>
     <string name="backup_more_actions">More backup actions</string>

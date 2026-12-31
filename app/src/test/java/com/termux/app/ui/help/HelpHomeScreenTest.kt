@@ -111,7 +111,7 @@ class HelpHomeScreenTest {
             compose.onNodeWithTag(HelpTags.guideCard(topic.id)).assertExists()
         }
         compose.onNodeWithTag(HelpTags.HOME_MANPAGES_ENTRY).assertDoesNotExist()
-        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW_WIKI).assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.HOME_WIKI).assertExists()
 
         compose.onNodeWithTag(HelpTags.guideCard(HelpTopicId.KEYBOARD)).performClick()
         assertEquals(HelpTopicId.KEYBOARD, openedTopic)
@@ -209,7 +209,7 @@ class HelpHomeScreenTest {
     }
 
     @Test
-    fun `wiki action is hidden until overflow is tapped and blank screen never launches it`() {
+    fun `wiki action is directly reachable and only launches on explicit tap`() {
         var wikiCalls = 0
 
         compose.setContent {
@@ -233,16 +233,10 @@ class HelpHomeScreenTest {
         compose.waitForIdle()
 
         assertEquals(0, wikiCalls)
-        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW_WIKI).assertDoesNotExist()
-        compose.onNodeWithText("Open Termux wiki in browser").assertDoesNotExist()
+        compose.onNodeWithTag(HelpTags.HOME_WIKI).assertExists()
+        compose.onNodeWithContentDescription("Open Termux wiki in browser").assertExists()
 
-        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW).performClick()
-        compose.waitForIdle()
-        assertEquals(0, wikiCalls)
-        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW_WIKI).assertExists()
-        compose.onNodeWithText("Open Termux wiki in browser").assertExists()
-
-        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW_WIKI).performClick()
+        compose.onNodeWithTag(HelpTags.HOME_WIKI).performClick()
         compose.waitForIdle()
 
         assertEquals(1, wikiCalls)

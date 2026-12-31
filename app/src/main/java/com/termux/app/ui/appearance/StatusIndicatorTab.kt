@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +28,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,8 +59,10 @@ import com.termux.app.domain.customization.statusindicator.StatusIndicatorPayloa
 import com.termux.app.domain.customization.statusindicator.StatusIndicatorSettings
 import com.termux.app.ui.cornerShape
 import com.termux.app.ui.segmentedButtonShape
+import com.termux.app.ui.statusindicator.STATUS_INDICATOR_MIN_CONTRAST
 import com.termux.app.ui.statusindicator.StatusIndicatorOverlay
 import com.termux.app.ui.statusindicator.StatusIndicatorState
+import com.termux.app.ui.statusindicator.statusIndicatorContrast
 import com.termux.app.ui.theme.LocalAppCustomization
 import com.termux.shared.termux.TermuxConstants
 
@@ -85,6 +89,9 @@ object StatusIndicatorTags {
     const val DURATION = "status_indicator_duration"
     const val BACKGROUND_FOLLOW = "status_indicator_background_follow"
     const val BACKGROUND_CUSTOM = "status_indicator_background_custom"
+    const val CONTRAST_WARNING = "status_indicator_contrast_warning"
+    const val CONTRAST_FIX = "status_indicator_contrast_fix"
+    const val CONTRAST_OPACITY_WARNING = "status_indicator_opacity_contrast_warning"
     const val TEXT_FOLLOW = "status_indicator_text_follow"
     const val TEXT_CUSTOM = "status_indicator_text_custom"
     const val BORDER_COLOR = "status_indicator_border_color"
@@ -709,6 +716,46 @@ internal fun StatusIndicatorTab(
                     onUseTheme = { onChange(settings.copy(textArgb = null)) },
                     onCustom = { textPicker = true },
                 )
+                val contrast = statusIndicatorContrast(settings, themeBackground, themeText)
+                if (controlsEnabled && contrast.baseRatio < STATUS_INDICATOR_MIN_CONTRAST) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .testTag(StatusIndicatorTags.CONTRAST_WARNING),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.appearance_status_indicator_contrast_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        TextButton(
+                            onClick = { onChange(settings.copy(textArgb = contrast.suggestedTextArgb)) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag(StatusIndicatorTags.CONTRAST_FIX),
+                        ) {
+                            Text(stringResource(R.string.appearance_status_indicator_contrast_fix))
+                        }
+                    }
+                } else if (
+                    controlsEnabled &&
+                    settings.opacityPercent < 100 &&
+                    contrast.worstTransparentRatio < STATUS_INDICATOR_MIN_CONTRAST
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.appearance_status_indicator_opacity_contrast_warning,
+                            settings.opacityPercent,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .testTag(StatusIndicatorTags.CONTRAST_OPACITY_WARNING),
+                    )
+                }
                 ColorChoiceField(
                     label = stringResource(R.string.appearance_status_indicator_border_color),
                     color = settings.borderArgb ?: themeBorder,

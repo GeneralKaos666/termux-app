@@ -267,6 +267,24 @@ class BackupScreenComponentsTest {
     }
 
     @Test
+    fun `reinstall backup script lives in the backup actions overflow`() {
+        var reinstalled = false
+        compose.setContent {
+            BackupScreen(
+                state(),
+                actions().copy(onReinstallScript = { reinstalled = true }),
+                onBack = {},
+            )
+        }
+
+        compose.onNodeWithTag(BackupListTag).performScrollToNode(hasContentDescription("More backup actions"))
+        compose.onNodeWithContentDescription("More backup actions").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Reinstall backup script").performClick()
+        assertTrue(reinstalled)
+    }
+
+    @Test
     fun `local entry has export share delete but no verify and no prune`() {
         compose.setContent {
             BackupScreen(

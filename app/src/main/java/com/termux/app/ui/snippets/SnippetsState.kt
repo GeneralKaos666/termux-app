@@ -78,6 +78,15 @@ class SnippetsState(private val store: SnippetStore) {
         dirty = true
     }
 
+    /** Puts a removed row back at [index] (clamped) for undo; restores clean state when unchanged. */
+    fun restoreRemoved(index: Int, snippet: Snippet) {
+        if (atLimit || items.any { it.id == snippet.id }) return
+        val restored = items.toMutableList()
+        restored.add(index.coerceIn(0, restored.size), snippet)
+        items = restored
+        dirty = items != store.load()
+    }
+
     /** Moves the row at [from] to [to]; an out-of-range index leaves the list untouched. */
     fun move(from: Int, to: Int) {
         if (from !in items.indices || to !in items.indices || from == to) return

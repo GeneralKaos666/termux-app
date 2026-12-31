@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -11,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.termux.app.data.snippets.SnippetStore
 import com.termux.app.data.ui.UiPreferences
 import com.termux.app.ui.theme.TermuxShellTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -62,10 +64,40 @@ class SnippetsScreenTest {
     }
 
     @Test
-    fun `empty snippets keep the action row bottom anchored`() {
+    fun `empty snippets keep the action row bottom anchored and hide apply`() {
         show(state())
 
         assertActionsBottomAnchored()
+        compose.onNodeWithTag(SnippetsTags.EMPTY).assertExists()
+        compose.onNodeWithText("Apply").assertDoesNotExist()
+        compose.onNodeWithTag(SnippetsTags.UNSAVED).assertDoesNotExist()
+    }
+
+    @Test
+    fun `editing shows unsaved state and apply`() {
+        val state = state()
+        show(state)
+
+        compose.onNodeWithText("Add snippet").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(SnippetsTags.UNSAVED).assertExists()
+        compose.onNodeWithText("Apply").assertExists()
+    }
+
+    @Test
+    fun `deleting a snippet offers undo`() {
+        val state = state()
+        state.add("build", "npm run build")
+        show(state)
+
+        compose.onNodeWithContentDescription("Delete build").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Snippet deleted").assertExists()
+        assertEquals(0, state.items.size)
+
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitForIdle()
+        assertEquals("build", state.items.single().label)
     }
 
     @Test

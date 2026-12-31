@@ -95,7 +95,7 @@ class AppearanceScreenTest {
 
         compose.onNodeWithText("Status indicator").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("A temporary card shown when background sessions change.").assertExists()
+        compose.onNodeWithText("A temporary card shown for the session events you enable.").assertExists()
     }
 
     @Test
@@ -140,7 +140,7 @@ class AppearanceScreenTest {
         )
         statusLabel.performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("A temporary card shown when background sessions change.").assertExists()
+        compose.onNodeWithText("A temporary card shown for the session events you enable.").assertExists()
 
         compose.onNodeWithText("Controls").performScrollTo().performClick()
         compose.waitForIdle()

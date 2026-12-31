@@ -348,6 +348,55 @@ class StatusIndicatorTabTest {
     }
 
     @Test
+    fun `low contrast custom colours warn and offer an accessible text colour`() {
+        var settings by mutableStateOf(
+            StatusIndicatorSettings(
+                backgroundArgb = 0xFFFFFFFF.toInt(),
+                textArgb = 0xFFFFFFFF.toInt(),
+            ),
+        )
+        compose.setContent {
+            TermuxShellTheme {
+                StatusIndicatorTab(
+                    settings = settings,
+                    onChange = { settings = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        compose.onNodeWithText("Look").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(StatusIndicatorTags.CONTRAST_WARNING).performScrollTo().assertExists()
+        compose.onNodeWithTag(StatusIndicatorTags.CONTRAST_FIX).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        val fixed = requireNotNull(settings.textArgb)
+        assertTrue(
+            com.termux.app.domain.customization.ColorMath.contrastRatio(
+                fixed,
+                requireNotNull(settings.backgroundArgb),
+            ) >= 4.5,
+        )
+    }
+
+    @Test
+    fun `translucent fill warns when text can lose worst case contrast`() {
+        setTab(
+            initial = StatusIndicatorSettings(
+                backgroundArgb = 0xFF000000.toInt(),
+                textArgb = 0xFFFFFFFF.toInt(),
+                opacityPercent = 50,
+            ),
+        )
+        compose.onNodeWithText("Look").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(StatusIndicatorTags.CONTRAST_OPACITY_WARNING)
+            .performScrollTo()
+            .assertExists()
+    }
+
+    @Test
     fun `custom background picker confirms custom color`() {
         var settings by mutableStateOf(StatusIndicatorSettings())
         compose.setContent {

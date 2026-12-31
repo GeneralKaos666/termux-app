@@ -63,6 +63,36 @@ class SnippetsStateTest {
     }
 
     @Test
+    fun `restoring a removed saved row returns it to its original place and clean state`() {
+        val state = SnippetsState(store)
+        state.add("a", "a")
+        state.add("b", "b")
+        state.add("c", "c")
+        state.save()
+        val removed = state.items[1]
+
+        state.remove(removed.id)
+        assertTrue(state.dirty)
+        state.restoreRemoved(1, removed)
+
+        assertEquals(listOf("a", "b", "c"), state.items.map { it.label })
+        assertFalse(state.dirty)
+    }
+
+    @Test
+    fun `restoring a removed draft row keeps the editor dirty`() {
+        val state = SnippetsState(store)
+        state.addBlank()
+        val draft = state.items.single()
+        state.remove(draft.id)
+
+        state.restoreRemoved(0, draft)
+
+        assertEquals(draft, state.items.single())
+        assertTrue(state.dirty)
+    }
+
+    @Test
     fun `update edits the row with that id`() {
         val state = SnippetsState(store)
         state.add("build", "npm run build")

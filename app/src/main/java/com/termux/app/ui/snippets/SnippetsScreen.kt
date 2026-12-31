@@ -2,10 +2,10 @@ package com.termux.app.ui.snippets
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,23 +16,38 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.domain.snippets.MAX_SNIPPETS
 import com.termux.app.domain.snippets.Snippet
 import com.termux.app.ui.ScreenScaffold
 import com.termux.app.ui.ShellIcons
+import com.termux.app.ui.liveRegionPolite
 import com.termux.app.ui.theme.ShellConfirmDialog
+import kotlinx.coroutines.launch
+
+/** Test tags for the Snippets editor. */
+internal object SnippetsTags {
+    const val EMPTY = "snippets_empty"
+    const val UNSAVED = "snippets_unsaved"
+}
 
 /**
  * Editor for the saved snippets: one row per snippet with its label, its command and a delete
@@ -48,6 +63,26 @@ fun SnippetsScreen(
     onHelp: (() -> Unit)? = null,
 ) {
     var confirmDiscard by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val deletedMessage = stringResource(R.string.snippets_deleted)
+    val undoLabel = stringResource(R.string.snippets_undo)
+
+    fun deleteSnippet(snippet: Snippet) {
+        val index = state.items.indexOfFirst { it.id == snippet.id }
+        if (index < 0) return
+        state.remove(snippet.id)
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = deletedMessage,
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                state.restoreRemoved(index, snippet)
+            }
+        }
+    }
 
     // Back must not silently throw edits away; Apply is the only save.
     BackHandler(enabled = state.dirty) { confirmDiscard = true }
@@ -62,15 +97,22 @@ fun SnippetsScreen(
     ) { bodyModifier ->
         Column(modifier = bodyModifier) {
         if (state.items.isEmpty()) {
-            Text(
-                text = stringResource(R.string.snippets_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp),
-            )
-            // Consume the remaining height so Add and Apply sit at the same bottom edge they
-            // occupy once rows exist, instead of jumping down after the first snippet is added.
-            Spacer(Modifier.weight(1f))
+            // Keep the action row anchored while the empty message owns the remaining space.
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.snippets_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag(SnippetsTags.EMPTY),
+                )
+            }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -82,7 +124,7 @@ fun SnippetsScreen(
                         snippet = snippet,
                         onLabelChange = { state.updateLabel(snippet.id, it) },
                         onCommandChange = { state.updateCommand(snippet.id, it) },
-                        onDelete = { state.remove(snippet.id) },
+                        onDelete = { deleteSnippet(snippet) },
                         modifier = Modifier.animateItem(),
                     )
                 }
@@ -98,8 +140,24 @@ fun SnippetsScreen(
             )
         }
 
-        // Add and Apply sit together at the bottom, next to the list they act on, instead of
-        // splitting the two actions between the top and the bottom of the screen.
+        if (state.dirty) {
+            Text(
+                text = stringResource(R.string.snippets_unsaved),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, bottom = 4.dp)
+                    .liveRegionPolite()
+                    .testTag(SnippetsTags.UNSAVED),
+            )
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        )
+
+        // Add and Apply stay together at the bottom next to the list they act on; clean lists
+        // show no disabled Apply, and an empty list promotes Add to the primary action.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -107,11 +165,19 @@ fun SnippetsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedButton(onClick = { state.addBlank() }, enabled = !state.atLimit) {
-                Text(stringResource(R.string.snippets_add))
+            if (state.items.isEmpty() && !state.dirty) {
+                Button(onClick = { state.addBlank() }, enabled = !state.atLimit) {
+                    Text(stringResource(R.string.snippets_add))
+                }
+            } else {
+                OutlinedButton(onClick = { state.addBlank() }, enabled = !state.atLimit) {
+                    Text(stringResource(R.string.snippets_add))
+                }
             }
-            Button(onClick = onApply, enabled = state.dirty) {
-                Text(stringResource(R.string.snippets_apply))
+            if (state.dirty) {
+                Button(onClick = onApply) {
+                    Text(stringResource(R.string.snippets_apply))
+                }
             }
         }
         }

@@ -13,6 +13,20 @@ enum class PaletteAction {
     FIND_IN_TERMINAL,
 }
 
+/** The visual group a command-palette row belongs to. */
+enum class PaletteSection {
+    ACTIONS,
+    SESSIONS,
+    SNIPPETS,
+}
+
+/** Maps an action to the section heading that describes its row. */
+fun PaletteAction.section(): PaletteSection = when (this) {
+    PaletteAction.JUMP_SESSION -> PaletteSection.SESSIONS
+    PaletteAction.RUN_SNIPPET -> PaletteSection.SNIPPETS
+    else -> PaletteSection.ACTIONS
+}
+
 /**
  * One row of the command palette. [label] and [hint] are already localized by the caller; the
  * domain owns matching and ordering, not the words.

@@ -66,16 +66,12 @@ class HelpActivityTest {
     }
 
     @Test
-    fun `wiki overflow invokes the external browser only after the explicit tap`() {
+    fun `wiki action invokes the external browser only after the explicit tap`() {
         compose.waitForIdle()
         val activity = compose.activity
         assertNull(shadowOf(activity).nextStartedActivity)
 
-        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW).performClick()
-        compose.waitForIdle()
-        assertNull("opening the menu must not start a browser", shadowOf(activity).nextStartedActivity)
-
-        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW_WIKI).performClick()
+        compose.onNodeWithTag(HelpTags.HOME_WIKI).performClick()
         compose.waitForIdle()
 
         val started = shadowOf(activity).nextStartedActivity
@@ -89,9 +85,7 @@ class HelpActivityTest {
         val activity = compose.activity
         shadowOf(activity.application).checkActivities(true)
 
-        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW).performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag(HelpTags.HOME_OVERFLOW_WIKI).performClick()
+        compose.onNodeWithTag(HelpTags.HOME_WIKI).performClick()
         compose.waitForIdle()
 
         assertEquals(

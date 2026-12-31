@@ -1,6 +1,8 @@
 package com.termux.app.ui.terminal
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -121,10 +123,14 @@ internal fun TerminalActionsMenu(state: TerminalActionsState) {
                                 }
                             }
                         },
-                        leadingIcon = if (action.checked) {
-                            { Icon(ShellIcons.Check, contentDescription = null) }
-                        } else {
-                            null
+                        // Reserve the leading-icon slot for every row so a check mark never shifts
+                        // one row's label away from its neighbours.
+                        leadingIcon = {
+                            if (action.checked) {
+                                Icon(ShellIcons.Check, contentDescription = null)
+                            } else {
+                                Spacer(Modifier.size(24.dp))
+                            }
                         },
                         onClick = {
                             state.dismiss()

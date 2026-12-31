@@ -3,6 +3,7 @@ package com.termux.app.ui.terminal
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import com.termux.app.ui.theme.TermuxShellTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -62,6 +64,32 @@ class TerminalActionsMenuTest {
         compose.setContent { TermuxShellTheme { TerminalActionsMenu(state) } }
 
         compose.onNodeWithText("Keep screen on").assertIsOn()
+    }
+
+    @Test
+    fun `checkable row keeps its label aligned with other rows when toggled`() {
+        val state = TerminalActionsState()
+        state.show(
+            listOf(
+                TerminalAction("share", "Share") {},
+                TerminalAction("keep", "Keep screen on", checked = false, checkable = true, onSelect = {}),
+            ),
+        )
+        compose.setContent { TermuxShellTheme { TerminalActionsMenu(state) } }
+
+        val shareLeft = compose.onNodeWithText("Share").getUnclippedBoundsInRoot().left
+        val uncheckedLeft = compose.onNodeWithText("Keep screen on").getUnclippedBoundsInRoot().left
+        assertEquals(shareLeft.value, uncheckedLeft.value, 0.5f)
+
+        state.show(
+            listOf(
+                TerminalAction("share", "Share") {},
+                TerminalAction("keep", "Keep screen on", checked = true, checkable = true, onSelect = {}),
+            ),
+        )
+        compose.waitForIdle()
+        val checkedLeft = compose.onNodeWithText("Keep screen on").getUnclippedBoundsInRoot().left
+        assertEquals(shareLeft.value, checkedLeft.value, 0.5f)
     }
 
     @Test

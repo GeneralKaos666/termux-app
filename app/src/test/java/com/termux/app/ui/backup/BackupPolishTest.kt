@@ -411,6 +411,27 @@ class BackupPolishTest {
     }
 
     @Test
+    fun `local status summarizes first and reveals diagnostics on demand`() {
+        compose.setContent {
+            TermuxShellTheme {
+                StatusCard(status(backups = 2), onGrantStorage = {})
+            }
+        }
+
+        compose.onNodeWithText("2 backups", substring = true).assertExists()
+        compose.onNodeWithText("100 B free", substring = true).assertExists()
+        compose.onNodeWithText("Writable").assertDoesNotExist()
+        compose.onNodeWithText("Storage access").assertDoesNotExist()
+        compose.onNodeWithText("Show storage details").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Hide storage details").assertExists()
+        compose.onNodeWithText("Storage").assertExists()
+        compose.onNodeWithText("Writable").assertExists()
+        compose.onNodeWithText("Storage access").assertExists()
+    }
+
+    @Test
     fun `long backup location stacks under its label and stays complete`() {
         val longTarget = "/storage/emulated/0/Android/data/com.termux/files/very/long/backup/directory"
         compose.setContent {

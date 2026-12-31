@@ -48,6 +48,13 @@ class PaletteFilterTest {
     }
 
     @Test
+    fun `actions map to their palette section`() {
+        assertEquals(PaletteSection.ACTIONS, PaletteAction.OPEN_SETTINGS.section())
+        assertEquals(PaletteSection.SESSIONS, PaletteAction.JUMP_SESSION.section())
+        assertEquals(PaletteSection.SNIPPETS, PaletteAction.RUN_SNIPPET.section())
+    }
+
+    @Test
     fun `built entries cover app actions, sessions and snippets`() {
         val sessions = listOf(SessionItem(7, "shell", true, 0, true))
         val snippets = listOf(Snippet("snippet-1", "Build", "npm run build"))

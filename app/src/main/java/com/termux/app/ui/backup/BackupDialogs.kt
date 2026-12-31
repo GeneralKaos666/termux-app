@@ -21,6 +21,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -328,30 +332,63 @@ internal fun StatusCard(
             }
             return@BackupCard
         }
-        LabeledValue(R.string.backup_status_backend_label, status.backend)
-        LabeledValue(R.string.backup_status_target_label, status.target)
-        LabeledValue(R.string.backup_count_label, status.backups.toString())
         if (status.backend == "local") {
-            status.freeSpaceBytes?.let { LabeledValue(R.string.backup_free_space_label, formatBytes(it)) }
-            status.writable?.let { LabeledValue(R.string.backup_writable_label, yesNo(it)) }
-            status.storageAccess?.let { LabeledValue(R.string.backup_storage_label, yesNo(it)) }
-        }
-        if (status.backend == "local" && (status.target.startsWith("/sdcard") || status.target.startsWith("/storage/"))) {
+            var detailsExpanded by remember { mutableStateOf(false) }
+            LabeledValue(R.string.backup_status_target_label, status.target)
+            val countText = pluralStringResource(
+                R.plurals.backup_summary_backups,
+                status.backups,
+                status.backups,
+            )
+            val freeText = status.freeSpaceBytes?.let {
+                stringResource(R.string.backup_summary_free_space, formatBytes(it))
+            }
             Text(
-                text = stringResource(R.string.backup_sdcard_warning),
-                style = MaterialTheme.typography.bodySmall,
+                text = listOfNotNull(countText, freeText).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-        if (status.backend == "local" && status.storageAccess == false) {
-            Text(
-                text = stringResource(R.string.backup_storage_missing),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-            TextButton(onClick = onGrantStorage, enabled = enabled) {
-                Text(stringResource(R.string.backup_grant_storage_action))
+            if (status.target.startsWith("/sdcard") || status.target.startsWith("/storage/")) {
+                Text(
+                    text = stringResource(R.string.backup_sdcard_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+            if (status.storageAccess == false) {
+                Text(
+                    text = stringResource(R.string.backup_storage_missing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                TextButton(onClick = onGrantStorage, enabled = enabled) {
+                    Text(stringResource(R.string.backup_grant_storage_action))
+                }
+            }
+            TextButton(
+                onClick = { detailsExpanded = !detailsExpanded },
+                enabled = enabled,
+                modifier = Modifier.testTag("backup_status_details_toggle"),
+            ) {
+                Text(
+                    stringResource(
+                        if (detailsExpanded) {
+                            R.string.backup_status_details_hide
+                        } else {
+                            R.string.backup_status_details_show
+                        },
+                    ),
+                )
+            }
+            if (detailsExpanded) {
+                LabeledValue(R.string.backup_status_backend_label, status.backend)
+                status.writable?.let { LabeledValue(R.string.backup_writable_label, yesNo(it)) }
+                status.storageAccess?.let { LabeledValue(R.string.backup_storage_label, yesNo(it)) }
+            }
+        } else {
+            LabeledValue(R.string.backup_status_backend_label, status.backend)
+            LabeledValue(R.string.backup_status_target_label, status.target)
+            LabeledValue(R.string.backup_count_label, status.backups.toString())
         }
     }
 }
