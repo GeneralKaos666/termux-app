@@ -60,7 +60,7 @@ Plain phone screenshots from Android 16, on version 3.6.5. Capture details are i
 ## Install
 
 Get the latest APK from
-[Releases](https://github.com/GeneralKaos666/termux-app/releases), currently `v3.6.5`, or from the
+[Releases](https://github.com/GeneralKaos666/termux-app/releases), currently `v3.6.6`, or from the
 [Build workflow](https://github.com/GeneralKaos666/termux-app/actions/workflows/debug_build.yml),
 where the latest successful build on `master` is available:
 

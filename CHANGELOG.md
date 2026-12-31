@@ -3,6 +3,17 @@
 Notable user-facing changes in this repository. Earlier releases are on the
 [GitHub Releases](https://github.com/GeneralKaos666/termux-app/releases) page.
 
+## [3.6.6] - 2026-12-30
+
+### Changed
+
+- Polished Help spacing and copy feedback, and summarized backup diagnostics with script reinstall moved to the overflow menu.
+
+### Fixed
+
+- Terminal output no longer loses rows during partial-region scrolling, drains pending PTY output before resize, and debounces keyboard/layout changes to avoid overwriting earlier lines.
+- Status indicator contrast, accessible text suggestions, snippets undo and unsaved state, empty-state layout, palette headings, menu alignment and the Help wiki action.
+
 ## [3.6.5] - 2026-12-29
 
 ### Added
