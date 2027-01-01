@@ -40,6 +40,10 @@
     public void processBytes(byte[], int);
 }
 
+# kotlinx-datetime 0.9.0's JvmTimeZone.toString() references the JDK-only
+# java.time.zone.ZoneRulesProvider, which Android's java.time does not provide.
+-dontwarn java.time.zone.ZoneRulesProvider
+
 # If your project uses WebView with JS, uncomment the following
 # and specify the fully qualified class name to the JavaScript interface
 # class:
