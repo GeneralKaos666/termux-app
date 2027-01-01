@@ -1,8 +1,8 @@
 package com.termux.terminal
 
-import com.johnan.terminal.core.KittyAnimationState
-import com.johnan.terminal.core.TerminalImage
-import com.johnan.terminal.core.TerminalImageFrame
+import com.generalkaos666.terminal.core.KittyAnimationState
+import com.generalkaos666.terminal.core.TerminalImage
+import com.generalkaos666.terminal.core.TerminalImageFrame
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

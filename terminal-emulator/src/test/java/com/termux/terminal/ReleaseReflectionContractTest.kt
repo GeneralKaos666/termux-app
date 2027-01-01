@@ -13,7 +13,7 @@ class ReleaseReflectionContractTest {
 
     @Test
     fun screenBufferKeepRuleRetainsPendingWrap() {
-        val body = classMembersRule("com.johnan.terminal.core.ScreenBuffer")
+        val body = classMembersRule("com.generalkaos666.terminal.core.ScreenBuffer")
         assertTrue(
             "ScreenBuffer keep rule must declare pendingWrap; body was:\n$body",
             Regex("""\bpendingWrap\s*;""").containsMatchIn(body),
@@ -22,7 +22,7 @@ class ReleaseReflectionContractTest {
 
     @Test
     fun screenBufferKeepRuleRetainsScrollRegionMargins() {
-        val body = classMembersRule("com.johnan.terminal.core.ScreenBuffer")
+        val body = classMembersRule("com.generalkaos666.terminal.core.ScreenBuffer")
         assertTrue(
             "ScreenBuffer keep rule must declare scrollTop and scrollBottom; body was:\n$body",
             Regex("""\bscrollTop\s*;""").containsMatchIn(body) &&
@@ -32,7 +32,7 @@ class ReleaseReflectionContractTest {
 
     @Test
     fun screenBufferKeepRuleRetainsSavedCursor() {
-        val body = classMembersRule("com.johnan.terminal.core.ScreenBuffer")
+        val body = classMembersRule("com.generalkaos666.terminal.core.ScreenBuffer")
         assertTrue(
             "ScreenBuffer keep rule must declare savedCursorRow and savedCursorCol; body was:\n$body",
             Regex("""\bsavedCursorRow\s*;""").containsMatchIn(body) &&
@@ -42,7 +42,7 @@ class ReleaseReflectionContractTest {
 
     @Test
     fun terminalRowKeepRuleRetainsGetCols() {
-        val body = classMembersRule("com.johnan.terminal.core.TerminalRow")
+        val body = classMembersRule("com.generalkaos666.terminal.core.TerminalRow")
         assertTrue(
             "TerminalRow keep rule must declare public int getCols(); body was:\n$body",
             Regex("""\bpublic\s+int\s+getCols\s*\(\s*\)\s*;""").containsMatchIn(body),
@@ -55,12 +55,12 @@ class ReleaseReflectionContractTest {
 
     @Test
     fun parserKeepRuleRetainsProcessBytes() {
-        val emulatorBody = classMembersRule("com.johnan.terminal.core.TerminalEmulator")
+        val emulatorBody = classMembersRule("com.generalkaos666.terminal.core.TerminalEmulator")
         assertTrue(
             "TerminalEmulator keep rule must declare ansiParser; body was:\n$emulatorBody",
             Regex("""\bansiParser\s*;""").containsMatchIn(emulatorBody),
         )
-        val parserBody = classMembersRule("com.johnan.terminal.core.AnsiParser")
+        val parserBody = classMembersRule("com.generalkaos666.terminal.core.AnsiParser")
         assertTrue(
             "AnsiParser keep rule must declare public void processBytes(byte[], int); body was:\n$parserBody",
             Regex("""\bpublic\s+void\s+processBytes\s*\(\s*byte\[\]\s*,\s*int\s*\)\s*;""").containsMatchIn(parserBody),

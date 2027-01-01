@@ -1,6 +1,6 @@
 package com.termux.terminal;
 
-import com.johnan.terminal.core.UnicodeWidth;
+import com.generalkaos666.terminal.core.UnicodeWidth;
 
 /**
  * Grapheme cluster awareness for the terminal cell model.

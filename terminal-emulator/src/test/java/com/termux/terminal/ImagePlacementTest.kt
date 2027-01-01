@@ -1,7 +1,7 @@
 package com.termux.terminal
 
-import com.johnan.terminal.core.TerminalColor
-import com.johnan.terminal.core.TerminalImagePlacement
+import com.generalkaos666.terminal.core.TerminalColor
+import com.generalkaos666.terminal.core.TerminalImagePlacement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,15 +31,14 @@ class ImagePlacementTest {
     }
 
     @Test
-    fun alternateScreenAnchorsAreNormalizedToAbsoluteRows() {
+    fun alternateScreenHidesTranscriptAndAnchorsPlacementsToScreenRows() {
         val emu = TerminalEmulator(FakeTerminalOutput(), 10, 4, 10, 20, 100, null)
         val lines = (1..20).joinToString("\r\n") { it.toString() }
         val linesBytes = lines.toByteArray()
         emu.append(linesBytes, linesBytes.size)
         val altScreen = "\u001B[?1049h".toByteArray()
         emu.append(altScreen, altScreen.size)
-        val before = emu.screen.activeTranscriptRows
-        assertTrue("the test needs retained primary scrollback", before > 0)
+        assertEquals("terminal-core 1.3 hides primary scrollback on the alternate screen", 0, emu.screen.activeTranscriptRows)
 
         val payload = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
         val kitty = "\u001B_Ga=T,f=100,q=2,i=8,C=1;$payload\u001B\\".toByteArray()
@@ -47,8 +46,8 @@ class ImagePlacementTest {
 
         val placement = emu.screen.getImagePlacements().single()
         assertEquals(
-            "alt-screen anchors are screen rows; the facade must add the retained transcript",
-            before + emu.cursorRow,
+            "alt-screen anchors are screen rows with no transcript offset",
+            emu.cursorRow,
             placement.anchorLine,
         )
     }

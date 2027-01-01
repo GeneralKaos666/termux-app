@@ -1,10 +1,10 @@
 package com.termux.terminal
 
-import com.johnan.terminal.core.CursorShape
-import com.johnan.terminal.core.MouseTrackingMode
-import com.johnan.terminal.core.TerminalConfig
-import com.johnan.terminal.core.TerminalScreenState
-import com.johnan.terminal.core.TerminalEmulator as JohNanEmulator
+import com.generalkaos666.terminal.core.CursorShape
+import com.generalkaos666.terminal.core.MouseTrackingMode
+import com.generalkaos666.terminal.core.TerminalConfig
+import com.generalkaos666.terminal.core.TerminalScreenState
+import com.generalkaos666.terminal.core.TerminalEmulator as JohNanEmulator
 import java.io.ByteArrayOutputStream
 import java.lang.reflect.Field
 
@@ -87,16 +87,16 @@ class TerminalEmulator(
     private val pasteNewlineRegex = Regex("\r?\n")
 
     /**
-     * [reanchorRows] reflects into `ScreenBuffer` fields that terminal-core 1.2.x does not expose.
-     * A different engine version may have moved them, so only 1.2.x uses the re-anchor; anything
+     * [reanchorRows] reflects into `ScreenBuffer` fields that terminal-core 1.3.x does not expose.
+     * A different engine version may have moved them, so only 1.3.x uses the re-anchor; anything
      * else keeps JohNan's top-anchored resize instead of mutating a layout it does not understand.
      */
     private val reflectionReanchorSupported: Boolean by lazy {
-        val supported = JohNanEmulator.TERMINAL_VERSION.startsWith("1.2.")
+        val supported = JohNanEmulator.TERMINAL_VERSION.startsWith("1.3.")
         if (!supported) {
             client?.logWarn(
                 "TerminalEmulator",
-                "terminal-core ${JohNanEmulator.TERMINAL_VERSION} is not 1.2.x; " +
+                "terminal-core ${JohNanEmulator.TERMINAL_VERSION} is not 1.3.x; " +
                     "bottom-anchored row resize disabled until reanchorRows is re-verified",
             )
         }
@@ -108,7 +108,7 @@ class TerminalEmulator(
         java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     /**
-     * Terminal-core 1.2.x keeps its row storage and transcript in fields it does not expose.
+     * Terminal-core 1.3.x keeps its row storage and transcript in fields it does not expose.
      * Resolve them once per screen class: repeated reflection on every IME animation frame is
      * measurable, and a package rename must not retry (and fail) on every resize.
      */
@@ -451,7 +451,7 @@ class TerminalEmulator(
 
     /** Remembers the primary cursor before an alt-screen switch; the engine's shared DECSC slot clobbers it. */
     private fun capturePrimaryCursorForAlternate(
-        screen: com.johnan.terminal.core.ScreenBuffer,
+        screen: com.generalkaos666.terminal.core.ScreenBuffer,
         fields: ScreenBufferFields,
         switchKind: Int,
     ) {
@@ -463,7 +463,7 @@ class TerminalEmulator(
 
     /** Restores the pre-alternate primary cursor and DECSC position after `?47/1047/1049l`. */
     private fun restorePrimaryCursorAfterAlternate(
-        screen: com.johnan.terminal.core.ScreenBuffer,
+        screen: com.generalkaos666.terminal.core.ScreenBuffer,
         fields: ScreenBufferFields,
         switchKind: Int,
     ) {
@@ -476,7 +476,7 @@ class TerminalEmulator(
     }
 
     private fun readSavedCursor(
-        screen: com.johnan.terminal.core.ScreenBuffer,
+        screen: com.generalkaos666.terminal.core.ScreenBuffer,
         fields: ScreenBufferFields,
     ): IntArray? {
         val rowField = fields.savedCursorRow ?: return null
@@ -489,7 +489,7 @@ class TerminalEmulator(
     }
 
     private fun writeSavedCursor(
-        screen: com.johnan.terminal.core.ScreenBuffer,
+        screen: com.generalkaos666.terminal.core.ScreenBuffer,
         fields: ScreenBufferFields,
         cursor: IntArray,
     ) {
@@ -502,7 +502,7 @@ class TerminalEmulator(
     }
 
     private fun isPartialTopScrollRegion(
-        screen: com.johnan.terminal.core.ScreenBuffer,
+        screen: com.generalkaos666.terminal.core.ScreenBuffer,
         fields: ScreenBufferFields,
     ): Boolean {
         if (screen.isUsingAlternateScreen()) return false
@@ -523,7 +523,7 @@ class TerminalEmulator(
     private fun rewriteUpwardCursorMove(
         bytes: ByteArray,
         length: Int,
-        screen: com.johnan.terminal.core.ScreenBuffer,
+        screen: com.generalkaos666.terminal.core.ScreenBuffer,
         fields: ScreenBufferFields,
     ): Int {
         if (length < 3 || bytes[0] != 0x1B.toByte() || bytes[1] != '['.code.toByte()) return length
@@ -624,7 +624,7 @@ class TerminalEmulator(
     }
 
     private fun captureSegmentSnapshot(
-        screen: com.johnan.terminal.core.ScreenBuffer,
+        screen: com.generalkaos666.terminal.core.ScreenBuffer,
         fields: ScreenBufferFields,
         maxDroppedRows: Int,
     ): SegmentSnapshot? {
@@ -676,7 +676,7 @@ class TerminalEmulator(
      * its rows) never matches.
      */
     private fun recoverPartialScrollRow(
-        screen: com.johnan.terminal.core.ScreenBuffer,
+        screen: com.generalkaos666.terminal.core.ScreenBuffer,
         fields: ScreenBufferFields,
         snapshot: SegmentSnapshot?,
         chunk: ByteArray,
@@ -1067,7 +1067,7 @@ class TerminalEmulator(
      */
     @Suppress("UNCHECKED_CAST")
     private fun fitCursorBelowReflowedContent(
-        screen: com.johnan.terminal.core.ScreenBuffer,
+        screen: com.generalkaos666.terminal.core.ScreenBuffer,
         rows: Int,
         columns: Int,
     ) {
@@ -1128,7 +1128,7 @@ class TerminalEmulator(
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun captureBuffer(screen: com.johnan.terminal.core.ScreenBuffer): Array<Any?>? {
+    private fun captureBuffer(screen: com.generalkaos666.terminal.core.ScreenBuffer): Array<Any?>? {
         if (!reflectionReanchorSupported) return null
         return try {
             ScreenBufferFields.forScreenClass(screen.javaClass)?.buffer?.get(screen) as Array<Any?>?
@@ -1146,10 +1146,10 @@ class TerminalEmulator(
      * the rest. The old Termux buffer was bottom-anchored, moving rows between the screen and the
      * transcript so the prompt stayed at the bottom. Mirror that by moving rows across the
      * scrollback boundary after the resize. Reflection is contained here because terminal-core
-     * 1.2.x has no public API for this, and the dependency version is pinned.
+     * 1.3.x has no public API for this, and the dependency version is pinned.
      */
     private fun reanchorRows(
-        screen: com.johnan.terminal.core.ScreenBuffer,
+        screen: com.generalkaos666.terminal.core.ScreenBuffer,
         oldBuffer: Array<Any?>,
         oldRows: Int,
         newRows: Int,
@@ -1262,7 +1262,7 @@ class TerminalEmulator(
     }
 
     val isMouseTrackingActive: Boolean
-        get() = johNan.screenState.value.mouseTrackingMode != com.johnan.terminal.core.MouseTrackingMode.None
+        get() = johNan.screenState.value.mouseTrackingMode != com.generalkaos666.terminal.core.MouseTrackingMode.None
 
     val isCursorKeysApplicationMode: Boolean get() = johNan.applicationCursorKeysEnabled
     val isKeypadApplicationMode: Boolean get() = johNan.applicationKeypadModeEnabled
@@ -1319,11 +1319,11 @@ class TerminalEmulator(
 
     fun sendMouseEvent(mouseButton: Int, column: Int, row: Int, pressed: Boolean) {
         val state = johNan.screenState.value
-        if (state.mouseTrackingMode == com.johnan.terminal.core.MouseTrackingMode.None) return
+        if (state.mouseTrackingMode == com.generalkaos666.terminal.core.MouseTrackingMode.None) return
         var col = column.coerceIn(1, mColumns)
         var r = row.coerceIn(1, mRows)
         if (mouseButton == MOUSE_LEFT_BUTTON_MOVED &&
-            state.mouseTrackingMode == com.johnan.terminal.core.MouseTrackingMode.Click) {
+            state.mouseTrackingMode == com.generalkaos666.terminal.core.MouseTrackingMode.Click) {
             return
         }
         if (state.sgrMouseModeEnabled) {

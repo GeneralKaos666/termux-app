@@ -2,11 +2,11 @@ package com.termux.terminal
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import com.johnan.terminal.core.KittyUnicodePlaceholders
-import com.johnan.terminal.core.TerminalCell
-import com.johnan.terminal.core.TerminalColor
-import com.johnan.terminal.core.TerminalScreenState
-import com.johnan.terminal.core.UnderlineStyle as JohNanUnderlineStyle
+import com.generalkaos666.terminal.core.KittyUnicodePlaceholders
+import com.generalkaos666.terminal.core.TerminalCell
+import com.generalkaos666.terminal.core.TerminalColor
+import com.generalkaos666.terminal.core.TerminalScreenState
+import com.generalkaos666.terminal.core.UnderlineStyle as JohNanUnderlineStyle
 
 /**
  * Read adapter over JohNan's screen state. Only the methods consumed by
@@ -366,7 +366,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
      * returned rows stay absolute and end columns stay exclusive.
      */
     fun search(query: String, ignoreCase: Boolean, useRegex: Boolean, wholeWord: Boolean): List<SearchMatch> {
-        val options = com.johnan.terminal.core.SearchOptions(ignoreCase, useRegex, wholeWord)
+        val options = com.generalkaos666.terminal.core.SearchOptions(ignoreCase, useRegex, wholeWord)
         return emulator.johNan.getScreenBuffer().search(query, options).map {
             SearchMatch(it.startRow, it.startCol, it.endRow, it.endCol)
         }
@@ -374,7 +374,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
 
     /** Null when the pattern compiles, otherwise the engine's message for the find bar. */
     fun validateSearchRegex(query: String): String? =
-        com.johnan.terminal.core.validateSearchRegex(query)
+        com.generalkaos666.terminal.core.validateSearchRegex(query)
 
     /** Snapshot of every image placement, virtual ones included, in engine paint order. */
     fun getImagePlacements(): List<ImagePlacementInfo> {
@@ -421,7 +421,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
         val state = emulator.johNan.screenState.value
         return state.images.values
             .filter {
-                it.animationState == com.johnan.terminal.core.KittyAnimationState.RUNNING ||
+                it.animationState == com.generalkaos666.terminal.core.KittyAnimationState.RUNNING ||
                     it.totalFrameCount > 1
             }
             .map { image ->
@@ -431,7 +431,7 @@ class TerminalBuffer(val emulator: TerminalEmulator) {
                     frameCount = image.totalFrameCount,
                     currentFrameIndex = image.currentFrameIndex.coerceIn(0, image.totalFrameCount - 1),
                     loopCount = image.loopCount,
-                    running = image.animationState == com.johnan.terminal.core.KittyAnimationState.RUNNING,
+                    running = image.animationState == com.generalkaos666.terminal.core.KittyAnimationState.RUNNING,
                     frameGapsMs = List(image.totalFrameCount) { image.getFrameGapMs(it) },
                 )
             }

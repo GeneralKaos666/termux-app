@@ -123,7 +123,7 @@ class ResizeAnchoringTest {
         val scrollbackField = screen.javaClass.getDeclaredField("scrollback").apply { isAccessible = true }
         @Suppress("UNCHECKED_CAST")
         val scrollback = scrollbackField.get(screen) as ArrayDeque<Any?>
-        val rowClass = Class.forName("com.johnan.terminal.core.TerminalRow")
+        val rowClass = Class.forName("com.generalkaos666.terminal.core.TerminalRow")
         val stale = rowClass.getConstructor(Int::class.javaPrimitiveType).newInstance(10)
         scrollback.addLast(stale)
 

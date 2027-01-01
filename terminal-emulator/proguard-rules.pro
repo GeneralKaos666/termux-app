@@ -13,11 +13,11 @@
 # intact in consuming builds.
 -keep class com.termux.terminal.** { *; }
 
-# terminal-core 1.2.x has no public API for a bottom-anchored row resize. TerminalEmulator
+# terminal-core 1.3.x has no public API for a bottom-anchored row resize. TerminalEmulator
 # reflects into ScreenBuffer's row storage and asks TerminalRow how many non-default cells it
 # holds. Without these names, release builds silently fall back to the top-anchored resize, which
 # hides the rows above the prompt when the keyboard shrinks the terminal.
--keepclassmembers class com.johnan.terminal.core.ScreenBuffer {
+-keepclassmembers class com.generalkaos666.terminal.core.ScreenBuffer {
     *** buffer;
     *** scrollback;
     *** maxScrollback;
@@ -28,15 +28,15 @@
     *** savedCursorRow;
     *** savedCursorCol;
 }
--keepclassmembers class com.johnan.terminal.core.TerminalRow {
+-keepclassmembers class com.generalkaos666.terminal.core.TerminalRow {
     public int getCols();
     public int getNonDefaultCells();
     public *** copy();
 }
--keepclassmembers class com.johnan.terminal.core.TerminalEmulator {
+-keepclassmembers class com.generalkaos666.terminal.core.TerminalEmulator {
     *** ansiParser;
 }
--keepclassmembers class com.johnan.terminal.core.AnsiParser {
+-keepclassmembers class com.generalkaos666.terminal.core.AnsiParser {
     public void processBytes(byte[], int);
 }
 
