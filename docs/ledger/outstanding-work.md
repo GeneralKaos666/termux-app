@@ -55,6 +55,10 @@ verification attempted on device, with the outcome recorded · `[limitation]` ac
 - **Only the active tab exposes the ⋮ menu** — `[done 2026-10-16, e9434cf7]` every tab shows its own
   overflow, so rename / close / move are reachable without switching first. Long-press stays the drag
   handle; the ⋮ is the menu entry point on every tab.
+- **Long session tab titles and subtitles** — `[done 2027-01-01]` restored overflow marquee while
+  shell motion is enabled (`LocalShellAnimationsEnabled`); with motion disabled they keep the static
+  ellipsis. Both lines share `SessionTabTextMotion` (`SessionTab.kt`), with policy tests in
+  `SessionTabTest`; device motion check is pending in `manual-checks.md` D-67.
 - **Extra-key swipe-up popups** — `[done 2026-10-22, ba68e464 → da327795]` six commits fixed and then
   aligned the popup with the reference app (`Graywizard888/Terminal_EX`): the popup is a touchable,
   outside-touchable, non-focusable `PopupWindow` shown at `showAsDropDown(view, 0, -2 * height)`,

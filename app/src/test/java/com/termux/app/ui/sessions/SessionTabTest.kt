@@ -1,6 +1,7 @@
 package com.termux.app.ui.sessions
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,6 +15,7 @@ import com.termux.app.domain.customization.CornerStyle
 import com.termux.app.domain.customization.SessionBarDensity
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.sessions.SessionItem
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,28 +46,43 @@ class SessionTabTest {
     private fun setContent(
         vararg items: SessionItem,
         density: SessionBarDensity = SessionBarDensity.REGULAR,
+        shellAnimationsEnabled: Boolean = true,
     ) {
         compose.setContent {
-            Row {
-                items.forEachIndexed { index, item ->
-                    SessionTab(
-                        item = item,
-                        unseen = false,
-                        fromIndex = index,
-                        sessionCount = items.size,
-                        onSelect = {},
-                        onRename = {},
-                        onClose = {},
-                        onMove = { _, _ -> },
-                        onTabBoundsChanged = { _, _ -> },
-                        snapshotTabBounds = { emptyList() },
-                        animationsEnabled = false,
-                        onDragStateChanged = {},
-                        density = density,
-                    )
+            CompositionLocalProvider(
+                LocalShellAnimationsEnabled provides shellAnimationsEnabled,
+            ) {
+                Row {
+                    items.forEachIndexed { index, item ->
+                        SessionTab(
+                            item = item,
+                            unseen = false,
+                            fromIndex = index,
+                            sessionCount = items.size,
+                            onSelect = {},
+                            onRename = {},
+                            onClose = {},
+                            onMove = { _, _ -> },
+                            onTabBoundsChanged = { _, _ -> },
+                            snapshotTabBounds = { emptyList() },
+                            animationsEnabled = false,
+                            onDragStateChanged = {},
+                            density = density,
+                        )
+                    }
                 }
             }
         }
+    }
+
+    @Test
+    fun `session bar text marquees while shell animations are enabled`() {
+        assertEquals(SessionTabTextMotion.Marquee, sessionTabTextMotion(true))
+    }
+
+    @Test
+    fun `session bar text is static while shell animations are disabled`() {
+        assertEquals(SessionTabTextMotion.Static, sessionTabTextMotion(false))
     }
 
     @Test

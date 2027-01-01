@@ -2153,3 +2153,14 @@ at least one package providing `man` pages under `$PREFIX/share/man`.
 - [ ] **Privacy and permissions.** No account, sign-in, cloud sync, telemetry, upload, automatic
       command or new permission appears on any Help screen; the manifest and installed permission
       list are unchanged.
+
+## 68. D-67 — Session tab marquee (2027-01-01) — pending
+
+Run on a debug build with System Settings → Accessibility → Remove animations off and on.
+
+- [ ] **Motion on.** Rename two sessions to long titles and give one a long subtitle. In regular and
+      compact density, each overflowing line scrolls inside its tab without widening it; short titles
+      stay still.
+- [ ] **Motion off.** Turn Remove animations on while the app is running: title and subtitle stop
+      scrolling and ellipsize. Turn it off again: scrolling resumes without a restart. TalkBack still
+      reads the full title, and rename, drag and menu actions still work.

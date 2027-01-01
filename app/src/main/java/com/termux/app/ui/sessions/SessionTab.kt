@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,7 @@ import com.termux.app.domain.sessions.sessionStatus
 import com.termux.app.domain.customization.component.ResolvedPartStyle
 import com.termux.app.domain.customization.component.SessionStatusCustomization
 import com.termux.app.ui.theme.LocalComponentCustomization
+import com.termux.app.ui.theme.LocalShellAnimationsEnabled
 import com.termux.app.ui.fillColor
 import com.termux.app.ui.partContentColor
 import com.termux.app.ui.partOutline
@@ -127,6 +129,17 @@ internal fun SessionTab(
     val spokenState = if (unseen) "$baseStateLabel, $unseenLabel" else baseStateLabel
 
     val titleStyle = MaterialTheme.typography.titleSmall
+    val textMotion = sessionTabTextMotion(LocalShellAnimationsEnabled.current)
+    val textModifier = if (textMotion == SessionTabTextMotion.Marquee) {
+        Modifier.basicMarquee()
+    } else {
+        Modifier
+    }
+    val textOverflow = if (textMotion == SessionTabTextMotion.Marquee) {
+        TextOverflow.Clip
+    } else {
+        TextOverflow.Ellipsis
+    }
     val measuredTitleWidth = with(localDensity) {
         textMeasurer.measure(
             text = AnnotatedString(item.title),
@@ -265,15 +278,17 @@ internal fun SessionTab(
                 modifier = Modifier.testTag(SessionsBarTags.statusIcon(item.id)),
             )
             Spacer(Modifier.width(6.dp))
-            // Wide enough for the measured title. Longer text is ellipsized instead of widening
-            // the tab, and the subtitle fits this same width without affecting it.
+            // Wide enough for the measured title. Longer text never widens the tab: it scrolls
+            // when shell motion is enabled, and is ellipsized when motion is off. The subtitle
+            // fits this same width without affecting it.
             Column(modifier = Modifier.width(textWidth)) {
                 Text(
                     text = item.title,
                     style = titleStyle,
                     color = contentColor,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = textOverflow,
+                    modifier = textModifier,
                 )
                 if (item.subtitle != null) {
                     Text(
@@ -281,7 +296,8 @@ internal fun SessionTab(
                         style = MaterialTheme.typography.labelSmall,
                         color = contentColor,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        overflow = textOverflow,
+                        modifier = textModifier,
                     )
                 }
             }
@@ -315,6 +331,13 @@ internal fun SessionTab(
         )
     }
 }
+
+/** How overflowed session-tab text is drawn. */
+internal enum class SessionTabTextMotion { Marquee, Static }
+
+/** Long tab text scrolls only while shell motion is enabled; otherwise it is static. */
+internal fun sessionTabTextMotion(shellAnimationsEnabled: Boolean): SessionTabTextMotion =
+    if (shellAnimationsEnabled) SessionTabTextMotion.Marquee else SessionTabTextMotion.Static
 
 /** Status dot (16dp) + its gap (6dp) + text gap (4dp) + menu (48dp); padding comes from style. */
 private val SessionTabFixedChromeWidth = 74.dp
